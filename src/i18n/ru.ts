@@ -30,6 +30,7 @@ export const ru = {
   'tip.unknownSea': 'Неизведанное море',
 
   'bar.pause': 'Пауза',
+  'bar.paused': 'Пауза',
   'bar.slower': 'Медленнее',
   'bar.faster': 'Быстрее',
   'bar.speed': 'Скорость',
@@ -152,4 +153,13 @@ export const MONTHS_GENITIVE = [
 export function formatDate(d: { day: number; month: number; year: number }): string {
   const era = d.year < 0 ? 'до н. э.' : 'н. э.';
   return `${d.day} ${MONTHS_GENITIVE[d.month - 1] ?? ''} ${Math.abs(d.year)} г. ${era}`;
+}
+
+export function formatDayMonth(d: { day: number; month: number }): string {
+  return `${d.day} ${MONTHS_GENITIVE[d.month - 1] ?? ''}`;
+}
+
+export function formatYear(d: { year: number }): string {
+  const era = d.year < 0 ? 'до н. э.' : 'н. э.';
+  return `${Math.abs(d.year)} г. ${era}`;
 }

@@ -10,7 +10,7 @@ export interface GameDate {
   year: number;
 }
 
-const MONTH_DAYS = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31] as const;
+export const MONTH_DAYS = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31] as const;
 const YEAR_DAYS = 365;
 /** Days from 1 January to 1 March. */
 const START_DAY_OF_YEAR = 59;

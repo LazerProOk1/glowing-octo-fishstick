@@ -1,11 +1,25 @@
-import { dateOfTick } from '../game/calendar';
+import { dateOfTick, MONTH_DAYS } from '../game/calendar';
 import { SPEEDS, type Clock } from '../game/clock';
-import { formatDate, t } from '../i18n/ru';
+import { formatDayMonth, formatYear, t } from '../i18n/ru';
 import { el } from './dom';
 
-/** What the plate shows: date text, speed index, pause flag. Pure, so it is easy to test. */
-export function topBarState(c: Clock): { date: string; speed: number; paused: boolean } {
-  return { date: formatDate(dateOfTick(c.tick)), speed: c.speed, paused: c.paused };
+/** The calendar and clock values shown by the panel. */
+export function topBarState(c: Clock): {
+  dayMonth: string;
+  year: string;
+  yearProgress: number;
+  speed: number;
+  paused: boolean;
+} {
+  const date = dateOfTick(c.tick);
+  const elapsedDays = MONTH_DAYS.slice(0, date.month - 1).reduce((sum, days) => sum + days, date.day - 1);
+  return {
+    dayMonth: formatDayMonth(date),
+    year: formatYear(date),
+    yearProgress: elapsedDays / 365,
+    speed: c.speed,
+    paused: c.paused,
+  };
 }
 
 export interface TopBarActions {
@@ -13,10 +27,13 @@ export interface TopBarActions {
   togglePause(): void;
 }
 
-/** Thin strip at the top edge: pause/play glyph | date | five speed pips. */
+/** Time panel: pause/play | calendar | speed. */
 export class TopBar {
   private readonly root: HTMLElement;
-  private readonly dateEl: HTMLElement;
+  private readonly dayMonth = el('div', 'topbar__daymonth');
+  private readonly year = el('div', 'topbar__year');
+  private readonly progress = el('div', 'topbar__progress');
+  private readonly mult = el('span', 'topbar__mult');
   private readonly pauseBtn: HTMLButtonElement;
   private readonly pips: HTMLButtonElement[] = [];
   private last = '';
@@ -24,36 +41,57 @@ export class TopBar {
   constructor(parent: HTMLElement, actions: TopBarActions) {
     this.root = el('section', 'topbar');
     this.root.hidden = true;
-    this.pauseBtn = this.button(t('bar.pause'), actions.togglePause);
+    const pauseCell = el('div', 'topbar__pause-cell');
+    this.pauseBtn = this.button(`${t('bar.pause')} (${t('key.space')})`, actions.togglePause);
     this.pauseBtn.classList.add('topbar__pause');
     this.pauseBtn.append(el('span', 'topbar__glyph'));
-    this.dateEl = el('div', 'topbar__date');
+    pauseCell.append(this.pauseBtn);
+
+    const date = el('div', 'topbar__date');
+    date.append(this.dayMonth, this.year);
+
     const speed = el('div', 'topbar__speed');
-    SPEEDS.forEach((_, i) => {
-      const b = this.button(`${t('bar.speed')} ${i + 1}`, () => actions.setSpeed(i));
+    const pips = el('div', 'topbar__pips');
+    SPEEDS.forEach((multiplier, i) => {
+      const number = i + 1;
+      const b = this.button(`${t('bar.speed')} ${number} — ×${multiplier} (${number})`, () => actions.setSpeed(i));
       b.classList.add('topbar__pip');
+      b.style.setProperty('--pip-height', `${6 + i * 3}px`);
+      b.addEventListener('pointerenter', () => this.previewSpeed(i));
+      b.addEventListener('pointerleave', () => this.previewSpeed(-1));
       this.pips.push(b);
-      speed.append(b);
+      pips.append(b);
     });
-    this.root.append(this.pauseBtn, this.dateEl, speed);
+    speed.append(pips, this.mult);
+    this.root.append(pauseCell, date, speed, this.progress);
     parent.append(this.root);
   }
 
   setVisible(on: boolean): void {
     this.root.hidden = !on;
-    if (!on) this.last = '';
+    if (!on) {
+      this.last = '';
+      this.previewSpeed(-1);
+    }
   }
 
   /** Touches the DOM only when the date, speed or pause changed. */
   update(c: Clock): void {
-    const s = topBarState(c);
-    const key = `${s.date}|${s.speed}|${s.paused}`;
+    const key = `${c.tick}|${c.speed}|${c.paused}`;
     if (key === this.last) return;
     this.last = key;
-    this.dateEl.textContent = s.date;
+    const s = topBarState(c);
+    this.dayMonth.textContent = s.dayMonth;
+    this.year.textContent = s.paused ? t('bar.paused') : s.year;
+    this.progress.style.width = `${100 * s.yearProgress}%`;
+    this.mult.textContent = `×${SPEEDS[s.speed]}`;
     this.root.classList.toggle('topbar--paused', s.paused);
     this.pauseBtn.setAttribute('aria-pressed', String(s.paused));
     this.pips.forEach((b, i) => b.classList.toggle('topbar__pip--on', i <= s.speed));
+  }
+
+  private previewSpeed(index: number): void {
+    this.pips.forEach((b, i) => b.classList.toggle('topbar__pip--preview', i <= index));
   }
 
   private button(label: string, onClick: () => void): HTMLButtonElement {
