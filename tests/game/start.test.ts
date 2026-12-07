@@ -157,6 +157,23 @@ describe('pickStartGroup', { timeout: 60_000 }, () => {
     for (const g of picks(tiny(spec))) expect(g.every((id) => id >= 3 && id <= 5)).toBe(true);
   });
 
+  it('prefers a group with a stone biome among its provinces or direct neighbours', () => {
+    const spec: Spec[] = [...chains(200, 200), [true, [5], 100, { biome: 'hills' }]];
+    spec[5] = [true, [4, 6], 200];
+    const w = tiny(spec);
+    const stony = { ...w, biomes: [...w.biomes, { id: 'hills', startable: false, economy: { stone: 5 } }] } as unknown as World;
+    for (const g of picks(stony)) expect(g).toEqual([3, 4, 5]);
+    // Without any stone biome both chains stay possible (the old rule).
+    expect(new Set(picks(w).map((g) => g[0]))).toEqual(new Set([0, 3]));
+  });
+
+  it.each(['1', 'a'])('seed %s: stone within the start group or next to it', (seed) => {
+    const w = small(seed);
+    const stony = new Set(w.biomes.filter((b) => (b.economy?.stone ?? 0) > 0).map((b) => b.id));
+    const near = pickStartGroup(w).flatMap((id) => [id, ...w.provinces[id]!.neighbors]);
+    expect(near.some((id) => w.provinces[id]!.isLand && stony.has(w.provinces[id]!.biome))).toBe(true);
+  });
+
   it('keeps desert out of the group when another neighbour exists', () => {
     const w = tiny([
       [true, [1, 2]],

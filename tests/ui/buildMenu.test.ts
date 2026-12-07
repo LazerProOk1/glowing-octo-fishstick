@@ -7,8 +7,8 @@ import type { World } from '../../src/sim/world/types';
 import { buildingSlotModel, buildMenuModel } from '../../src/ui/buildMenu';
 
 const world = {
-  params: defaultParams('construction'), provinces: [{ id: 0, cellCount: 300 }],
-} as World;
+  params: defaultParams('construction'), provinces: [{ id: 0, cellCount: 300 }], biomes: [],
+} as unknown as World;
 
 describe('buildMenuModel', () => {
   it('lists the catalog in order with localized terms and omits zero costs', () => {
@@ -20,8 +20,9 @@ describe('buildMenuModel', () => {
       cost: t('build.wood').replace('{n}', '40'), duration: t('build.months').replace('{n}', '2'),
       reason: null,
     });
-    expect(menu?.find(({ id }) => id === 'granary')?.cost).toBe(
-      `${t('build.wood').replace('{n}', '40')} · ${t('build.stone').replace('{n}', '20')}`,
+    expect(menu?.find(({ id }) => id === 'granary')?.cost).toBe(t('build.wood').replace('{n}', '50'));
+    expect(menu?.find(({ id }) => id === 'shrine')?.cost).toBe(
+      `${t('build.wood').replace('{n}', '30')} · ${t('build.stone').replace('{n}', '20')}`,
     );
   });
 
@@ -32,7 +33,7 @@ describe('buildMenuModel', () => {
     economy.wood = 4000;
     const menu = buildMenuModel(economy, world, 0, 1);
     expect(menu?.map(({ reason }) => reason)).toEqual([
-      null, t('build.maxReached'), null, t('build.noWood'), t('build.noStone'),
+      null, t('build.maxReached'), t('build.noStoneHere'), 'Нужно ещё 10 дерева', 'Нужно ещё 10 дерева', 'Нужно ещё 20 камня',
     ]);
   });
 
@@ -54,6 +55,20 @@ describe('buildMenuModel', () => {
   });
 });
 
+describe('buildMenuModel effects', () => {
+  it('adds what a building would give in this province now', () => {
+    const plains = {
+      id: 'plains', economy: { food: 100, wood: 30, stone: 10, capacity: 200, travelDays: 3, ways: ['fields'] },
+    };
+    const rich = { ...world, biomes: [plains], provinces: [{ id: 0, cellCount: 300, isLand: true, biome: 'plains' }] } as unknown as World;
+    const economy = { ...newEconomy(rich, [0]), season: 'summer' as const };
+    const effect = (id: string) => buildMenuModel(economy, rich, 0, 1)?.find((choice) => choice.id === id)?.effect;
+    expect(effect('farm')).toMatch(/^\+25% еды · \+\d+ в мес\.$/);
+    expect(effect('housing')).toBe(`${t('effect.housing')} · +50 чел.`);
+    expect(effect('granary')).toBe(t('effect.granary'));
+  });
+});
+
 describe('buildingSlotModel', () => {
   it('distinguishes empty, under construction, and completed slots', () => {
     const farm: Slot = { building: 'farm', monthsLeft: 2 };
@@ -61,11 +76,11 @@ describe('buildingSlotModel', () => {
     expect(buildingSlotModel(farm)).toMatchObject({ progress: 0 });
     expect(buildingSlotModel({ ...farm, monthsLeft: 1 })).toEqual({
       id: 'farm', name: t('building.farm'), title: t('build.remaining').replace('{n}', '1'), progress: 0.5,
-      card: { title: 'Ферма', value: 'ещё 1 мес.', rows: [], note: t('effect.farm') },
+      card: { title: t('building.farm'), value: 'ещё 1 мес.', rows: [], note: t('effect.farm') },
     });
     expect(buildingSlotModel({ ...farm, monthsLeft: 0 })).toEqual({
       id: 'farm', name: t('building.farm'), title: `${t('building.farm')}: ${t('effect.farm')}`, progress: null,
-      card: { title: 'Ферма', value: '', rows: [], note: t('effect.farm') },
+      card: { title: t('building.farm'), value: '', rows: [], note: t('effect.farm') },
     });
   });
 });

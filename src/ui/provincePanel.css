@@ -313,8 +313,17 @@
   background: var(--hover);
 }
 
-.build-menu__choice:disabled {
+.build-menu__choice:disabled > .build-menu__icon-box,
+.build-menu__choice:disabled > .build-menu__terms,
+.build-menu__choice:disabled .build-menu__name,
+.build-menu__choice:disabled .build-menu__effect {
   opacity: 0.45;
+}
+
+.build-menu__reason {
+  display: block;
+  color: var(--warning);
+  font-size: var(--fs-xs);
 }
 
 .province-panel__slot--empty:focus-visible,
@@ -346,16 +355,6 @@
   font-size: var(--fs-s);
   text-align: right;
   white-space: nowrap;
-}
-
-@media (max-width: 1100px) {
-  .province-panel {
-    --province-top: 122px;
-  }
-
-  #app:has(> .topbar--stacked > .settle-hint:not([hidden])) > .province-panel {
-    --province-top: 176px;
-  }
 }
 
 @media (max-width: 420px) {

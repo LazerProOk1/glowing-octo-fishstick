@@ -53,7 +53,7 @@ describe('provincePanelModel', () => {
 
     expect(provincePanelModel(world, newEconomy(world, [0]), Uint8Array.of(1, 1), 0)?.owned).toEqual({
       pop: 90, cap: 220, population: '90 из 220', fill: 90 / 220,
-      growth: '+0,4 в мес.',
+      growth: '+0,8 в мес.', // well fed: the start store covers three months of eating
       populationCard: expect.objectContaining({ value: '90 из 220', total: expect.objectContaining({ amount: '220' }) }),
       foodWorkers: 64, otherWorkers: 26,
       workCards: expect.objectContaining({ food: expect.objectContaining({ value: '64' }) }),

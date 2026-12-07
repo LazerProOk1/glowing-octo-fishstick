@@ -1,0 +1,82 @@
+.goal-tracker {
+  position: fixed;
+  top: calc(10px + 46px + var(--sp-1));
+  left: 10px;
+  z-index: 15;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  box-sizing: border-box;
+  max-width: calc(100% - 20px);
+  padding: var(--sp-1) var(--sp-3) var(--sp-1) var(--sp-2);
+  font: inherit;
+  color: var(--text);
+  text-align: left;
+  background: var(--panel);
+  backdrop-filter: blur(8px);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow);
+  cursor: pointer;
+}
+
+.goal-tracker[hidden],
+.goal-tracker--empty {
+  display: none;
+}
+
+.goal-tracker:hover {
+  border-color: var(--line-btn);
+  background: var(--panel-solid);
+}
+
+.goal-tracker__icon {
+  flex: none;
+  color: var(--accent);
+  font-size: 16px;
+}
+
+.goal-tracker__list {
+  display: flex;
+  gap: var(--sp-3);
+  min-width: 0;
+}
+
+.goal-tracker__goal {
+  display: grid;
+  gap: 3px;
+  width: 148px;
+  min-width: 0;
+}
+
+.goal-tracker__head {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--sp-1);
+  font-size: var(--fs-xs);
+  line-height: 1.2;
+}
+
+.goal-tracker__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.goal-tracker__progress {
+  flex: none;
+  color: var(--text-dim);
+}
+
+.goal-tracker__bar {
+  height: 3px;
+  overflow: hidden;
+  background: var(--line);
+  border-radius: 2px;
+}
+
+.goal-tracker__fill {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}

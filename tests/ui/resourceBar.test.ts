@@ -49,7 +49,8 @@ describe('resourceBarModel', () => {
     expect(food).toMatchObject({
       value: '312', delta: '+14', title: 'Еда: прирост за месяц +14. Люди едят по 1 в месяц.',
     });
-    expect(wood).toMatchObject({ value: '44', delta: '−6', title: 'Дерево: прирост за месяц −6.' });
+    // Truncated toward zero, like the whole part of the hover card's «Итого» (−5,01 → −5).
+    expect(wood).toMatchObject({ value: '44', delta: '−5', title: 'Дерево: прирост за месяц −5.' });
     expect(stone).toMatchObject({ value: '0', delta: '', title: 'Камень: прирост за месяц 0.' });
   });
 
@@ -59,7 +60,7 @@ describe('resourceBarModel', () => {
     const loss = resourceBarModel({ ...start, authority: 1049, lastMonth: { ...start.lastMonth, authority: -50 } }).at(-1);
 
     expect(gain).toMatchObject({ resource: 'authority', value: '11', cap: '', delta: '+1,3/мес.' });
-    expect(gain?.title).toContain('+1,8 от людей · −0,3 за провинции');
+    expect(gain?.title).toContain('+1,8 от людей · −0,5 за провинции');
     expect(loss).toMatchObject({ value: '10', delta: '−0,5/мес.' });
   });
 });

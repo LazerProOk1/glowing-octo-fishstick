@@ -1,5 +1,6 @@
 import './actionChips.css';
 import type { Economy } from '../game/economy';
+import { FEAST_FOOD, FEAST_WOOD, feastWait } from '../game/feast';
 import { SCOUT_FOOD, SCOUT_POP, MAX_SCOUTS, type HireError } from '../game/scouts';
 import {
   SETTLER_AUTHORITY, SETTLER_FOOD, SETTLER_POP, SETTLER_WOOD, type SettleError,
@@ -54,6 +55,17 @@ export function settleChips(eco: Economy, province: number): Chip[] {
     chip('wood', whole(SETTLER_WOOD), whole(eco.wood)),
     chip('authority', whole(SETTLER_AUTHORITY), whole(eco.authority)),
   ];
+}
+
+/** Price of a feast; a short part shows in the warning colour. */
+export function feastChips(eco: Economy): Chip[] {
+  return [chip('food', whole(FEAST_FOOD), whole(eco.food)), chip('wood', whole(FEAST_WOOD), whole(eco.wood))];
+}
+
+/** The cooldown is the only blocker of a feast that is not its price. */
+export function feastBlocker(eco: Economy): string | null {
+  const wait = feastWait(eco);
+  return wait > 0 ? t('feast.tooSoon').replace('{n}', String(wait)) : null;
 }
 
 /** A muted line for a reason that is not a price: a limit, a busy group or a too small home. */

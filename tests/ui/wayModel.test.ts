@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { Economy } from '../../src/game/economy';
-import { foodForecastModel, seasonStrip, waySection, yearlyPercent } from '../../src/ui/wayModel';
+import { foodProjection } from '../../src/game/economy';
+import { foodOutlook } from '../../src/game/foodOutlook';
+import { foodForecastModel, outlookLine, seasonStrip, waySection, yearlyPercent } from '../../src/ui/wayModel';
 import { defaultParams } from '../../src/sim/world/params';
 import type { World } from '../../src/sim/world/types';
 
@@ -64,11 +66,31 @@ describe('foodForecastModel', () => {
   it('warns when the store is about to run out', () => {
     const m = foodForecastModel(eco(0, 500), world, 0);
     expect(m.note).toBe('кончается');
-    expect(m.lines).toEqual(['Испортилось за месяц: 5', 'Хватит на: 0 мес.']);
+    expect(m.lines).toEqual(['Испортилось за месяц: 5', 'Запасов нет']);
   });
-  it('is silent with a large store', () => {
+  it('is silent with a large store and names the leanest month', () => {
     const m = foodForecastModel(eco(100_000_000), world, 0);
     expect(m.note).toBe('');
-    expect(m.lines[1]).toBe('Хватит больше чем на год');
+    expect(m.lines[1]).toMatch(/^До урожая хватит · меньше всего в [а-я]+: [\d\u202f]+$/);
+  });
+});
+
+describe('outlookLine', () => {
+  it('names the month the store runs dry, or the leanest month and its stock', () => {
+    expect(outlookLine({ emptyMonth: 4, lowest: 0, lowestMonth: 4 })).toBe('Кончится в апреле');
+    expect(outlookLine({ emptyMonth: null, lowest: 12_050, lowestMonth: 6 })).toBe('До урожая хватит · меньше всего в июне: 120');
+  });
+});
+
+describe('foodOutlook', () => {
+  it('follows the month-by-month projection of the store', () => {
+    const start = eco(5_000);
+    const path = foodProjection(start, world, 0);
+    const outlook = foodOutlook(start, world, 0);
+    const empty = path.findIndex((food) => food <= 0);
+    // tick 0 is 1 March: the first projected update is April.
+    expect(outlook.emptyMonth).toBe(empty < 0 ? null : (3 + empty) % 12 + 1);
+    expect(outlook.lowest).toBe(Math.max(0, Math.min(...path)));
+    expect(foodOutlook(eco(0), world, 0).emptyMonth).toBe(3);
   });
 });

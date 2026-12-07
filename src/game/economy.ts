@@ -245,16 +245,19 @@ export function monthlyFood(
   return { food: Math.min(cap, stock - spoiled), spoiled };
 }
 
-/** Months to an empty store, starting at the next monthly update; 12 means a year or more. */
-export function foodForecast(eco: Economy, world: World, tick: number): number {
+/**
+ * Food stock after each of the next `months` monthly updates, starting with the next one: future
+ * seasons, spoilage, penalties and unrest; population and caps are held at today's values.
+ */
+export function foodProjection(eco: Economy, world: World, tick: number, months = 12): number[] {
   let { food, authority } = eco;
-  if (food <= 0) return 0;
   const cap = foodCap(eco);
   const protectedFood = builtFoodCap(eco);
   const spoilage = spoilagePercent(eco, world);
   const { month } = dateOfTick(tick);
   const authorityChange = monthlyAuthority(eco, world) - authority;
-  for (let elapsed = 0; elapsed < 12; elapsed++) {
+  const path: number[] = [];
+  for (let elapsed = 0; elapsed < months; elapsed++) {
     const season = seasonOfMonth((month + elapsed) % 12 + 1);
     authority += authorityChange;
     const unrest = authority < 0;
@@ -262,9 +265,17 @@ export function foodForecast(eco: Economy, world: World, tick: number): number {
     const reports = eco.provinces.map((province) =>
       report(world, province, season, elapsed, hasFlint(eco, world, province.id), unrest));
     food = monthlyFood(food, reports, cap, protectedFood, spoilage).food;
-    if (food <= 0) return elapsed + 1;
+    path.push(food);
+    if (food <= 0) break;
   }
-  return 12;
+  return path;
+}
+
+/** Months to an empty store, starting at the next monthly update; 12 means a year or more. */
+export function foodForecast(eco: Economy, world: World, tick: number): number {
+  if (eco.food <= 0) return 0;
+  const empty = foodProjection(eco, world, tick).findIndex((food) => food <= 0);
+  return empty < 0 ? 12 : empty + 1;
 }
 
 /** One month of a province's population: starvation losses, growth, then overcrowding. */

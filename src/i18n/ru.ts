@@ -1,8 +1,12 @@
 import { ruProvince } from './ruProvince';
+import { ruMidgame } from './ruMidgame';
+import { ruSettle } from './ruSettle';
 
 /** All UI strings. No Cyrillic in literals in src/ui/*.ts — only t(key). */
 export const ru = {
   ...ruProvince,
+  ...ruSettle,
+  ...ruMidgame,
   'app.title': 'Стратегия поселения',
 
   'loading.title': 'Генерация мира',
@@ -282,8 +286,6 @@ export const ru = {
   'food.note': 'на {n} мес.',
   'food.ending': 'кончается',
   'food.spoiled': 'Испортилось за месяц: {n}',
-  'food.lasts': 'Хватит на: {n} мес.',
-  'food.lastsYear': 'Хватит больше чем на год',
   'season.winter': 'зима',
   'season.spring': 'весна',
   'season.summer': 'лето',

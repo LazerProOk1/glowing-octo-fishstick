@@ -40,8 +40,8 @@ describe('eventLines', () => {
 
   it('uses the grammatical gender of each finished building', () => {
     const variants = [
-      ['farm', 'построена ферма'], ['sawmill', 'построена лесопилка'], ['quarry', 'построена каменоломня'],
-      ['granary', 'построен амбар'], ['housing', 'построено жильё'],
+      ['farm', 'построена пашня'], ['sawmill', 'построена делянка'], ['quarry', 'построена каменоломня'],
+      ['granary', 'построен амбар'], ['housing', 'построены жилища'], ['shrine', 'построено святилище'],
     ] as const;
     for (const [building, message] of variants) {
       expect(eventLines([{ kind: 'built', tick: 1, province: 7, building }], seed)[0]).toMatchObject({

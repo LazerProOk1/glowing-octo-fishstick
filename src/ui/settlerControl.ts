@@ -1,10 +1,19 @@
-import type { Economy } from '../game/economy';
+import { allowedWays, authorityUpkeep, monthlyAuthority, report, type Economy } from '../game/economy';
 import { findPath } from '../game/scouts';
-import { canSendSettlers, settleTargetError, settlerDays, type SettleError, type Settlers } from '../game/settlers';
+import {
+  canSendSettlers, settleTargetError, settlerDays, SETTLER_AUTHORITY, type SettleError, type Settlers,
+} from '../game/settlers';
 import { t } from '../i18n/ru';
+import type { MapView } from '../render/MapView';
+import { MARK_DIM, MARK_VALID } from '../render/provinceState';
 import type { ScoutPath, ScoutToken } from '../render/scoutLayer';
 import type { World } from '../sim/world/types';
+import { renderCard, type TooltipCard } from './richTooltip';
+import { yearlyPercent } from './wayModel';
 import { provinceCenter, scoutLift, scoutPosition } from './scoutControl';
+
+const REJECT_MS = 3500;
+const authorityNumber = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 1 });
 
 interface SettleRoute { points: ScoutPath['points']; days: number }
 export type SettleTarget = SettleRoute | { error: SettleError };
@@ -51,4 +60,87 @@ export function settlerMarker(world: World, eco: Economy, group: Settlers, fract
       points: [position, ...[group.next, ...group.path].map((id) => provinceCenter(world, id))], preview: false,
     },
   };
+}
+
+/** Map marks for settler mode: valid targets, other foreign land dimmed, own land untouched. */
+export function settleMarks(world: World, eco: Economy, vis: Uint8Array): Uint8Array {
+  const own = new Set(eco.provinces.map(({ id }) => id));
+  const marks = new Uint8Array(world.provinces.length);
+  for (const province of world.provinces) {
+    if (!province.isLand || own.has(province.id)) continue;
+    marks[province.id] = settleTargetError(eco, world, vis, province.id) === null ? MARK_VALID : MARK_DIM;
+  }
+  return marks;
+}
+
+/** Hover card of a valid target: capacity, best way, stone, authority upkeep change, unrest warning. */
+export function settleCard(world: World, eco: Economy, to: number, days: number): TooltipCard {
+  const province = world.provinces[to];
+  const economy = world.biomes.find(({ id }) => id === province?.biome)?.economy;
+  const cap = report(world, { id: to, pop: 0, carry: 0, way: null, slots: [] }, eco.season).cap;
+  const best = allowedWays(world, to).reduce<{ way: string; year: number } | null>((top, way) => {
+    const year = yearlyPercent(way);
+    return top === null || year > top.year ? { way: t(`way.${way}`), year } : top;
+  }, null);
+  const n = eco.provinces.length;
+  const upkeep = authorityUpkeep(n + 1) - authorityUpkeep(n);
+  const net = monthlyAuthority(eco, world) - eco.authority - upkeep;
+  const note = eco.authority - SETTLER_AUTHORITY + net < 0 ? t('settleCard.unrest')
+    : net < 0 ? t('settleCard.drain') : undefined;
+  const stone = (economy?.stone ?? 0) > 0;
+  return {
+    title: t('settleCard.title'),
+    value: t('settleCard.days').replace('{n}', String(days)),
+    rows: [
+      { label: t('settleCard.capacity'), amount: String(cap), tone: 'neutral' },
+      ...(best ? [{
+        label: t('settleCard.way'),
+        amount: t('settleCard.wayValue').replace('{way}', best.way).replace('{n}', String(best.year)),
+        tone: 'neutral' as const,
+      }] : []),
+      { label: t('settleCard.stone'), amount: t(stone ? 'settleCard.yes' : 'settleCard.no'), tone: stone ? 'positive' : 'neutral' },
+      {
+        label: t('settleCard.upkeep'),
+        amount: t('settleCard.upkeepValue').replace('{n}', authorityNumber.format(upkeep / 100)),
+        tone: note ? 'negative' : 'neutral',
+      },
+    ],
+    ...(note ? { note } : {}),
+  };
+}
+
+/** Settler mode on the map: target marks, the hover card body, the reason of a refused click. */
+export class SettleMode {
+  private marked: { world: World; eco: Economy; vis: Uint8Array } | null = null;
+  private timer: ReturnType<typeof setTimeout> | undefined;
+
+  constructor(private readonly hint: HTMLElement) {}
+
+  /** Syncs the marks with the order (home null — no settler order); returns the tooltip order content. */
+  update(
+    view: MapView, world: World, eco: Economy | null, vis: Uint8Array | null, home: number | null,
+    hovered: number | null, target: SettleTarget | null,
+  ): string | HTMLElement[] | null {
+    if (home === null || !eco || !vis) {
+      if (this.marked) view.setSettleMarks(null);
+      this.marked = null;
+      return null;
+    }
+    const { marked } = this;
+    if (marked?.world !== world || marked.eco !== eco || marked.vis !== vis) {
+      this.marked = { world, eco, vis };
+      view.setSettleMarks(settleMarks(world, eco, vis));
+    }
+    if (target === null || hovered === null) return null;
+    return 'error' in target ? settleTooltip(target) : renderCard(settleCard(world, eco, hovered, target.days));
+  }
+
+  /** A refused click: the reason replaces the hint for a moment. */
+  reject(error: SettleError): void {
+    this.hint.textContent = t(`settle.${error}`);
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => {
+      if (!this.hint.hidden) this.hint.textContent = t('settle.hint');
+    }, REJECT_MS);
+  }
 }

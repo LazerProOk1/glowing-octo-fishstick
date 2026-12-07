@@ -32,10 +32,18 @@
   flex: none;
   align-items: center;
   gap: var(--sp-2);
-  padding: 0 var(--sp-3);
+  box-sizing: border-box;
+  padding: 0 var(--sp-2);
   line-height: 1.1;
   white-space: nowrap;
 }
+
+/* Fixed widths: growing numbers must not push the bar (and what sits beside it) around. */
+.resourcebar__cell--population { min-width: 72px; }
+.resourcebar__cell--food { min-width: 124px; }
+.resourcebar__cell--wood,
+.resourcebar__cell--stone { min-width: 100px; }
+.resourcebar__cell--authority { min-width: 80px; }
 
 .resourcebar__cell + .resourcebar__cell::before {
   content: '';
@@ -58,6 +66,11 @@
 .resourcebar__icon--stone { color: var(--ic-stone); }
 .resourcebar__icon--authority { color: var(--accent); }
 
+.resourcebar__cell--warning .resourcebar__icon--authority,
+.resourcebar__cell--warning .resourcebar__value {
+  color: var(--warning);
+}
+
 .resourcebar__value {
   color: var(--text);
   font-size: var(--fs-l);
@@ -67,14 +80,20 @@
 
 .resourcebar__cap {
   color: var(--text-dim);
-  font-size: var(--fs-s);
+  font-size: var(--fs-xs);
   font-weight: 400;
 }
 
+.resourcebar__sub {
+  display: flex;
+  gap: var(--sp-1);
+  margin-top: 1px;
+}
+
 .resourcebar__delta {
-  margin-left: var(--sp-2);
-  font-size: var(--fs-s);
+  font-size: var(--fs-xs);
   font-weight: 400;
+  font-variant-numeric: tabular-nums;
 }
 
 .resourcebar__delta--positive {
@@ -83,6 +102,10 @@
 
 .resourcebar__delta--negative {
   color: var(--warning);
+}
+
+.resourcebar__delta--zero {
+  color: var(--text-faint);
 }
 
 .province-list {
@@ -150,5 +173,4 @@
   .resourcebar__icon { font-size: 16px; }
   .resourcebar__value { font-size: var(--fs-m); }
   .resourcebar__cap { font-size: var(--fs-s); }
-  .resourcebar__delta { margin-left: 3px; }
 }

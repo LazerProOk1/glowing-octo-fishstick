@@ -1,0 +1,37 @@
+/** Strings of stage 1.8: food outlook, goals tracker, feast, unrest, finds digest, build reasons. */
+export const ruMidgame = {
+  'outlook.none': 'Запасов нет',
+  'outlook.empty': 'Кончится в {month}',
+  'outlook.lasts': 'До урожая хватит · меньше всего в {month}: {n}',
+  'resource.zero': '±0',
+
+  'tracker.label': 'Цели племени',
+  'tracker.hint': 'Открыть летопись',
+
+  'feast.title': 'Пир',
+  'feast.button': 'Устроить пир',
+  'feast.text': 'Племя соберётся у большого костра. Власть вождя вырастет на {n}.',
+  'feast.tooSoon': 'Следующий пир — через {n} мес.',
+
+  'unrest.badge': 'смута',
+  'unrest.note': 'Смута: власти не хватает на содержание поселений, работа идёт на 20 % хуже. Устройте пир (Летопись) или постройте святилище.',
+
+  'province.movedIn': 'прибыло {n}',
+  'province.movedOut': 'ушло {n}',
+
+  'finds.digest': 'Разведчики нашли: {list}',
+  'finds.count': '{find} ×{n}',
+
+  'scout.idle': 'Разведчик ждёт приказа: выберите его и укажите место на карте',
+
+  'build.needWood': 'Нужно ещё {n} дерева',
+  'build.needStone': 'Нужно ещё {n} камня',
+  'build.perMonth': '{effect} · {n} в мес.',
+  'build.people': '{effect} · {n} чел.',
+} as const satisfies Record<string, string>;
+
+/** Month names in the prepositional case («в апреле»). */
+export const MONTHS_PREPOSITIONAL = [
+  'январе', 'феврале', 'марте', 'апреле', 'мае', 'июне',
+  'июле', 'августе', 'сентябре', 'октябре', 'ноябре', 'декабре',
+] as const;

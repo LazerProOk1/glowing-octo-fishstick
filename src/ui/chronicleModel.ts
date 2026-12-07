@@ -5,6 +5,7 @@ import { activeGoals, goalProgress, goalReward, GOALS, type GoalId } from '../ga
 import { provinceName } from '../game/names';
 import { seasonOfMonth } from '../game/seasons';
 import { formatYear, t, type RuKey } from '../i18n/ru';
+import { digestFinds, digestText } from './findDigest';
 import type { World } from '../sim/world/types';
 
 export interface GoalView {
@@ -69,12 +70,16 @@ function chronicleText(event: GameEvent, seed: string): string | null {
   }
 }
 
-/** Dated chronicle lines of the tribe, newest first: settled, found, town growth, famine, goals done. */
+/**
+ * Dated chronicle lines of the tribe, newest first: settled, found, town growth, famine, goals done.
+ * Several finds of one month make one line.
+ */
 export function chronicleLines(events: readonly GameEvent[], seed: string): ChronicleLine[] {
   const lines: ChronicleLine[] = [];
-  for (let i = events.length - 1; i >= 0; i--) {
-    const event = events[i]!;
-    const text = chronicleText(event, seed);
+  const items = digestFinds(events);
+  for (let i = items.length - 1; i >= 0; i--) {
+    const event = items[i]!;
+    const text = event.kind === 'findDigest' ? `${digestText(event)}.` : chronicleText(event, seed);
     if (text === null) continue;
     const date = chronicleDate(event.tick);
     lines.push({ date, text, line: t('chronicle.line').replace('{date}', date).replace('{text}', text) });

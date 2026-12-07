@@ -15,7 +15,8 @@ const MIN_LANDMASS = 25;
  * Candidate cores by tier (first non-empty wins), all startable full groups of ≥ MIN_GROUP_CELLS:
  * touching water with room to grow on a landmass of ≥ MIN_LANDMASS provinces; the same without
  * water; then without the landmass rule: water and room; room; water; any; then any full group;
- * then the old ladder (group may be smaller on islet worlds).
+ * then the old ladder (group may be smaller on islet worlds). Within the chosen pool, groups with a
+ * stone biome among their provinces or direct neighbours win when there are any.
  * Throws only when the world has no land at all.
  */
 export function pickStartGroup(world: World): number[] {
@@ -105,7 +106,13 @@ export function pickStartGroup(world: World): number[] {
       ? tier.filter(clean)
       : tier
     : ladder.map((p) => growGroup(p.id));
-  return pool[createRng(`${world.params.seed}:start`).int(0, pool.length)]!;
+  // Stone near the start: prefer groups whose own provinces or direct neighbours have a stone biome.
+  const stony = new Set(world.biomes.filter((b) => (b.economy?.stone ?? 0) > 0).map((b) => b.id));
+  const nearStone = (g: number[]): boolean =>
+    g.some((id) => stony.has(prov(id).biome) || prov(id).neighbors.some((n) => prov(n).isLand && stony.has(prov(n).biome)));
+  const withStone = pool.filter(nearStone);
+  const picks = withStone.length > 0 ? withStone : pool;
+  return picks[createRng(`${world.params.seed}:start`).int(0, picks.length)]!;
 }
 
 function cmp(a: number[], b: number[]): number {

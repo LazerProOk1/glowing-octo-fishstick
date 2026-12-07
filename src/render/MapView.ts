@@ -276,6 +276,11 @@ export class MapView {
     this.labels.setOwnProvinces(own);
   }
 
+  /** Settler mode: valid targets washed in the player ink, other foreign land dimmed; null clears. */
+  setSettleMarks(marks: Uint8Array | null): void {
+    this.fog.setMarks(marks);
+  }
+
   /** Fog switch: off shows the whole world without changing the visibility data. */
   setFogEnabled(on: boolean): void {
     this.fog.setEnabled(on);

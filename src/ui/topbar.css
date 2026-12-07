@@ -19,8 +19,22 @@
   transform: translateX(-50%);
 }
 
-.topbar--stacked {
-  top: 66px;
+/*
+ * Where the centred bar would meet the resource bar it moves to the right edge, decided by the
+ * window width alone: it never jumps while the numbers change.
+ */
+@media (max-width: 1400px) {
+  .topbar {
+    right: 10px;
+    left: auto;
+    transform: none;
+  }
+}
+
+@media (max-width: 900px) {
+  .topbar {
+    top: 66px;
+  }
 }
 
 .topbar[hidden] {

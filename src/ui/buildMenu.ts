@@ -1,5 +1,6 @@
-import { BUILDINGS, buildingDef, canBuild, type BuildingId } from '../game/buildings';
-import type { Economy, Slot } from '../game/economy';
+import { BUILDINGS, buildingDef, canBuild, type BuildError, type BuildingDef, type BuildingId } from '../game/buildings';
+import { report, type Economy, type ProvinceEco, type Slot } from '../game/economy';
+import { hasFlint } from '../game/finds';
 import { t } from '../i18n/ru';
 import type { World } from '../sim/world/types';
 import { el } from './dom';
@@ -15,19 +16,43 @@ interface BuildChoice {
   reason: string | null;
 }
 
+/** The reason a building cannot start, with the missing amount for a price. */
+function reasonText(error: Exclude<BuildError, 'notOwn' | 'badSlot' | 'slotBusy'>, eco: Economy, def: BuildingDef): string {
+  if (error === 'noWood') return t('build.needWood').replace('{n}', String(def.wood - Math.floor(eco.wood / 100)));
+  if (error === 'noStone') return t('build.needStone').replace('{n}', String(def.stone - Math.floor(eco.stone / 100)));
+  return t(`build.${error}`);
+}
+
+/** «+25% еды · +12 в мес.»: the percent and what it would add in this province this season. */
+function effectText(eco: Economy, world: World, owned: ProvinceEco, def: BuildingDef): string {
+  const effect = t(`effect.${def.id}`);
+  const built = { ...owned, slots: [...owned.slots, { building: def.id, monthsLeft: 0 }] };
+  const flint = hasFlint(eco, world, owned.id);
+  const now = report(world, owned, eco.season, 0, flint, eco.unrest);
+  const then = report(world, built, eco.season, 0, flint, eco.unrest);
+  if (def.capacityPercent > 0 && then.cap > now.cap) {
+    return t('build.people').replace('{effect}', effect).replace('{n}', `+${then.cap - now.cap}`);
+  }
+  const kind = def.foodPercent > 0 ? 'food' : def.woodPercent > 0 ? 'wood' : def.stonePercent > 0 ? 'stone' : null;
+  const gain = kind ? Math.floor((then.produce[kind] - now.produce[kind]) / 100) : 0;
+  return gain > 0 ? t('build.perMonth').replace('{effect}', effect).replace('{n}', `+${gain}`) : effect;
+}
+
 /** Null means the slot itself is no longer a valid place to offer construction. */
 export function buildMenuModel(eco: Economy, world: World, province: number, slot: number): BuildChoice[] | null {
   const choices: BuildChoice[] = [];
-  for (const { id, wood, stone, months } of BUILDINGS) {
+  const owned = eco.provinces.find(({ id }) => id === province);
+  for (const def of BUILDINGS) {
+    const { id, wood, stone, months } = def;
     const error = canBuild(eco, world, province, slot, id);
-    if (error === 'notOwn' || error === 'badSlot' || error === 'slotBusy') return null;
+    if (error === 'notOwn' || error === 'badSlot' || error === 'slotBusy' || !owned) return null;
     const cost = [
       wood ? t('build.wood').replace('{n}', String(wood)) : '',
       stone ? t('build.stone').replace('{n}', String(stone)) : '',
     ].filter(Boolean).join(' · ');
     choices.push({
-      id, name: t(`building.${id}`), effect: t(`effect.${id}`), cost,
-      duration: t('build.months').replace('{n}', String(months)), reason: error ? t(`build.${error}`) : null,
+      id, name: t(`building.${id}`), effect: effectText(eco, world, owned, def), cost,
+      duration: t('build.months').replace('{n}', String(months)), reason: error ? reasonText(error, eco, def) : null,
     });
   }
   return choices;
@@ -65,6 +90,8 @@ export function buildChoiceButton(choice: BuildChoice, onSelect: (id: BuildingId
   iconBox.append(icon(id, 'build-menu__icon'));
   const description = el('span', 'build-menu__description');
   description.append(el('span', 'build-menu__name', name), el('span', 'build-menu__effect', effect));
+  // The reason stays readable on a dimmed row, so the player sees why without hovering.
+  if (reason !== null) description.append(el('span', 'build-menu__reason', reason));
   const terms = el('span', 'build-menu__terms');
   terms.append(el('span', undefined, cost), el('span', undefined, duration));
   button.append(iconBox, description, terms);

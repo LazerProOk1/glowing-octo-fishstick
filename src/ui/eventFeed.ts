@@ -107,10 +107,16 @@ const TOAST_KINDS: ReadonlySet<GameEvent['kind']> = new Set<GameEvent['kind']>([
 export const TOAST_MS = 8000;
 export const MAX_TOASTS = 3;
 
-/** Events of `events` that are new since `previous` and worth a toast, oldest first. */
-export function newToasts(previous: readonly GameEvent[], events: readonly GameEvent[]): GameEvent[] {
+/**
+ * Events of `events` that are new since `previous` and worth a toast, oldest first. A find pops up
+ * only when `near` says it lies next to the tribe's land; the rest wait in the journal.
+ */
+export function newToasts(
+  previous: readonly GameEvent[], events: readonly GameEvent[], near: (province: number) => boolean = () => true,
+): GameEvent[] {
   const seen = new Set(previous);
-  return events.filter((event) => !seen.has(event) && TOAST_KINDS.has(event.kind)).slice(-MAX_TOASTS);
+  return events.filter((event) => !seen.has(event) && TOAST_KINDS.has(event.kind)
+    && (event.kind !== 'found' || near(event.province))).slice(-MAX_TOASTS);
 }
 
 function createRow({ date, text, tone, icon: iconName }: EventRow): HTMLLIElement {
@@ -139,7 +145,7 @@ export class EventFeed {
     parent.append(this.root);
   }
 
-  update(events: readonly GameEvent[], seed: string): void {
+  update(events: readonly GameEvent[], seed: string, near?: (province: number) => boolean): void {
     if (events === this.events && seed === this.seed) return;
     const previous = this.events;
     const sameWorld = seed === this.seed && previous !== undefined;
@@ -150,7 +156,12 @@ export class EventFeed {
       for (const toast of this.toasts) this.drop(toast);
       return;
     }
-    for (const event of newToasts(previous, events)) this.push(createRow(eventRow(event, seed)));
+    for (const event of newToasts(previous, events, near)) this.push(createRow(eventRow(event, seed)));
+  }
+
+  /** A toast that is not a stored event (e.g. a scout waiting for orders). */
+  notify(row: EventRow): void {
+    this.push(createRow(row));
   }
 
   private push(row: HTMLLIElement): void {

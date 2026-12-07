@@ -56,6 +56,13 @@ function growthLine(pop: number, cap: number, fed: boolean, wellFed: boolean): s
   return t(fed ? 'province.growthSlow' : 'province.growthStopped');
 }
 
+/** «+0,8 в мес. · прибыло 3»: growth plus last month's moves inside the tribe. */
+function growthWithMoves(growth: string, moved: number): string {
+  if (moved === 0) return growth;
+  const move = t(moved > 0 ? 'province.movedIn' : 'province.movedOut').replace('{n}', String(Math.abs(moved)));
+  return `${growth} · ${move}`;
+}
+
 /** Only visible land provinces have a panel; only owned ones show economic details. */
 export function provincePanelModel(
   world: World, eco: Economy, vis: Uint8Array, id: number | null, hireError: HireError | null = null, tick = 0,
@@ -102,7 +109,7 @@ export function provincePanelModel(
       cap: report.cap,
       population: t('province.population').replace('{pop}', String(report.pop)).replace('{cap}', String(report.cap)),
       fill: report.cap > 0 ? Math.min(1, report.pop / report.cap) : Number(report.pop > 0),
-      growth: growthLine(report.pop, report.cap, fed, isWellFed(eco)),
+      growth: growthWithMoves(growthLine(report.pop, report.cap, fed, isWellFed(eco)), owned.moved ?? 0),
       populationCard: populationCard(world, id, report.pop, report.cap, biomeName),
       foodWorkers: report.foodWorkers,
       otherWorkers: report.otherWorkers,

@@ -9,6 +9,7 @@ class TestElement {
   title = '';
   attributes = new Map<string, string>();
   style = { setProperty: () => {} };
+  classList = { toggle: () => {} };
   children: TestElement[] = [];
 
   setAttribute(name: string, value: string): void {
@@ -42,13 +43,13 @@ it('shows the monthly food change without a universal seasonal yield', () => {
   const cells = resourceBarModel(eco, world);
   expect(cells.slice(0, 4).map(({ title }) => title)).toEqual([
     'Население: 0',
-    'Еда: прирост за месяц 0. Люди едят по 1 в месяц.\nИспортилось за месяц: 0\nХватит на: 0 мес.',
+    'Еда: прирост за месяц 0. Люди едят по 1 в месяц.\nИспортилось за месяц: 0\nЗапасов нет',
     'Дерево: прирост за месяц 0.',
     'Камень: прирост за месяц 0.',
   ]);
   // The cell tooltip is a hover card now, not a title attribute.
   expect(parent.children[0]?.children[0]?.children.map(({ title }) => title)).toEqual(['', '', '', '', '']);
-  expect(cells[1]?.card?.note).toContain('Хватит на: 0 мес.');
+  expect(cells[1]?.card?.note).toContain('Запасов нет');
 
   bar.update({ ...eco, season: 'spring' }, world);
   expect(resourceBarModel({ ...eco, season: 'spring' }, world)[1]?.title).toContain('Еда: прирост за месяц 0. Люди едят по 1 в месяц.');

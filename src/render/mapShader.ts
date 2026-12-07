@@ -356,6 +356,19 @@ void main() {
   }
   col = fogMix(col, seen);
 
+  // ---- settler mode (B of the province state, 0.5 dimmed, 1 valid target): valid targets get a
+  // soft wash of the player ink, other foreign land is dimmed. Blended across the equal-share line
+  // with the runner-up so the edge stays soft at any zoom.
+  if (showLand && sl.best >= 0.0) {
+    float mb = provState(sl.best).b;
+    float ms = sl.second >= 0.0 ? provState(sl.second).b : mb;
+    float w = 0.5 + 0.5 * clamp(sl.edgePx / 1.5, 0.0, 1.0);
+    float valid = mix(step(0.75, ms), step(0.75, mb), w);
+    float dim = mix(step(0.25, ms) - step(0.75, ms), step(0.25, mb) - step(0.75, mb), w);
+    col = mix(col, PLAYER, 0.22 * valid * landMask);
+    col *= 1.0 - 0.3 * dim * landMask;
+  }
+
   // ---- own land: interior keeps its colours; "mine" reads from a ribbon of the player colour
   // along the outer border (as on printed political maps), strongest at the border and fading
   // over a few cells inward. The smooth own share comes from the fog field (B channel), so the

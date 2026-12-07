@@ -5,7 +5,7 @@
 import { MAP_COLORS, glslVec3 } from '../palette';
 
 export const FOG_STATE_GLSL = /* glsl */ `
-uniform sampler2D uProvState; // RGBA8 per province id, same layout as uProvData: R fog visibility, G own
+uniform sampler2D uProvState; // RGBA8 per province id, same layout as uProvData: R fog visibility, G own, B settler mark
 
 const vec3 PLAYER = ${glslVec3(MAP_COLORS.player)};
 

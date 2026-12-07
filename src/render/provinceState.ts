@@ -1,11 +1,15 @@
 // Province game state for the shader: a second RGBA8 texture, one texel per province (by id), in the
 // same layout as ProvinceData. R — fog visibility 0..255 (0 unknown, 255 seen), G — 255 on own
-// provinces, B/A free. No Pixi here — only the CPU copy; MapView uploads it to the GPU.
+// provinces, B settler-mode mark (0 none, 128 dimmed, 255 valid target), A free. No Pixi here — only the CPU copy; MapView uploads it to the GPU.
 import { provinceDataLayout } from './provinceData';
 
 /** Channel offsets inside a texel. */
 const FOG = 0;
 const OWN = 1;
+const MARK = 2;
+
+/** Settler-mode marks for setMark. */
+export const MARK_NONE = 0, MARK_DIM = 128, MARK_VALID = 255;
 
 /** CPU copy of the province state texture and the dirty texel range for partial upload. */
 export class ProvinceState {
@@ -34,6 +38,11 @@ export class ProvinceState {
   /** Marks a province as the player's own (or not). */
   setOwn(id: number, own: boolean): void {
     this.write(id, OWN, own ? 255 : 0);
+  }
+
+  /** Settler-mode mark of a province: MARK_NONE, MARK_DIM or MARK_VALID. */
+  setMark(id: number, mark: number): void {
+    this.write(id, MARK, mark);
   }
 
   /** Texel range [start, end) changed since the last call; null — nothing changed. */

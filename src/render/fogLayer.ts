@@ -171,6 +171,13 @@ export class FogLayer {
     for (let id = 0; id < st.count; id++) st.setOwn(id, own.has(id));
   }
 
+  /** Settler-mode marks by province id (MARK_* of provinceState.ts); null clears them. */
+  setMarks(marks: Uint8Array | null): void {
+    const st = this.state;
+    if (!st) return;
+    for (let id = 0; id < st.count; id++) st.setMark(id, marks?.[id] ?? 0);
+  }
+
   setEnabled(on: boolean): void {
     this.enabled = on;
     this.apply();

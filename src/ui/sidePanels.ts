@@ -17,6 +17,7 @@ export interface SidePanelHandlers {
   onProvince(id: number): void;
   onLead(id: number): void;
   onAuto(id: number): void;
+  onFeast(): void;
   /** A panel is about to open: the province card must give the slot up. */
   onOpen(): void;
 }
@@ -32,7 +33,7 @@ export class SidePanels {
   private readonly sections = new Map<MenuId, HTMLElement>();
   private readonly list: ProvinceListPanel;
   private readonly scouts: ScoutPanel;
-  private readonly chronicle = new ChroniclePanel();
+  private readonly chronicle: ChroniclePanel;
   private readonly journal = new JournalPanel();
   private opened: MenuId | null = null;
   private data: { eco: Economy; world: World } | null = null;
@@ -40,7 +41,7 @@ export class SidePanels {
   /** Last event the player has seen in the journal; undefined until the first update of a game. */
   private seen: GameEvent | null | undefined;
 
-  constructor(parent: HTMLElement, bar: HTMLElement, private readonly handlers: SidePanelHandlers) {
+  constructor(parent: HTMLElement, bars: readonly HTMLElement[], private readonly handlers: SidePanelHandlers) {
     this.menu = new SideMenu(parent, (id) => this.toggle(id));
     this.root.hidden = true;
     this.root.append(this.title);
@@ -50,13 +51,14 @@ export class SidePanels {
       this.sections.set(id, section);
       this.root.append(section);
     }
+    this.chronicle = new ChroniclePanel(handlers.onFeast);
     this.list = new ProvinceListPanel((id) => this.handlers.onProvince(id));
     this.scouts = new ScoutPanel(this.section('scouts'), handlers.onLead, handlers.onAuto);
     this.section('provinces').append(this.list.element);
     this.section('chronicle').append(this.chronicle.element);
     this.section('journal').append(this.journal.element);
     parent.append(this.root);
-    followBar(parent, bar);
+    followBar(parent, bars);
   }
 
   private section(id: MenuId): HTMLElement {
@@ -65,6 +67,11 @@ export class SidePanels {
 
   get open(): MenuId | null {
     return this.opened;
+  }
+
+  /** Opens the panel; unlike toggle, an open one stays open. */
+  show(id: MenuId): void {
+    if (this.opened !== id) this.toggle(id);
   }
 
   toggle(id: MenuId): void {

@@ -40,6 +40,8 @@ export class ProvinceTooltip {
   private x = 0;
   private y = 0;
   private pressed = false;
+  /** False until the pointer has moved once (no card at 0,0) and while it is over an interface element. */
+  private overMap = false;
 
   constructor(parent: HTMLElement) {
     this.root = el('div', 'tooltip ui-panel');
@@ -99,10 +101,13 @@ export class ProvinceTooltip {
     this.update();
   }
 
-  setOrderInfo(id: number | null, text: string | null): void {
-    if (this.orderId === id && this.orderEl.textContent === (text ?? '')) return;
+  /** Order line for province id: plain text or ready nodes (a rich card body); null clears it. */
+  setOrderInfo(id: number | null, content: string | readonly HTMLElement[] | null): void {
+    if (typeof content !== 'object' || content === null) {
+      if (this.orderId === id && this.orderEl.textContent === (content ?? '')) return;
+      this.orderEl.textContent = content;
+    } else this.orderEl.replaceChildren(...content);
     this.orderId = id;
-    this.orderEl.textContent = text;
     this.updateOrderInfo();
     this.update();
   }
@@ -120,12 +125,13 @@ export class ProvinceTooltip {
     this.x = e.clientX;
     this.y = e.clientY;
     this.pressed = e.buttons !== 0;
+    this.overMap = e.target instanceof HTMLCanvasElement;
     this.update();
   };
 
   /** Places the tooltip at the cursor without letting it leave the window edge. */
   private update(): void {
-    const visible = this.id !== null && !this.pressed && this.world !== null;
+    const visible = this.id !== null && !this.pressed && this.overMap && this.world !== null;
     this.root.hidden = !visible;
     if (!visible) return;
     const w = this.root.offsetWidth;
