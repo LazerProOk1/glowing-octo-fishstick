@@ -4,6 +4,7 @@ import { MAX_SCOUTS, SCOUT_FOOD, SCOUT_POP, findPath, travelDays, type HireError
 import type { World } from '../sim/world/types';
 
 interface Point { x: number; y: number }
+type Walker = Pick<Scout, 'province' | 'next' | 'progress'>;
 
 export function dayFraction(clock: Clock): number {
   const speed = SPEEDS[clock.speed] ?? SPEEDS[2];
@@ -15,20 +16,20 @@ export function provinceCenter(world: World, id: number): Point {
   return { x: x + 0.5, y: y + 0.5 };
 }
 
-export function scoutPosition(world: World, scout: Scout, fraction: number): Point {
-  const from = provinceCenter(world, scout.province);
-  if (scout.next === null) return from;
-  const to = provinceCenter(world, scout.next);
-  const t = (scout.progress + fraction) / travelDays(world, scout.next);
+export function scoutPosition(world: World, walker: Walker, fraction: number, days = travelDays): Point {
+  const from = provinceCenter(world, walker.province);
+  if (walker.next === null) return from;
+  const to = provinceCenter(world, walker.next);
+  const t = (walker.progress + fraction) / days(world, walker.next);
   return { x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t };
 }
 
 /** How far a token steps aside from towns: 1 in an own province, blended while walking in or out. */
-export function scoutLift(world: World, eco: Economy, scout: Scout, fraction: number): number {
+export function scoutLift(world: World, eco: Economy, walker: Walker, fraction: number, days = travelDays): number {
   const own = (id: number): number => (eco.provinces.some((p) => p.id === id) ? 1 : 0);
-  if (scout.next === null) return own(scout.province);
-  const t = Math.min(1, (scout.progress + fraction) / travelDays(world, scout.next));
-  return own(scout.province) * (1 - t) + own(scout.next) * t;
+  if (walker.next === null) return own(walker.province);
+  const t = Math.min(1, (walker.progress + fraction) / days(world, walker.next));
+  return own(walker.province) * (1 - t) + own(walker.next) * t;
 }
 
 /** Matches the hire checks without allocating a scout, economy or event just to render a button. */

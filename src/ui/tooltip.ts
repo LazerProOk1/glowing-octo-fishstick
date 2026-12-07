@@ -29,8 +29,10 @@ export class ProvinceTooltip {
   private readonly root: HTMLElement;
   private readonly titleEl: HTMLElement;
   private readonly infoEl: HTMLElement;
+  private readonly orderEl: HTMLElement;
   private world: World | null = null;
   private id: number | null = null;
+  private orderId: number | null = null;
   /** Game visibility by province id; null — no fog, everything is shown. */
   private vis: Uint8Array | null = null;
   private x = 0;
@@ -43,7 +45,9 @@ export class ProvinceTooltip {
     this.root.setAttribute('role', 'tooltip');
     this.titleEl = el('div', 'tooltip__title');
     this.infoEl = el('div', 'tooltip__info');
-    this.root.append(this.titleEl, this.infoEl);
+    this.orderEl = el('div', 'tooltip__info');
+    this.orderEl.hidden = true;
+    this.root.append(this.titleEl, this.infoEl, this.orderEl);
     parent.append(this.root);
     window.addEventListener('pointermove', this.onMove);
   }
@@ -51,6 +55,7 @@ export class ProvinceTooltip {
   setWorld(world: World | null): void {
     this.world = world;
     this.setProvince(null);
+    this.setOrderInfo(null, null);
   }
 
   /** Visibility for the fog variant; null shows full info everywhere. */
@@ -61,6 +66,7 @@ export class ProvinceTooltip {
 
   setProvince(id: number | null): void {
     this.id = id;
+    this.updateOrderInfo();
     const p = id !== null ? this.world?.provinces[id] : undefined;
     if (!p) {
       this.root.hidden = true;
@@ -77,6 +83,18 @@ export class ProvinceTooltip {
       this.infoEl.textContent = provinceInfo(p, biomes);
     }
     this.update();
+  }
+
+  setOrderInfo(id: number | null, text: string | null): void {
+    if (this.orderId === id && this.orderEl.textContent === (text ?? '')) return;
+    this.orderId = id;
+    this.orderEl.textContent = text;
+    this.updateOrderInfo();
+    this.update();
+  }
+
+  private updateOrderInfo(): void {
+    this.orderEl.hidden = this.id !== this.orderId || !this.orderEl.textContent;
   }
 
   destroy(): void {

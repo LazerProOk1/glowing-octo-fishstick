@@ -56,22 +56,46 @@
   margin-top: 8px;
 }
 
-.province-panel__hire {
+.province-panel__hire,
+.province-panel__settle {
   margin-top: 10px;
   padding-top: 8px;
   border-top: 1px solid var(--line-soft);
 }
 
-.province-panel__hire-button:disabled {
+.province-panel__hire-button:disabled,
+.province-panel__settle-button:disabled {
   color: var(--text-faint);
   background: transparent;
   cursor: not-allowed;
 }
 
-.province-panel__hire-reason {
+.province-panel__hire-reason,
+.province-panel__settle-reason {
   margin: 2px 0 0;
   color: var(--warning);
   font-size: 12px;
+}
+
+.topbar:has(> .settle-hint:not([hidden])) {
+  z-index: 16;
+  overflow: visible;
+}
+
+.topbar > .settle-hint {
+  position: absolute;
+  top: calc(100% + 11px);
+  left: 50%;
+  width: max-content;
+  max-width: calc(100vw - 20px);
+  margin: 0;
+  padding: 6px 12px;
+  transform: translateX(-50%);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+  color: var(--accent);
+  font-size: 13px;
+  text-align: center;
+  pointer-events: none;
 }
 
 .province-panel__stats,
@@ -284,5 +308,15 @@
 @media (max-width: 1100px) {
   .province-panel {
     --province-top: 122px;
+  }
+
+  #app:has(> .topbar--stacked > .settle-hint:not([hidden])) > .province-panel {
+    --province-top: 176px;
+  }
+}
+
+@media (max-width: 420px) {
+  #app:has(> .topbar > .settle-hint:not([hidden])) > .province-panel {
+    display: none;
   }
 }

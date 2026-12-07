@@ -76,6 +76,7 @@ export class MapView {
   private readonly scoutClickListeners = new Set<(id: number) => void>();
   private readonly flight = new CameraFlight();
   private readonly input: MapInput;
+  private provinceClicksOnly = false;
   private destroyed = false;
 
   constructor(app: Application) {
@@ -116,7 +117,7 @@ export class MapView {
       provinceAt: (p) => this.provinceAt(p),
       setHoveredProvince: (id) => this.setHoveredProvince(id),
       onClick: (p) => {
-        const scout = this.scouts.hit(p.x, p.y, this.cam.zoom);
+        const scout = this.provinceClicksOnly ? null : this.scouts.hit(p.x, p.y, this.cam.zoom);
         if (scout !== null) {
           for (const cb of this.scoutClickListeners) cb(scout);
           return;
@@ -205,17 +206,16 @@ export class MapView {
   setTowns(towns: readonly { province: number; pop: number }[]): void {
     this.towns.setTowns(this.world, towns);
   }
-
   setScouts(tokens: readonly ScoutToken[]): void {
     this.scouts.setScouts(tokens);
   }
   setScoutPaths(paths: readonly ScoutPath[]): void {
     this.scouts.setPaths(paths);
   }
-  setOrdering(on: boolean): void {
+  setOrdering(on: boolean, provinceClicksOnly = false): void {
+    this.provinceClicksOnly = on && provinceClicksOnly;
     this.input.setOrdering(on);
   }
-
   /**
    * Switches the map mode: recomputes the colours of all provinces by mode.color and uploads
    * the data texture once. An unknown id is an error.

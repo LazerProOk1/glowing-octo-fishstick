@@ -156,9 +156,9 @@ describe('scout hiring', () => {
   it('calls hire for the selected province and keeps cost and disabled reason visible', () => {
     const { root, parent } = mount();
     const onHire = vi.fn();
-    const panel = new ProvincePanel(parent, vi.fn(), vi.fn(), onHire);
+    const panel = new ProvincePanel(parent, vi.fn(), vi.fn(), onHire, vi.fn());
     panel.update(provincePanelModel(world, economy, vis, 0));
-    const hire = root.children[0]!.children.at(-1)!;
+    const hire = root.children[0]!.children.at(-2)!;
     const [button, cost, reason] = hire.children;
     expect(hire.hidden).toBe(false);
     expect(button!.textContent).toBe(t('scout.hire'));
@@ -183,6 +183,34 @@ describe('scout hiring', () => {
     panel.update(provincePanelModel(world, economy, vis, 1));
     expect(hire.hidden).toBe(true);
   });
+});
+
+it('only sends settlers from the selected owned province when departure is allowed', () => {
+  const { root, parent } = mount();
+  const economy = newEconomy(world, [0]);
+  const onSettle = vi.fn();
+  const panel = new ProvincePanel(parent, vi.fn(), vi.fn(), vi.fn(), onSettle);
+  const action = root.children[0]!.children.at(-1)!;
+  const [button, cost, reason] = action.children;
+  panel.update(provincePanelModel(world, economy, vis, 0));
+  panel.setSettlerAction(0, null);
+  expect(action.hidden).toBe(false);
+  expect(cost!.textContent).toBe('20 чел. · 60 еды · 30 дерева · 10 власти');
+  button!.click?.();
+  expect(onSettle).toHaveBeenCalledExactlyOnceWith(0);
+
+  button!.focus();
+  panel.setSettlerAction(0, 'busy');
+  expect(button!.disabled).toBe(true);
+  expect(button!.title).toBe(t('settle.busy'));
+  expect(reason!.textContent).toBe(button!.title);
+  expect(testDocument.activeElement).toBe(reason);
+  button!.click?.();
+  expect(onSettle).toHaveBeenCalledTimes(1);
+
+  panel.update(provincePanelModel(world, economy, vis, 1));
+  panel.setSettlerAction(1, 'notOwn');
+  expect(action.hidden).toBe(true);
 });
 
 it('uses binoculars for all three scouting events', () => {

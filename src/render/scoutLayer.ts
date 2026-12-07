@@ -3,8 +3,9 @@ import { SCOUT_URL } from './assets';
 import { MAP_COLORS, hexColor } from './palette';
 
 type Point = { x: number; y: number };
+type TokenKind = 'scout' | 'settlers';
 /** lift 0..1: how far the token steps aside (down) from a town drawn at the same province centre. */
-export type ScoutToken = Point & { id: number; selected: boolean; lift?: number };
+export type ScoutToken = Point & { id: number; selected: boolean; lift?: number; kind?: TokenKind };
 export type ScoutPath = { points: readonly Point[]; preview: boolean };
 
 const INK = 0x1f1d1a;
@@ -15,9 +16,13 @@ const END_RADIUS = 3;
 const GLYPH_SIZE = 16;
 /** Screen px the token moves down when it stands in a town. */
 const LIFT_PX = 15;
+const GLYPH_URLS: Record<TokenKind, string> = {
+  scout: SCOUT_URL,
+  settlers: new URL('../../assets/icons/settlers.svg', import.meta.url).href,
+};
 
 let users = 0;
-let loading: Promise<Texture> | null = null;
+const loading = new Map<TokenKind, Promise<Texture>>();
 
 /**
  * Rasterises the glyph SVG on a 2D canvas in parchment colour: Pixi's SVG loader plus a sprite tint
@@ -48,16 +53,23 @@ class Token {
   readonly container = new Container();
   private readonly disc = new SmoothGraphics();
   private selected: boolean | null = null;
+  private glyph: Sprite | null = null;
+  kind: TokenKind = 'scout';
 
   constructor() {
     this.container.addChild(this.disc);
   }
 
-  setGlyph(texture: Texture): void {
+  setGlyph(texture: Texture | null): void {
+    if ((this.glyph?.texture ?? null) === texture) return;
+    this.glyph?.destroy();
+    this.glyph = null;
+    if (!texture) return;
     const glyph = new Sprite(texture);
     glyph.anchor.set(0.5);
     glyph.width = glyph.height = GLYPH_SIZE;
     this.container.addChild(glyph);
+    this.glyph = glyph;
   }
 
   set({ x, y, selected, lift = 0 }: ScoutToken): void {
@@ -81,7 +93,7 @@ export class ScoutLayer {
   private readonly ends = new SmoothGraphics();
   private readonly dash = new DashLineShader({ dash: 6, gap: 5 });
   private readonly tokens = new Map<number, Token>();
-  private texture: Texture | null = null;
+  private readonly textures = new Map<TokenKind, Texture | null>();
   private paths: readonly ScoutPath[] = [];
   private zoom = 1;
   private destroyed = false;
@@ -91,12 +103,7 @@ export class ScoutLayer {
     this.lines.context.customShader = this.dash;
     this.container.addChild(this.lines, this.ends);
     users++;
-    loading ??= rasterGlyph(SCOUT_URL, GLYPH_SIZE * 2);
-    void loading.then((texture) => {
-      if (this.destroyed) return;
-      this.texture = texture;
-      for (const token of this.tokens.values()) token.setGlyph(texture);
-    }).catch((error: unknown) => console.error('Failed to load scout glyph', error));
+    this.loadGlyph('scout');
   }
 
   setScouts(tokens: readonly ScoutToken[]): void {
@@ -106,11 +113,14 @@ export class ScoutLayer {
       let token = this.tokens.get(data.id);
       if (!token) {
         token = new Token();
-        if (this.texture) token.setGlyph(this.texture);
         token.container.scale.set(1 / this.zoom);
         this.container.addChild(token.container);
         this.tokens.set(data.id, token);
       }
+      const kind = data.kind ?? 'scout';
+      token.kind = kind;
+      this.loadGlyph(kind);
+      token.setGlyph(this.textures.get(kind) ?? null);
       token.set(data);
     }
     for (const [id, token] of this.tokens) {
@@ -134,7 +144,8 @@ export class ScoutLayer {
     const radiusSquared = (TOKEN_RADIUS / zoom) ** 2;
     let hit: number | null = null;
     // Tokens added later are drawn on top.
-    for (const [id, { container }] of this.tokens) {
+    for (const [id, { container, kind }] of this.tokens) {
+      if (kind !== 'scout') continue;
       const y = container.y - container.pivot.y / zoom; // the drawn centre, after the town lift
       if ((worldX - container.x) ** 2 + (worldY - y) ** 2 <= radiusSquared) hit = id;
     }
@@ -156,16 +167,35 @@ export class ScoutLayer {
     this.container.destroy({ children: true });
     this.dash.destroy();
     this.tokens.clear();
-    const pending = loading;
-    if (--users !== 0 || !pending) return;
-    void pending.then(() => {
-      if (users !== 0 || loading !== pending) return;
-      loading = null;
-      void pending.then((texture) => texture.destroy(true));
-    }, () => {
-      // The load failure was reported above. Allow the next layer to retry.
-      if (users === 0 && loading === pending) loading = null;
-    });
+    this.textures.clear();
+    if (--users !== 0) return;
+    for (const [kind, pending] of loading) {
+      void pending.then((texture) => {
+        if (users !== 0 || loading.get(kind) !== pending) return;
+        loading.delete(kind);
+        texture.destroy(true);
+      }, () => {
+        // The load failure was reported above. Allow the next layer to retry.
+        if (users === 0 && loading.get(kind) === pending) loading.delete(kind);
+      });
+    }
+  }
+
+  private loadGlyph(kind: TokenKind): void {
+    if (this.textures.has(kind)) return;
+    this.textures.set(kind, null);
+    let pending = loading.get(kind);
+    if (!pending) {
+      pending = rasterGlyph(GLYPH_URLS[kind], GLYPH_SIZE * 2);
+      loading.set(kind, pending);
+    }
+    void pending.then((texture) => {
+      if (this.destroyed) return;
+      this.textures.set(kind, texture);
+      for (const token of this.tokens.values()) {
+        if (token.kind === kind) token.setGlyph(texture);
+      }
+    }).catch((error: unknown) => console.error(`Failed to load ${kind} glyph`, error));
   }
 
   private drawPaths(): void {

@@ -1,18 +1,59 @@
-import { foodCap, materialCap, totalPop, type Economy } from '../game/economy';
+import { foodCap, materialCap, provinceReport, totalPop, type Economy } from '../game/economy';
+import { provinceName } from '../game/names';
 import { SEASON_FOOD_PERCENT, type Season } from '../game/seasons';
-import { formatInt, t } from '../i18n/ru';
+import { formatInt, t, translate } from '../i18n/ru';
+import type { World } from '../sim/world/types';
 import { el } from './dom';
 import { icon } from './icons';
 
 const resources = ['food', 'wood', 'stone'] as const;
 
 interface ResourceCell {
-  resource: 'population' | (typeof resources)[number];
+  resource: 'population' | 'authority' | (typeof resources)[number];
   label: string;
   value: string;
   cap: string;
   delta: string;
   title: string;
+}
+
+const statusIcons = { building: 'built', settling: 'settlers', hungry: 'famine' } as const;
+type ProvinceStatus = keyof typeof statusIcons;
+
+interface ProvinceRow {
+  id: number;
+  name: string;
+  biome: string;
+  population: string;
+  food: string;
+  statuses: ProvinceStatus[];
+}
+
+function signedInt(n: number): string {
+  return `${n > 0 ? '+' : ''}${formatInt(n)}`;
+}
+
+const authorityNumber = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 1 });
+
+function signedAuthority(hundredths: number): string {
+  const sign = hundredths > 0 ? '+' : hundredths < 0 ? '−' : '';
+  return `${sign}${authorityNumber.format(Math.abs(hundredths) / 100)}`;
+}
+
+function authorityCell(eco: Economy, population: number): ResourceCell {
+  const delta = signedAuthority(eco.lastMonth.authority);
+  const upkeep = 50 * Math.max(0, eco.provinces.length - 3);
+  return {
+    resource: 'authority',
+    label: t('resource.authority'),
+    value: formatInt(Math.round(eco.authority / 100)),
+    cap: '',
+    delta: eco.lastMonth.authority === 0 ? '' : t('resource.authorityDelta').replace('{delta}', delta),
+    title: t('resource.authorityTitle')
+      .replace('{delta}', delta)
+      .replace('{income}', signedAuthority(population))
+      .replace('{upkeep}', signedAuthority(-upkeep)),
+  };
 }
 
 export function seasonFoodTooltip(season: Season): string {
@@ -23,14 +64,15 @@ export function seasonFoodTooltip(season: Season): string {
 
 export function resourceBarModel(eco: Economy): ResourceCell[] {
   const label = t('resource.population');
-  const value = formatInt(totalPop(eco));
+  const population = totalPop(eco);
+  const value = formatInt(population);
   return [
     { resource: 'population', label, value, cap: '', delta: '', title: `${label}: ${value}` },
     ...resources.map((resource) => {
       const label = t(`resource.${resource}`);
       const food = resource === 'food';
       const change = Math.floor(eco.lastMonth[resource] / 100);
-      const delta = change > 0 ? `+${formatInt(change)}` : change < 0 ? formatInt(change) : '';
+      const delta = change === 0 ? '' : signedInt(change);
       const title = (food ? t('resource.foodTitle') : t('resource.monthlyTitle'))
         .replace('{label}', label)
         .replace('{delta}', delta || '0');
@@ -43,19 +85,70 @@ export function resourceBarModel(eco: Economy): ResourceCell[] {
         title,
       };
     }),
+    authorityCell(eco, population),
   ];
+}
+
+export function provinceListModel(world: World, eco: Economy): ProvinceRow[] {
+  const rows: ProvinceRow[] = [];
+  for (const { id, slots, settling = 0 } of eco.provinces) {
+    const province = world.provinces[id];
+    if (!province?.isLand) continue;
+    const report = provinceReport(eco, world, id);
+    if (!report) continue;
+    const biome = world.biomes.find((entry) => entry.id === province.biome);
+    const statuses: ProvinceStatus[] = [];
+    if (slots.some((slot) => slot && slot.monthsLeft > 0)) statuses.push('building');
+    if (settling > 0) statuses.push('settling');
+    // Food is pooled, so local production below consumption does not mean a province is starving.
+    if (eco.famineStreak > 0 && report.pop > 0) statuses.push('hungry');
+    rows.push({
+      id,
+      name: provinceName(world.params.seed, id),
+      biome: biome ? translate(biome.nameKey) : province.biome,
+      population: `${formatInt(report.pop)} / ${formatInt(report.cap)}`,
+      food: signedInt(Math.floor((report.produce.food - report.eat) / 100)),
+      statuses,
+    });
+  }
+  return rows;
 }
 
 export class ResourceBar {
   private readonly root = el('section', 'resourcebar');
+  private readonly cells = el('div', 'resourcebar__stocks');
+  private readonly toggle = el('button', 'ui-button resourcebar__toggle');
+  private readonly list = el('ul', 'province-list ui-panel');
+  private snapshot: { eco: Economy; world: World } | null = null;
 
-  constructor(parent: HTMLElement) {
+  constructor(
+    parent: HTMLElement,
+    private readonly onProvinceClick: (id: number) => void,
+    private readonly onListOpen: () => void = () => {},
+  ) {
     this.root.hidden = true;
+    this.list.hidden = true;
+    this.list.id = 'owned-province-list';
+    this.toggle.type = 'button';
+    this.toggle.setAttribute('aria-expanded', 'false');
+    this.toggle.setAttribute('aria-controls', this.list.id);
+    this.toggle.addEventListener('click', () => {
+      if (this.closeList()) return;
+      this.onListOpen();
+      this.list.hidden = false;
+      this.toggle.setAttribute('aria-expanded', 'true');
+      this.renderList();
+    });
+    this.root.addEventListener('keydown', (event) => {
+      if (event.code === 'Space' && event.target instanceof HTMLButtonElement) event.stopPropagation();
+    });
+    this.root.append(this.cells, this.toggle, this.list);
     parent.append(this.root);
   }
 
-  update(eco: Economy): void {
-    this.root.replaceChildren(...resourceBarModel(eco).map(({ resource, label, value, cap, delta, title }) => {
+  update(eco: Economy, world: World): void {
+    this.snapshot = { eco, world };
+    this.cells.replaceChildren(...resourceBarModel(eco).map(({ resource, label, value, cap, delta, title }) => {
       const cell = el('div', 'resourcebar__cell');
       cell.title = resource === 'food' ? `${title} ${seasonFoodTooltip(eco.season)}` : title;
       cell.setAttribute('aria-label', label);
@@ -68,6 +161,57 @@ export class ResourceBar {
       cell.append(icon(resource, `resourcebar__icon resourcebar__icon--${resource}`), values);
       return cell;
     }));
+    this.toggle.textContent = t('provinceList.toggle').replace('{n}', formatInt(eco.provinces.length));
+    this.toggle.disabled = eco.provinces.length === 0;
+    if (this.toggle.disabled) this.closeList();
+    else if (!this.list.hidden) this.renderList();
+  }
+
+  private renderList(): void {
+    if (!this.snapshot) return;
+    const { eco, world } = this.snapshot;
+    const focused = (document.activeElement as HTMLElement | null)?.dataset.province;
+    let focusTarget: HTMLButtonElement | undefined;
+    const rows = provinceListModel(world, eco).map(({ id, name, biome, population, food, statuses }) => {
+      const row = el('li');
+      const button = el('button', 'ui-button province-list__row');
+      button.type = 'button';
+      button.dataset.province = String(id);
+      if (button.dataset.province === focused) focusTarget = button;
+      button.addEventListener('click', () => {
+        this.closeList();
+        this.onProvinceClick(id);
+      });
+      const location = el('span', 'province-list__location');
+      location.append(el('span', 'province-list__name', name), el('span', 'province-list__biome', biome));
+      const foodValue = el('span', 'province-list__food');
+      foodValue.title = t('provinceList.food').replace('{n}', food);
+      foodValue.setAttribute('role', 'img');
+      foodValue.setAttribute('aria-label', foodValue.title);
+      foodValue.append(icon('food'), el('span', undefined, food));
+      const indicators = el('span', 'province-list__statuses');
+      for (const status of statuses) {
+        const indicator = el('span', `province-list__status province-list__status--${status}`);
+        indicator.title = t(`provinceList.${status}`);
+        indicator.setAttribute('role', 'img');
+        indicator.setAttribute('aria-label', indicator.title);
+        indicator.append(icon(statusIcons[status]));
+        indicators.append(indicator);
+      }
+      button.append(location, el('span', undefined, population), foodValue, indicators);
+      row.append(button);
+      return row;
+    });
+    this.list.replaceChildren(...rows);
+    focusTarget?.focus({ preventScroll: true });
+  }
+
+  closeList(): boolean {
+    if (this.list.hidden) return false;
+    if (this.list.contains(document.activeElement)) this.toggle.focus();
+    this.list.hidden = true;
+    this.toggle.setAttribute('aria-expanded', 'false');
+    return true;
   }
 
   get element(): HTMLElement {
@@ -75,6 +219,11 @@ export class ResourceBar {
   }
 
   setVisible(on: boolean): void {
+    if (!on) {
+      this.closeList();
+      this.snapshot = null;
+      this.list.replaceChildren();
+    }
     this.root.hidden = !on;
   }
 }

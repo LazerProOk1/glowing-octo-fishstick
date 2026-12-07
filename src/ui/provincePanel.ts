@@ -2,12 +2,19 @@ import type { BuildingId } from '../game/buildings';
 import { provinceReport, type Economy } from '../game/economy';
 import { provinceName } from '../game/names';
 import { MAX_SCOUTS, SCOUT_FOOD, SCOUT_POP, type HireError } from '../game/scouts';
+import { SETTLER_AUTHORITY, SETTLER_FOOD, SETTLER_POP, SETTLER_WOOD, type SettleError } from '../game/settlers';
 import { isVisible } from '../game/visibility';
 import { t, translate } from '../i18n/ru';
 import type { World } from '../sim/world/types';
 import { buildChoiceButton, buildingSlotModel, buildMenuModel } from './buildMenu';
 import { el } from './dom';
 import { icon } from './icons';
+
+const SETTLER_COST = t('settle.cost')
+  .replace('{people}', String(SETTLER_POP))
+  .replace('{food}', String(SETTLER_FOOD / 100))
+  .replace('{wood}', String(SETTLER_WOOD / 100))
+  .replace('{authority}', String(SETTLER_AUTHORITY / 100));
 
 function signedWhole(hundredths: number): string {
   const whole = Math.floor(hundredths / 100);
@@ -91,6 +98,9 @@ export class ProvincePanel {
   private readonly hireButton = el('button', 'ui-button province-panel__hire-button', t('scout.hire'));
   private readonly hireCost = el('p', 'province-panel__secondary');
   private readonly hireReason = el('p', 'province-panel__hire-reason');
+  private readonly settle = el('div', 'province-panel__settle');
+  private readonly settleButton = el('button', 'ui-button province-panel__settle-button', t('settle.send'));
+  private readonly settleReason = el('p', 'province-panel__settle-reason');
   private construction: Construction | null = null;
   private triggers: (HTMLButtonElement | null)[] = [];
   private openSlot: number | null = null;
@@ -100,6 +110,7 @@ export class ProvincePanel {
     onClose: () => void,
     private readonly onBuild: (province: number, slot: number, building: BuildingId) => void,
     onHire: (province: number) => void,
+    onSettle: (province: number) => void,
   ) {
     const close = el('button', 'ui-button province-panel__close', '×');
     close.type = 'button';
@@ -117,14 +128,24 @@ export class ProvincePanel {
     });
     this.hireReason.tabIndex = -1;
     this.hire.append(this.hireButton, this.hireCost, this.hireReason);
+    this.settle.hidden = true;
+    this.settleButton.type = 'button';
+    this.settleButton.addEventListener('click', () => {
+      if (this.construction && !this.settle.hidden && !this.settleButton.disabled) {
+        onSettle(this.construction.province);
+      }
+    });
+    this.settleReason.tabIndex = -1;
+    this.settle.append(this.settleButton, el('p', 'province-panel__secondary', SETTLER_COST), this.settleReason);
     this.root.addEventListener('keydown', this.keepSpaceOnButton);
-    this.root.append(this.name, close, this.biome, this.details, this.menu, this.hire);
+    this.root.append(this.name, close, this.biome, this.details, this.menu, this.hire, this.settle);
     parent.append(this.root);
   }
 
   update(model: PanelModel): void {
     const construction = model && 'construction' in model ? model.construction : null;
     const sameProvince = this.construction?.province === construction?.province;
+    if (!sameProvince) this.settle.hidden = true;
     if (!sameProvince || (this.openSlot !== null && !construction?.slots[this.openSlot]?.choices)) {
       this.dismissMenu();
     }
@@ -158,6 +179,20 @@ export class ProvincePanel {
         el('p', 'province-panel__secondary', model.size),
       );
     }
+  }
+
+  setSettlerAction(home: number | null, error: SettleError | null): void {
+    this.settle.hidden = home === null || home !== this.construction?.province;
+    if (this.settle.hidden) return;
+    const reason = error === null ? '' : t(`settle.${error}`);
+    const wasFocused = document.activeElement === this.settleButton;
+    const reasonFocused = document.activeElement === this.settleReason;
+    this.settleButton.disabled = error !== null;
+    this.settleButton.title = reason;
+    this.settleReason.textContent = reason;
+    this.settleReason.hidden = error === null;
+    if (wasFocused && error !== null) this.settleReason.focus({ preventScroll: true });
+    if (reasonFocused && error === null) this.settleButton.focus({ preventScroll: true });
   }
 
   private showOwned({ population, fill, foodWorkers, otherWorkers, flow }: OwnedProvince, slots: Construction['slots']): void {
