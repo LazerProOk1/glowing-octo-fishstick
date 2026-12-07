@@ -2,7 +2,7 @@ import type { Way } from '../content/biomes/types';
 import type { BuildingId } from '../game/buildings';
 import { winterness } from '../game/calendar';
 import { advanceClock, faster, newClock, setSpeed, slower, SPEEDS, togglePause, type Clock } from '../game/clock';
-import { resolveChoice } from '../game/choices';
+import { resolveChoice, rollChoice } from '../game/choices';
 import { newEconomy, pushEvents, setWay, startBuilding, stepEconomy, type Economy } from '../game/economy';
 import { discoverFinds } from '../game/finds';
 import { hireScout, newScouts, orderScout, scoutEyes, setScoutAuto, stepScouts } from '../game/scouts';
@@ -195,6 +195,7 @@ export class GameSession {
     let visibility = vis;
     for (let i = 1; i <= next.ticks; i++) {
       const tick = clock.tick + i;
+      const month = updated.monthsRun;
       updated = stepEconomy(updated, world, tick);
       const count = updated.provinces.length;
       if (this.settlers !== null) {
@@ -211,6 +212,9 @@ export class GameSession {
         const seen = updateVisibility(world, visibility, updated.provinces.map(({ id }) => id), scoutEyes(this.scouts));
         if (!sameVisibility(visibility, seen)) updated = discoverFinds(updated, world, seen, tick);
         visibility = seen;
+      }
+      if (updated.monthsRun !== month) {
+        updated = rollChoice(updated, { world, tick, scouts: this.scouts.list.length });
       }
     }
     if (updated.provinces.length !== eco.provinces.length) {
@@ -279,7 +283,7 @@ export class GameSession {
     this.events.update(eco.events, eco.seed);
     this.goals.update(eco, this.world);
     this.syncFinds(eco, this.world);
-    this.choiceModal.update(eco);
+    this.choiceModal.update(eco, this.world, this.clock?.tick ?? 0);
     if (eco.pending !== null && this.clock && !this.clock.paused) {
       this.clock = { ...this.clock, paused: true };
       this.bar.update(this.clock);

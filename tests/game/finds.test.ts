@@ -33,7 +33,7 @@ function provinceWith(w: World, find: FindId): number {
 function owning(w: World, id: number, known: boolean): Economy {
   const eco = newEconomy(w, [id]);
   return {
-    ...eco, goalsDone: GOALS.map((goal) => goal.id), lastChoiceMonth: 10_000,
+    ...eco, goalsDone: GOALS.map((goal) => goal.id), lastChoiceMonth: {},
     knownFinds: known ? [id] : [],
   };
 }

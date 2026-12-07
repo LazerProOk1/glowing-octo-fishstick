@@ -1,5 +1,6 @@
-import { canAfford, choiceDef, type ChoiceEffect, type PendingChoice } from '../game/choices';
+import { canAfford, choiceDef, choiceVars, fillText, type ChoiceEffect, type PendingChoice } from '../game/choices';
 import type { Economy } from '../game/economy';
+import type { World } from '../sim/world/types';
 import { t, type RuKey } from '../i18n/ru';
 import { el } from './dom';
 import { icon } from './icons';
@@ -15,6 +16,8 @@ export interface ChoiceOption {
 
 export interface ChoiceModel {
   title: string;
+  /** Place and season, e.g. «Уда», зима. */
+  flavour: string;
   text: string;
   options: ChoiceOption[];
 }
@@ -48,15 +51,18 @@ export function unaffordableReason(eco: Economy, province: number | null, effect
   return t(short);
 }
 
-export function choiceModel(eco: Economy, pending: PendingChoice): ChoiceModel {
+/** Everything the modal shows, with the province name and live numbers filled in. */
+export function choiceModel(eco: Economy, pending: PendingChoice, world: World, tick: number): ChoiceModel {
   const { id, province } = pending;
+  const vars = { ...choiceVars(eco, pending, world, tick), season: t(`season.${eco.season}`) };
   return {
     title: t(`choice.${id}`),
-    text: t(`choice.${id}.text`),
+    flavour: fillText(t(province === null ? 'choice.flavourTribe' : 'choice.flavour'), vars),
+    text: fillText(t(`choice.${id}.text`), vars),
     options: choiceDef(id).options.map((effect, index) => {
       const reason = unaffordableReason(eco, province, effect);
       return {
-        name: t(`choice.${id}.${index}` as RuKey),
+        name: fillText(t(`choice.${id}.${index}` as RuKey), vars),
         effect: effectLine(effect),
         enabled: reason === null,
         reason,
@@ -85,17 +91,17 @@ export class ChoiceModal {
     this.root.hidden = true;
   }
 
-  update(eco: Economy): void {
+  update(eco: Economy, world: World, tick: number): void {
     const { pending } = eco;
     if (pending === null) {
       this.clear();
       return;
     }
-    const model = choiceModel(eco, pending);
+    const model = choiceModel(eco, pending, world, tick);
     const fresh = this.shown?.id !== pending.id || this.shown.tick !== pending.tick;
     this.shown = pending;
     this.root.hidden = false;
-    const head = el('h2', 'choice-modal__title');
+    const head = el('h2', 'choice-modal__title ui-title');
     head.append(icon('choice', 'choice-modal__icon'), el('span', undefined, model.title));
     const buttons = model.options.map((option, index) => {
       const button = el('button', 'ui-button choice-modal__option');
@@ -108,7 +114,9 @@ export class ChoiceModal {
       });
       return button;
     });
-    this.card.replaceChildren(head, el('p', 'choice-modal__text', model.text), ...buttons);
+    this.card.replaceChildren(
+      head, el('p', 'choice-modal__flavour ui-label', model.flavour), el('p', 'choice-modal__text', model.text), ...buttons,
+    );
     if (fresh) buttons.find((button) => !button.disabled)?.focus({ preventScroll: true });
   }
 }

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { GameEvent } from '../../src/game/events';
 import { provinceName } from '../../src/game/names';
-import { EventFeed, eventLines } from '../../src/ui/eventFeed';
+import { EventFeed, eventLines, newToasts, TOAST_MS } from '../../src/ui/eventFeed';
 
 const seed = 'feed';
 const winter: GameEvent = { kind: 'winterStarts', tick: 275 };
@@ -88,34 +88,51 @@ class TestElement {
   }
 }
 
-describe('EventFeed', () => {
-  afterEach(() => vi.unstubAllGlobals());
+describe('newToasts', () => {
+  it('keeps only new important events, at most three', () => {
+    const famine: GameEvent = { kind: 'famine', tick: 1, deaths: 2 };
+    const built: GameEvent = { kind: 'built', tick: 2, province: 1, building: 'farm' };
+    const found: GameEvent = { kind: 'found', tick: 3, province: 1, find: 'flint' };
+    expect(newToasts([famine], [famine, winter, built, found])).toEqual([found]);
+    const many = Array.from({ length: 5 }, (_, tick): GameEvent => ({ kind: 'famine', tick, deaths: 1 }));
+    expect(newToasts([], many)).toEqual(many.slice(-3));
+  });
+});
 
-  it('retains existing rows when adding an event and evicting the oldest; reset hides the feed', () => {
+describe('EventFeed', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  it('toasts only new important events, keeps three, fades them after 8 s, ignores history', () => {
+    vi.useFakeTimers();
     vi.stubGlobal('document', { createElement: () => new TestElement() });
     const parent = new TestElement();
     const feed = new EventFeed(parent as unknown as HTMLElement);
     const root = parent.firstChild!;
-    const events = Array.from({ length: 8 }, (_, tick): GameEvent => ({ kind: 'famine', tick, deaths: 1 }));
+    const history = Array.from({ length: 4 }, (_, tick): GameEvent => ({ kind: 'famine', tick, deaths: 1 }));
 
-    expect(root.hidden).toBe(true);
-    feed.update(events, seed);
-    expect(root.hidden).toBe(false);
-    expect(root.children).toHaveLength(5);
-    const previousRows = root.children.slice();
-
-    feed.update(events.slice(), seed);
-    expect(root.firstChild).toBe(previousRows[0]);
-    feed.update([...events.slice(1), winter], seed);
-    expect(root.children).toHaveLength(5);
-    previousRows.slice(1).forEach((row, index) => expect(root.children[index]).toBe(row));
-    expect(previousRows[0]?.parent).toBeUndefined();
-    expect(root.children.at(-1)?.children[1]?.children[1]?.textContent).toBe('Пришла зима: еды добывают меньше');
-
-    feed.update([], '');
+    feed.update(history, seed);
     expect(root.hidden).toBe(true);
     expect(root.children).toHaveLength(0);
-    feed.update(events, seed);
-    expect(root.firstChild).not.toBe(previousRows[0]);
+
+    const famine: GameEvent = { kind: 'famine', tick: 10, deaths: 3 };
+    feed.update([...history, winter, famine], seed);
+    expect(root.hidden).toBe(false);
+    expect(root.children).toHaveLength(1);
+    expect(root.children[0]?.children[1]?.children[1]?.textContent).toBe('Голод: умерло 3 чел.');
+
+    const more = Array.from({ length: 3 }, (_, i): GameEvent => ({ kind: 'mapExplored', tick: 20 + i }));
+    feed.update([...history, winter, famine, ...more], seed);
+    expect(root.children).toHaveLength(3);
+    expect(root.children.every((row) => row.children[1]?.children[1]?.textContent !== 'Голод: умерло 3 чел.')).toBe(true);
+
+    vi.advanceTimersByTime(TOAST_MS);
+    expect(root.children).toHaveLength(0);
+    expect(root.hidden).toBe(true);
+
+    feed.update([famine], 'other');
+    expect(root.children).toHaveLength(0);
   });
 });

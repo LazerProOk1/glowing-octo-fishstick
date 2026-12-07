@@ -56,7 +56,7 @@ Roadmap (2026-11-20): development goes by milestones split into sub-stages, spec
 - `strict`, `noUncheckedIndexedAccess`; no `any`. Files ≤ ~450 lines.
 - `src/sim/**` imports nothing from `src/render`, `src/ui`, `src/worker`, `src/i18n`, `pixi.js`, DOM; no `Math.random`, `Date`, `performance.now`, `crypto`, `setTimeout`, `fetch`, `self`.
 - `src/game/**`: same, plus no inexact Math functions (lint-enforced).
-- All UI text in `src/i18n/ru.ts`. Restrained UI: dark neutral panels, 1px borders, PT Sans; no ornaments, neon, gradient cards, emoji.
+- All UI text in `src/i18n/ru.ts`. Restrained UI: warm ink panels, 1px borders, Ysabeau Office (author's pick 2026-12-07); no ornaments, neon, gradient cards, emoji.
 - Map: HoI4-like muted "paper" colours; no pixels at any zoom.
 - Performance: 60 FPS on 4000 provinces; medium generation ≤ 8 s in the worker.
 

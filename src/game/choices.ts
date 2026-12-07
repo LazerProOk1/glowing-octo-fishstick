@@ -1,10 +1,16 @@
 import { createRng } from '../sim/rng';
 import type { World } from '../sim/world/types';
-import { AUTHORITY_CAP, foodCap, materialCap, type Economy, type ProvinceEco } from './economy';
+import { AUTHORITY_CAP, foodCap, foodForecast, materialCap, type Economy, type ProvinceEco } from './economy';
 import { MAX_EVENTS, type GameEvent } from './events';
-import type { Season } from './seasons';
+import { ownedFinds } from './finds';
+import { provinceName } from './names';
 
-export type ChoiceId = 'strangers' | 'drought' | 'wolves' | 'feast' | 'fishRun' | 'sickTraveller';
+export type ChoiceId =
+  | 'strangers' | 'drought' | 'wolves' | 'feast' | 'fishRun' | 'sickTraveller'
+  | 'quarrel' | 'richHarvest' | 'lostChild' | 'flintTraders' | 'hardWinter' | 'stoneCircle';
+
+/** `monthsRun` when each choice was last made. */
+export type ChoiceMonths = Partial<Record<ChoiceId, number>>;
 
 /** Whole units; `pop` applies to the event's province, `foodPercent` to the current food store. */
 export interface ChoiceEffect {
@@ -22,22 +28,36 @@ export interface PendingChoice {
   tick: number;
 }
 
+/** What a choice may depend on beyond the economy. */
+export interface ChoiceContext {
+  world: World;
+  tick: number;
+  /** Scouts out in the land. */
+  scouts: number;
+}
+
 interface ChoiceDef {
   id: ChoiceId;
   options: readonly ChoiceEffect[];
   /** The event's province, null for a tribe-wide event, or undefined when the event cannot happen. */
-  site: (eco: Economy, season: Season) => number | null | undefined;
+  site: (eco: Economy, ctx: ChoiceContext) => number | null | undefined;
 }
 
 const MIN_GAP_MONTHS = 8;
-const ROLL_ODDS = 12;
-// The first choice comes no earlier than MIN_GAP_MONTHS into the game: the start is for settling in.
+const ROLL_ODDS = 16;
+/** The same event never comes back sooner than five years after it was decided. */
+export const REPEAT_MONTHS = 60;
+/** The first choice comes no earlier than MIN_GAP_MONTHS into the game: the start is for settling in. */
 export const START_CHOICE_MONTH = 0;
+const STONE_CIRCLE = 40;
+const HARD_WINTER_MONTHS = 4;
+
+function byPop(provinces: readonly ProvinceEco[]): ProvinceEco[] {
+  return [...provinces].sort((a, b) => b.pop - a.pop || a.id - b.id);
+}
 
 function largest(provinces: readonly ProvinceEco[]): number | undefined {
-  let best: ProvinceEco | undefined;
-  for (const province of provinces) if (!best || province.pop > best.pop) best = province;
-  return best?.id;
+  return byPop(provinces)[0]?.id;
 }
 
 function smallest(provinces: readonly ProvinceEco[]): number | undefined {
@@ -47,6 +67,13 @@ function smallest(provinces: readonly ProvinceEco[]): number | undefined {
 }
 
 const tribe = (eco: Economy, when: boolean) => (when && eco.provinces.length > 0 ? null : undefined);
+const largestWhen = (eco: Economy, when: boolean) => (when ? largest(eco.provinces) : undefined);
+
+/** The quarrel's two villages: the event's province is the second largest, the other the largest. */
+function quarrelPair(eco: Economy): [number, number] | undefined {
+  const [first, second] = byPop(eco.provinces);
+  return first && second ? [second.id, first.id] : undefined;
+}
 
 export const CHOICES: readonly ChoiceDef[] = [
   {
@@ -57,7 +84,7 @@ export const CHOICES: readonly ChoiceDef[] = [
   {
     id: 'drought',
     options: [{ authority: -5 }, { foodPercent: -25 }],
-    site: (eco, season) => tribe(eco, season === 'summer'),
+    site: (eco) => tribe(eco, eco.season === 'summer'),
   },
   {
     id: 'wolves',
@@ -67,18 +94,51 @@ export const CHOICES: readonly ChoiceDef[] = [
   {
     id: 'feast',
     options: [{ foodPercent: -25, authority: 8 }, {}],
-    site: (eco, season) => tribe(eco, season === 'autumn' && eco.food * 100 >= foodCap(eco) * 60),
+    site: (eco) => tribe(eco, eco.season === 'autumn' && eco.food * 100 >= foodCap(eco) * 60),
   },
   {
     id: 'fishRun',
     options: [{ wood: -10, food: 80 }, {}],
-    site: (eco, season) => season === 'spring'
+    site: (eco) => eco.season === 'spring'
       ? largest(eco.provinces.filter(({ way }) => way === 'fish')) : undefined,
   },
   {
     id: 'sickTraveller',
     options: [{ authority: 2, pop: -4 }, { authority: -1 }],
-    site: (eco, season) => season === 'winter' ? largest(eco.provinces) : undefined,
+    site: (eco) => largestWhen(eco, eco.season === 'winter'),
+  },
+  {
+    id: 'quarrel',
+    options: [{ pop: -5, authority: 3 }, { food: -40 }, { authority: -4 }],
+    site: (eco) => quarrelPair(eco)?.[0],
+  },
+  {
+    id: 'richHarvest',
+    options: [{ wood: -20, food: 90 }, { food: 30, authority: 4 }, { food: 20, stone: 25 }],
+    site: (eco) => eco.season === 'autumn'
+      ? largest(eco.provinces.filter(({ way }) => way === 'fields')) : undefined,
+  },
+  {
+    id: 'lostChild',
+    options: [{ food: -25, authority: 4 }, { pop: 8, food: -40 }, { pop: 1, authority: -3 }],
+    site: (eco, { scouts }) => largestWhen(eco, scouts > 0),
+  },
+  {
+    id: 'flintTraders',
+    options: [{ stone: -15, food: 60 }, { stone: -15, wood: 40 }, { authority: 2 }],
+    site: (eco, { world }) => ownedFinds(eco, world).find(({ find }) => find === 'flint')?.province,
+  },
+  {
+    id: 'hardWinter',
+    options: [{ foodPercent: 20, authority: -4 }, { pop: -2, food: 40 }, { wood: -30, food: 35 }],
+    site: (eco, { world, tick }) => largestWhen(
+      eco, eco.season === 'winter' && foodForecast(eco, world, tick) < HARD_WINTER_MONTHS,
+    ),
+  },
+  {
+    id: 'stoneCircle',
+    options: [{ stone: -40, authority: 10 }, { wood: -30, authority: 4 }, { authority: -3 }],
+    site: (eco) => largestWhen(eco, eco.stone >= STONE_CIRCLE * 100),
   },
 ];
 
@@ -95,11 +155,22 @@ export function canAfford(eco: Economy, province: number | null, effect: ChoiceE
   return owned !== undefined && owned.pop + pop >= 1;
 }
 
+/** `monthsRun` of the latest choice of any kind. */
+export function lastChoice(eco: Economy): number {
+  return Math.max(START_CHOICE_MONTH, ...Object.values(eco.lastChoiceMonth));
+}
+
+function recent(eco: Economy, id: ChoiceId): boolean {
+  const at = eco.lastChoiceMonth[id];
+  return at !== undefined && eco.monthsRun - at < REPEAT_MONTHS;
+}
+
 /** Choices that can happen now, each with its province; every one has an affordable option. */
-export function eligibleChoices(eco: Economy): PendingChoice[] {
+export function eligibleChoices(eco: Economy, ctx: ChoiceContext): PendingChoice[] {
   const eligible: PendingChoice[] = [];
   for (const { id, options, site } of CHOICES) {
-    const province = site(eco, eco.season);
+    if (recent(eco, id)) continue;
+    const province = site(eco, ctx);
     if (province === undefined) continue;
     if (!options.some((effect) => canAfford(eco, province, effect))) continue;
     eligible.push({ id, province, tick: 0 });
@@ -107,15 +178,39 @@ export function eligibleChoices(eco: Economy): PendingChoice[] {
   return eligible;
 }
 
-/** Monthly roll, after the economy step: about one choice in twelve months, at least eight apart. */
-export function rollChoice(eco: Economy, tick: number): Economy {
-  if (eco.pending !== null || eco.monthsRun - eco.lastChoiceMonth < MIN_GAP_MONTHS) return eco;
+/** Monthly roll, after the economy step: one chance in sixteen, at least eight months apart. */
+export function rollChoice(eco: Economy, ctx: ChoiceContext): Economy {
+  if (eco.pending !== null || eco.monthsRun - lastChoice(eco) < MIN_GAP_MONTHS) return eco;
   const rng = createRng(`${eco.seed}#c#${eco.monthsRun}`);
   if (rng.int(0, ROLL_ODDS) !== 0) return eco;
-  const eligible = eligibleChoices(eco);
+  const eligible = eligibleChoices(eco, ctx);
   if (eligible.length === 0) return eco;
   const picked = eligible[rng.int(0, eligible.length)]!;
-  return { ...eco, pending: { ...picked, tick } };
+  return { ...eco, pending: { ...picked, tick: ctx.tick } };
+}
+
+/** Live values a choice's texts may mention: `{name}`, `{other}`, `{pop}`, `{food}`, `{wood}`, `{stone}`, `{months}`. */
+export function choiceVars(eco: Economy, pending: PendingChoice, world: World, tick: number): Record<string, string> {
+  const { province, id } = pending;
+  const owned = eco.provinces.find((entry) => entry.id === province);
+  const vars: Record<string, string> = {
+    pop: String(Math.floor(owned?.pop ?? 0)),
+    food: String(Math.floor(eco.food / 100)),
+    wood: String(Math.floor(eco.wood / 100)),
+    stone: String(Math.floor(eco.stone / 100)),
+  };
+  if (province !== null) vars.name = provinceName(eco.seed, province);
+  if (id === 'quarrel') {
+    const other = byPop(eco.provinces).find((entry) => entry.id !== province);
+    if (other) vars.other = provinceName(eco.seed, other.id);
+  }
+  if (id === 'hardWinter') vars.months = String(foodForecast(eco, world, tick));
+  return vars;
+}
+
+/** Replaces `{key}` with its value; unknown keys stay as they are. */
+export function fillText(text: string, vars: Readonly<Record<string, string>>): string {
+  return text.replace(/\{(\w+)\}/g, (match, key: string) => vars[key] ?? match);
 }
 
 /** Adds a gain up to the cap, never removing what is already stored above it. */
@@ -151,7 +246,7 @@ export function resolveChoice(
   return {
     ...next,
     pending: null,
-    lastChoiceMonth: eco.monthsRun,
+    lastChoiceMonth: { ...eco.lastChoiceMonth, [pending.id]: eco.monthsRun },
     events: [...next.events, event].slice(-MAX_EVENTS),
   };
 }

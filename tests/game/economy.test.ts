@@ -353,6 +353,23 @@ describe('settlement economy', () => {
     expect(eco.provinces[0]?.retrain).toBe(0);
   });
 
+  it('cancels retraining when switching back to the previous way, but not to a third one', () => {
+    const world = tiny({ ...plains, ways: ['herds', 'fields', 'forage'] });
+    const base = newEconomy(world, [0]);
+    const there = setWay(base, world, 0, 'fields');
+    if (typeof there === 'string') throw new Error(there);
+    const back = setWay(there, world, 0, 'herds');
+    if (typeof back === 'string') throw new Error(back);
+    expect(back.provinces[0]).toMatchObject({ way: 'herds', retrain: 0 });
+
+    const third = setWay(there, world, 0, 'forage');
+    if (typeof third === 'string') throw new Error(third);
+    expect(third.provinces[0]).toMatchObject({ way: 'forage', retrain: 6, prevWay: 'herds' });
+    const home = setWay(third, world, 0, 'herds');
+    if (typeof home === 'string') throw new Error(home);
+    expect(home.provinces[0]).toMatchObject({ way: 'herds', retrain: 0 });
+  });
+
   it('spoils 4% of monthly food above built granary protection', () => {
     const world = tiny({ ...plains, food: 0 });
     const base = newEconomy(world, [0]);

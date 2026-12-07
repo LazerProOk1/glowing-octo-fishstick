@@ -2,9 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { BASE_BIOMES } from '../../src/content/packs/base/biomes';
 import { MONTH_DAYS } from '../../src/game/calendar';
 import {
-  CHOICES, canAfford, choiceDef, eligibleChoices, resolveChoice, rollChoice, type ChoiceId,
+  CHOICES, REPEAT_MONTHS, canAfford, choiceDef, choiceVars, eligibleChoices, fillText, resolveChoice, rollChoice,
+  type ChoiceContext, type ChoiceId,
 } from '../../src/game/choices';
-import { foodCap, newEconomy, stepEconomy, type Economy, type ProvinceEco } from '../../src/game/economy';
+import { foodCap, foodForecast, newEconomy, stepEconomy, type Economy, type ProvinceEco } from '../../src/game/economy';
+import { findsOf } from '../../src/game/finds';
+import { provinceName } from '../../src/game/names';
 import { GOALS } from '../../src/game/goals';
 import { pickStartGroup } from '../../src/game/start';
 import { generateWorld } from '../../src/sim/world/generateWorld';
@@ -16,6 +19,8 @@ const provinces: Province[] = Array.from({ length: 3 }, (_, id) => ({
   cellCount: 100, coastal: false, lakeside: false,
 }));
 const world = { params: defaultParams('1'), biomes: BASE_BIOMES, provinces } as World;
+const realParams = defaultParams('1');
+const real = generateWorld({ ...realParams, options: { ...realParams.options, size: 'small' } });
 
 function village(id: number, pop: number, way: ProvinceEco['way'] = 'fields'): ProvinceEco {
   return { id, pop, carry: 0, slots: [null], way };
@@ -30,33 +35,35 @@ function tribe(patch: Partial<Economy> = {}): Economy {
   };
 }
 
-const ids = (eco: Economy) => eligibleChoices(eco).map(({ id }) => id);
+const ctx = (patch: Partial<ChoiceContext> = {}): ChoiceContext => ({ world, tick: 0, scouts: 0, ...patch });
+const ids = (eco: Economy, context = ctx()) => eligibleChoices(eco, context).map(({ id }) => id);
 
-function pending(id: ChoiceId, eco: Economy): Economy {
-  const choice = eligibleChoices(eco).find((entry) => entry.id === id);
+function pending(id: ChoiceId, eco: Economy, context = ctx()): Economy {
+  const choice = eligibleChoices(eco, context).find((entry) => entry.id === id);
   if (!choice) throw new Error(`${id} not eligible`);
   return { ...eco, pending: { ...choice, tick: 100 }, monthsRun: 30 };
 }
 
 describe('choice events', () => {
   it('picks eligible events by season, ways and stores', () => {
-    expect(ids(tribe({ season: 'spring' }))).toEqual(['strangers']);
-    expect(ids(tribe({ season: 'summer' }))).toEqual(['strangers', 'drought']);
-    expect(ids(tribe({ season: 'winter' }))).toEqual(['strangers', 'sickTraveller']);
-    expect(ids(tribe({ season: 'autumn' }))).toEqual(['strangers']);
+    expect(ids(tribe({ season: 'spring' }))).toEqual(['strangers', 'quarrel']);
+    expect(ids(tribe({ season: 'summer' }))).toEqual(['strangers', 'drought', 'quarrel']);
+    expect(ids(tribe({ season: 'winter' }))).toEqual(['strangers', 'sickTraveller', 'quarrel']);
+    expect(ids(tribe({ season: 'autumn' }))).toEqual(['strangers', 'quarrel', 'richHarvest']);
     const full = tribe({ season: 'autumn' });
-    expect(ids({ ...full, food: foodCap(full) * 6 / 10 })).toEqual(['strangers', 'feast']);
+    expect(ids({ ...full, food: foodCap(full) * 6 / 10 })).toEqual(['strangers', 'feast', 'quarrel', 'richHarvest']);
 
     const herdsAndFish = tribe({
       season: 'spring', provinces: [village(0, 90, 'herds'), village(1, 30, 'fish'), village(2, 50, 'herds')],
     });
-    expect(eligibleChoices(herdsAndFish)).toEqual([
+    expect(eligibleChoices(herdsAndFish, ctx())).toEqual([
       { id: 'strangers', province: 1, tick: 0 },
       { id: 'wolves', province: 0, tick: 0 },
       { id: 'fishRun', province: 1, tick: 0 },
+      { id: 'quarrel', province: 2, tick: 0 },
     ]);
-    expect(eligibleChoices(tribe({ season: 'winter' })).find(({ id }) => id === 'sickTraveller')?.province).toBe(0);
-    expect(eligibleChoices(tribe({ provinces: [] }))).toEqual([]);
+    expect(eligibleChoices(tribe({ season: 'winter' }), ctx()).find(({ id }) => id === 'sickTraveller')?.province).toBe(0);
+    expect(eligibleChoices(tribe({ provinces: [] }), ctx())).toEqual([]);
   });
 
   it('only offers events with at least one affordable option', () => {
@@ -68,40 +75,121 @@ describe('choice events', () => {
   it('rolls deterministically, at least eight months apart, never over a pending choice', () => {
     let rolled: Economy | null = null;
     for (let month = 0; month < 200 && !rolled; month++) {
-      const eco = tribe({ monthsRun: month, lastChoiceMonth: -12 });
-      const next = rollChoice(eco, 5);
+      const eco = tribe({ monthsRun: month });
+      const next = rollChoice(eco, ctx({ tick: 5 }));
       if (next.pending) rolled = next;
     }
-    expect(rolled?.pending).toMatchObject({ id: 'strangers', province: 1, tick: 5 });
-    const again = rollChoice({ ...rolled!, pending: null }, 5);
+    expect(rolled?.pending).toMatchObject({ id: 'quarrel', province: 2, tick: 5 });
+    const again = rollChoice({ ...rolled!, pending: null }, ctx({ tick: 5 }));
     expect(again.pending).toEqual(rolled!.pending);
-    expect(rollChoice({ ...rolled!, pending: null, lastChoiceMonth: rolled!.monthsRun - 7 }, 5).pending).toBeNull();
-    expect(rollChoice(rolled!, 6)).toBe(rolled);
+    const recent = { ...rolled!, pending: null, lastChoiceMonth: { drought: rolled!.monthsRun - 7 } };
+    expect(rollChoice(recent, ctx({ tick: 5 })).pending).toBeNull();
+    expect(rollChoice(rolled!, ctx({ tick: 6 }))).toBe(rolled);
   });
 
-  it('happens 5 to 25 times over 30 years of play', () => {
+  it('over 60 years comes now and then, never the same event twice within five years', () => {
     const params = defaultParams('1');
     const real = generateWorld({ ...params, options: { ...params.options, size: 'small' } });
     let eco: Economy = { ...newEconomy(real, pickStartGroup(real)), goalsDone: GOALS.map(({ id }) => id) };
     let tick = 0;
-    let made = 0;
-    const months: number[] = [];
-    for (let i = 0; i < 30 * 12; i++) {
+    const made: { id: ChoiceId; month: number }[] = [];
+    for (let i = 0; i < 60 * 12; i++) {
       tick += MONTH_DAYS[(i + 2) % 12]!;
-      eco = stepEconomy(eco, real, tick);
+      eco = rollChoice(stepEconomy(eco, real, tick), { world: real, tick, scouts: 1 });
       const { pending: choice } = eco;
       if (choice === null) continue;
-      months.push(eco.monthsRun);
+      made.push({ id: choice.id, month: eco.monthsRun });
       const option = choiceDef(choice.id).options.findIndex((effect) => canAfford(eco, choice.province, effect));
       const resolved = resolveChoice(eco, real, option, tick);
       if (typeof resolved === 'string') throw new Error(resolved);
       eco = resolved;
-      made++;
     }
-    expect(made).toBeGreaterThanOrEqual(5);
-    expect(made).toBeLessThanOrEqual(25);
-    for (let i = 1; i < months.length; i++) expect(months[i]! - months[i - 1]!).toBeGreaterThanOrEqual(8);
+    expect(made.length).toBeGreaterThanOrEqual(6);
+    expect(made.length).toBeLessThanOrEqual(40);
+    expect(new Set(made.map(({ id }) => id)).size).toBeGreaterThanOrEqual(4);
+    for (let i = 1; i < made.length; i++) expect(made[i]!.month - made[i - 1]!.month).toBeGreaterThanOrEqual(8);
+    for (const [i, { id, month }] of made.entries()) {
+      const previous = made.slice(0, i).filter((entry) => entry.id === id).at(-1);
+      if (previous) expect(month - previous.month, id).toBeGreaterThanOrEqual(REPEAT_MONTHS);
+    }
     expect(eco.events.some(({ kind }) => kind === 'choiceMade')).toBe(true);
+  });
+
+  it('does not offer an event decided less than five years ago', () => {
+    const eco = tribe({ season: 'summer', monthsRun: 100 });
+    expect(ids({ ...eco, lastChoiceMonth: { drought: 41 } })).not.toContain('drought');
+    expect(ids({ ...eco, lastChoiceMonth: { drought: 40 } })).toContain('drought');
+  });
+});
+
+describe('new events', () => {
+  it('quarrel needs two villages and sets the two largest against each other', () => {
+    expect(ids(tribe({ provinces: [village(0, 90)] }))).not.toContain('quarrel');
+    const eco = pending('quarrel', tribe());
+    expect(eco.pending?.province).toBe(2);
+    expect(choiceVars(eco, eco.pending!, world, 0)).toMatchObject({
+      name: provinceName(eco.seed, 2), other: provinceName(eco.seed, 0), pop: '50',
+    });
+    expect((resolveChoice(eco, world, 0, 1) as Economy).provinces.map(({ pop }) => pop)).toEqual([90, 30, 45]);
+  });
+
+  it('rich harvest needs fields in autumn', () => {
+    expect(ids(tribe({ season: 'autumn' }))).toContain('richHarvest');
+    expect(ids(tribe({ season: 'summer' }))).not.toContain('richHarvest');
+    const herds = tribe({ season: 'autumn', provinces: [village(0, 90, 'herds'), village(1, 30, 'fish')] });
+    expect(ids(herds)).not.toContain('richHarvest');
+    expect(pending('richHarvest', tribe({ season: 'autumn' })).pending?.province).toBe(0);
+  });
+
+  it('lost child needs a scout', () => {
+    expect(ids(tribe())).not.toContain('lostChild');
+    expect(ids(tribe(), ctx({ scouts: 1 }))).toContain('lostChild');
+    const eco = pending('lostChild', tribe(), ctx({ scouts: 1 }));
+    expect((resolveChoice(eco, world, 1, 1) as Economy).provinces[0]?.pop).toBe(98);
+  });
+
+  it('flint traders need an owned, known flint find', () => {
+    const finds = findsOf(real);
+    const flint = [...finds].find(([, find]) => find === 'flint')?.[0];
+    expect(flint).toBeDefined();
+    const base: Economy = {
+      ...newEconomy(real, [flint!]), food: 50_000, wood: 5_000, stone: 2_000, authority: 1_000,
+    };
+    const context = ctx({ world: real });
+    expect(ids({ ...base, knownFinds: [] }, context)).not.toContain('flintTraders');
+    const known = { ...base, knownFinds: [flint!] };
+    expect(eligibleChoices(known, context).find(({ id }) => id === 'flintTraders')?.province).toBe(flint);
+  });
+
+  it('hard winter needs winter and food for less than four months', () => {
+    const hungry = tribe({ season: 'winter', food: 10_000 });
+    const january = 300;
+    expect(foodForecast(hungry, world, january)).toBeLessThan(4);
+    expect(ids(hungry, ctx({ tick: january }))).toContain('hardWinter');
+    expect(ids({ ...hungry, season: 'autumn' }, ctx({ tick: january }))).not.toContain('hardWinter');
+    expect(ids(tribe({ season: 'winter', food: 200_000 }), ctx({ tick: january }))).not.toContain('hardWinter');
+    const eco = pending('hardWinter', hungry, ctx({ tick: january }));
+    expect(choiceVars(eco, eco.pending!, world, january).months).toBe(String(foodForecast(hungry, world, january)));
+  });
+
+  it('stone circle needs 40 stone', () => {
+    expect(ids(tribe({ stone: 3_999 }))).not.toContain('stoneCircle');
+    const eco = pending('stoneCircle', tribe({ stone: 4_000 }));
+    expect(resolveChoice(eco, world, 0, 1)).toMatchObject({ stone: 0, authority: 2_000 });
+  });
+
+  it('gives every option a different mix of costs', () => {
+    for (const { id, options } of CHOICES.slice(6)) {
+      const kinds = options.map((effect) => Object.keys(effect).sort().join('+'));
+      expect(new Set(kinds).size, id).toBe(options.length);
+      expect(options.length, id).toBe(3);
+    }
+  });
+});
+
+describe('choice texts', () => {
+  it('fills names and numbers, leaving unknown keys', () => {
+    expect(fillText('В «{name}» {pop} чел., {x}', { name: 'Уда', pop: '40' })).toBe('В «Уда» 40 чел., {x}');
   });
 });
 
@@ -116,7 +204,7 @@ describe('resolveChoice', () => {
     expect(next.provinces.map(({ pop }) => pop)).toEqual([90, 42, 50]);
     expect(next.food).toBe(48_000);
     expect(next.pending).toBeNull();
-    expect(next.lastChoiceMonth).toBe(30);
+    expect(next.lastChoiceMonth).toEqual({ strangers: 30 });
     expect(next.events.at(-1)).toEqual({ kind: 'choiceMade', tick: 120, choice: 'strangers', option: 0 });
     expect(eco.pending).not.toBeNull();
   });

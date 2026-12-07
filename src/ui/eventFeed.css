@@ -6,16 +6,12 @@
   box-sizing: border-box;
   width: 300px;
   max-width: calc(100% - 20px);
-  max-height: calc(100% - 20px);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
   margin: 0;
   padding: 0;
-  overflow: auto;
-  overscroll-behavior: contain;
-  background: var(--panel);
-  backdrop-filter: blur(8px);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-panel);
-  box-shadow: var(--frame), var(--shadow);
+  pointer-events: none;
   list-style: none;
   line-height: 1.3;
   overflow-wrap: anywhere;
@@ -26,7 +22,13 @@
   align-items: center;
   gap: 10px;
   padding: 8px 12px;
-  animation: event-feed-enter 300ms ease-out;
+  background: var(--panel);
+  backdrop-filter: blur(8px);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--frame), var(--shadow);
+  /* Matches TOAST_MS in eventFeed.ts: fade in, hold, fade out. */
+  animation: event-feed-life 8s ease-out forwards;
 }
 
 .event-feed__body {
@@ -45,10 +47,6 @@
 .event-feed__icon--built,
 .event-feed__icon--town { color: var(--ic-good); }
 
-.event-feed__row + .event-feed__row {
-  border-top: 1px solid var(--line-soft);
-}
-
 .event-feed__date {
   color: var(--text-faint);
   font-size: 11px;
@@ -64,9 +62,11 @@
   color: var(--warning);
 }
 
-@keyframes event-feed-enter {
-  from { opacity: 0; }
-  to { opacity: 1; }
+@keyframes event-feed-life {
+  0% { opacity: 0; }
+  4% { opacity: 1; }
+  92% { opacity: 1; }
+  100% { opacity: 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {

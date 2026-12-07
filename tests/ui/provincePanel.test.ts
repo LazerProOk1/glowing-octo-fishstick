@@ -55,6 +55,7 @@ describe('provincePanelModel', () => {
       pop: 90, cap: 220, population: '90 из 220', fill: 90 / 220,
       foodWorkers: 64, otherWorkers: 26,
       flow: { food: '0', wood: '+5', stone: '0' }, slots: 2,
+      cards: expect.objectContaining({ food: expect.objectContaining({ title: 'Еда' }) }),
       way: expect.objectContaining({ current: expect.objectContaining({ way: 'herds' }), retrain: null }),
     });
   });
@@ -73,4 +74,11 @@ describe('provincePanelModel', () => {
       expect(provincePanelModel(world, newEconomy(world, [0]), Uint8Array.of(1), 0)?.owned?.slots).toBe(slots);
     },
   );
+
+  it('explains the «За месяц» numbers with this province\'s own lines', () => {
+    const world = tiny();
+    const cards = provincePanelModel(world, newEconomy(world, [0]), Uint8Array.of(1, 1), 0)?.owned?.cards;
+    expect(cards?.food.rows.map(({ label }) => label)).toEqual(['Стада · 1 провинция · весна ×100 %', 'Едят 90 чел.']);
+    expect(cards?.wood.rows.map(({ label }) => label)).toEqual(['Работа · 1 провинция']);
+  });
 });

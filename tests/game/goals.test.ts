@@ -87,7 +87,7 @@ describe('goals', () => {
   });
 
   it('is checked by the monthly economy step', () => {
-    const eco = { ...reach.firstFind(before('firstFind')), lastChoiceMonth: 10_000 };
+    const eco = { ...reach.firstFind(before('firstFind')), lastChoiceMonth: {} };
     const april = stepEconomy(eco, world, 31);
     expect(april.goalsDone).toContain('firstFind');
     expect(april.events.filter(({ kind }) => kind === 'goalDone')).toEqual([{ kind: 'goalDone', tick: 31, goal: 'firstFind' }]);

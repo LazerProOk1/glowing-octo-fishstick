@@ -22,7 +22,7 @@ const start: Economy = {
   seed: 't',
   season: 'spring',
   famineStreak: 0,
-  knownFinds: [], goalsDone: [], pending: null, lastChoiceMonth: -12,
+  knownFinds: [], goalsDone: [], pending: null, lastChoiceMonth: {},
   events: [],
 };
 
@@ -106,5 +106,18 @@ describe('formatInt', () => {
     expect(formatInt(197647)).toBe('197 647');
     expect(formatInt(999)).toBe('999');
     expect(formatInt(-1234)).toBe('−1 234');
+  });
+});
+
+describe('resourceBarModel hover cards', () => {
+  it('has no cards without a world, and a card per cell with one', () => {
+    expect(resourceBarModel(start).map(({ card }) => card)).toEqual([null, null, null, null, null]);
+    const eco: Economy = { ...start, provinces: start.provinces.map((p) => ({ ...p, way: 'herds' as const })) };
+    const cells = resourceBarModel(eco, world, 0);
+    expect(cells.every(({ card }) => card !== null)).toBe(true);
+    const food = cells[1]!.card!;
+    expect(food.title).toBe('Еда');
+    expect(food.rows.map(({ label }) => label)).toContain('Едят 160 чел.');
+    expect(food.total?.label).toBe('Итого за месяц');
   });
 });

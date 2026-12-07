@@ -1,9 +1,12 @@
+import { monthBreakdown } from '../game/breakdown';
 import { authorityUpkeep, foodCap, materialCap, provinceReport, totalPop, type Economy } from '../game/economy';
 import { provinceName } from '../game/names';
 import { formatInt, t, translate } from '../i18n/ru';
 import type { World } from '../sim/world/types';
+import { sectionCard } from './breakdownModel';
 import { el } from './dom';
 import { icon } from './icons';
+import { attachRichTooltip, type TooltipCard, type TooltipHandle } from './richTooltip';
 import { foodForecastModel, wayIcon } from './wayModel';
 
 const resources = ['food', 'wood', 'stone'] as const;
@@ -16,6 +19,8 @@ interface ResourceCell {
   delta: string;
   title: string;
   note?: string;
+  /** Hover card with the reasons behind the monthly change; needs the world. */
+  card: TooltipCard | null;
 }
 
 const statusIcons = { building: 'built', settling: 'settlers', hungry: 'famine' } as const;
@@ -42,7 +47,7 @@ function signedAuthority(hundredths: number): string {
   return `${sign}${authorityNumber.format(Math.abs(hundredths) / 100)}`;
 }
 
-function authorityCell(eco: Economy, population: number): ResourceCell {
+function authorityCell(eco: Economy, population: number, card: TooltipCard | null): ResourceCell {
   const delta = signedAuthority(eco.lastMonth.authority);
   const upkeep = authorityUpkeep(eco.provinces.length);
   return {
@@ -55,6 +60,7 @@ function authorityCell(eco: Economy, population: number): ResourceCell {
       .replace('{delta}', delta)
       .replace('{income}', signedAuthority(population))
       .replace('{upkeep}', signedAuthority(-upkeep)),
+    card,
   };
 }
 
@@ -62,8 +68,12 @@ export function resourceBarModel(eco: Economy, world?: World, tick = 0): Resourc
   const label = t('resource.population');
   const population = totalPop(eco);
   const value = formatInt(population);
+  const breakdown = world ? monthBreakdown(eco, world, tick) : null;
   return [
-    { resource: 'population', label, value, cap: '', delta: '', title: `${label}: ${value}` },
+    {
+      resource: 'population', label, value, cap: '', delta: '', title: `${label}: ${value}`,
+      card: breakdown ? sectionCard(label, value, breakdown.population, { hundredths: false }) : null,
+    },
     ...resources.map((resource) => {
       const label = t(`resource.${resource}`);
       const food = resource === 'food';
@@ -73,17 +83,20 @@ export function resourceBarModel(eco: Economy, world?: World, tick = 0): Resourc
         .replace('{label}', label)
         .replace('{delta}', delta || '0');
       const forecast = food && world ? foodForecastModel(eco, world, tick) : null;
+      const amount = formatInt(Math.floor(eco[resource] / 100));
+      const cap = ` / ${formatInt(Math.floor((food ? foodCap(eco) : materialCap(eco)) / 100))}`;
       return {
         resource,
         label,
-        value: formatInt(Math.floor(eco[resource] / 100)),
-        cap: ` / ${formatInt(Math.floor((food ? foodCap(eco) : materialCap(eco)) / 100))}`,
+        value: amount,
+        cap,
         delta,
         title: forecast ? [title, ...forecast.lines].join('\n') : title,
         ...(forecast?.note ? { note: forecast.note } : {}),
+        card: breakdown ? sectionCard(label, `${amount}${cap}`, breakdown[resource], forecast ? { note: forecast.lines.join('\n') } : {}) : null,
       };
     }),
-    authorityCell(eco, population),
+    authorityCell(eco, population, breakdown ? sectionCard(t('resource.authority'), formatInt(Math.round(eco.authority / 100)), breakdown.authority) : null),
   ];
 }
 
@@ -119,6 +132,7 @@ export class ResourceBar {
   private readonly toggle = el('button', 'ui-button resourcebar__toggle');
   private readonly list = el('ul', 'province-list ui-panel');
   private snapshot: { eco: Economy; world: World } | null = null;
+  private readonly stocks = new Map<string, { cell: HTMLElement; card: TooltipCard | null; tip: TooltipHandle }>();
 
   constructor(
     parent: HTMLElement,
@@ -147,9 +161,18 @@ export class ResourceBar {
 
   update(eco: Economy, world: World, tick = 0): void {
     this.snapshot = { eco, world };
-    this.cells.replaceChildren(...resourceBarModel(eco, world, tick).map(({ resource, label, value, cap, delta, title, note }) => {
-      const cell = el('div', 'resourcebar__cell');
-      cell.title = title;
+    const models = resourceBarModel(eco, world, tick);
+    this.cells.replaceChildren(...models.map(({ resource, label, value, cap, delta, note, card }) => {
+      let entry = this.stocks.get(resource);
+      if (!entry) {
+        const cell = el('div', 'resourcebar__cell');
+        const holder = { cell, card, tip: null as unknown as TooltipHandle };
+        holder.tip = attachRichTooltip(cell, () => holder.card);
+        entry = holder;
+        this.stocks.set(resource, entry);
+      }
+      entry.card = card;
+      const { cell } = entry;
       cell.setAttribute('aria-label', label);
       const values = el('div', 'resourcebar__value', value);
       if (cap) values.append(el('span', 'resourcebar__cap', cap));
@@ -158,9 +181,10 @@ export class ResourceBar {
         values.append(el('span', `resourcebar__delta resourcebar__delta--${tone}`, delta));
       }
       if (note) values.append(el('span', 'resourcebar__delta resourcebar__delta--negative', note));
-      cell.append(icon(resource, `resourcebar__icon resourcebar__icon--${resource}`), values);
+      cell.replaceChildren(icon(resource, `resourcebar__icon resourcebar__icon--${resource}`), values);
       return cell;
     }));
+    for (const { tip } of this.stocks.values()) tip.refresh();
     this.toggle.textContent = t('provinceList.toggle').replace('{n}', formatInt(eco.provinces.length));
     this.toggle.disabled = eco.provinces.length === 0;
     if (this.toggle.disabled) this.closeList();

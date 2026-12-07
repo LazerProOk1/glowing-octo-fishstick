@@ -106,23 +106,21 @@ describe('atlas tile statistics', () => {
 });
 
 describe('fonts', () => {
-  it('ships PT Sans Regular and Bold as TrueType files with the OFL text', () => {
-    for (const f of ['PT_Sans-Web-Regular.ttf', 'PT_Sans-Web-Bold.ttf']) {
-      const buf = readFileSync(join(ASSETS, 'fonts', f));
-      expect(buf.readUInt32BE(0), f).toBe(0x00010000); // sfnt version 1.0 (TrueType)
-    }
-    const ofl = readFileSync(join(ASSETS, 'fonts', 'OFL.txt'), 'utf8');
-    expect(ofl).toContain('PT Sans');
+  it('ships Ysabeau Office (variable) as a TrueType file with its OFL text', () => {
+    const buf = readFileSync(join(ASSETS, 'fonts', 'YsabeauOffice-Variable.ttf'));
+    expect(buf.readUInt32BE(0)).toBe(0x00010000); // sfnt version 1.0 (TrueType)
+    const ofl = readFileSync(join(ASSETS, 'fonts', 'OFL-Ysabeau.txt'), 'utf8');
+    expect(ofl).toContain('Ysabeau');
     expect(ofl).toContain('SIL Open Font License, Version 1.1');
   });
-  it('the UI stylesheet loads exactly these font files', () => {
+  it('the UI stylesheet loads exactly this font file', () => {
     const css = readFileSync(join(ROOT, 'src', 'ui', 'styles.css'), 'utf8');
-    expect(css).toContain("font-family: 'PT Sans'");
+    expect(css).toContain("font-family: 'Ysabeau Office'");
     const urls = [...css.matchAll(/url\('([^']+)'\)/g)].map((m) => m[1]!.split('/').pop());
-    expect(urls.sort()).toEqual(['PT_Sans-Web-Bold.ttf', 'PT_Sans-Web-Regular.ttf']);
+    expect(urls).toEqual(['YsabeauOffice-Variable.ttf']);
   });
   it('CREDITS.md names the font source and license', () => {
-    expect(credits).toContain('https://raw.githubusercontent.com/google/fonts/main/ofl/ptsans/');
+    expect(credits).toContain('https://github.com/google/fonts/tree/main/ofl/ysabeauoffice');
     expect(credits).toContain('SIL Open Font License 1.1');
   });
 });
@@ -136,7 +134,7 @@ describe('CREDITS.md', () => {
     }
   });
   it('mentions every source', () => {
-    for (const id of ['Grass005', 'Moss002', 'Ground054', 'Rock051', 'Snow010A', 'Ground087', 'Paper001', 'PT Sans', 'ParaType']) {
+    for (const id of ['Grass005', 'Moss002', 'Ground054', 'Rock051', 'Snow010A', 'Ground087', 'Paper001', 'Ysabeau Office', 'Christian Thalmann']) {
       expect(credits, id).toContain(id);
     }
   });

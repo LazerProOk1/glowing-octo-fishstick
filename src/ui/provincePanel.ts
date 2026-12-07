@@ -1,4 +1,5 @@
 import type { BuildingId } from '../game/buildings';
+import { provinceBreakdown } from '../game/breakdown';
 import { provinceReport, type Economy } from '../game/economy';
 import { provinceName } from '../game/names';
 import { MAX_SCOUTS, SCOUT_FOOD, SCOUT_POP, type HireError } from '../game/scouts';
@@ -7,10 +8,12 @@ import { findsOf } from '../game/finds';
 import { isVisible } from '../game/visibility';
 import { t, translate } from '../i18n/ru';
 import type { World } from '../sim/world/types';
+import { sectionCard } from './breakdownModel';
 import { buildChoiceButton, buildingSlotModel, buildMenuModel } from './buildMenu';
 import { el } from './dom';
 import { findLine } from './findModel';
 import { icon } from './icons';
+import { attachRichTooltip, type TooltipCard } from './richTooltip';
 import { waySection, type WaySection } from './wayModel';
 import type { Way } from '../content/biomes/types';
 
@@ -23,6 +26,15 @@ const SETTLER_COST = t('settle.cost')
 function signedWhole(hundredths: number): string {
   const whole = Math.floor(hundredths / 100);
   return whole < 0 ? `−${-whole}` : whole > 0 ? `+${whole}` : '0';
+}
+
+/** Hover cards for the «За месяц» rows: this province's own reasons. */
+function monthlyCards(eco: Economy, world: World, id: number): Record<'food' | 'wood' | 'stone', TooltipCard> | null {
+  const breakdown = provinceBreakdown(eco, world, id);
+  if (!breakdown) return null;
+  const card = (resource: 'food' | 'wood' | 'stone') =>
+    sectionCard(t(`resource.${resource}`), signedWhole(breakdown[resource].total), breakdown[resource]);
+  return { food: card('food'), wood: card('wood'), stone: card('stone') };
 }
 
 /** Only visible land provinces have a panel; only owned ones show economic details. */
@@ -75,6 +87,7 @@ export function provincePanelModel(
         wood: signedWhole(report.produce.wood),
         stone: signedWhole(report.produce.stone),
       },
+      cards: monthlyCards(eco, world, id),
       slots: owned.slots.length,
       way: waySection(world, id, owned.way, owned.retrain ?? 0, tick),
     },
@@ -85,8 +98,9 @@ type PanelModel = ReturnType<typeof provincePanelModel>;
 type OwnedProvince = NonNullable<NonNullable<PanelModel>['owned']>;
 type Construction = Extract<PanelModel, { construction: object }>['construction'];
 
-function row(label: string, value: string, signed = false): HTMLElement {
+function row(label: string, value: string, signed = false, card: TooltipCard | null = null): HTMLElement {
   const item = el('div', 'province-panel__row');
+  if (card) attachRichTooltip(item, () => card);
   const amount = el('dd', undefined, value);
   if (signed && value.startsWith('+')) amount.classList.add('province-panel__positive');
   if (signed && value.startsWith('−')) amount.classList.add('province-panel__negative');
@@ -203,7 +217,7 @@ export class ProvincePanel {
     if (reasonFocused && error === null) this.settleButton.focus({ preventScroll: true });
   }
 
-  private showOwned({ population, fill, foodWorkers, otherWorkers, flow, way }: OwnedProvince, slots: Construction['slots'], find: string | null): void {
+  private showOwned({ population, fill, foodWorkers, otherWorkers, flow, cards, way }: OwnedProvince, slots: Construction['slots'], find: string | null): void {
     const meter = el('div', 'province-panel__meter');
     const bar = el('div', 'province-panel__meter-fill');
     bar.style.width = `${fill * 100}%`;
@@ -215,8 +229,8 @@ export class ProvincePanel {
 
     const monthly = el('dl', 'province-panel__stats');
     monthly.append(
-      row(t('resource.food'), flow.food, true), row(t('resource.wood'), flow.wood, true),
-      row(t('resource.stone'), flow.stone, true),
+      row(t('resource.food'), flow.food, true, cards?.food), row(t('resource.wood'), flow.wood, true, cards?.wood),
+      row(t('resource.stone'), flow.stone, true, cards?.stone),
     );
 
     const boxes = el('div', 'province-panel__slots');

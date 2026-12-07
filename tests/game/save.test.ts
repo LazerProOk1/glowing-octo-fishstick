@@ -80,6 +80,19 @@ describe('parseGame rejects', () => {
   it('a wrong version', () => {
     expect(parseGame(mutate((raw) => { raw.version = SAVE_VERSION + 1; }))).toBeNull();
     expect(parseGame(mutate((raw) => { delete raw.version; }))).toBeNull();
+    // Version 1 kept a single `lastChoiceMonth` number.
+    expect(parseGame(mutate((raw) => {
+      raw.version = 1;
+      (raw.eco as Record<string, unknown>).lastChoiceMonth = 12;
+    }))).toBeNull();
+  });
+
+  it('a bad choice history', () => {
+    const eco = (f: (e: Record<string, unknown>) => void) => mutate((raw) => f(raw.eco as Record<string, unknown>));
+    expect(parseGame(eco((e) => { e.lastChoiceMonth = 12; }))).toBeNull();
+    expect(parseGame(eco((e) => { e.lastChoiceMonth = { nope: 3 }; }))).toBeNull();
+    expect(parseGame(eco((e) => { e.lastChoiceMonth = { quarrel: 'x' }; }))).toBeNull();
+    expect(parseGame(eco((e) => { e.lastChoiceMonth = { quarrel: 30 }; }))?.eco.lastChoiceMonth).toEqual({ quarrel: 30 });
   });
 
   it('a wrong shape', () => {

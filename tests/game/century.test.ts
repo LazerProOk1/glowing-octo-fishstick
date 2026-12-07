@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildingDef, startBuilding, type BuildingId } from '../../src/game/buildings';
 import { MONTH_DAYS } from '../../src/game/calendar';
-import { canAfford, choiceDef, resolveChoice } from '../../src/game/choices';
+import { canAfford, choiceDef, resolveChoice, rollChoice } from '../../src/game/choices';
 import { foodForecast, newEconomy, stepEconomy, totalPop, type Economy } from '../../src/game/economy';
 import {
   SETTLER_FOOD, SETTLER_WOOD, canSendSettlers, sendSettlers, settleTargetError, stepSettlers, type Settlers,
@@ -49,7 +49,9 @@ function playCentury(world: World) {
   let settled = 0;
 
   for (let tick = 0; tick <= 100 * YEAR_DAYS; tick++) {
+    const month = eco.monthsRun;
     eco = stepEconomy(eco, world, tick);
+    if (eco.monthsRun !== month) eco = rollChoice(eco, { world, tick, scouts: 0 });
     const { pending } = eco;
     if (pending !== null) {
       const option = choiceDef(pending.id).options.findIndex((effect) => canAfford(eco, pending.province, effect));

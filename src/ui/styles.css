@@ -1,45 +1,22 @@
 /*
  * Interface in the map's own language — an atlas, not an app: warm ink panels, parchment text,
  * ochre accent, the player's red for "mine"; nearly square corners like paper; a thin double rule
- * (the frame of an old map) on panels; PT Serif for names and titles as map lettering, PT Sans for
- * everything read quickly. Hierarchy via type, not decoration.
+ * (the frame of an old map) on panels; Ysabeau Office throughout — old-book proportions without
+ * sharp serifs, chosen by the author over PT Sans / Golos / Alegreya (PT Serif was rejected: too
+ * sharp). Hierarchy via type, not decoration.
  */
 
 @font-face {
-  font-family: 'PT Sans';
-  src: url('../../assets/fonts/PT_Sans-Web-Regular.ttf') format('truetype');
-  font-weight: 400;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'PT Sans';
-  src: url('../../assets/fonts/PT_Sans-Web-Bold.ttf') format('truetype');
-  font-weight: 700;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'PT Serif';
-  src: url('../../assets/fonts/PT_Serif-Web-Regular.ttf') format('truetype');
-  font-weight: 400;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'PT Serif';
-  src: url('../../assets/fonts/PT_Serif-Web-Bold.ttf') format('truetype');
-  font-weight: 700;
+  font-family: 'Ysabeau Office';
+  src: url('../../assets/fonts/YsabeauOffice-Variable.ttf') format('truetype');
+  font-weight: 100 900;
   font-style: normal;
   font-display: swap;
 }
 
 :root {
-  --font-ui: 'PT Sans', 'Segoe UI', Arial, sans-serif;
-  --font-title: 'PT Serif', Georgia, 'Times New Roman', serif;
+  --font-ui: 'Ysabeau Office', 'Segoe UI', Arial, sans-serif;
+  --font-title: var(--font-ui);
   --font-mono: Consolas, 'Cascadia Mono', Menlo, 'DejaVu Sans Mono', monospace;
 
   --page: #12110f;
@@ -77,7 +54,7 @@ body {
   background: var(--page);
   color: var(--text);
   font-family: var(--font-ui);
-  font-size: 14px;
+  font-size: 15px;
   line-height: 1.4;
   overflow: hidden;
 }
@@ -454,17 +431,4 @@ body {
 .debug__check input:checked::before {
   background: var(--accent-text);
   transform: translateX(12px);
-}
-
-/* Map lettering for names and titles across panels (one place, so the voice stays consistent). */
-.province-panel__name,
-.choice-modal__title,
-.tooltip__title,
-.loading__title,
-.error-screen__title,
-.province-list__name,
-.scout-panel__name,
-.topbar__daymonth {
-  font-family: var(--font-title);
-  letter-spacing: 0.01em;
 }

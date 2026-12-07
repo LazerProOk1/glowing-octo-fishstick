@@ -25,14 +25,19 @@ export function defaultWay(world: World, id: number): Way | null {
 
 export type WayError = 'notOwn' | 'notAllowed' | 'same';
 
-/** Changing a province's way halves its food output for the next six monthly updates. */
+/**
+ * Changing a province's way halves its food output for the next six monthly updates; returning to
+ * the previous way during that time cancels the retraining.
+ */
 export function setWay(eco: Economy, world: World, id: number, way: Way): Economy | WayError {
   const owned = eco.provinces.find((province) => province.id === id);
   if (!owned) return 'notOwn';
   if (!allowedWays(world, id).includes(way)) return 'notAllowed';
   if (owned.way === way) return 'same';
-  return {
-    ...eco,
-    provinces: eco.provinces.map((province) => province.id === id ? { ...province, way, retrain: 6 } : province),
-  };
+  // Going back to the old way while still retraining costs nothing: people have not forgotten it.
+  const back = (owned.retrain ?? 0) > 0 && owned.prevWay === way;
+  const next = back
+    ? { ...owned, way, retrain: 0, prevWay: undefined }
+    : { ...owned, way, retrain: 6, prevWay: (owned.retrain ?? 0) > 0 ? owned.prevWay : owned.way };
+  return { ...eco, provinces: eco.provinces.map((province) => (province.id === id ? next : province)) };
 }

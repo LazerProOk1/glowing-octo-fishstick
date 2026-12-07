@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import type { Economy } from '../../src/game/economy';
 import type { World } from '../../src/sim/world/types';
-import { ResourceBar } from '../../src/ui/resourceBar';
+import { ResourceBar, resourceBarModel } from '../../src/ui/resourceBar';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -35,17 +35,21 @@ it('shows the monthly food change without a universal seasonal yield', () => {
     provinces: [], food: 0, wood: 0, stone: 0, authority: 0,
     lastMonth: { food: 0, wood: 0, stone: 0, authority: 0, spoiled: 0 },
     monthsRun: 0, seed: 'season', season: 'winter', famineStreak: 0, events: [],
-    knownFinds: [], goalsDone: [], pending: null, lastChoiceMonth: -12,
+    knownFinds: [], goalsDone: [], pending: null, lastChoiceMonth: {},
   };
 
   bar.update(eco, world);
-  expect(parent.children[0]?.children[0]?.children.slice(0, 4).map(({ title }) => title)).toEqual([
+  const cells = resourceBarModel(eco, world);
+  expect(cells.slice(0, 4).map(({ title }) => title)).toEqual([
     'Население: 0',
     'Еда: прирост за месяц 0. Люди едят по 1 в месяц.\nИспортилось за месяц: 0\nХватит на: 0 мес.',
     'Дерево: прирост за месяц 0.',
     'Камень: прирост за месяц 0.',
   ]);
+  // The cell tooltip is a hover card now, not a title attribute.
+  expect(parent.children[0]?.children[0]?.children.map(({ title }) => title)).toEqual(['', '', '', '', '']);
+  expect(cells[1]?.card?.note).toContain('Хватит на: 0 мес.');
 
   bar.update({ ...eco, season: 'spring' }, world);
-  expect(parent.children[0]?.children[0]?.children[1]?.title).toContain('Еда: прирост за месяц 0. Люди едят по 1 в месяц.');
+  expect(resourceBarModel({ ...eco, season: 'spring' }, world)[1]?.title).toContain('Еда: прирост за месяц 0. Люди едят по 1 в месяц.');
 });

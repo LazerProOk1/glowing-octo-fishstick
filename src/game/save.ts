@@ -8,7 +8,8 @@ import { GOALS } from './goals';
 import type { Scouts } from './scouts';
 import type { Settlers } from './settlers';
 
-export const SAVE_VERSION = 1;
+// 2: `lastChoiceMonth` became a per-choice record; version 1 saves are rejected.
+export const SAVE_VERSION = 2;
 
 /** The game state of one world; the world itself is regenerated from its params (`worldKey`). */
 export interface GameSave {
@@ -86,7 +87,8 @@ function validSlot(v: unknown): boolean {
 function validProvince(v: unknown): boolean {
   return isObj(v) && isInt(v.id) && isNum(v.pop) && isNum(v.carry)
     && Array.isArray(v.slots) && v.slots.every(validSlot)
-    && (v.way === null || oneOf(WAY_NAMES, v.way)) && optInt(v.retrain) && optInt(v.settling);
+    && (v.way === null || oneOf(WAY_NAMES, v.way)) && optInt(v.retrain) && optInt(v.settling)
+    && (v.prevWay === undefined || v.prevWay === null || oneOf(WAY_NAMES, v.prevWay));
 }
 
 function validEvent(v: unknown): v is GameEvent {
@@ -103,6 +105,10 @@ function validPending(v: unknown): boolean {
     && isInt(v.tick));
 }
 
+function validChoiceMonths(v: unknown): boolean {
+  return isObj(v) && Object.entries(v).every(([id, month]) => CHOICE_IDS.includes(id) && isInt(month));
+}
+
 function validEconomy(v: unknown): v is Economy {
   return isObj(v)
     && Array.isArray(v.provinces) && v.provinces.every(validProvince)
@@ -110,7 +116,7 @@ function validEconomy(v: unknown): v is Economy {
     && validFlow(v.lastMonth) && isInt(v.monthsRun) && isStr(v.seed) && oneOf(SEASONS, v.season)
     && isInt(v.famineStreak) && Array.isArray(v.events) && v.events.every(validEvent)
     && isIntList(v.knownFinds) && Array.isArray(v.goalsDone) && v.goalsDone.every((g) => oneOf(GOAL_IDS, g))
-    && validPending(v.pending) && isInt(v.lastChoiceMonth);
+    && validPending(v.pending) && validChoiceMonths(v.lastChoiceMonth);
 }
 
 function validScout(v: unknown): boolean {

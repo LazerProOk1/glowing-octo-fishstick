@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { BASE_BIOMES } from '../../src/content/packs/base/biomes';
 import { CHOICES } from '../../src/game/choices';
 import { newEconomy, type Economy } from '../../src/game/economy';
+import { provinceName } from '../../src/game/names';
 import { t, type RuKey } from '../../src/i18n/ru';
 import { defaultParams } from '../../src/sim/world/params';
 import type { Province, World } from '../../src/sim/world/types';
@@ -12,6 +13,7 @@ const provinces: Province[] = [{
   cellCount: 100, coastal: false, lakeside: false,
 }];
 const world = { params: defaultParams('1'), biomes: BASE_BIOMES, provinces } as World;
+const world2 = { ...world, provinces: [provinces[0]!, { ...provinces[0]!, id: 1 }] } as World;
 const eco = (patch: Partial<Economy> = {}): Economy => ({
   ...newEconomy(world, []),
   provinces: [{ id: 0, pop: 30, carry: 0, slots: [null], way: 'fields' }],
@@ -41,11 +43,32 @@ describe('unaffordableReason', () => {
 describe('choiceModel', () => {
   it('builds the title, text and options with affordability', () => {
     const state = eco({ pending: { id: 'wolves', province: 0, tick: 5 } });
-    const model = choiceModel(state, state.pending!);
+    const model = choiceModel(state, state.pending!, world, 0);
     expect(model.title).toBe('Волки у стад');
+    const name = provinceName(state.seed, 0);
+    expect(model.flavour).toBe(`«${name}», весна`);
+    expect(model.text).toContain(`У селения «${name}»`);
     expect(model.options).toHaveLength(2);
     expect(model.options[0]).toMatchObject({ effect: '−3 чел. · +2 власти', enabled: true, reason: null });
     expect(model.options[1]).toMatchObject({ effect: '−30 дерева', enabled: false, reason: 'Не хватает дерева' });
+  });
+
+  it('fills live numbers and both names into texts and option labels', () => {
+    const two = eco({
+      season: 'winter', food: 1_000,
+      provinces: [{ id: 0, pop: 40, carry: 0, slots: [null], way: 'fields' }, { id: 1, pop: 25, carry: 0, slots: [null], way: 'fields' }],
+    });
+    const quarrel = choiceModel(two, { id: 'quarrel', province: 1, tick: 0 }, world2, 0);
+    expect(quarrel.text).toContain(`«${provinceName(two.seed, 1)}» и «${provinceName(two.seed, 0)}»`);
+    expect(quarrel.options[0]?.name).toBe(`Отдать угодья «${provinceName(two.seed, 0)}»`);
+    const winter = choiceModel(two, { id: 'hardWinter', province: 0, tick: 0 }, world2, 300);
+    expect(winter.text).toMatch(new RegExp(`«${provinceName(two.seed, 0)}» 40 чел\\., а еды до весны не хватит: запаса на \\d+ мес\\.`));
+    expect(winter.flavour).toBe(`«${provinceName(two.seed, 0)}», зима`);
+    expect(choiceModel(two, { id: 'drought', province: null, tick: 0 }, world2, 0).flavour).toBe('Всё племя, зима');
+    for (const { id } of CHOICES) {
+      const text = choiceModel(two, { id, province: 1, tick: 0 }, world2, 300).text;
+      expect(text, id).not.toMatch(/\{\w+\}/);
+    }
   });
 
   it('has texts for every choice and option', () => {

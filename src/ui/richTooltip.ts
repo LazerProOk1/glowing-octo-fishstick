@@ -1,0 +1,125 @@
+import './richTooltip.css';
+import { el } from './dom';
+
+export type Tone = 'positive' | 'negative' | 'neutral';
+export interface CardRow { label: string; amount: string; tone: Tone }
+
+/** What a hover card shows: title and value, signed rows, an optional total and a muted footnote. */
+export interface TooltipCard {
+  title: string;
+  value: string;
+  rows: CardRow[];
+  total?: CardRow;
+  note?: string;
+}
+
+export const SHOW_DELAY_MS = 150;
+const GAP = 6;
+const MARGIN = 4;
+
+/** Top-left corner of a card under `anchor`, kept inside the viewport (flips above when it would not fit). */
+export function placeCard(
+  anchor: { left: number; right: number; top: number; bottom: number },
+  card: { width: number; height: number },
+  viewport: { width: number; height: number },
+): { left: number; top: number } {
+  const left = Math.max(MARGIN, Math.min(anchor.left, viewport.width - card.width - MARGIN));
+  const below = anchor.bottom + GAP;
+  const top = below + card.height <= viewport.height - MARGIN ? below : Math.max(MARGIN, anchor.top - GAP - card.height);
+  return { left, top };
+}
+
+export function renderCard(card: TooltipCard): HTMLElement[] {
+  const head = el('div', 'rich-tip__head');
+  head.append(el('span', 'rich-tip__title', card.title), el('span', 'rich-tip__value ui-num', card.value));
+  const nodes = [head];
+  const line = (row: CardRow, extra = ''): HTMLElement => {
+    const item = el('div', `rich-tip__row${extra}`);
+    item.append(el('span', 'rich-tip__label', row.label), el('span', `rich-tip__amount ui-num rich-tip__amount--${row.tone}`, row.amount));
+    return item;
+  };
+  if (card.rows.length > 0) nodes.push(el('div', 'rich-tip__table'));
+  const table = nodes[1];
+  for (const row of card.rows) table?.append(line(row));
+  if (card.total) table?.append(line(card.total, ' rich-tip__row--total'));
+  if (card.note) nodes.push(el('div', 'rich-tip__note', card.note));
+  return nodes;
+}
+
+let shared: HTMLElement | null = null;
+let shownFor: HTMLElement | null = null;
+
+function root(): HTMLElement {
+  if (!shared) {
+    shared = el('div', 'rich-tip ui-panel');
+    shared.setAttribute('role', 'tooltip');
+    shared.hidden = true;
+    document.body.append(shared);
+  }
+  return shared;
+}
+
+export function hideRichTooltip(): void {
+  shownFor = null;
+  if (shared) shared.hidden = true;
+  document.removeEventListener('pointermove', watchTarget, true);
+}
+
+/** The target may be rebuilt under a card that is open; close it once the pointer has gone. */
+function watchTarget(): void {
+  if (shownFor && (!shownFor.isConnected || !(shownFor.matches(':hover') || shownFor === document.activeElement))) {
+    hideRichTooltip();
+  }
+}
+
+export interface TooltipHandle { refresh(): void; destroy(): void }
+
+/**
+ * Shows `card()` under `target` after a short delay on hover, at once on keyboard focus. A null
+ * card means nothing to show. `refresh` redraws an open card after the data changed.
+ */
+export function attachRichTooltip(target: HTMLElement, card: () => TooltipCard | null): TooltipHandle {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  if (target.tabIndex < 0) target.tabIndex = 0; // Divs are not focusable by default.
+
+  const show = (): void => {
+    const data = card();
+    if (!data) return hideRichTooltip();
+    const tip = root();
+    tip.replaceChildren(...renderCard(data));
+    tip.hidden = false;
+    shownFor = target;
+    const anchor = target.getBoundingClientRect();
+    const { left, top } = placeCard(anchor, { width: tip.offsetWidth, height: tip.offsetHeight },
+      { width: window.innerWidth, height: window.innerHeight });
+    tip.style.transform = `translate(${left}px, ${top}px)`;
+    document.addEventListener('pointermove', watchTarget, true);
+  };
+  const later = (): void => {
+    clearTimeout(timer);
+    timer = setTimeout(show, SHOW_DELAY_MS);
+  };
+  const hide = (): void => {
+    clearTimeout(timer);
+    if (shownFor === target) hideRichTooltip();
+  };
+  target.addEventListener('pointerenter', later);
+  target.addEventListener('pointerleave', hide);
+  target.addEventListener('focus', show);
+  target.addEventListener('blur', hide);
+  target.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') hide();
+  });
+  return {
+    refresh: () => {
+      if (shownFor === target) show();
+    },
+    destroy: () => {
+      hide();
+      target.removeEventListener('pointerenter', later);
+      target.removeEventListener('pointerleave', hide);
+      target.removeEventListener('focus', show);
+      target.removeEventListener('blur', hide);
+    },
+  };
+}

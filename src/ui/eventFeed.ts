@@ -96,6 +96,19 @@ export function eventLines(events: readonly GameEvent[], seed: string): EventRow
   return visibleEvents(events).map((event) => eventRow(event, seed));
 }
 
+/** Only these pop up; everything else stays in the economy's event log. */
+const TOAST_KINDS: ReadonlySet<GameEvent['kind']> = new Set<GameEvent['kind']>([
+  'famine', 'disease', 'found', 'settled', 'settleFailed', 'goalDone', 'townGrew', 'mapExplored',
+]);
+export const TOAST_MS = 8000;
+export const MAX_TOASTS = 3;
+
+/** Events of `events` that are new since `previous` and worth a toast, oldest first. */
+export function newToasts(previous: readonly GameEvent[], events: readonly GameEvent[]): GameEvent[] {
+  const seen = new Set(previous);
+  return events.filter((event) => !seen.has(event) && TOAST_KINDS.has(event.kind)).slice(-MAX_TOASTS);
+}
+
 function createRow({ date, text, tone, icon: iconName }: EventRow): HTMLLIElement {
   const row = el('li', `event-feed__row event-feed__row--${tone}`);
   const body = el('div', 'event-feed__body');
@@ -104,38 +117,50 @@ function createRow({ date, text, tone, icon: iconName }: EventRow): HTMLLIElemen
   return row;
 }
 
+interface Toast {
+  row: HTMLLIElement;
+  timer: ReturnType<typeof setTimeout>;
+}
+
+/** Bottom-right toasts for important new events: at most three, each fades after eight seconds. */
 export class EventFeed {
   private readonly root = el('ol', 'event-feed');
-  // The economy keeps the existing event objects when it appends and trims history.
-  private rows = new Map<GameEvent, HTMLLIElement>();
+  private toasts: Toast[] = [];
   private events: readonly GameEvent[] | undefined;
   private seed: string | undefined;
 
   constructor(parent: HTMLElement) {
     this.root.hidden = true;
+    this.root.setAttribute('aria-live', 'polite');
     parent.append(this.root);
   }
 
   update(events: readonly GameEvent[], seed: string): void {
     if (events === this.events && seed === this.seed) return;
-
-    const nextRows = new Map<GameEvent, HTMLLIElement>();
-    const sameWorld = seed === this.seed;
-    const visible = visibleEvents(events);
-    const kept = new Set(visible);
-    for (const [event, row] of this.rows) {
-      if (!sameWorld || !kept.has(event)) row.remove();
-    }
-    let cursor = this.root.firstChild;
-    for (const event of visible) {
-      const row = (sameWorld ? this.rows.get(event) : undefined) ?? createRow(eventRow(event, seed));
-      if (row === cursor) cursor = cursor.nextSibling;
-      else this.root.insertBefore(row, cursor);
-      nextRows.set(event, row);
-    }
-    this.rows = nextRows;
+    const previous = this.events;
+    const sameWorld = seed === this.seed && previous !== undefined;
     this.events = events;
     this.seed = seed;
-    this.root.hidden = nextRows.size === 0;
+    // A new or loaded world shows no toasts for its history.
+    if (!sameWorld) {
+      for (const toast of this.toasts) this.drop(toast);
+      return;
+    }
+    for (const event of newToasts(previous, events)) this.push(createRow(eventRow(event, seed)));
+  }
+
+  private push(row: HTMLLIElement): void {
+    const toast: Toast = { row, timer: setTimeout(() => this.drop(toast), TOAST_MS) };
+    this.toasts.push(toast);
+    this.root.append(row);
+    while (this.toasts.length > MAX_TOASTS) this.drop(this.toasts[0]!);
+    this.root.hidden = false;
+  }
+
+  private drop(toast: Toast): void {
+    clearTimeout(toast.timer);
+    toast.row.remove();
+    this.toasts = this.toasts.filter((entry) => entry !== toast);
+    this.root.hidden = this.toasts.length === 0;
   }
 }
