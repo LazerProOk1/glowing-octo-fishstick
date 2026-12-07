@@ -28,3 +28,15 @@ export function dateOfTick(tick: number): GameDate {
   const y = START_YEAR + yearIndex;
   return { day: rest + 1, month, year: y >= 0 ? y + 1 : y };
 }
+
+/**
+ * How deep in winter a day is, 0..1, for the map look: 1 around mid-January (±35 days),
+ * fading to 0 at ±70 days (early November, late March). Display only, not game rules.
+ */
+export function winterness(tick: number): number {
+  const dayOfYear = (tick + START_DAY_OF_YEAR) % YEAR_DAYS;
+  const d = Math.abs(dayOfYear - 14);
+  const dist = Math.min(d, YEAR_DAYS - d);
+  const t = Math.min(1, Math.max(0, (dist - 35) / 35));
+  return 1 - t * t * (3 - 2 * t);
+}

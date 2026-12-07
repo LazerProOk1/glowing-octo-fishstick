@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dateOfTick } from '../../src/game/calendar';
+import { dateOfTick, winterness } from '../../src/game/calendar';
 import { formatDate } from '../../src/i18n/ru';
 
 describe('calendar', () => {
@@ -26,5 +26,16 @@ describe('calendar', () => {
     expect(dateOfTick(ticksToJan1AD - 1)).toEqual({ day: 31, month: 12, year: -1 });
     expect(dateOfTick(ticksToJan1AD)).toEqual({ day: 1, month: 1, year: 1 });
     expect(formatDate(dateOfTick(ticksToJan1AD))).toBe('1 января 1 г. н. э.');
+  });
+});
+
+describe('winterness', () => {
+  it('is 1 in mid-January, 0 in summer and at the March start, between in early December', () => {
+    expect(winterness(320)).toBe(1); // 15 January
+    expect(winterness(0)).toBe(0); // 1 March
+    expect(winterness(120)).toBe(0); // 29 June
+    const dec = winterness(275); // 1 December
+    expect(dec).toBeGreaterThan(0);
+    expect(dec).toBeLessThan(1);
   });
 });

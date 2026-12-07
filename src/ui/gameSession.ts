@@ -1,3 +1,4 @@
+import { winterness } from '../game/calendar';
 import { advanceClock, faster, newClock, setSpeed, slower, togglePause, type Clock } from '../game/clock';
 import { newEconomy, stepEconomy, type Economy } from '../game/economy';
 import { pickStartGroup } from '../game/start';
@@ -56,6 +57,7 @@ export class GameSession {
     const to = this.view.startView(group);
     if (to) this.view.flyTo(to.cell, to.zoom, FLIGHT_MS);
     this.clock = newClock();
+    this.view.setWinter(winterness(0));
     this.bar.update(this.clock);
     this.bar.setVisible(true);
     this.resources.update(this.eco);
@@ -81,6 +83,7 @@ export class GameSession {
     const next = advanceClock(clock, dtMs);
     this.clock = next.clock;
     this.bar.update(next.clock);
+    this.view.setWinter(winterness(next.clock.tick));
 
     let updated = eco;
     for (let i = 1; i <= next.ticks; i++) updated = stepEconomy(updated, world, clock.tick + i);

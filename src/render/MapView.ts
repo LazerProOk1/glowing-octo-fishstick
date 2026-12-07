@@ -182,6 +182,13 @@ export class MapView {
     this.sync();
   }
 
+  /** Winter look strength 0..1 (snow and a cool cast on land). */
+  setWinter(v: number): void {
+    if (this.uniforms.uniforms.uWinter === v) return;
+    this.uniforms.uniforms.uWinter = v;
+    this.uniforms.update();
+  }
+
   setTowns(towns: readonly { province: number; pop: number }[]): void {
     this.towns.setTowns(this.world, towns);
   }

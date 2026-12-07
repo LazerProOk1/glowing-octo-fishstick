@@ -75,6 +75,7 @@ uniform vec4 uCam;        // centre x, y (cells), zoom (CSS px per cell), device
 uniform vec2 uView;       // viewport, CSS px
 uniform vec2 uWorldSize;  // cells
 uniform float uHovered;   // hovered province id, -1 = none
+uniform float uWinter;    // 0..1 how deep in winter the calendar is (game/seasons.ts winterness)
 uniform float uFill;      // map mode fill strength over the relief, 0 = no fill (uProvData not read)
 uniform float uProvDataW; // width of uProvData
 
@@ -291,6 +292,13 @@ void main() {
   // Snow and hillshade stay outside the branch: plain arithmetic, no fetches, and moving them in
   // let the compiler reorder the maths so a few pixels per million changed by 1/255.
   land = mix(land, SNOW, 0.3 * smoothstep(0.40, 0.48, h));
+  // Winter: a calm grey-cool cast everywhere, snow cover by latitude (0 equator .. 1 pole) and height.
+  if (uWinter > 0.0) {
+    float lat = abs(p.y / uWorldSize.y - 0.5) * 2.0;
+    vec3 grey = vec3(dot(land, vec3(0.299, 0.587, 0.114)));
+    land = mix(land, grey * vec3(0.98, 1.0, 1.04), 0.25 * uWinter);
+    land = mix(land, SNOW, 0.6 * uWinter * smoothstep(0.42, 0.8, lat + 0.6 * h));
+  }
 
   // ---- hillshade: gentle on plains, exaggerated on hills and mountains
   float relief = smoothstep(HILL_REL - 0.06, MOUNT_REL, h);

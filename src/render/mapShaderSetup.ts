@@ -17,6 +17,7 @@ export function createMapShader(
     uFill: { value: 0, type: 'f32' },
     uProvDataW: { value: 1, type: 'f32' },
     uFogOn: { value: 0, type: 'f32' },
+    uWinter: { value: 0, type: 'f32' },
   });
   const shader = new Shader({
     glProgram,
