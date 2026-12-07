@@ -90,14 +90,27 @@ export function totalPop(eco: Economy): number {
   return eco.provinces.reduce((sum, { pop }) => sum + pop, 0);
 }
 
-export function foodCap(eco: Economy): number {
-  let cap = 50000 + 600 * totalPop(eco);
+/**
+ * Wood and stone storage (hundredths): 300 + 2 per person, plus each built granary's food cap
+ * (the granary is the tribe's store). Production over the cap is lost, so wood is spent on
+ * buildings instead of piling up into meaningless numbers.
+ */
+export function materialCap(eco: Economy): number {
+  return 30000 + 200 * totalPop(eco) + builtFoodCap(eco);
+}
+
+function builtFoodCap(eco: Economy): number {
+  let cap = 0;
   for (const { slots } of eco.provinces) {
     for (const slot of slots) {
       if (slot?.monthsLeft === 0) cap += buildingDef(slot.building).foodCap;
     }
   }
   return cap;
+}
+
+export function foodCap(eco: Economy): number {
+  return 50000 + 600 * totalPop(eco) + builtFoodCap(eco);
 }
 
 function report(world: World, { id, pop, slots }: ProvinceEco, season: Season): ProvinceReport {
@@ -236,6 +249,9 @@ export function stepEconomy(eco: Economy, world: World, tick: number): Economy {
   };
   // Decline can lower storage capacity below the food kept earlier in the month.
   next.food = Math.min(food, foodCap(next));
-  next.lastMonth = { food: next.food - eco.food, wood: wood - eco.wood, stone: stone - eco.stone };
+  const matCap = materialCap(next);
+  next.wood = Math.max(Math.min(wood, matCap), Math.min(eco.wood, wood));
+  next.stone = Math.max(Math.min(stone, matCap), Math.min(eco.stone, stone));
+  next.lastMonth = { food: next.food - eco.food, wood: next.wood - eco.wood, stone: next.stone - eco.stone };
   return next;
 }

@@ -1,10 +1,12 @@
+import type { BuildingId } from '../game/buildings';
 import { winterness } from '../game/calendar';
 import { advanceClock, faster, newClock, setSpeed, slower, togglePause, type Clock } from '../game/clock';
-import { newEconomy, stepEconomy, type Economy } from '../game/economy';
+import { newEconomy, startBuilding, stepEconomy, type Economy } from '../game/economy';
 import { pickStartGroup } from '../game/start';
 import { startVisibility } from '../game/visibility';
 import type { MapView } from '../render/MapView';
 import type { World } from '../sim/world/types';
+import { EventFeed } from './eventFeed';
 import { ProvincePanel, provincePanelModel } from './provincePanel';
 import { ResourceBar } from './resourceBar';
 import { TopBar } from './topBar';
@@ -20,6 +22,7 @@ const FLIGHT_MS = 0;
 export class GameSession {
   private readonly bar: TopBar;
   private readonly resources: ResourceBar;
+  private readonly events: EventFeed;
   private readonly panel: ProvincePanel;
   private clock: Clock | null = null;
   private world: World | null = null;
@@ -39,7 +42,8 @@ export class GameSession {
       togglePause: () => this.togglePause(),
     });
     this.resources = new ResourceBar(parent);
-    this.panel = new ProvincePanel(parent, this.closePanel);
+    this.events = new EventFeed(parent);
+    this.panel = new ProvincePanel(parent, this.closePanel, this.build);
     this.view.onProvinceClick((id) => this.selectProvince(id));
   }
 
@@ -47,8 +51,6 @@ export class GameSession {
   start(world: World): void {
     const group = pickStartGroup(world);
     this.world = world;
-    this.eco = newEconomy(world, group);
-    this.updateTowns(this.eco);
     this.vis = startVisibility(world, group);
     this.closePanel();
     this.view.setOwnProvinces(group);
@@ -60,7 +62,7 @@ export class GameSession {
     this.view.setWinter(winterness(0));
     this.bar.update(this.clock);
     this.bar.setVisible(true);
-    this.resources.update(this.eco);
+    this.refreshEconomy(newEconomy(world, group));
     this.resources.setVisible(true);
   }
 
@@ -70,6 +72,7 @@ export class GameSession {
     this.world = null;
     this.eco = null;
     this.view.setTowns([]);
+    this.events.update([], '');
     this.vis = null;
     this.bar.setVisible(false);
     this.resources.setVisible(false);
@@ -87,12 +90,15 @@ export class GameSession {
 
     let updated = eco;
     for (let i = 1; i <= next.ticks; i++) updated = stepEconomy(updated, world, clock.tick + i);
-    if (updated === eco) return;
-    this.eco = updated;
-    this.updateTowns(updated);
-    this.resources.update(updated);
-    if (this.selection !== null) this.selectProvince(this.selection);
+    if (updated !== eco) this.refreshEconomy(updated);
   }
+
+  private build = (province: number, slot: number, building: BuildingId): void => {
+    const { world, eco } = this;
+    if (!world || !eco) return;
+    const updated = startBuilding(eco, world, province, slot, building);
+    if (typeof updated !== 'string') this.refreshEconomy(updated);
+  };
 
   closePanel = (): void => this.selectProvince(null);
   togglePause = (): void => this.change(togglePause);
@@ -113,8 +119,12 @@ export class GameSession {
     this.setFogOff(!this.fogOff);
   }
 
-  private updateTowns(eco: Economy): void {
+  private refreshEconomy(eco: Economy): void {
+    this.eco = eco;
     this.view.setTowns(eco.provinces.map(({ id, pop }) => ({ province: id, pop })));
+    this.resources.update(eco);
+    this.events.update(eco.events, eco.seed);
+    if (this.selection !== null) this.selectProvince(this.selection);
   }
 
   private selectProvince(id: number | null): void {

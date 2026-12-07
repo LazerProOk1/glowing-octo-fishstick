@@ -33,6 +33,36 @@ export const ru = {
   'province.buildingsHint': 'Строить можно будет в следующем обновлении',
   'province.close': 'Закрыть',
 
+  'building.farm': 'Ферма',
+  'building.sawmill': 'Лесопилка',
+  'building.quarry': 'Каменоломня',
+  'building.housing': 'Жильё',
+  'building.granary': 'Амбар',
+  'effect.farm': '+25% еды',
+  'effect.sawmill': '+40% дерева',
+  'effect.quarry': '+50% камня',
+  'effect.housing': '+25% места для людей',
+  'effect.granary': '+200 к запасу еды',
+  'build.noWood': 'Не хватает дерева',
+  'build.noStone': 'Не хватает камня',
+  'build.maxReached': 'Больше нельзя в этой провинции',
+  'build.busy': 'Сначала закончите текущую стройку',
+  'build.wood': '{n} дерева',
+  'build.stone': '{n} камня',
+  'build.months': '{n} мес.',
+  'build.remaining': 'Строится: ещё {n} мес.',
+  'build.open': 'Строить на месте №{n}',
+
+  'event.winterStarts': 'Пришла зима: еды добывают меньше',
+  'event.springStarts': 'Пришла весна',
+  'event.famine': 'Голод: умерло {n} чел.',
+  'event.disease': 'Болезнь в {name}: умерло {n} чел.',
+  'event.builtF': '{name}: построена {building}',
+  'event.builtM': '{name}: построен {building}',
+  'event.builtN': '{name}: построено {building}',
+  'event.village': '{name} стал деревней',
+  'event.city': '{name} стал городом',
+
   'tip.province': 'Провинция',
   'tip.land': 'суша',
   'tip.sea': 'море',
@@ -47,6 +77,11 @@ export const ru = {
   'resource.stone': 'Камень',
   'resource.monthlyTitle': '{label}: прирост за месяц {delta}.',
   'resource.foodTitle': 'Еда: прирост за месяц {delta}. Люди едят по 1 в месяц.',
+  'resource.seasonFood': 'Сейчас {season}: еды добывают {n}% от обычного.',
+  'season.winter': 'зима',
+  'season.spring': 'весна',
+  'season.summer': 'лето',
+  'season.autumn': 'осень',
 
   'bar.pause': 'Пауза',
   'bar.paused': 'Пауза',
@@ -182,4 +217,10 @@ export function formatDayMonth(d: { day: number; month: number }): string {
 export function formatYear(d: { year: number }): string {
   const era = d.year < 0 ? 'до н. э.' : 'н. э.';
   return `${Math.abs(d.year)} г. ${era}`;
+}
+
+/** Whole number with thin-space thousands groups (Russian style): 10850 → "10 850". */
+export function formatInt(n: number): string {
+  const sign = n < 0 ? '−' : '';
+  return sign + String(Math.abs(Math.trunc(n))).replace(/\B(?=(\d{3})+(?!\d))/g, '\u202f');
 }

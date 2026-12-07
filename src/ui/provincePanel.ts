@@ -1,8 +1,10 @@
+import type { BuildingId } from '../game/buildings';
 import { provinceReport, type Economy } from '../game/economy';
 import { provinceName } from '../game/names';
 import { isVisible } from '../game/visibility';
 import { t, translate } from '../i18n/ru';
 import type { World } from '../sim/world/types';
+import { buildChoiceButton, buildingSlotModel, buildMenuModel } from './buildMenu';
 import { el } from './dom';
 
 function signedWhole(hundredths: number): string {
@@ -23,7 +25,8 @@ export function provincePanelModel(world: World, eco: Economy, vis: Uint8Array, 
     biome: biomeName.charAt(0).toUpperCase() + biomeName.slice(1),
   };
   const report = provinceReport(eco, world, id);
-  if (!report) {
+  const owned = eco.provinces.find((entry) => entry.id === id);
+  if (!report || !owned) {
     return {
       ...location,
       owned: null,
@@ -33,6 +36,13 @@ export function provincePanelModel(world: World, eco: Economy, vis: Uint8Array, 
   }
   return {
     ...location,
+    construction: {
+      province: id,
+      slots: owned.slots.map((entry, slot) => ({
+        building: buildingSlotModel(entry),
+        choices: entry ? null : buildMenuModel(eco, world, id, slot),
+      })),
+    },
     owned: {
       pop: report.pop,
       cap: report.cap,
@@ -45,12 +55,14 @@ export function provincePanelModel(world: World, eco: Economy, vis: Uint8Array, 
         wood: signedWhole(report.produce.wood),
         stone: signedWhole(report.produce.stone),
       },
-      slots: Math.min(4, 1 + Math.floor(province.cellCount / 150)),
+      slots: owned.slots.length,
     },
   };
 }
 
-type OwnedProvince = NonNullable<NonNullable<ReturnType<typeof provincePanelModel>>['owned']>;
+type PanelModel = ReturnType<typeof provincePanelModel>;
+type OwnedProvince = NonNullable<NonNullable<PanelModel>['owned']>;
+type Construction = Extract<PanelModel, { construction: object }>['construction'];
 
 function row(label: string, value: string, signed = false): HTMLElement {
   const item = el('div', 'province-panel__row');
@@ -66,8 +78,16 @@ export class ProvincePanel {
   private readonly name = el('h2', 'province-panel__name');
   private readonly biome = el('p', 'province-panel__secondary');
   private readonly details = el('div', 'province-panel__details');
+  private readonly menu = el('div', 'build-menu');
+  private construction: Construction | null = null;
+  private triggers: (HTMLButtonElement | null)[] = [];
+  private openSlot: number | null = null;
 
-  constructor(parent: HTMLElement, onClose: () => void) {
+  constructor(
+    parent: HTMLElement,
+    onClose: () => void,
+    private readonly onBuild: (province: number, slot: number, building: BuildingId) => void,
+  ) {
     const close = el('button', 'ui-button province-panel__close', '×');
     close.type = 'button';
     close.title = t('province.close');
@@ -75,19 +95,32 @@ export class ProvincePanel {
     close.addEventListener('click', onClose);
 
     this.root.hidden = true;
-    this.root.append(this.name, close, this.biome, this.details);
+    this.menu.hidden = true;
+    this.menu.setAttribute('role', 'group');
+    this.menu.addEventListener('keydown', this.keepSpaceOnButton);
+    this.root.append(this.name, close, this.biome, this.details, this.menu);
     parent.append(this.root);
   }
 
-  update(model: ReturnType<typeof provincePanelModel>): void {
+  update(model: PanelModel): void {
+    const construction = model && 'construction' in model ? model.construction : null;
+    const sameProvince = this.construction?.province === construction?.province;
+    if (!sameProvince || (this.openSlot !== null && !construction?.slots[this.openSlot]?.choices)) {
+      this.dismissMenu();
+    }
+    const focusedTrigger = this.triggers.findIndex((button) => button === document.activeElement);
+    this.construction = construction;
+    this.triggers = [];
     this.root.hidden = model === null;
     if (!model) return;
 
     this.root.setAttribute('aria-label', model.name);
     this.name.textContent = model.name;
     this.biome.textContent = model.biome;
-    if (model.owned) {
-      this.showOwned(model.owned);
+    if ('construction' in model) {
+      this.showOwned(model.owned, model.construction.slots);
+      if (sameProvince) this.triggers[focusedTrigger]?.focus({ preventScroll: true });
+      if (this.openSlot !== null) this.showMenu(this.openSlot);
     } else {
       this.details.replaceChildren(
         el('p', 'province-panel__secondary', model.status),
@@ -96,7 +129,7 @@ export class ProvincePanel {
     }
   }
 
-  private showOwned({ population, fill, foodWorkers, otherWorkers, flow, slots }: OwnedProvince): void {
+  private showOwned({ population, fill, foodWorkers, otherWorkers, flow }: OwnedProvince, slots: Construction['slots']): void {
     const meter = el('div', 'province-panel__meter');
     const bar = el('div', 'province-panel__meter-fill');
     bar.style.width = `${fill * 100}%`;
@@ -113,9 +146,34 @@ export class ProvincePanel {
     );
 
     const boxes = el('div', 'province-panel__slots');
-    for (let i = 0; i < slots; i++) boxes.append(el('span', 'province-panel__slot'));
-    boxes.setAttribute('role', 'img');
-    boxes.setAttribute('aria-label', t('province.emptySlots').replace('{n}', String(slots)));
+    slots.forEach(({ building }, index) => {
+      if (!building) {
+        const button = el('button', 'province-panel__slot province-panel__slot--empty');
+        button.type = 'button';
+        button.title = t('build.open').replace('{n}', String(index + 1));
+        button.setAttribute('aria-label', button.title);
+        button.setAttribute('aria-expanded', String(this.openSlot === index));
+        button.addEventListener('click', () => {
+          if (this.openSlot === index) this.dismissMenu(true);
+          else this.showMenu(index, true);
+        });
+        button.addEventListener('keydown', this.keepSpaceOnButton);
+        this.triggers.push(button);
+        boxes.append(button);
+      } else {
+        const box = el('span', 'province-panel__slot');
+        box.title = building.title;
+        box.append(el('span', 'province-panel__slot-name', building.name));
+        if (building.progress !== null) {
+          box.classList.add('province-panel__slot--working');
+          const progress = el('span', 'province-panel__slot-progress');
+          progress.style.width = `${100 * building.progress}%`;
+          box.append(progress);
+        }
+        this.triggers.push(null);
+        boxes.append(box);
+      }
+    });
 
     this.details.replaceChildren(
       el('h3', 'province-panel__subhead', t('resource.population')),
@@ -123,7 +181,72 @@ export class ProvincePanel {
       el('h3', 'province-panel__subhead', t('province.work')), workers,
       el('h3', 'province-panel__subhead', t('province.monthlyNet')), monthly,
       el('h3', 'province-panel__subhead', t('province.buildings')), boxes,
-      el('p', 'province-panel__hint', t('province.buildingsHint')),
     );
   }
+
+  private readonly keepSpaceOnButton = (event: KeyboardEvent): void => {
+    // Let Space activate the focused button instead of reaching the global pause shortcut.
+    if (event.code === 'Space' && event.target instanceof HTMLButtonElement) event.stopPropagation();
+  };
+
+  private showMenu(slot: number, focus = false): void {
+    const construction = this.construction;
+    const choices = construction?.slots[slot]?.choices;
+    const trigger = this.triggers[slot];
+    if (!construction || !choices || !trigger) {
+      this.dismissMenu();
+      return;
+    }
+    if (this.openSlot === null) {
+      window.addEventListener('keydown', this.onEscape, true);
+      document.addEventListener('pointerdown', this.onOutside, true);
+      document.addEventListener('click', this.onOutside, true);
+    } else if (this.openSlot !== slot) {
+      this.triggers[this.openSlot]?.setAttribute('aria-expanded', 'false');
+    }
+    this.openSlot = slot;
+    trigger.setAttribute('aria-expanded', 'true');
+    this.menu.setAttribute('aria-label', trigger.title);
+    this.menu.hidden = false;
+
+    const active = document.activeElement;
+    const focusId = active instanceof HTMLButtonElement && this.menu.contains(active) ? active.dataset.building : undefined;
+    const buttons = choices.map((choice) => buildChoiceButton(choice, (building) => {
+      this.dismissMenu();
+      this.onBuild(construction.province, slot, building);
+    }));
+    this.menu.replaceChildren(...buttons);
+    if (focus || focusId !== undefined) {
+      if (focus) this.menu.scrollIntoView({ block: 'nearest' });
+      const firstEnabled = buttons.find((button) => !button.disabled);
+      const sameChoice = buttons.find((button) => !button.disabled && button.dataset.building === focusId);
+      (sameChoice ?? firstEnabled ?? trigger).focus({ preventScroll: true });
+    }
+  }
+
+  private dismissMenu(restoreFocus = false): void {
+    if (this.openSlot === null) return;
+    const trigger = this.triggers[this.openSlot];
+    this.openSlot = null;
+    this.menu.hidden = true;
+    this.menu.replaceChildren();
+    trigger?.setAttribute('aria-expanded', 'false');
+    if (restoreFocus) trigger?.focus();
+    window.removeEventListener('keydown', this.onEscape, true);
+    document.removeEventListener('pointerdown', this.onOutside, true);
+    document.removeEventListener('click', this.onOutside, true);
+  }
+
+  private readonly onEscape = (event: KeyboardEvent): void => {
+    if (event.key !== 'Escape' || event.ctrlKey || event.altKey || event.metaKey) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    if (!event.repeat) this.dismissMenu(true);
+  };
+
+  private readonly onOutside = (event: Event): void => {
+    const target = event.target;
+    if (this.openSlot !== null && target instanceof Node && !this.menu.contains(target)
+        && !this.triggers[this.openSlot]?.contains(target)) this.dismissMenu();
+  };
 }
