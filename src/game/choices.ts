@@ -5,6 +5,7 @@ import { authorityCap, foodCap, foodForecast, materialCap, type Economy, type Pr
 import { MAX_EVENTS, type GameEvent } from './events';
 import { ownedFinds } from './finds';
 import { provinceName } from './names';
+import type { PeaceKind, RelationChoiceId } from './relations';
 
 export const NEIGHBOUR_CHOICE_IDS = ['famineRequest', 'borderDispute', 'defectors', 'marriage'] as const;
 export type NeighbourChoiceId = typeof NEIGHBOUR_CHOICE_IDS[number];
@@ -16,7 +17,11 @@ export function isNeighbourChoiceId(id: unknown): id is NeighbourChoiceId {
 export type ChoiceId =
   | 'strangers' | 'drought' | 'wolves' | 'feast' | 'fishRun' | 'sickTraveller'
   | 'quarrel' | 'richHarvest' | 'lostChild' | 'flintTraders' | 'hardWinter' | 'stoneCircle'
-  | 'firstContact' | NeighbourChoiceId;
+  | 'firstContact' | NeighbourChoiceId | RelationChoiceId;
+
+function isRelationChoiceId(id: ChoiceId): id is RelationChoiceId {
+  return id === 'peaceOffer' || id === 'tributeDemand';
+}
 
 /** `monthsRun` when each choice was last made. */
 export type ChoiceMonths = Partial<Record<ChoiceId, number>>;
@@ -46,6 +51,7 @@ export interface PendingChoice {
   people?: number;
   settleWay?: Way | null;
   settleSlots?: number;
+  peaceKind?: PeaceKind;
 }
 
 /** What a choice may depend on beyond the economy. */
@@ -189,6 +195,8 @@ const NEIGHBOUR_CHOICES: Record<NeighbourChoiceId, ChoiceDef> = {
 
 export function choiceDef(id: ChoiceId): ChoiceDef {
   if (isNeighbourChoiceId(id)) return NEIGHBOUR_CHOICES[id];
+  // Both relation options are selectable; their effects need live tribe state.
+  if (isRelationChoiceId(id)) return { id, options: [{}, {}], site: () => null };
   return id === 'firstContact' ? FIRST_CONTACT_CHOICE : CHOICES.find((choice) => choice.id === id)!;
 }
 
@@ -295,7 +303,7 @@ export function resolveChoice(
 ): Economy | 'notPending' | 'cannotAfford' {
   void world;
   const { pending } = eco;
-  if (pending === null) return 'notPending';
+  if (pending === null || isRelationChoiceId(pending.id)) return 'notPending';
   const effect = choiceOptions(pending)[index];
   if (effect === undefined || !canAfford(eco, pending.province, effect)) return 'cannotAfford';
   const { id, province, tribe, month, people, settleSlots, settleWay } = pending;

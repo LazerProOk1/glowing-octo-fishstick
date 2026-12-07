@@ -2,8 +2,7 @@ import type { Way } from '../content/biomes/types';
 import type { BuildingId } from '../game/buildings';
 import { winterness } from '../game/calendar';
 import { advanceClock, faster, newClock, setSpeed, slower, SPEEDS, togglePause, type Clock } from '../game/clock';
-import { resolveChoice } from '../game/choices';
-import { applyContactChoice, type GiftKind, type TradeGet } from '../game/diplomacy';
+import type { GiftKind, TradeGet } from '../game/diplomacy';
 import { newEconomy, setWay, startBuilding, type Economy } from '../game/economy';
 import { holdFeast } from '../game/feast';
 import { discoverFinds } from '../game/finds';
@@ -31,7 +30,7 @@ import { SettleMode, SettlePreview, settleHint } from './settlerControl';
 import { TopBar } from './topBar';
 import type { ProvinceTooltip } from './tooltip';
 import { sameProvinceIds, syncTribeView } from './tribeRender';
-import { performGift, performTrade, restoreTribes } from './tribeSession';
+import { performChoice, performGift, performTrade, restoreTribes } from './tribeSession';
 
 // Author 2026-11-21: no flight to the start, the camera is there at once (0 = jump on the first frame).
 const FLIGHT_MS = 0;
@@ -315,15 +314,8 @@ export class GameSession {
   private readonly pick = (index: number): void => {
     const { world, eco, clock } = this;
     if (!world || !eco || !clock) return;
-    const pending = eco.pending;
-    const result = resolveChoice(eco, world, index, clock.tick);
-    if (typeof result === 'string') return;
-    if (pending) {
-      this.tribes = applyContactChoice(this.tribes, pending, index);
-      this.tooltip.setTribes(this.tribes);
-    }
-    this.refreshEconomy(result);
-    this.autosave();
+    const result = performChoice(eco, this.tribes, world, clock.tick, index);
+    if (result) this.commitDiplomacy(result);
   };
 
   private selectProvince(id: number | null): void {

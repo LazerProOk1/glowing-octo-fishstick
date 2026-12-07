@@ -1,9 +1,10 @@
 import type { World } from '../sim/world/types';
-import { choiceDef, type PendingChoice } from './choices';
+import { dateOfTick, START_YEAR } from './calendar';
+import { choiceDef, isNeighbourChoiceId, type PendingChoice } from './choices';
 import { authorityCap, foodCap, materialCap, pushEvents, type Economy } from './economy';
 import type { GameEvent } from './events';
 import { applyNeighbourChoice } from './neighbourEvents';
-import type { Tribe } from './tribes';
+import { changeAttitude, clampAttitude, type Tribe } from './tribes';
 import { EXPLORED, isSeenNow, isVisible } from './visibility';
 
 export type AttitudeWord = 'hostile' | 'wary' | 'calm' | 'friendly';
@@ -38,9 +39,7 @@ const GRUDGE_DECAY_MONTHS = 6;
 const STRENGTH_GRUDGE = 15;
 const GIFT_GRUDGE_RELIEF = 2;
 
-export function clampAttitude(attitude: number): number {
-  return Math.max(-100, Math.min(100, Math.trunc(attitude)));
-}
+export { clampAttitude } from './tribes';
 
 export function attitudeWord(attitude: number): AttitudeWord {
   if (attitude <= -50) return 'hostile';
@@ -64,11 +63,11 @@ export function stepAttitude(
     const pairs = borders.get(tribe.id) ?? 0;
     const previousGrudge = tribe.grudge ?? 0;
     const grudge = Math.max(0, previousGrudge - decay);
-    let attitude = tribe.attitude;
-    if (pairs > 0) attitude -= Math.min(MAX_BORDER_LOSS, pairs);
-    else if (attitude > -grudge) attitude -= 1;
-    else if (attitude < -grudge) attitude += 1;
-    attitude = clampAttitude(attitude);
+    if (pairs > 0) {
+      const next = changeAttitude(tribe, -Math.min(MAX_BORDER_LOSS, pairs), 'borderFriction', eco.monthsRun);
+      return next === tribe && grudge === previousGrudge ? tribe : { ...next, grudge };
+    }
+    const attitude = clampAttitude(tribe.attitude + Math.sign(-grudge - tribe.attitude));
     return attitude === tribe.attitude && grudge === previousGrudge ? tribe : { ...tribe, attitude, grudge };
   });
 }
@@ -133,14 +132,30 @@ export function nextQueuedContact(eco: Economy, tick: number): Economy {
   };
 }
 
-export function applyContactChoice(tribes: readonly Tribe[], pending: PendingChoice, index: number): Tribe[] {
-  if (pending.id !== 'firstContact') return applyNeighbourChoice(tribes, pending, index);
+function monthAtTick(tick: number): number {
+  const { month, year } = dateOfTick(tick);
+  return (year - START_YEAR - (year > 0 ? 1 : 0)) * 12 + month - 3;
+}
+
+export function applyContactChoice(
+  tribes: readonly Tribe[], pending: PendingChoice, index: number, month = monthAtTick(pending.tick),
+): Tribe[] {
+  if (pending.id !== 'firstContact') {
+    const next = applyNeighbourChoice(tribes, pending, index);
+    const { id, month: eventMonth } = pending;
+    if (!isNeighbourChoiceId(id) || eventMonth === undefined || next === tribes) return next;
+    const before = tribes.find((tribe) => tribe.id === pending.tribe);
+    if (!before) return next;
+    return next.map((tribe) => tribe.id === before.id && tribe.attitude !== before.attitude
+      ? { ...tribe, memory: changeAttitude(before, tribe.attitude - before.attitude, id, eventMonth).memory }
+      : tribe);
+  }
   if (pending.tribe === undefined) return tribes as Tribe[];
   const delta = choiceDef('firstContact').options[index]?.attitude ?? 0;
   if (delta === 0) return tribes as Tribe[];
   return tribes.map((tribe) => tribe.id === pending.tribe
     ? {
-      ...tribe, attitude: clampAttitude(tribe.attitude + delta),
+      ...changeAttitude(tribe, delta, index === 2 ? 'showStrength' : 'contact', month),
       ...(index === 2 ? { grudge: (tribe.grudge ?? 0) + STRENGTH_GRUDGE } : {}),
     }
     : tribe);
@@ -175,7 +190,7 @@ export function giveGift<T extends DiplomacyState>(state: T, tribeId: number, ki
   );
   const nextTribes = tribes.map((tribe) => tribe.id === tribeId
     ? {
-      ...tribe, attitude: clampAttitude(tribe.attitude + attitudeDelta), lastGiftMonth: eco.monthsRun,
+      ...changeAttitude(tribe, attitudeDelta, 'gift', eco.monthsRun), lastGiftMonth: eco.monthsRun,
       grudge: Math.max(0, (tribe.grudge ?? 0) - GIFT_GRUDGE_RELIEF),
     }
     : tribe);
@@ -226,8 +241,7 @@ export function trade<T extends DiplomacyState>(
     const tribeFoodCap = foodCap(tribe.eco);
     const tribeFood = Math.max(tribe.eco.food, Math.min(tribeFoodCap, tribe.eco.food + TRADE_GIVE_FOOD));
     return {
-      ...tribe,
-      attitude: clampAttitude(tribe.attitude + TRADE_ATTITUDE),
+      ...changeAttitude(tribe, TRADE_ATTITUDE, 'trade', eco.monthsRun),
       lastTradeMonth: eco.monthsRun,
       eco: { ...tribe.eco, food: tribeFood, [get]: tribe.eco[get] - amount },
     };

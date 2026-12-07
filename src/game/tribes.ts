@@ -4,6 +4,22 @@ import { slotCount } from './buildings';
 import { defaultWay, FOOD_PER_PERSON, foodProjection, newEconomy, report, type Economy, type ProvinceEco } from './economy';
 import type { Settlers } from './settlers';
 
+export type Relation = 'peace' | 'war' | 'truce';
+
+export interface Tribute {
+  payer: 'player' | 'tribe';
+  food: number;
+  until: number;
+}
+
+export const MEMORY_REASONS = [
+  'gift', 'trade', 'contact', 'showStrength', 'borderFriction',
+  'famineRequest', 'borderDispute', 'defectors', 'marriage', 'war', 'aggressor', 'peace', 'tribute', 'pact',
+] as const;
+export type MemoryReason = typeof MEMORY_REASONS[number];
+export interface AttitudeMemory { reason: MemoryReason; value: number; month: number }
+export const MAX_ATTITUDE_MEMORY = 12;
+
 export interface Tribe {
   id: number;
   /** Null for seceded kin tribes, whose display name comes from `origin` in UI i18n. */
@@ -22,6 +38,29 @@ export interface Tribe {
   neighbourMonths?: Partial<Record<'famineRequest' | 'borderDispute' | 'defectors' | 'marriage', number>>;
   /** Player's exclusive expiry month by province id. */
   reservations?: Record<number, number>;
+  relation?: Relation;
+  warSince?: number;
+  truceUntil?: number;
+  pactUntil?: number;
+  tribute?: Tribute;
+  wars?: number[];
+  allies?: number[];
+  memory?: AttitudeMemory[];
+  /** AI wars' scheduled end months by opposing tribe id. */
+  warEnds?: Record<number, number>;
+  lastOfferMonth?: number;
+}
+
+export function clampAttitude(attitude: number): number {
+  return Math.max(-100, Math.min(100, Math.trunc(attitude)));
+}
+
+export function changeAttitude(tribe: Tribe, delta: number, reason: MemoryReason, month: number): Tribe {
+  const attitude = clampAttitude(tribe.attitude + delta);
+  const value = attitude - tribe.attitude;
+  if (value === 0) return tribe;
+  const memory = [...(tribe.memory ?? []).slice(1 - MAX_ATTITUDE_MEMORY), { reason, value, month }];
+  return { ...tribe, attitude, memory };
 }
 
 const MIN_LANDMASS = 25; // Same threshold as the player's start.
@@ -204,6 +243,7 @@ export function spawnTribes(world: World, playerIds: readonly number[]): Tribe[]
     tribes.push({
       id, name: tribeName(seed, colour), colour, eco, settlers: [], kin: false, parent: null,
       attitude: 0, grudge: 0, met: false, lastGiftMonth: -99, lastTradeMonth: -99,
+      relation: 'peace', wars: [], allies: [], memory: [], warEnds: {},
     });
     if (tribes.length === target) break;
     landWithin(world, [core, village], TRIBE_DISTANCE - 1, block);

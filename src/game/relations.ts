@@ -1,0 +1,236 @@
+import type { World } from '../sim/world/types';
+import { createRng } from '../sim/rng';
+import type { DiplomacyState } from './diplomacy';
+import { pushEvents, report, type Economy } from './economy';
+import { strengthHundredths } from './strength';
+import { changeAttitude, type Relation, type Tribe, type Tribute } from './tribes';
+
+export type PeaceKind = 'white' | 'tribute';
+export type RelationChoiceId = 'peaceOffer' | 'tributeDemand';
+type Side = Tribute['payer'];
+type TribeEvent = { tick: number; tribe: number };
+
+export type RelationEvent = TribeEvent & (
+  | { kind: 'warDeclared'; by: Side }
+  | { kind: 'raid'; by: Side; raids: number; people: number; food: number }
+  | { kind: 'peaceMade'; peaceKind: PeaceKind }
+  | { kind: 'pactSigned'; until: number }
+  | ({ kind: 'tributeStarts' } & Tribute)
+  | { kind: 'tributeEnds'; payer: Side }
+  | { kind: 'allianceFormed'; other: number }
+  | { kind: 'tribeWar'; other: number; atWar: boolean }
+);
+
+export type RelationError = 'notMet' | 'atWar' | 'notAtWar' | 'pact' | 'truce' | 'noAuthority'
+  | 'notFriendly' | 'tooSoon' | 'refused' | 'alreadyTribute';
+
+export interface RelationState extends DiplomacyState {
+  world: World;
+}
+
+export const WAR_COST = 1000;
+export const PACT_COST = 1500;
+export const PEACE_MIN_MONTHS = 6;
+const TRUCE_MONTHS = 24;
+const PACT_MONTHS = 120;
+const PEACE_TRIBUTE_MONTHS = 36;
+const DEMAND_TRIBUTE_MONTHS = 24;
+
+export function relationOf(tribe: Tribe, month: number): Relation {
+  if (tribe.relation === 'war') return 'war';
+  return (tribe.truceUntil ?? 0) > month ? 'truce' : 'peace';
+}
+
+export function tributeFood(eco: Economy, world: World, percent: number, minimum = 0): number {
+  const production = eco.provinces.reduce((sum, province) =>
+    sum + report(world, province, eco.season, 0, false, eco.unrest).produce.food, 0);
+  return Math.max(minimum, Math.floor(production * percent / 100));
+}
+
+function metTribe(state: DiplomacyState, id: number): Tribe | undefined {
+  return state.tribes.find((tribe) => tribe.id === id && tribe.met);
+}
+
+function peaceActionError(tribe: Tribe, month: number): RelationError | null {
+  const relation = relationOf(tribe, month);
+  if (relation === 'war') return 'atWar';
+  if (relation === 'truce') return 'truce';
+  return null;
+}
+
+function declarationError(tribe: Tribe, month: number): RelationError | null {
+  return (tribe.pactUntil ?? 0) > month ? 'pact' : peaceActionError(tribe, month);
+}
+
+function update<T extends DiplomacyState>(state: T, tribe: Tribe, events: RelationEvent[]): T {
+  return {
+    ...state,
+    eco: pushEvents(state.eco, events),
+    tribes: state.tribes.map((entry) => entry.id === tribe.id ? tribe : entry),
+  };
+}
+
+export function warError(state: DiplomacyState, id: number): RelationError | null {
+  const tribe = metTribe(state, id);
+  if (!tribe) return 'notMet';
+  return declarationError(tribe, state.eco.monthsRun) ?? (state.eco.authority < WAR_COST ? 'noAuthority' : null);
+}
+
+export function declareWar<T extends DiplomacyState>(state: T, id: number): T | RelationError {
+  return warError(state, id) ?? beginWar(state, id, 'player');
+}
+
+/** Shared transition: an AI declaration does not spend the player's authority. */
+export function beginWar<T extends DiplomacyState>(state: T, id: number, by: Side): T {
+  const tribe = metTribe(state, id);
+  const { eco, tick = 0 } = state;
+  const month = eco.monthsRun;
+  if (!tribe || declarationError(tribe, month) !== null || (by === 'player' && eco.authority < WAR_COST)) return state;
+  const next: Tribe = {
+    ...changeAttitude(tribe, Math.min(0, -60 - tribe.attitude), 'war', month),
+    grudge: (tribe.grudge ?? 0) + 20, relation: 'war', warSince: month,
+  };
+  delete next.truceUntil;
+  delete next.pactUntil;
+  delete next.tribute;
+  delete next.lastOfferMonth;
+  const events: RelationEvent[] = [{ kind: 'warDeclared', tick, tribe: id, by }];
+  if (tribe.tribute && tribe.tribute.until > month) {
+    events.push({ kind: 'tributeEnds', tick, tribe: id, payer: tribe.tribute.payer });
+  }
+  const result = update(state, next, events);
+  if (by === 'tribe') return result;
+  return {
+    ...result,
+    eco: { ...result.eco, authority: eco.authority - WAR_COST },
+    tribes: result.tribes.map((entry) => entry.id !== id && entry.met
+      ? changeAttitude(entry, -5, 'aggressor', month) : entry),
+  };
+}
+
+function warMonths(tribe: Tribe, month: number): number {
+  return month - (tribe.warSince ?? month);
+}
+
+// Compare integer hundredths to keep the exact ratio boundaries inclusive.
+function powerPair(eco: Economy, tribe: Tribe): [number, number] {
+  return [strengthHundredths(eco), strengthHundredths(tribe.eco)];
+}
+
+function weakerPayer(eco: Economy, tribe: Tribe): Side | undefined {
+  const [own, other] = powerPair(eco, tribe);
+  if (own === other) return undefined;
+  if (other * 5 <= own * 4) return 'tribe';
+  if (own * 5 <= other * 4) return 'player';
+  return undefined;
+}
+
+export function peaceError(state: DiplomacyState, id: number, kind: PeaceKind): RelationError | null {
+  const tribe = metTribe(state, id);
+  if (!tribe) return 'notMet';
+  if (tribe.relation !== 'war') return 'notAtWar';
+  const months = warMonths(tribe, state.eco.monthsRun);
+  if (months < PEACE_MIN_MONTHS) return 'tooSoon';
+  const [own, other] = powerPair(state.eco, tribe);
+  if (kind === 'white') return months >= 12 || other < own ? null : 'refused';
+  if (kind !== 'tribute') return 'refused';
+  const payer = weakerPayer(state.eco, tribe);
+  return payer === 'player' || (payer === 'tribe' && other * 10 <= own * 7) ? null : 'refused';
+}
+
+function makePeace<T extends RelationState>(state: T, tribe: Tribe, kind: PeaceKind, payer?: Side): T {
+  const { eco, tick = 0, world } = state;
+  const month = eco.monthsRun;
+  const next: Tribe = {
+    ...changeAttitude(tribe, 10, 'peace', month), relation: 'truce', truceUntil: month + TRUCE_MONTHS,
+  };
+  delete next.warSince;
+  delete next.lastOfferMonth;
+  const events: RelationEvent[] = [{ kind: 'peaceMade', tick, tribe: tribe.id, peaceKind: kind }];
+  if (payer) {
+    next.tribute = {
+      payer, food: tributeFood(payer === 'player' ? eco : tribe.eco, world, 5, 1000),
+      until: month + PEACE_TRIBUTE_MONTHS,
+    };
+    events.push({ kind: 'tributeStarts', tick, tribe: tribe.id, ...next.tribute });
+  }
+  return update(state, next, events);
+}
+
+export function offerPeace<T extends RelationState>(state: T, id: number, kind: PeaceKind): T | RelationError {
+  const error = peaceError(state, id, kind);
+  if (error) return error;
+  const tribe = metTribe(state, id)!;
+  return makePeace(state, tribe, kind, kind === 'tribute' ? weakerPayer(state.eco, tribe) : undefined);
+}
+
+export function pactError(state: DiplomacyState, id: number): RelationError | null {
+  const tribe = metTribe(state, id);
+  if (!tribe) return 'notMet';
+  if (tribe.relation === 'war') return 'atWar';
+  if ((tribe.pactUntil ?? 0) > state.eco.monthsRun) return 'pact';
+  if (tribe.attitude < 20) return 'notFriendly';
+  return state.eco.authority < PACT_COST ? 'noAuthority' : null;
+}
+
+export function proposePact<T extends DiplomacyState>(state: T, id: number): T | RelationError {
+  const error = pactError(state, id);
+  if (error) return error;
+  const tribe = metTribe(state, id)!;
+  const { eco, tick = 0 } = state;
+  const until = eco.monthsRun + PACT_MONTHS;
+  const next = { ...changeAttitude(tribe, 5, 'pact', eco.monthsRun), pactUntil: until };
+  return update({ ...state, eco: { ...eco, authority: eco.authority - PACT_COST } }, next,
+    [{ kind: 'pactSigned', tick, tribe: id, until }]);
+}
+
+function demandError(tribe: Tribe, month: number): RelationError | null {
+  return declarationError(tribe, month) ?? ((tribe.tribute?.until ?? 0) > month ? 'alreadyTribute' : null);
+}
+
+export function tributeError(state: DiplomacyState, id: number): RelationError | null {
+  const tribe = metTribe(state, id);
+  return tribe ? demandError(tribe, state.eco.monthsRun) : 'notMet';
+}
+
+function imposeTribute<T extends RelationState>(state: T, tribe: Tribe, payer: Side): T {
+  const { eco, tick = 0, world } = state;
+  const tribute: Tribute = {
+    payer, food: tributeFood(payer === 'player' ? eco : tribe.eco, world, 3),
+    until: eco.monthsRun + DEMAND_TRIBUTE_MONTHS,
+  };
+  const next = { ...changeAttitude(tribe, payer === 'tribe' ? -25 : 0, 'tribute', eco.monthsRun), tribute };
+  return update(state, next, [{ kind: 'tributeStarts', tick, tribe: tribe.id, ...tribute }]);
+}
+
+export function demandTribute<T extends RelationState>(state: T, id: number): T | RelationError {
+  const error = tributeError(state, id);
+  if (error) return error;
+  const tribe = metTribe(state, id)!;
+  const { eco } = state;
+  const [own, other] = powerPair(eco, tribe);
+  if (own > 0 && own * 2 >= other * 3) return imposeTribute(state, tribe, 'tribe');
+  const next = update(state, changeAttitude(tribe, -15, 'tribute', eco.monthsRun), []);
+  const draw = createRng(`${eco.seed}:tribute-refusal:${eco.monthsRun}:${id}`).int(0, 2);
+  return other * 10 > own * 7 && draw === 0 ? beginWar(next, id, 'tribe') : next;
+}
+
+/** Resolve against the live offer, never a stale dialog for another tribe. */
+export function resolveRelationChoice<T extends RelationState>(
+  state: T, id: RelationChoiceId, tribeId: number, index: number,
+): T {
+  const { eco } = state;
+  const pending = eco.pending;
+  if (pending?.id !== id || pending.tribe !== tribeId || (index !== 0 && index !== 1)) return state;
+  const next = { ...state, eco: { ...eco, pending: null } };
+  const tribe = metTribe(state, tribeId);
+  if (!tribe) return next;
+  if (id === 'peaceOffer') {
+    if (index === 1 || tribe.relation !== 'war' || warMonths(tribe, eco.monthsRun) < PEACE_MIN_MONTHS) return next;
+    const kind = pending.peaceKind ?? 'white';
+    const payer = kind === 'tribute' ? weakerPayer(eco, tribe) : undefined;
+    return kind === 'white' || payer ? makePeace(next, tribe, kind, payer) : next;
+  }
+  if (demandError(tribe, eco.monthsRun)) return next;
+  return index === 0 ? imposeTribute(next, tribe, 'player') : beginWar(next, tribeId, 'tribe');
+}

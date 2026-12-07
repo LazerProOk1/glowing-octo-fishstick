@@ -5,6 +5,7 @@ import { pushEvents, stepEconomy, type Economy } from '../game/economy';
 import { discoverFinds } from '../game/finds';
 import { rollNeighbourChoice } from '../game/neighbourEvents';
 import { ownersArray } from '../game/owners';
+import { stepRelations } from '../game/raids';
 import { scoutEyes, stepScouts, type Scouts } from '../game/scouts';
 import { stepSecession } from '../game/secession';
 import { stepSettlers, type Settlers } from '../game/settlers';
@@ -69,6 +70,7 @@ export function stepDay(state: DayState, world: World, tick: number): DayState &
     vis = contacted.vis;
   }
   if (newMonth) {
+    if (tribes.length > 0) ({ eco, tribes } = stepRelations({ eco, tribes, tick }, world));
     eco = rollNeighbourChoice(eco, tribes, world, tick, settlers.map(({ target }) => target));
     eco = rollChoice(eco, { world, tick, scouts: scouts.list.length });
   }

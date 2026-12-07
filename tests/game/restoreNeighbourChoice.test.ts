@@ -26,6 +26,7 @@ function fixture(pending = dispute, biome: Province['biome'] = 'plains') {
     vis: new Uint8Array(8), scouts: newScouts(), settlers: [], tribes: [{
       id: 2, name: 'Сувеки', colour: 0, eco: newEconomy(world, [3, 4]), kin: false, parent: null,
       attitude: -10, met: true, lastGiftMonth: -99, lastTradeMonth: -99, grudge: 0, settlers: [],
+      relation: 'peace', wars: [], allies: [], memory: [], warEnds: {},
     }],
   };
   const load = () => {

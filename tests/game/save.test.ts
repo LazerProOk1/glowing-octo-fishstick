@@ -43,6 +43,7 @@ function played(): GameSnapshot {
   const tribe = {
     id: 2, name: 'Сувеки', colour: 0, eco: newEconomy(world, [6, 7]), kin: false, parent: null,
     attitude: 15, met: true, lastGiftMonth: 1, lastTradeMonth: -99, grudge: 0,
+    relation: 'peace' as const, wars: [], allies: [], memory: [], warEnds: {},
     settlers: [{ home: 7, province: 6, next: 5, target: 5, path: [], progress: 1 }],
   };
   return { worldKey: '#seed=1', clock: { tick: 90, speed: 3 }, eco, vis, scouts, settlers: sent.groups, tribes: [tribe] };
@@ -82,7 +83,7 @@ describe('save round trip', () => {
     }))?.eco).toMatchObject({ unrest: false, unrestMonths: 0, lastFeastMonth: -12, pendingContacts: [] });
   });
 
-  it('still preserves unrest, feast cooldown, signed migration and a shrine in v7', () => {
+  it('still preserves unrest, feast cooldown, signed migration and a shrine in v8', () => {
     const state = played();
     state.eco = {
       ...state.eco, unrest: true, unrestMonths: 7, lastFeastMonth: 1,
@@ -99,10 +100,11 @@ describe('save round trip', () => {
       {
         id: 3, name: null, origin: 4, colour: 1, eco: newEconomy(line(8), [4]),
         settlers: [], kin: true, parent: 1, attitude: 30, met: true, lastGiftMonth: -99, lastTradeMonth: 2, grudge: 0,
+        relation: 'peace', wars: [], allies: [], memory: [], warEnds: {},
       },
     ];
     const saved = parseGame(serializeGame(state));
-    expect(saved?.version).toBe(7);
+    expect(saved?.version).toBe(8);
     expect(saved?.eco).toEqual(state.eco);
     expect(saved?.tribes).toEqual(state.tribes);
   });
@@ -120,16 +122,19 @@ describe('save round trip', () => {
     delete (rawTribe.eco as Record<string, unknown>).unrestMonths;
     delete (rawTribe.eco as Record<string, unknown>).pendingContacts;
     const parsed = parseGame(JSON.stringify(raw));
-    expect(parsed?.version).toBe(7);
+    expect(parsed?.version).toBe(8);
     expect(parsed?.eco).toEqual(state.eco);
     expect(parsed?.tribes).toEqual(state.tribes);
   });
 
-  it.each([6, 7])('defaults missing grudge to zero in a v%i save', (version) => {
+  it.each([6, 7])('defaults missing grudge and relations in a v%i save', (version) => {
     const state = played();
-    const raw = { ...legacyPayload(state), version, tribes: state.tribes.map((tribe) => ({ ...tribe, grudge: undefined })) };
+    const tribes = state.tribes.map((tribe) => ({
+      ...tribe, grudge: undefined, relation: undefined, wars: undefined, allies: undefined, memory: undefined, warEnds: undefined,
+    }));
+    const raw = { ...legacyPayload(state), version, tribes };
     const parsed = parseGame(JSON.stringify(raw));
-    expect(parsed?.version).toBe(7);
+    expect(parsed?.version).toBe(8);
     expect(parsed?.tribes).toEqual(state.tribes);
     expect(parseGame(serializeGame({ ...state, tribes: raw.tribes }))?.tribes).toEqual(state.tribes);
   });

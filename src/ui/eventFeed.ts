@@ -4,10 +4,10 @@ import { fillText } from '../game/choices';
 import type { GameEvent } from '../game/events';
 import { provinceName } from '../game/names';
 import type { Tribe } from '../game/tribes';
-import { formatDate, t } from '../i18n/ru';
+import { formatDate, formatInt, t } from '../i18n/ru';
 import { el } from './dom';
 import { icon, type IconName } from './icons';
-import { tribeNameById } from './tribeSession';
+import { formatRelationFood, tribeNameById } from './tribeSession';
 import './eventFeed.css';
 
 const VISIBLE_EVENTS = 5;
@@ -33,6 +33,7 @@ const builtKey = {
 function eventMessage(
   event: GameEvent, seed: string, tribes?: readonly Tribe[],
 ): Pick<EventRow, 'text' | 'tone' | 'icon'> {
+  const name = (id: number) => tribeNameById(tribes, id, seed);
   switch (event.kind) {
     case 'winterStarts':
       return { text: t('event.winterStarts'), tone: 'neutral', icon: 'winter' };
@@ -128,6 +129,48 @@ function eventMessage(
         tone: 'neutral',
         icon: event.get,
       };
+    case 'warDeclared':
+      return {
+        text: fillText(t(`event.warDeclared.${event.by}`), { tribe: name(event.tribe) }),
+        tone: 'warning', icon: 'authority',
+      };
+    case 'raid':
+      return {
+        text: fillText(t(`event.raid.${event.by}`), {
+          tribe: name(event.tribe), raids: formatInt(event.raids), people: formatInt(event.people),
+          food: formatRelationFood(event.food),
+        }),
+        tone: event.by === 'tribe' ? 'warning' : 'neutral', icon: 'authority',
+      };
+    case 'peaceMade':
+      return {
+        text: fillText(t(`event.peaceMade.${event.peaceKind}`), { tribe: name(event.tribe) }),
+        tone: 'neutral', icon: 'users-three',
+      };
+    case 'pactSigned':
+      return {
+        text: fillText(t('event.pactSigned'), { tribe: name(event.tribe) }), tone: 'neutral', icon: 'users-three',
+      };
+    case 'tributeStarts':
+      return {
+        text: fillText(t(`event.tributeStarts.${event.payer}`), {
+          tribe: name(event.tribe), food: formatRelationFood(event.food),
+        }),
+        tone: event.payer === 'player' ? 'warning' : 'neutral', icon: 'food',
+      };
+    case 'tributeEnds':
+      return {
+        text: fillText(t(`event.tributeEnds.${event.payer}`), { tribe: name(event.tribe) }),
+        tone: 'neutral', icon: 'food',
+      };
+    case 'allianceFormed':
+    case 'tribeWar': {
+      const key = event.kind === 'allianceFormed' ? 'event.allianceFormed' : event.atWar ? 'event.tribeWar' : 'event.tribePeace';
+      return {
+        text: fillText(t(key), { tribe: name(event.tribe), other: name(event.other) }),
+        tone: key === 'event.tribePeace' ? 'neutral' : 'warning', icon: 'users-three',
+      };
+    }
   }
 }
 
@@ -146,8 +189,17 @@ export function eventLines(events: readonly GameEvent[], seed: string, tribes?: 
 /** Only these pop up; everything else stays in the economy's event log. */
 const TOAST_KINDS: ReadonlySet<GameEvent['kind']> = new Set<GameEvent['kind']>([
   'famine', 'disease', 'found', 'settled', 'settleFailed', 'goalDone', 'townGrew', 'mapExplored',
-  'metTribe', 'seceded',
+  'metTribe', 'seceded', 'raid',
 ]);
+
+export function isKeyEventKind(kind: GameEvent['kind']): boolean {
+  return TOAST_KINDS.has(kind);
+}
+
+export function isKeyEvent(event: GameEvent): boolean {
+  return isKeyEventKind(event.kind) && (event.kind !== 'raid' || event.by === 'tribe');
+}
+
 export const TOAST_MS = 8000;
 export const MAX_TOASTS = 3;
 
@@ -159,7 +211,7 @@ export function newToasts(
   previous: readonly GameEvent[], events: readonly GameEvent[], near: (province: number) => boolean = () => true,
 ): GameEvent[] {
   const seen = new Set(previous);
-  return events.filter((event) => !seen.has(event) && TOAST_KINDS.has(event.kind)
+  return events.filter((event) => !seen.has(event) && isKeyEvent(event)
     && (event.kind !== 'found' || near(event.province))).slice(-MAX_TOASTS);
 }
 

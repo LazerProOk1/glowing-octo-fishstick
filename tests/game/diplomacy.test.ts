@@ -9,7 +9,7 @@ import {
 import { authorityCap, newEconomy, type Economy } from '../../src/game/economy';
 import { ownersArray } from '../../src/game/owners';
 import { newScouts } from '../../src/game/scouts';
-import type { Tribe } from '../../src/game/tribes';
+import { changeAttitude, type Tribe } from '../../src/game/tribes';
 import { EXPLORED, UNKNOWN, VISIBLE } from '../../src/game/visibility';
 import { defaultParams } from '../../src/sim/world/params';
 import type { Province, World } from '../../src/sim/world/types';
@@ -165,6 +165,11 @@ describe('contact and firstContact choice', () => {
     const strong = resolveChoice(fiveEco, world, 2, 11) as Economy;
     expect(strong.authority).toBe(1_600);
     expect(applyContactChoice(tribes, fiveEco.pending!, 2)[0]).toMatchObject({ attitude: -20, grudge: 15 });
+    expect(applyContactChoice(tribes, fiveEco.pending!, 2, 4)[0]?.memory)
+      .toEqual([{ reason: 'showStrength', value: -20, month: 4 }]);
+    expect(applyContactChoice(tribes, { ...smallEco.pending!, tick: 31 }, 0)[0]?.memory)
+      .toEqual([{ reason: 'contact', value: 25, month: 1 }]);
+    expect(applyContactChoice(tribes, smallEco.pending!, 1)[0]?.memory).toBeUndefined();
 
     // rollChoice never picks firstContact randomly.
     for (let m = 0; m < 100; m++) {
@@ -177,7 +182,10 @@ describe('contact and firstContact choice', () => {
     const world = graphWorld([[1], [0]]);
     const tribes = [makeTribe(world, 2, [1], { met: true, attitude: 30, grudge: 5 })];
     const pending = { id: 'marriage', province: null, tick: 10, tribe: 2, month: 0 } as const;
-    expect(applyContactChoice(tribes, pending, 0)[0]).toMatchObject({ kin: true, attitude: 55, grudge: 0 });
+    expect(applyContactChoice(tribes, pending, 0)[0]).toMatchObject({
+      kin: true, attitude: 55, grudge: 0, memory: [{ reason: 'marriage', value: 25, month: 0 }],
+    });
+    expect(applyContactChoice(tribes, pending, 2)).toBe(tribes);
   });
 });
 
@@ -219,6 +227,22 @@ describe('attitude', () => {
     const owners = ownersArray({ eco, tribes, vis });
     const next = stepAttitude(tribes, world, eco, owners);
     expect(next.map((t) => t.attitude)).toEqual([7, 9, -9, -100, 0]);
+    expect(next.map((t) => t.memory)).toEqual([
+      [{ reason: 'borderFriction', value: -3, month: 0 }], undefined, undefined, undefined, undefined,
+    ]);
+  });
+
+  it('keeps the latest twelve actual changes without mutating previous history', () => {
+    const world = graphWorld([[]]);
+    const before = makeTribe(world, 2, [0], { attitude: 98 });
+    let after = changeAttitude(before, 10, 'pact', 0);
+    expect(after.memory).toEqual([{ reason: 'pact', value: 2, month: 0 }]);
+    expect(changeAttitude(after, 10, 'gift', 1)).toBe(after);
+    const previous = after;
+    for (let month = 1; month <= 13; month++) after = changeAttitude(after, -1, 'tribute', month);
+    expect(after.memory?.map(({ month }) => month)).toEqual(Array.from({ length: 12 }, (_, i) => i + 2));
+    expect(previous.memory).toEqual([{ reason: 'pact', value: 2, month: 0 }]);
+    expect(before.memory).toBeUndefined();
   });
 
   it('drifts toward minus grudge and reduces grudge every sixth month', () => {
@@ -272,6 +296,9 @@ describe('gifts and trade', () => {
     expect(resWood.eco.authority).toBe(resFood.eco.authority);
     expect(resWood.tribes[0]!.attitude).toBe(16);
     expect(resWood.tribes[0]!.grudge).toBe(0);
+    expect(resWood.tribes[0]!.memory).toEqual([
+      { reason: 'gift', value: 10, month: 4 }, { reason: 'gift', value: 6, month: 6 },
+    ]);
     expect(resWood.eco.events.at(-1)).toEqual({ kind: 'giftGiven', tick: 120, tribe: 2, resource: 'wood' });
   });
 
@@ -313,5 +340,8 @@ describe('gifts and trade', () => {
     expect(res2.tribes[0]!.eco.wood).toBe(richEco.wood - TRADE_GET_MATERIAL);
     expect(res2.tribes[0]!.attitude).toBe(16);
     expect(res2.eco.events.at(-1)).toEqual({ kind: 'tradeDone', tick: 61, tribe: 2, give: 'food', get: 'wood' });
+    expect(res2.tribes[0]!.memory).toEqual([
+      { reason: 'trade', value: 3, month: 2 }, { reason: 'trade', value: 3, month: 5 },
+    ]);
   });
 });

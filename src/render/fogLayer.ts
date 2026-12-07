@@ -97,6 +97,9 @@ export class FogLayer {
   /** Owner colours by owner index (256×1 RGBA8, uOwnerColours of the map shader). */
   private readonly ownerColours = new Uint8Array(256 * 4);
   private readonly ownerSource = rgba8(this.ownerColours, 256, 1, false);
+  /** War flags by owner index (256×1 RGBA8, R = 255 at war with the player; uOwnerWar). */
+  private readonly ownerWar = new Uint8Array(256 * 4);
+  private readonly ownerWarSource = rgba8(this.ownerWar, 256, 1, false);
 
   constructor(
     private readonly shader: Shader,
@@ -115,6 +118,7 @@ export class FogLayer {
       },
     });
     shader.resources.uOwnerColours = this.ownerSource;
+    shader.resources.uOwnerWar = this.ownerWarSource;
     this.fieldMesh = new Mesh<MeshGeometry, Shader>({ geometry: this.fieldGeometry, shader: this.fieldShader });
     this.fieldRoot.addChild(this.fieldMesh);
     this.riverFilter = new Filter({
@@ -191,6 +195,13 @@ export class FogLayer {
       this.ownerColours.set([(c >> 16) & 255, (c >> 8) & 255, c & 255, 255], i * 4);
     }
     this.ownerSource.update();
+  }
+
+  /** Owner indices (2..255) at war with the player: red-brown border and hatch over their land. */
+  setWarOwners(ownerIds: readonly number[]): void {
+    this.ownerWar.fill(0);
+    for (const o of ownerIds) if (o >= 2 && o < 256) this.ownerWar.set([255, 0, 0, 255], o * 4);
+    this.ownerWarSource.update();
   }
 
   /** Settler-mode marks by province id (MARK_* of provinceState.ts); null clears them. */

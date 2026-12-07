@@ -44,6 +44,7 @@ export function installTribeDebug(view: MapView, world: () => World | null, own:
       const { owners, labels } = fakeTribes(w, view.camera.x, view.camera.y, new Set(own()));
       view.setOwnerColours([0, 0, ...TRIBE_COLOURS]);
       view.setProvinceOwners(owners);
+      view.setWarOwners([2]);
       view.setTribeLabels(labels);
       view.setTribeTowns(labels.flatMap((l) => l.provinces.map((province, i) => ({ province, pop: [100, 250, 500][i % 3]!, colour: l.colour }))));
       if (reveal) view.setFogEnabled(false);

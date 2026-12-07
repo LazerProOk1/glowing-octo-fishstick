@@ -1,10 +1,12 @@
-import { giveGift, trade, type GiftKind, type TradeGet } from '../game/diplomacy';
+import { resolveChoice } from '../game/choices';
+import { applyContactChoice, giveGift, trade, type GiftKind, type TradeGet } from '../game/diplomacy';
 import type { Economy } from '../game/economy';
 import { provinceName } from '../game/names';
+import { resolveRelationChoice } from '../game/relations';
 import { validSaveNeighboursForWorld, validTribesForWorld, type GameSave } from '../game/save';
 import { spawnTribes, tribeName, type Tribe } from '../game/tribes';
 import { isVisible } from '../game/visibility';
-import { t } from '../i18n/ru';
+import { formatInt, t } from '../i18n/ru';
 import type { World } from '../sim/world/types';
 
 /** Old saves get deterministic neighbours around the player's existing territory. */
@@ -31,6 +33,12 @@ export function tribeNameById(tribes: readonly Tribe[] | undefined, id: number, 
   return found ? tribeDisplayName(found, seed) : tribeName(seed, id - 2);
 }
 
+export function formatRelationFood(food: number): string {
+  const whole = formatInt(food / 100);
+  const rest = food % 100;
+  return rest === 0 ? whole : `${whole},${String(rest).padStart(2, '0').replace(/0$/, '')}`;
+}
+
 export function performGift(
   eco: Economy, tribes: Tribe[], tick: number, tribeId: number, kind: GiftKind,
 ): { eco: Economy; tribes: Tribe[] } | null {
@@ -43,4 +51,19 @@ export function performTrade(
 ): { eco: Economy; tribes: Tribe[] } | null {
   const result = trade({ eco, tribes, tick }, tribeId, 'food', get);
   return typeof result === 'string' ? null : result;
+}
+
+/** All decisions commit player stocks and neighbour state together. */
+export function performChoice(
+  eco: Economy, tribes: Tribe[], world: World, tick: number, index: number,
+): { eco: Economy; tribes: Tribe[] } | null {
+  const { pending } = eco;
+  if (pending === null) return null;
+  if (pending.id === 'peaceOffer' || pending.id === 'tributeDemand') {
+    if (pending.tribe === undefined) return null;
+    const result = resolveRelationChoice({ eco, tribes, world, tick }, pending.id, pending.tribe, index);
+    return result.eco.pending === null ? { eco: result.eco, tribes: result.tribes } : null;
+  }
+  const updated = resolveChoice(eco, world, index, tick);
+  return typeof updated === 'string' ? null : { eco: updated, tribes: applyContactChoice(tribes, pending, index) };
 }

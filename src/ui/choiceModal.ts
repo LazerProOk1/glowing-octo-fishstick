@@ -1,11 +1,12 @@
 import { canAfford, choiceOptions, choiceVars, fillText, type ChoiceEffect, type PendingChoice } from '../game/choices';
 import type { Economy } from '../game/economy';
+import type { RelationChoiceId } from '../game/relations';
 import type { Tribe } from '../game/tribes';
 import type { World } from '../sim/world/types';
 import { t, type RuKey } from '../i18n/ru';
 import { el } from './dom';
 import { icon } from './icons';
-import { tribeNameById } from './tribeSession';
+import { formatRelationFood, performChoice, tribeNameById } from './tribeSession';
 import './choiceModal.css';
 
 export interface EffectPart {
@@ -75,6 +76,41 @@ export function unaffordableReason(eco: Economy, province: number | null, effect
   return t('choice.need.pop');
 }
 
+function relationOption(name: RuKey, effects: EffectPart[]): ChoiceOption {
+  return { name: t(name), effect: effects.map(({ text }) => text).join(' · '), effects, enabled: true, reason: null };
+}
+
+function relationChoiceModel(
+  eco: Economy, pending: PendingChoice, id: RelationChoiceId,
+  world: World, tick: number, tribes: readonly Tribe[] | undefined, vars: Record<string, string>,
+): ChoiceModel {
+  const demand = id === 'tributeDemand';
+  const accepted = tribes && performChoice({ ...eco, pending }, [...tribes], world, tick, 0);
+  const tribute = accepted?.tribes.find(({ id: otherId }) => otherId === pending.tribe)?.tribute;
+  const effects: EffectPart[] = [];
+  if (!demand) effects.push({ text: t('choice.fx.truce'), tone: 'positive' });
+  if (tribute) {
+    effects.push({
+      text: fillText(t(`choice.fx.tribute.${tribute.payer}`), {
+        food: formatRelationFood(tribute.food), months: String(tribute.until - eco.monthsRun),
+      }),
+      tone: tribute.payer === 'player' ? 'negative' : 'positive',
+    });
+  } else if (demand || pending.peaceKind === 'tribute') {
+    effects.push({ text: t('choice.fx.tribute.unknown'), tone: demand ? 'negative' : 'neutral' });
+  }
+  return {
+    title: t(`choice.${id}`),
+    flavour: fillText(t('choice.flavourNeighbour'), vars),
+    text: fillText(t(demand ? 'choice.tributeDemand.text'
+      : pending.peaceKind === 'tribute' ? 'choice.peaceOffer.tribute.text' : 'choice.peaceOffer.text'), vars),
+    options: [
+      relationOption(`choice.${id}.0`, effects),
+      relationOption(`choice.${id}.1`, [{ text: t(demand ? 'choice.fx.warStarts' : 'choice.fx.warContinues'), tone: 'negative' }]),
+    ],
+  };
+}
+
 /** Everything the modal shows, with the province name and live numbers filled in. */
 export function choiceModel(
   eco: Economy, pending: PendingChoice, world: World, tick: number, tribes?: readonly Tribe[],
@@ -82,6 +118,9 @@ export function choiceModel(
   const { id, province, tribe } = pending;
   const tribeText = tribe !== undefined ? tribeNameById(tribes, tribe, eco.seed) : undefined;
   const vars = { ...choiceVars(eco, pending, world, tick, tribeText), season: t(`season.${eco.season}`) };
+  if (id === 'peaceOffer' || id === 'tributeDemand') {
+    return relationChoiceModel(eco, pending, id, world, tick, tribes, { tribe: t('choice.unknownNeighbour'), ...vars });
+  }
   if (pending.people !== undefined) Object.assign(vars, { people: String(pending.people) });
   return {
     title: t(`choice.${id}`),

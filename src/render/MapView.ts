@@ -307,6 +307,7 @@ export class MapView {
   /** Owner index per province (0 none, 1 player, 2..255 tribe; authoritative), colours by owner index, met tribes' names. */
   setProvinceOwners(owners: ArrayLike<number>): void { this.fog.setOwners(owners); }
   setOwnerColours(colours: readonly number[]): void { this.fog.setOwnerColours(colours); }
+  setWarOwners(ownerIds: readonly number[]): void { this.fog.setWarOwners(ownerIds); }
   setTribeLabels(labels: readonly TribeLabel[]): void { this.tribeLabels.set(labels); }
 
   /** Settler mode: valid targets washed in the player ink, other foreign land dimmed; null clears. */

@@ -2,6 +2,7 @@ import type { BuildingId } from './buildings';
 import type { ChoiceId, NeighbourChoiceId } from './choices';
 import type { FindId } from './finds';
 import type { GoalId } from './goals';
+import type { RelationEvent } from './relations';
 
 export type GameEvent =
   | { kind: 'winterStarts' | 'springStarts'; tick: number }
@@ -23,6 +24,7 @@ export type GameEvent =
   | { kind: 'unrestWarning'; tick: number }
   | { kind: 'seceded'; tick: number; tribe: number; province: number }
   | { kind: 'giftGiven'; tick: number; tribe: number; resource: 'food' | 'wood' }
-  | { kind: 'tradeDone'; tick: number; tribe: number; give: 'food'; get: 'stone' | 'wood' };
+  | { kind: 'tradeDone'; tick: number; tribe: number; give: 'food'; get: 'stone' | 'wood' }
+  | RelationEvent;
 
 export const MAX_EVENTS = 50;
