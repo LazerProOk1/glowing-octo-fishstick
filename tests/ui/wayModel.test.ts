@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Economy } from '../../src/game/economy';
-import { foodForecastModel, seasonBars, wayChoices, waySection } from '../../src/ui/wayModel';
+import { foodForecastModel, seasonStrip, waySection, yearlyPercent } from '../../src/ui/wayModel';
 import { defaultParams } from '../../src/sim/world/params';
 import type { World } from '../../src/sim/world/types';
 
@@ -18,22 +18,43 @@ const eco = (food: number, spoiled = 0): Economy => ({
   knownFinds: [], goalsDone: [], pending: null, lastChoiceMonth: {},
 }) as Economy;
 
-describe('seasonBars', () => {
-  it('scales heights to 18px at 400% and marks the current season', () => {
-    const bars = seasonBars('fields', 0); // tick 0 = March = spring
-    expect(bars.map((b) => b.height)).toEqual([2, 4, 8, 24]);
-    expect(bars.map((b) => b.current)).toEqual([false, true, false, false]);
-    expect(bars[3]?.title).toBe('осень: 400 %');
+describe('seasonStrip', () => {
+  it('labels four seasons, shows zero as a dash and marks the current season', () => {
+    const cells = seasonStrip('fields', 0); // tick 0 = March = spring
+    expect(cells.map((c) => [c.label, c.text, c.current])).toEqual([
+      ['Зима', '—', false], ['Весна', '30 %', true], ['Лето', '70 %', false], ['Осень', '400 %', false],
+    ]);
+    expect(cells[3]?.title).toBe('осень: 400 %');
   });
 });
 
-describe('wayChoices / waySection', () => {
-  it('offers allowed ways, adds fish on the coast and marks the current one', () => {
-    const choices = wayChoices(world, 0, 'fields');
-    expect(choices.map((c) => [c.way, c.current])).toEqual([['fields', true], ['herds', false], ['fish', false]]);
+describe('yearlyPercent', () => {
+  it('averages the four seasons', () => {
+    expect(yearlyPercent('fields')).toBe(125);
+    expect(yearlyPercent('herds')).toBe(95);
+  });
+});
+
+describe('waySection', () => {
+  it('offers allowed ways (fish on the coast), marks the current one and allows switching', () => {
+    const section = waySection(world, 0, 'fields', 0, 0);
+    expect(section?.choices.map((c) => [c.way, c.current])).toEqual([['fields', true], ['herds', false], ['fish', false]]);
+    expect(section?.canSwitch).toBe(true);
+    expect(section?.current.year).toBe('за год: 125 %');
+    expect(section?.current.blurb).toContain('осенью огромный урожай');
+  });
+  it('does not offer a switch when only one way is allowed', () => {
+    const single = {
+      ...world, provinces: [{ id: 0, isLand: true, biome: 'plains', coastal: false, lakeside: false }],
+      biomes: [{ id: 'plains', nameKey: 'biome.plains', economy: { ways: ['herds'] } }],
+    } as unknown as World;
+    expect(waySection(single, 0, 'herds', 0, 0)?.canSwitch).toBe(false);
   });
   it('shows retraining months only while positive; null without a way', () => {
-    expect(waySection(world, 0, 'fields', 3, 0)?.retrain).toBe('Переучиваются: 3 мес.');
+    expect(waySection(world, 0, 'fields', 3, 0)?.retrain).toEqual({
+      text: 'Переучиваются ещё 3 мес.: еды вдвое меньше',
+      note: 'Вернуться к прежнему промыслу можно без потерь.',
+    });
     expect(waySection(world, 0, 'fields', 0, 0)?.retrain).toBeNull();
     expect(waySection(world, 0, null, 0, 0)).toBeNull();
   });

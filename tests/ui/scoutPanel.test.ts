@@ -147,13 +147,16 @@ describe('scout hiring', () => {
   const economy = newEconomy(world, [0]);
 
   it('shows food and one person as the cost only in an owned province', () => {
-    expect(provincePanelModel(world, economy, vis, 0)).toMatchObject({ hire: { cost: '30 еды · 1 чел.', reason: null } });
+    expect(provincePanelModel(world, economy, vis, 0)).toMatchObject({
+      hire: { chips: [expect.objectContaining({ text: '1 чел.' }), expect.objectContaining({ text: '30 еды' })], blocker: null, disabled: false },
+    });
     expect(provincePanelModel(world, economy, vis, 1)).not.toHaveProperty('hire');
   });
 
-  it.each<HireError>(['notOwn', 'noFood', 'noPeople', 'limit'])('localizes %s', (error) => {
-    expect(provincePanelModel(world, economy, vis, 0, error))
-      .toHaveProperty('hire.reason', t(`scout.${error}`).replace('{n}', '2'));
+  it.each<[HireError, string | null]>([
+    ['notOwn', null], ['noFood', null], ['noPeople', 'Нужно не меньше 3 жителей'], ['limit', 'Разведчиков: 2 из 2'],
+  ])('disables on %s and names only non-price blockers', (error, blocker) => {
+    expect(provincePanelModel(world, economy, vis, 0, error)).toMatchObject({ hire: { blocker, disabled: true } });
   });
 
   it('calls hire for the selected province and keeps cost and disabled reason visible', () => {
@@ -162,10 +165,10 @@ describe('scout hiring', () => {
     const panel = new ProvincePanel(parent, vi.fn(), vi.fn(), onHire, vi.fn());
     panel.update(provincePanelModel(world, economy, vis, 0));
     const hire = root.children[0]!.children.at(-2)!;
-    const [button, cost, reason] = hire.children;
+    const [button, chips, reason] = hire.children;
     expect(hire.hidden).toBe(false);
     expect(button!.textContent).toBe(t('scout.hire'));
-    expect(cost!.textContent).toBe('30 еды · 1 чел.');
+    expect(chips!.children[0]!.children.map(({ textContent }) => textContent)).toEqual(['1 чел.', '30 еды']);
     button!.focus();
     button!.click?.();
     expect(onHire).toHaveBeenCalledExactlyOnceWith(0);
@@ -174,9 +177,11 @@ describe('scout hiring', () => {
     expect(testDocument.activeElement).toBe(button);
     panel.update(provincePanelModel(world, economy, vis, 0, 'noFood'));
     expect(button!.disabled).toBe(true);
-    expect(button!.title).toBe(t('scout.noFood'));
+    expect(reason!.hidden).toBe(true);
+    panel.update(provincePanelModel(world, economy, vis, 0, 'limit'));
+    expect(button!.disabled).toBe(true);
     expect(reason!.hidden).toBe(false);
-    expect(reason!.textContent).toBe(t('scout.noFood'));
+    expect(reason!.textContent).toBe('Разведчиков: 2 из 2');
     expect(testDocument.activeElement).toBe(reason);
     button!.click?.();
     expect(onHire).toHaveBeenCalledTimes(1);
@@ -194,19 +199,19 @@ it('only sends settlers from the selected owned province when departure is allow
   const onSettle = vi.fn();
   const panel = new ProvincePanel(parent, vi.fn(), vi.fn(), vi.fn(), onSettle);
   const action = root.children[0]!.children.at(-1)!;
-  const [button, cost, reason] = action.children;
+  const [button, chips, reason] = action.children;
   panel.update(provincePanelModel(world, economy, vis, 0));
   panel.setSettlerAction(0, null);
   expect(action.hidden).toBe(false);
-  expect(cost!.textContent).toBe('15 чел. · 60 еды · 30 дерева · 10 власти');
+  expect(chips!.children[0]!.children.map(({ textContent }) => textContent))
+    .toEqual(['15 чел.', '60 еды', '30 дерева', '10 власти']);
   button!.click?.();
   expect(onSettle).toHaveBeenCalledExactlyOnceWith(0);
 
   button!.focus();
   panel.setSettlerAction(0, 'busy');
   expect(button!.disabled).toBe(true);
-  expect(button!.title).toBe(t('settle.busy'));
-  expect(reason!.textContent).toBe(button!.title);
+  expect(reason!.textContent).toBe('Группа уже в пути');
   expect(testDocument.activeElement).toBe(reason);
   button!.click?.();
   expect(onSettle).toHaveBeenCalledTimes(1);

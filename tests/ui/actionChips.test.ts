@@ -1,0 +1,41 @@
+import { describe, expect, it } from 'vitest';
+import type { Economy } from '../../src/game/economy';
+import { scoutBlocker, scoutChips, settleBlocker, settleChips } from '../../src/ui/actionChips';
+
+const eco = (pop: number, food: number, wood: number, authority: number): Economy => ({
+  provinces: [{ id: 0, pop, way: null, carry: 0, slots: [] }], food, wood, stone: 0, authority,
+}) as unknown as Economy;
+
+describe('scoutChips', () => {
+  it('prices a scout in people and food, all payable', () => {
+    const chips = scoutChips(eco(40, 10_000, 0, 0), 0);
+    expect(chips.map(({ text, short }) => [text, short])).toEqual([['1 чел.', false], ['30 еды', false]]);
+  });
+  it('marks food short with an «есть N из M» card', () => {
+    const chips = scoutChips(eco(40, 1_900, 0, 0), 0);
+    expect(chips[1]).toMatchObject({ short: true, card: { title: 'Еда', value: 'есть 19 из 30' } });
+  });
+});
+
+describe('settleChips', () => {
+  it('lists people, food, wood and authority; flags only the unaffordable ones', () => {
+    const chips = settleChips(eco(60, 9_000, 1_000, 700), 0);
+    expect(chips.map(({ text, short }) => [text, short])).toEqual([
+      ['15 чел.', false], ['60 еды', false], ['30 дерева', true], ['10 власти', true],
+    ]);
+    expect(chips[3]?.card?.value).toBe('есть 7 из 10');
+    expect(chips[0]?.card).toBeNull();
+  });
+});
+
+describe('blockers', () => {
+  it('names limits that are not prices and ignores price errors', () => {
+    expect(scoutBlocker('limit')).toBe('Разведчиков: 2 из 2');
+    expect(scoutBlocker('noPeople')).toBe('Нужно не меньше 3 жителей');
+    expect(scoutBlocker('noFood')).toBeNull();
+    expect(scoutBlocker(null)).toBeNull();
+    expect(settleBlocker('busy')).toBe('Группа уже в пути');
+    expect(settleBlocker('noPeople')).toBe('Нужно не меньше 35 жителей');
+    expect(settleBlocker('noWood')).toBeNull();
+  });
+});

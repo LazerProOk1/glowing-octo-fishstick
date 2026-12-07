@@ -4,6 +4,7 @@ import { t } from '../i18n/ru';
 import type { World } from '../sim/world/types';
 import { el } from './dom';
 import { icon } from './icons';
+import type { TooltipCard } from './richTooltip';
 
 interface BuildChoice {
   id: BuildingId;
@@ -42,6 +43,13 @@ export function buildingSlotModel(slot: Slot | null) {
     title: monthsLeft > 0
       ? t('build.remaining').replace('{n}', String(monthsLeft))
       : `${name}: ${t(`effect.${building}`)}`,
+    /** Hover card: the name, how long is left (while building) and what the building does. */
+    card: {
+      title: name,
+      value: monthsLeft > 0 ? t('build.left').replace('{n}', String(monthsLeft)) : '',
+      rows: [],
+      note: t(`effect.${building}`),
+    } satisfies TooltipCard,
     progress: monthsLeft > 0 ? 1 - monthsLeft / buildingDef(building).months : null,
   };
 }

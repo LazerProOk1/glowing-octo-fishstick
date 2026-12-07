@@ -8,57 +8,68 @@ import type { World } from '../sim/world/types';
 import type { IconName } from './icons';
 
 export const SEASONS: readonly Season[] = ['winter', 'spring', 'summer', 'autumn'];
-/** Bars saturate at 200 %: the autumn harvest (400 %) reads as "huge", and 30–130 % stay legible. */
-const MAX_PERCENT = 200;
-const BAR_PX = 24;
-/** A zero season keeps a 2px stub, so "nothing" is visible rather than a gap. */
-const STUB_PX = 2;
 
-export interface SeasonBar { season: Season; height: number; current: boolean; title: string }
-export interface WayChoice { way: Way; icon: IconName; title: string; current: boolean }
+export interface StripCell { season: Season; label: string; text: string; current: boolean; title: string }
+export interface WayCard {
+  way: Way;
+  icon: IconName;
+  name: string;
+  blurb: string;
+  strip: StripCell[];
+  year: string;
+  current: boolean;
+}
 export interface WaySection {
-  current: { way: Way; icon: IconName; name: string };
-  bars: SeasonBar[];
-  choices: WayChoice[];
-  retrain: string | null;
+  current: WayCard;
+  choices: WayCard[];
+  canSwitch: boolean;
+  /** Retraining line and the note that switching back is free; null when nobody is retraining. */
+  retrain: { text: string; note: string } | null;
 }
 
 export function wayIcon(way: Way): IconName {
   return `way-${way}`;
 }
 
-export function seasonBars(way: Way, tick: number): SeasonBar[] {
+/** Four labelled cells with the food percent of each season; a zero season reads «—». */
+export function seasonStrip(way: Way, tick: number): StripCell[] {
   const now = seasonOfMonth(dateOfTick(tick).month);
   return SEASONS.map((season) => {
     const percent = WAY_SEASON_PERCENT[way][season];
     return {
       season,
-      height: Math.max(STUB_PX, Math.round(BAR_PX * Math.min(percent, MAX_PERCENT) / MAX_PERCENT)),
+      label: t(`way.season.${season}`),
+      text: percent === 0 ? t('way.zero') : t('way.pct').replace('{n}', String(percent)),
       current: season === now,
       title: t('way.bar').replace('{season}', t(`season.${season}`)).replace('{n}', String(percent)),
     };
   });
 }
 
-export function wayChoices(world: World, id: number, current: Way): WayChoice[] {
-  return allowedWays(world, id).map((way) => ({
-    way, icon: wayIcon(way), current: way === current,
-    title: `${t(`way.${way}`)}. ${seasonBarsSummary(way)}`,
-  }));
+/** Average of the four seasons: what a year of this way yields compared to a steady 100 %. */
+export function yearlyPercent(way: Way): number {
+  return Math.round(SEASONS.reduce((sum, season) => sum + WAY_SEASON_PERCENT[way][season], 0) / SEASONS.length);
 }
 
-function seasonBarsSummary(way: Way): string {
-  return SEASONS.map((season) => `${t(`season.${season}`)} ${WAY_SEASON_PERCENT[way][season]} %`).join(' · ');
+export function wayCard(way: Way, current: Way, tick: number): WayCard {
+  return {
+    way, icon: wayIcon(way), name: t(`way.${way}`), blurb: t(`way.${way}.blurb`),
+    strip: seasonStrip(way, tick), year: t('way.year').replace('{n}', String(yearlyPercent(way))),
+    current: way === current,
+  };
 }
 
 /** Null when the province has no way (nothing to work the land with). */
 export function waySection(world: World, id: number, way: Way | null, retrain: number, tick: number): WaySection | null {
   if (way === null) return null;
+  const choices = allowedWays(world, id).map((choice) => wayCard(choice, way, tick));
   return {
-    current: { way, icon: wayIcon(way), name: t(`way.${way}`) },
-    bars: seasonBars(way, tick),
-    choices: wayChoices(world, id, way),
-    retrain: retrain > 0 ? t('way.retrain').replace('{n}', String(retrain)) : null,
+    current: wayCard(way, way, tick),
+    choices,
+    canSwitch: choices.length > 1,
+    retrain: retrain > 0
+      ? { text: t('way.retrainNow').replace('{n}', String(retrain)), note: t('way.retrainBack') }
+      : null,
   };
 }
 

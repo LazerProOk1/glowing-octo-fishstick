@@ -1,5 +1,8 @@
+import { ruProvince } from './ruProvince';
+
 /** All UI strings. No Cyrillic in literals in src/ui/*.ts — only t(key). */
 export const ru = {
+  ...ruProvince,
   'app.title': 'Стратегия поселения',
 
   'loading.title': 'Генерация мира',
@@ -42,14 +45,12 @@ export const ru = {
   'scout.auto': 'Сам',
   'scout.orderHint': 'Куда идти? Щёлкните провинцию · Esc — отмена',
   'scout.hire': 'Нанять разведчика',
-  'scout.cost': '{food} еды · {people} чел.',
   'scout.notOwn': 'Нанять можно только в своей провинции',
   'scout.noFood': 'Не хватает еды',
   'scout.noPeople': 'В провинции должно остаться хотя бы 2 человека',
   'scout.limit': 'Достигнут предел разведчиков: {n}',
 
   'settle.send': 'Отправить переселенцев',
-  'settle.cost': '{people} чел. · {food} еды · {wood} дерева · {authority} власти',
   'settle.hint': 'Выберите свободную землю рядом со своей · Esc — отмена',
   'settle.days': '{n} дн.',
   'settle.notOwn': 'Отправить переселенцев можно только из своей провинции',
@@ -283,7 +284,6 @@ export const ru = {
   'way.forage': 'Собирательство',
   'way.fish': 'Рыболовство',
   'way.bar': '{season}: {n} %',
-  'way.retrain': 'Переучиваются: {n} мес.',
   'food.note': 'на {n} мес.',
   'food.ending': 'кончается',
   'food.spoiled': 'Испортилось за месяц: {n}',

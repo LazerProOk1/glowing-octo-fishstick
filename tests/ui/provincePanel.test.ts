@@ -43,7 +43,7 @@ describe('provincePanelModel', () => {
     const world = tiny();
 
     expect(provincePanelModel(world, newEconomy(world, [0]), Uint8Array.of(1, 1), 1)).toEqual({
-      name: provinceName(world.params.seed, 1), biome: 'Равнины',
+      name: provinceName(world.params.seed, 1), biome: 'Равнины', place: 'Равнины',
       size: 'Размер: 150 клеток', status: 'Ничейная земля', find: null, owned: null,
     });
   });
@@ -53,11 +53,29 @@ describe('provincePanelModel', () => {
 
     expect(provincePanelModel(world, newEconomy(world, [0]), Uint8Array.of(1, 1), 0)?.owned).toEqual({
       pop: 90, cap: 220, population: '90 из 220', fill: 90 / 220,
+      growth: '+0,4 в мес.',
+      populationCard: expect.objectContaining({ value: '90 из 220', total: expect.objectContaining({ amount: '220' }) }),
       foodWorkers: 64, otherWorkers: 26,
+      workCards: expect.objectContaining({ food: expect.objectContaining({ value: '64' }) }),
       flow: { food: '0', wood: '+5', stone: '0' }, slots: 2,
       cards: expect.objectContaining({ food: expect.objectContaining({ title: 'Еда' }) }),
       way: expect.objectContaining({ current: expect.objectContaining({ way: 'herds' }), retrain: null }),
     });
+  });
+
+  it('explains the population cap by land, water and housing, and says tight when full', () => {
+    const world = tiny(10, { ...plains, economy: { food: 82, wood: 0, stone: 0, capacity: 8, travelDays: 3, ways: ['herds'] } });
+    world.provinces[0] = { ...world.provinces[0]!, coastal: true };
+    const owned = provincePanelModel(world, newEconomy(world, [0]), Uint8Array.of(1, 1), 0)?.owned;
+    expect(owned?.populationCard.rows.map(({ label, amount }) => [label, amount])).toEqual([
+      ['Земля: равнины', '+8'], ['Вода рядом', '+40'],
+    ]);
+    expect(provincePanelModel(world, newEconomy(world, [0]), Uint8Array.of(1, 1), 0)).toMatchObject({ place: 'Равнины · у воды' });
+  });
+
+  it('shows «тесно» when the province is at its cap', () => {
+    const world = tiny(10, { ...plains, economy: { food: 82, wood: 0, stone: 0, capacity: 8, travelDays: 3, ways: ['herds'] } });
+    expect(provincePanelModel(world, newEconomy(world, [0]), Uint8Array.of(1, 1), 0)?.owned?.growth).toBe('тесно');
   });
 
   it('floors a fractional food deficit and caps the meter when a province is overcrowded', () => {

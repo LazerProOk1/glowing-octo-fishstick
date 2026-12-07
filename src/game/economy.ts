@@ -152,12 +152,15 @@ export function foodCap(eco: Economy): number {
   return 50000 + 600 * totalPop(eco) + builtFoodCap(eco);
 }
 
+/** Extra capacity of a province on a coast or lake. */
+export const WATER_CAPACITY = 40;
+
 export function report(world: World, provinceEco: ProvinceEco, season: Season, elapsed = 0, flint = false): ProvinceReport {
   const { id, pop, slots, way, settling = 0, retrain = 0 } = provinceEco;
   const province = world.provinces[id]!;
   const economy = world.biomes.find((biome) => biome.id === province.biome)?.economy;
   const waterside = province.coastal || province.lakeside;
-  const baseCap = (economy?.capacity ?? 0) + (waterside ? 40 : 0);
+  const baseCap = (economy?.capacity ?? 0) + (waterside ? WATER_CAPACITY : 0);
   const foodYield = (economy?.food ?? 0) + (waterside ? 20 : 0);
   const foodWorkers = way === null ? 0 : foodYield === 0
     ? pop : Math.min(pop, Math.ceil(pop * FOOD_TARGET_PERCENT / foodYield));
@@ -248,6 +251,12 @@ export function monthlyPop(
     pop -= crowd;
   }
   return { pop, carry: rest, growth, crowd };
+}
+
+/** Expected growth of a fed province this month in tenths of a person (for display only). */
+export function growthTenths(pop: number, cap: number): number {
+  if (pop >= cap || cap <= 0) return 0;
+  return Math.floor(10 * pop * GROWTH_PER_MILLE * Math.min(cap, 2 * (cap - pop)) / (1000 * cap));
 }
 
 /** Disease chance per thousand for a province this month. */

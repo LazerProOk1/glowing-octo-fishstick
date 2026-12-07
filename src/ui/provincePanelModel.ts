@@ -1,0 +1,125 @@
+import { provinceBreakdown } from '../game/breakdown';
+import { growthTenths, provinceReport, WATER_CAPACITY, type Economy } from '../game/economy';
+import { findsOf } from '../game/finds';
+import { provinceName } from '../game/names';
+import type { HireError } from '../game/scouts';
+import { isVisible } from '../game/visibility';
+import { t, translate } from '../i18n/ru';
+import type { World } from '../sim/world/types';
+import { scoutBlocker, scoutChips, settleChips } from './actionChips';
+import { sectionCard } from './breakdownModel';
+import { buildingSlotModel, buildMenuModel } from './buildMenu';
+import { findLine } from './findModel';
+import type { TooltipCard } from './richTooltip';
+import { waySection } from './wayModel';
+
+function signedWhole(hundredths: number): string {
+  const whole = Math.floor(hundredths / 100);
+  return whole < 0 ? `−${-whole}` : whole > 0 ? `+${whole}` : '0';
+}
+
+/** Hover cards for the «За месяц» rows: this province's own reasons. */
+function monthlyCards(eco: Economy, world: World, id: number): Record<'food' | 'wood' | 'stone', TooltipCard> | null {
+  const breakdown = provinceBreakdown(eco, world, id);
+  if (!breakdown) return null;
+  const card = (resource: 'food' | 'wood' | 'stone') =>
+    sectionCard(t(`resource.${resource}`), signedWhole(breakdown[resource].total), breakdown[resource]);
+  return { food: card('food'), wood: card('wood'), stone: card('stone') };
+}
+
+const lower = (text: string): string => text.toLowerCase();
+
+/** What limits the population: land, water and housing; plus a note on how growth works. */
+function populationCard(world: World, id: number, pop: number, cap: number, biomeName: string): TooltipCard {
+  const province = world.provinces[id]!;
+  const base = world.biomes.find((biome) => biome.id === province.biome)?.economy?.capacity ?? 0;
+  const water = province.coastal || province.lakeside ? WATER_CAPACITY : 0;
+  const housing = cap - base - water;
+  const row = (label: string, amount: number) => ({ label, amount: `+${amount}`, tone: 'positive' as const });
+  return {
+    title: t('resource.population'),
+    value: t('province.population').replace('{pop}', String(pop)).replace('{cap}', String(cap)),
+    rows: [
+      row(t('province.capLand').replace('{biome}', lower(biomeName)), base),
+      ...(water > 0 ? [row(t('province.capWater'), water)] : []),
+      ...(housing > 0 ? [row(t('province.capHousing'), housing)] : []),
+    ],
+    total: { label: t('province.capTotal'), amount: String(cap), tone: 'neutral' },
+    note: t('province.capNote'),
+  };
+}
+
+function growthLine(pop: number, cap: number, fed: boolean): string {
+  const tenths = fed ? growthTenths(pop, cap) : 0;
+  if (tenths > 0) return t('province.growth').replace('{n}', (tenths / 10).toLocaleString('ru-RU'));
+  if (pop >= cap) return t('province.crowded');
+  return t(fed ? 'province.growthSlow' : 'province.growthStopped');
+}
+
+/** Only visible land provinces have a panel; only owned ones show economic details. */
+export function provincePanelModel(
+  world: World, eco: Economy, vis: Uint8Array, id: number | null, hireError: HireError | null = null, tick = 0,
+) {
+  if (id === null || !isVisible(vis, id)) return null;
+  const province = world.provinces[id];
+  if (!province?.isLand) return null;
+
+  const biome = world.biomes.find((b) => b.id === province.biome);
+  const biomeName = biome ? translate(biome.nameKey) : province.biome;
+  const biomeTitle = biomeName.charAt(0).toUpperCase() + biomeName.slice(1);
+  const location = {
+    name: provinceName(world.params.seed, id),
+    biome: biomeTitle,
+    place: province.coastal || province.lakeside ? `${biomeTitle} · ${t('province.nearWater')}` : biomeTitle,
+    find: eco.knownFinds.includes(id) ? findLine(findsOf(world).get(id)!) : null,
+  };
+  const report = provinceReport(eco, world, id);
+  const owned = eco.provinces.find((entry) => entry.id === id);
+  if (!report || !owned) {
+    return {
+      ...location,
+      owned: null,
+      status: t('province.neutral'),
+      size: t('province.size').replace('{n}', String(province.cellCount)),
+    };
+  }
+  const fed = eco.food > 0;
+  const note = (key: 'province.foodWorkersNote' | 'province.otherWorkersNote', title: string, value: number): TooltipCard =>
+    ({ title, value: String(value), rows: [], note: t(key) });
+  return {
+    ...location,
+    hire: { chips: scoutChips(eco, id), blocker: scoutBlocker(hireError), disabled: hireError !== null },
+    construction: {
+      province: id,
+      settleChips: settleChips(eco, id),
+      slots: owned.slots.map((entry, slot) => ({
+        building: buildingSlotModel(entry),
+        choices: entry ? null : buildMenuModel(eco, world, id, slot),
+      })),
+    },
+    owned: {
+      pop: report.pop,
+      cap: report.cap,
+      population: t('province.population').replace('{pop}', String(report.pop)).replace('{cap}', String(report.cap)),
+      fill: report.cap > 0 ? Math.min(1, report.pop / report.cap) : Number(report.pop > 0),
+      growth: growthLine(report.pop, report.cap, fed),
+      populationCard: populationCard(world, id, report.pop, report.cap, biomeName),
+      foodWorkers: report.foodWorkers,
+      otherWorkers: report.otherWorkers,
+      workCards: {
+        food: note('province.foodWorkersNote', t('province.foodWorkers'), report.foodWorkers),
+        other: note('province.otherWorkersNote', t('province.otherWorkers'), report.otherWorkers),
+      },
+      flow: {
+        food: signedWhole(report.produce.food - report.eat),
+        wood: signedWhole(report.produce.wood),
+        stone: signedWhole(report.produce.stone),
+      },
+      cards: monthlyCards(eco, world, id),
+      slots: owned.slots.length,
+      way: waySection(world, id, owned.way, owned.retrain ?? 0, tick),
+    },
+  };
+}
+
+export type PanelModel = ReturnType<typeof provincePanelModel>;

@@ -61,9 +61,11 @@ describe('buildingSlotModel', () => {
     expect(buildingSlotModel(farm)).toMatchObject({ progress: 0 });
     expect(buildingSlotModel({ ...farm, monthsLeft: 1 })).toEqual({
       id: 'farm', name: t('building.farm'), title: t('build.remaining').replace('{n}', '1'), progress: 0.5,
+      card: { title: 'Ферма', value: 'ещё 1 мес.', rows: [], note: t('effect.farm') },
     });
     expect(buildingSlotModel({ ...farm, monthsLeft: 0 })).toEqual({
       id: 'farm', name: t('building.farm'), title: `${t('building.farm')}: ${t('effect.farm')}`, progress: null,
+      card: { title: 'Ферма', value: '', rows: [], note: t('effect.farm') },
     });
   });
 });
