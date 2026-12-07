@@ -27,3 +27,34 @@ License text: https://creativecommons.org/publicdomain/zero/1.0/
   (unmodified). License: SIL Open Font License 1.1, full text in `fonts/OFL.txt`. Used for UI text.
 - `fonts/OFL.txt`: license text of PT Sans (SIL OFL 1.1), from
   https://raw.githubusercontent.com/google/fonts/main/ofl/ptsans/OFL.txt
+
+## UI icons
+
+`icons/*.svg` — from [game-icons.net](https://game-icons.net) (repository https://github.com/game-icons/icons),
+license **CC BY 3.0** (https://creativecommons.org/licenses/by/3.0/). Changed: the black square background
+removed, the fill made black so the icon can be used as a CSS mask and tinted by the UI.
+
+| File | Original | Author |
+|------|----------|--------|
+| population.svg | two-shadows | Lorc |
+| food.svg | wheat | Lorc |
+| wood.svg | wood-pile | Delapouite |
+| stone.svg | stone-pile | Delapouite |
+| farm.svg | barn | Delapouite |
+| sawmill.svg | hand-saw | Delapouite |
+| quarry.svg | mining | Lorc |
+| housing.svg | hut | Delapouite |
+| granary.svg | granary | Delapouite |
+| winter.svg | snowflake-2 | Lorc |
+| spring.svg | sprout | Lorc |
+| summer.svg | sun | Lorc |
+| autumn.svg | falling-leaf | Lorc |
+| famine.svg | tombstone | Sbed |
+| disease.svg | virus | Lorc |
+| built.svg | hammer-nails | Lorc |
+| town.svg | huts-village | Delapouite |
+| hourglass.svg | hourglass | Lorc |
+
+## Town sprites
+
+`sprites/town-1.svg`, `town-2.svg`, `town-3.svg` — drawn for this project (no third-party source).
