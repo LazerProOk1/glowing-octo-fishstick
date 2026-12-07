@@ -72,7 +72,8 @@ export class MapView {
   private cam: Camera = { x: this.map.w / 2, y: this.map.h / 2, zoom: 1 };
   private hovered: number | null = null;
   private readonly hoverListeners = new Set<(id: number | null) => void>();
-  private drag: { id: number; x: number; y: number } | null = null;
+  private readonly clickListeners = new Set<(id: number | null) => void>();
+  private drag: { id: number; x: number; y: number; startX: number; startY: number; moved: boolean } | null = null;
   private readonly flight = new CameraFlight();
   private destroyed = false;
 
@@ -294,6 +295,11 @@ export class MapView {
     return () => this.hoverListeners.delete(cb);
   }
 
+  onProvinceClick(cb: (id: number | null) => void): () => void {
+    this.clickListeners.add(cb);
+    return () => this.clickListeners.delete(cb);
+  }
+
   /** Honest frame benchmark (see benchmarkFrames). */
   benchmark(frames = 120): FrameStats | null {
     return benchmarkFrames(this.app, frames);
@@ -303,6 +309,7 @@ export class MapView {
     if (this.destroyed) return;
     this.destroyed = true;
     this.hoverListeners.clear();
+    this.clickListeners.clear();
     const canvas = this.app.canvas;
     canvas.removeEventListener('pointerdown', this.onPointerDown);
     canvas.removeEventListener('pointermove', this.onPointerMove);
@@ -397,20 +404,20 @@ export class MapView {
    * at the point comes from the blurred height, then the province with the largest share nearby from the
    * map of that side (pickProvince mirrors the shader's softSide, so the picked province is the highlighted one).
    */
-  private hoverAt(sx: number, sy: number): void {
+  private provinceAt({ x: sx, y: sy }: { x: number; y: number }): number | null {
     const world = this.world;
     const owners = this.owners;
-    if (!world || !owners) return;
+    if (!world || !owners) return null;
     const { width, height } = this.app.screen;
     const p = screenToWorld(this.cam, sx, sy, width, height);
     const id = pickProvince(owners, p.x, p.y);
-    this.setHoveredProvince(id !== null && world.provinces[id] ? id : null);
+    return id !== null && world.provinces[id] ? id : null;
   }
 
   private readonly onPointerDown = (e: PointerEvent): void => {
-    if (e.button !== 0) return;
+    if (e.button !== 0 || !e.isPrimary || this.drag) return;
     this.flight.cancel();
-    this.drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    this.drag = { id: e.pointerId, x: e.clientX, y: e.clientY, startX: e.clientX, startY: e.clientY, moved: false };
     this.app.canvas.setPointerCapture(e.pointerId);
     this.app.canvas.style.cursor = 'grabbing';
   };
@@ -418,6 +425,7 @@ export class MapView {
   private readonly onPointerMove = (e: PointerEvent): void => {
     const drag = this.drag;
     if (drag && e.pointerId === drag.id) {
+      drag.moved ||= Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) >= 4;
       const rect = this.app.canvas.getBoundingClientRect();
       const scale = this.app.screen.width / Math.max(rect.width, 1);
       const k = scale / this.cam.zoom;
@@ -426,15 +434,18 @@ export class MapView {
       drag.y = e.clientY;
       this.sync();
     }
-    const { x, y } = this.local(e);
-    this.hoverAt(x, y);
+    this.setHoveredProvince(this.provinceAt(this.local(e)));
   };
 
   private readonly onPointerUp = (e: PointerEvent): void => {
     if (!this.drag || e.pointerId !== this.drag.id) return;
+    const drag = this.drag;
     this.drag = null;
     if (this.app.canvas.hasPointerCapture(e.pointerId)) this.app.canvas.releasePointerCapture(e.pointerId);
     this.app.canvas.style.cursor = '';
+    if (e.type !== 'pointerup' || e.button !== 0 || drag.moved || Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) >= 4) return;
+    const id = this.provinceAt(this.local(e));
+    for (const cb of this.clickListeners) cb(id);
   };
 
   private readonly onPointerLeave = (): void => {
@@ -449,7 +460,7 @@ export class MapView {
     const { width, height } = this.app.screen;
     this.cam = zoomAt(this.cam, x, y, ZOOM_STEP ** notches, width, height, this.map);
     this.sync();
-    this.hoverAt(x, y);
+    this.setHoveredProvince(this.provinceAt({ x, y }));
   };
 
   private readonly onResize = (): void => {

@@ -16,7 +16,8 @@ import { isSuperseded, requestWorld, type GenResult } from './worker/genClient';
 import { buildWorldUrl, parseWorldUrl } from './worldUrl';
 import './ui/styles.css';
 import './ui/topbar.css';
-import './ui/topbar.css';
+import './ui/resources.css';
+import './ui/provincePanel.css';
 
 /** Request key: two requests with the same key produce the same world. */
 const requestKey = (r: WorldParams): string => buildWorldUrl(r);
@@ -156,6 +157,7 @@ async function start(root: HTMLElement): Promise<void> {
 
   const notice = new Notice(root);
   const hotkeys = appHotkeys({
+    closePanel: game.closePanel,
     toggleDebug: () => debug.toggle(),
     togglePause: game.togglePause,
     setSpeed: game.setSpeed,

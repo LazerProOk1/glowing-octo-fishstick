@@ -21,6 +21,18 @@ export const ru = {
   'stageShort.provinces': 'Провинции',
   'stageShort.bake': 'Текстуры карты',
 
+  'province.neutral': 'Ничейная земля',
+  'province.size': 'Размер: {n} клеток',
+  'province.population': '{pop} из {cap}',
+  'province.work': 'Работа',
+  'province.foodWorkers': 'Добывают еду',
+  'province.otherWorkers': 'Дерево и камень',
+  'province.monthlyNet': 'За месяц',
+  'province.buildings': 'Постройки',
+  'province.emptySlots': 'Свободных мест: {n}',
+  'province.buildingsHint': 'Строить можно будет в следующем обновлении',
+  'province.close': 'Закрыть',
+
   'tip.province': 'Провинция',
   'tip.land': 'суша',
   'tip.sea': 'море',
@@ -28,6 +40,13 @@ export const ru = {
   'tip.coastal': 'прибрежная',
   'tip.unknownLand': 'Неизведанная земля',
   'tip.unknownSea': 'Неизведанное море',
+
+  'resource.population': 'Население',
+  'resource.food': 'Еда',
+  'resource.wood': 'Дерево',
+  'resource.stone': 'Камень',
+  'resource.monthlyTitle': '{label}: прирост за месяц {delta}.',
+  'resource.foodTitle': 'Еда: прирост за месяц {delta}. Люди едят по 1 в месяц.',
 
   'bar.pause': 'Пауза',
   'bar.paused': 'Пауза',
@@ -56,6 +75,7 @@ export const ru = {
   'debug.keys': 'Клавиши',
   'debug.noFog': 'Без тумана',
 
+  'key.closePanel': 'Закрыть карточку провинции',
   'key.debug': 'Панель отладки',
   'key.mapMode': 'Следующий режим карты',
   'key.num': 'Цифр.',

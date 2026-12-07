@@ -220,7 +220,8 @@ body {
 .debug {
   position: fixed;
   top: 8px;
-  left: 8px;
+  right: 8px;
+  left: auto;
   z-index: 10;
   width: 240px;
   padding: 6px 8px 8px;

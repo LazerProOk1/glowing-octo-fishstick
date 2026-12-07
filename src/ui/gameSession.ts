@@ -1,8 +1,11 @@
 import { advanceClock, faster, newClock, setSpeed, slower, togglePause, type Clock } from '../game/clock';
+import { newEconomy, stepEconomy, type Economy } from '../game/economy';
 import { pickStartGroup } from '../game/start';
 import { startVisibility } from '../game/visibility';
 import type { MapView } from '../render/MapView';
 import type { World } from '../sim/world/types';
+import { ProvincePanel, provincePanelModel } from './provincePanel';
+import { ResourceBar } from './resourceBar';
 import { TopBar } from './topBar';
 import type { ProvinceTooltip } from './tooltip';
 
@@ -10,13 +13,18 @@ import type { ProvinceTooltip } from './tooltip';
 const FLIGHT_MS = 0;
 
 /**
- * Per-world game state on the main thread: clock, start group, fog and the top bar.
+ * Per-world game state on the main thread: clock, start group, fog, economy and selection.
  * start() builds all of it from scratch, reset() drops it — nothing survives a new world.
  */
 export class GameSession {
   private readonly bar: TopBar;
+  private readonly resources: ResourceBar;
+  private readonly panel: ProvincePanel;
   private clock: Clock | null = null;
+  private world: World | null = null;
+  private eco: Economy | null = null;
   private vis: Uint8Array | null = null;
+  private selection: number | null = null;
   private fogOff = false;
 
   constructor(
@@ -29,12 +37,18 @@ export class GameSession {
       setSpeed: (i) => this.setSpeed(i),
       togglePause: () => this.togglePause(),
     });
+    this.resources = new ResourceBar(parent);
+    this.panel = new ProvincePanel(parent, this.closePanel);
+    this.view.onProvinceClick((id) => this.selectProvince(id));
   }
 
   /** Call right after view.setWorld(world): 3-province start group, fog from zero, camera flight, paused clock. */
   start(world: World): void {
     const group = pickStartGroup(world);
+    this.world = world;
+    this.eco = newEconomy(world, group);
     this.vis = startVisibility(world, group);
+    this.closePanel();
     this.view.setOwnProvinces(group);
     this.view.setVisibility(this.vis);
     this.setFogOff(false);
@@ -43,22 +57,38 @@ export class GameSession {
     this.clock = newClock();
     this.bar.update(this.clock);
     this.bar.setVisible(true);
+    this.resources.update(this.eco);
+    this.resources.setVisible(true);
   }
 
   /** A new world is being built: the old game is gone. */
   reset(): void {
     this.clock = null;
+    this.world = null;
+    this.eco = null;
     this.vis = null;
     this.bar.setVisible(false);
+    this.resources.setVisible(false);
+    this.closePanel();
   }
 
   /** Per frame, real milliseconds. */
   tick(dtMs: number): void {
-    if (!this.clock) return;
-    this.clock = advanceClock(this.clock, dtMs).clock;
-    this.bar.update(this.clock);
+    const { clock, world, eco } = this;
+    if (!clock || !world || !eco) return;
+    const next = advanceClock(clock, dtMs);
+    this.clock = next.clock;
+    this.bar.update(next.clock);
+
+    let updated = eco;
+    for (let i = 1; i <= next.ticks; i++) updated = stepEconomy(updated, world, clock.tick + i);
+    if (updated === eco) return;
+    this.eco = updated;
+    this.resources.update(updated);
+    if (this.selection !== null) this.selectProvince(this.selection);
   }
 
+  closePanel = (): void => this.selectProvince(null);
   togglePause = (): void => this.change(togglePause);
   // Choosing a speed also starts the time (spec 8.1: time runs after Space or a speed button).
   setSpeed = (i: number): void => this.change((c) => ({ ...setSpeed(c, i), paused: false }));
@@ -75,6 +105,13 @@ export class GameSession {
 
   toggleFog(): void {
     this.setFogOff(!this.fogOff);
+  }
+
+  private selectProvince(id: number | null): void {
+    const { world, eco, vis } = this;
+    const model = id !== null && world && eco && vis ? provincePanelModel(world, eco, vis, id) : null;
+    this.selection = model === null ? null : id;
+    this.panel.update(model);
   }
 
   private change(f: (c: Clock) => Clock): void {

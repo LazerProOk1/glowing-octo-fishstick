@@ -20,6 +20,7 @@ export interface KeyTarget {
 
 /** Actions the app keys are bound to. */
 export interface HotkeyActions {
+  closePanel?(): void;
   toggleDebug(): void;
   nextMapMode(): void;
   togglePause(): void;
@@ -33,6 +34,7 @@ export interface HotkeyActions {
 /** All app keys. A new key means a new entry here (and a nameKey translation in ru.ts). */
 export function appHotkeys(a: HotkeyActions): Hotkey[] {
   return [
+    { id: 'closePanel', code: 'Escape', nameKey: 'key.closePanel', action: () => a.closePanel?.(), allowInInput: true },
     { id: 'debug', code: 'F3', nameKey: 'key.debug', action: a.toggleDebug, allowInInput: true },
     { id: 'mapMode', code: 'KeyM', nameKey: 'key.mapMode', action: a.nextMapMode },
     { id: 'fog', code: 'F4', nameKey: 'key.fog', action: a.toggleFog, allowInInput: true },
