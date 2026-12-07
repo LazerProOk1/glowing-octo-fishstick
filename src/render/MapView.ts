@@ -18,7 +18,8 @@ import type { FrameStats } from './frameBench';
 import { benchmarkFrames } from './gpuBench';
 import { CameraFlight } from './cameraFlight';
 import { startView } from './startView';
-import { clampCamera, minZoom, screenToWorld, wheelNotches, zoomAt, type Camera, type MapSize } from './camera';
+import { clampCamera, minZoom, screenToWorld, type Camera, type MapSize } from './camera';
+import { MapInput } from './mapInput';
 import { bakeWorld, type WorldBake } from './bakeWorld';
 import type { Rect } from './derived';
 import { DEFAULT_FILL, MAP_MODES, mapModeById, type MapMode, type ProvinceRGBA } from './mapModes';
@@ -37,12 +38,9 @@ import {
   type WorldTextures,
 } from './textures';
 
-/** Zoom multiplier per wheel notch (deltaY = 100 px). */
-const ZOOM_STEP = 1.12;
-
 /**
  * Map: a full-screen terrain/biomes/borders shader with river and town layers on top.
- * Owns the camera and the input (drag, wheel, hover).
+ * Owns the camera; pointer and wheel input live in MapInput.
  */
 export class MapView {
   private readonly app: Application;
@@ -76,8 +74,8 @@ export class MapView {
   private hovered: number | null = null;
   private readonly hoverListeners = new Set<(id: number | null) => void>();
   private readonly clickListeners = new Set<(id: number | null) => void>();
-  private drag: { id: number; x: number; y: number; startX: number; startY: number; moved: boolean } | null = null;
   private readonly flight = new CameraFlight();
+  private readonly input: MapInput;
   private destroyed = false;
 
   constructor(app: Application) {
@@ -105,15 +103,22 @@ export class MapView {
     this.root.addChild(this.mesh, this.rivers.container, this.towns.container);
     app.stage.addChild(this.root);
 
-    const canvas = app.canvas;
-    canvas.style.touchAction = 'none';
-    canvas.addEventListener('pointerdown', this.onPointerDown);
-    canvas.addEventListener('pointermove', this.onPointerMove);
-    canvas.addEventListener('pointerup', this.onPointerUp);
-    canvas.addEventListener('pointercancel', this.onPointerUp);
-    canvas.addEventListener('lostpointercapture', this.onPointerUp);
-    canvas.addEventListener('pointerleave', this.onPointerLeave);
-    canvas.addEventListener('wheel', this.onWheel, { passive: false });
+    this.input = new MapInput({
+      canvas: app.canvas,
+      screen: () => app.screen,
+      mapSize: () => this.map,
+      camera: () => this.cam,
+      setCamera: (cam) => {
+        this.cam = cam;
+        this.sync();
+      },
+      cancelFlight: () => this.flight.cancel(),
+      provinceAt: (p) => this.provinceAt(p),
+      setHoveredProvince: (id) => this.setHoveredProvince(id),
+      onClick: (id) => {
+        for (const cb of this.clickListeners) cb(id);
+      },
+    });
     app.renderer.on('resize', this.onResize);
     app.ticker.add(this.flushProvinceData);
 
@@ -302,14 +307,7 @@ export class MapView {
     this.destroyed = true;
     this.hoverListeners.clear();
     this.clickListeners.clear();
-    const canvas = this.app.canvas;
-    canvas.removeEventListener('pointerdown', this.onPointerDown);
-    canvas.removeEventListener('pointermove', this.onPointerMove);
-    canvas.removeEventListener('pointerup', this.onPointerUp);
-    canvas.removeEventListener('pointercancel', this.onPointerUp);
-    canvas.removeEventListener('lostpointercapture', this.onPointerUp);
-    canvas.removeEventListener('pointerleave', this.onPointerLeave);
-    canvas.removeEventListener('wheel', this.onWheel);
+    this.input.destroy();
     this.app.renderer.off('resize', this.onResize);
     this.app.ticker.remove(this.flushProvinceData);
     this.root.removeFromParent();
@@ -384,16 +382,6 @@ export class MapView {
     }
   }
 
-  /** Pointer coordinates in CSS pixels of the Pixi screen. */
-  private local(e: PointerEvent | WheelEvent): { x: number; y: number } {
-    const rect = this.app.canvas.getBoundingClientRect();
-    const { width, height } = this.app.screen;
-    return {
-      x: ((e.clientX - rect.left) * width) / Math.max(rect.width, 1),
-      y: ((e.clientY - rect.top) * height) / Math.max(rect.height, 1),
-    };
-  }
-
   /**
    * Hover over CPU copies of the same maps the shader uses, without reading from the GPU: land or water
    * at the point comes from the blurred height, then the province with the largest share nearby from the
@@ -409,56 +397,5 @@ export class MapView {
     return id !== null && world.provinces[id] ? id : null;
   }
 
-  private readonly onPointerDown = (e: PointerEvent): void => {
-    if (e.button !== 0 || !e.isPrimary || this.drag) return;
-    this.flight.cancel();
-    this.drag = { id: e.pointerId, x: e.clientX, y: e.clientY, startX: e.clientX, startY: e.clientY, moved: false };
-    this.app.canvas.setPointerCapture(e.pointerId);
-    this.app.canvas.style.cursor = 'grabbing';
-  };
-
-  private readonly onPointerMove = (e: PointerEvent): void => {
-    const drag = this.drag;
-    if (drag && e.pointerId === drag.id) {
-      drag.moved ||= Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) >= 4;
-      const rect = this.app.canvas.getBoundingClientRect();
-      const scale = this.app.screen.width / Math.max(rect.width, 1);
-      const k = scale / this.cam.zoom;
-      this.cam = { ...this.cam, x: this.cam.x - (e.clientX - drag.x) * k, y: this.cam.y - (e.clientY - drag.y) * k };
-      drag.x = e.clientX;
-      drag.y = e.clientY;
-      this.sync();
-    }
-    this.setHoveredProvince(this.provinceAt(this.local(e)));
-  };
-
-  private readonly onPointerUp = (e: PointerEvent): void => {
-    if (!this.drag || e.pointerId !== this.drag.id) return;
-    const drag = this.drag;
-    this.drag = null;
-    if (this.app.canvas.hasPointerCapture(e.pointerId)) this.app.canvas.releasePointerCapture(e.pointerId);
-    this.app.canvas.style.cursor = '';
-    if (e.type !== 'pointerup' || e.button !== 0 || drag.moved || Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) >= 4) return;
-    const id = this.provinceAt(this.local(e));
-    for (const cb of this.clickListeners) cb(id);
-  };
-
-  private readonly onPointerLeave = (): void => {
-    if (!this.drag) this.setHoveredProvince(null);
-  };
-
-  private readonly onWheel = (e: WheelEvent): void => {
-    e.preventDefault();
-    this.flight.cancel();
-    const notches = wheelNotches(e.deltaY, e.deltaMode);
-    const { x, y } = this.local(e);
-    const { width, height } = this.app.screen;
-    this.cam = zoomAt(this.cam, x, y, ZOOM_STEP ** notches, width, height, this.map);
-    this.sync();
-    this.setHoveredProvince(this.provinceAt({ x, y }));
-  };
-
-  private readonly onResize = (): void => {
-    this.sync();
-  };
+  private readonly onResize = (): void => this.sync();
 }
