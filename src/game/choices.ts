@@ -7,7 +7,8 @@ import { provinceName } from './names';
 
 export type ChoiceId =
   | 'strangers' | 'drought' | 'wolves' | 'feast' | 'fishRun' | 'sickTraveller'
-  | 'quarrel' | 'richHarvest' | 'lostChild' | 'flintTraders' | 'hardWinter' | 'stoneCircle';
+  | 'quarrel' | 'richHarvest' | 'lostChild' | 'flintTraders' | 'hardWinter' | 'stoneCircle'
+  | 'firstContact';
 
 /** `monthsRun` when each choice was last made. */
 export type ChoiceMonths = Partial<Record<ChoiceId, number>>;
@@ -20,12 +21,15 @@ export interface ChoiceEffect {
   authority?: number;
   pop?: number;
   foodPercent?: number;
+  attitude?: number;
+  minProvinces?: number;
 }
 
 export interface PendingChoice {
   id: ChoiceId;
   province: number | null;
   tick: number;
+  tribe?: number;
 }
 
 /** What a choice may depend on beyond the economy. */
@@ -142,12 +146,23 @@ export const CHOICES: readonly ChoiceDef[] = [
   },
 ];
 
+export const FIRST_CONTACT_CHOICE: ChoiceDef = {
+  id: 'firstContact',
+  options: [
+    { food: -40, attitude: 25 },
+    { authority: 2 },
+    { minProvinces: 5, authority: 6, attitude: -20 },
+  ],
+  site: () => null,
+};
+
 export function choiceDef(id: ChoiceId): ChoiceDef {
-  return CHOICES.find((choice) => choice.id === id)!;
+  return id === 'firstContact' ? FIRST_CONTACT_CHOICE : CHOICES.find((choice) => choice.id === id)!;
 }
 
 export function canAfford(eco: Economy, province: number | null, effect: ChoiceEffect): boolean {
-  const { food = 0, wood = 0, stone = 0, authority = 0, pop = 0 } = effect;
+  const { food = 0, wood = 0, stone = 0, authority = 0, pop = 0, minProvinces = 0 } = effect;
+  if (eco.provinces.length < minProvinces) return false;
   if (eco.food + food * 100 < 0 || eco.wood + wood * 100 < 0 || eco.stone + stone * 100 < 0) return false;
   if (eco.authority + authority * 100 < 0) return false;
   if (pop === 0) return true;
@@ -189,8 +204,10 @@ export function rollChoice(eco: Economy, ctx: ChoiceContext): Economy {
   return { ...eco, pending: { ...picked, tick: ctx.tick } };
 }
 
-/** Live values a choice's texts may mention: `{name}`, `{other}`, `{pop}`, `{food}`, `{wood}`, `{stone}`, `{months}`. */
-export function choiceVars(eco: Economy, pending: PendingChoice, world: World, tick: number): Record<string, string> {
+/** Live values a choice's texts may mention: `{name}`, `{other}`, `{tribe}`, `{pop}`, `{food}`, `{wood}`, `{stone}`, `{months}`. */
+export function choiceVars(
+  eco: Economy, pending: PendingChoice, world: World, tick: number, tribeName?: string,
+): Record<string, string> {
   const { province, id } = pending;
   const owned = eco.provinces.find((entry) => entry.id === province);
   const vars: Record<string, string> = {
@@ -200,6 +217,7 @@ export function choiceVars(eco: Economy, pending: PendingChoice, world: World, t
     stone: String(Math.floor(eco.stone / 100)),
   };
   if (province !== null) vars.name = provinceName(eco.seed, province);
+  if (tribeName !== undefined) vars.tribe = tribeName;
   if (id === 'quarrel') {
     const other = byPop(eco.provinces).find((entry) => entry.id !== province);
     if (other) vars.other = provinceName(eco.seed, other.id);
@@ -243,10 +261,13 @@ export function resolveChoice(
   if (effect === undefined || !canAfford(eco, pending.province, effect)) return 'cannotAfford';
   const next = applyEffect(eco, pending.province, effect);
   const event: GameEvent = { kind: 'choiceMade', tick, choice: pending.id, option: index };
+  const lastChoiceMonth = pending.id === 'firstContact'
+    ? eco.lastChoiceMonth
+    : { ...eco.lastChoiceMonth, [pending.id]: eco.monthsRun };
   return {
     ...next,
     pending: null,
-    lastChoiceMonth: { ...eco.lastChoiceMonth, [pending.id]: eco.monthsRun },
+    lastChoiceMonth,
     events: [...next.events, event].slice(-MAX_EVENTS),
   };
 }

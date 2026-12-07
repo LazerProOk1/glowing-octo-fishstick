@@ -19,6 +19,7 @@ const NATURE: ReadonlySet<Kind> = new Set<Kind>(['winterStarts', 'springStarts',
 /** Important: what the player will want to notice later (the same set as the toasts). */
 const KEY: ReadonlySet<Kind> = new Set<Kind>([
   'famine', 'disease', 'found', 'settled', 'settleFailed', 'goalDone', 'townGrew', 'mapExplored',
+  'metTribe', 'seceded',
 ]);
 
 export function matchesFilter(kind: Kind, filter: LogFilter): boolean {

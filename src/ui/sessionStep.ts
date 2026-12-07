@@ -1,9 +1,11 @@
 import { stepTribes } from '../game/ai';
 import { rollChoice } from '../game/choices';
+import { checkContacts, nextQueuedContact, stepAttitude } from '../game/diplomacy';
 import { pushEvents, stepEconomy, type Economy } from '../game/economy';
 import { discoverFinds } from '../game/finds';
 import { ownersArray } from '../game/owners';
 import { scoutEyes, stepScouts, type Scouts } from '../game/scouts';
+import { stepSecession } from '../game/secession';
 import { stepSettlers, type Settlers } from '../game/settlers';
 import type { Tribe } from '../game/tribes';
 import { sameVisibility, updateVisibility } from '../game/visibility';
@@ -23,6 +25,11 @@ export function stepDay(state: DayState, world: World, tick: number): DayState &
   let { eco, vis, scouts, settlers, tribes = [] } = state;
   const month = eco.monthsRun;
   eco = stepEconomy(eco, world, tick);
+  const newMonth = eco.monthsRun !== month;
+  if (newMonth) {
+    eco = nextQueuedContact(eco, tick);
+    eco = rollChoice(eco, { world, tick, scouts: scouts.list.length });
+  }
   const count = eco.provinces.length;
   if (settlers.length > 0) {
     const owners = tribes.length > 0 ? ownersArray({ eco, tribes, vis }) : undefined;
@@ -40,7 +47,25 @@ export function stepDay(state: DayState, world: World, tick: number): DayState &
     if (!sameVisibility(vis, seen)) eco = discoverFinds(eco, world, seen, tick);
     vis = seen;
   }
-  if (eco.monthsRun !== month) eco = rollChoice(eco, { world, tick, scouts: scouts.list.length });
-  if (tribes.length > 0) tribes = stepTribes(tribes, world, eco, vis, settlers, tick);
+  if (tribes.length > 0) {
+    tribes = stepTribes(tribes, world, eco, vis, settlers, tick);
+    if (newMonth) tribes = stepAttitude(tribes, world, eco, ownersArray({ eco, tribes, vis }));
+  }
+  if (newMonth && state.tribes !== undefined) {
+    const beforeProvinces = eco.provinces.length;
+    const seceded = stepSecession(eco, tribes, world, tick);
+    eco = seceded.eco;
+    tribes = seceded.tribes;
+    if (eco.provinces.length !== beforeProvinces) {
+      const own = new Set(eco.provinces.map(({ id }) => id));
+      settlers = settlers.filter((group) => own.has(group.home));
+      vis = updateVisibility(world, vis, eco.provinces.map(({ id }) => id), scoutEyes(scouts));
+    }
+  }
+  if (tribes.length > 0) {
+    const contacted = checkContacts(eco, tribes, vis, tick);
+    eco = contacted.eco;
+    tribes = contacted.tribes;
+  }
   return { eco, vis, scouts, settlers, tribes };
 }

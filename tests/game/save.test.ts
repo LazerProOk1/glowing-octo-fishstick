@@ -42,7 +42,7 @@ function played(): GameSnapshot {
   eco = { ...eco, pending: { id: 'drought', province: null, tick: 90 } };
   const tribe = {
     id: 2, name: 'Сувеки', colour: 0, eco: newEconomy(world, [6, 7]), kin: false, parent: null,
-    attitude: 15, met: true, lastGiftMonth: 1,
+    attitude: 15, met: true, lastGiftMonth: 1, lastTradeMonth: -99,
     settlers: [{ home: 7, province: 6, next: 5, target: 5, path: [], progress: 1 }],
   };
   return { worldKey: '#seed=1', clock: { tick: 90, speed: 3 }, eco, vis, scouts, settlers: sent.groups, tribes: [tribe] };
@@ -76,23 +76,52 @@ describe('save round trip', () => {
 
   it('serializes the defaults when optional economy fields are absent', () => {
     const state = played();
-    expect(parseGame(serializeGame({ ...state, eco: { ...state.eco, unrest: undefined, lastFeastMonth: undefined } }))
-      ?.eco).toMatchObject({ unrest: false, lastFeastMonth: -12 });
+    expect(parseGame(serializeGame({
+      ...state,
+      eco: { ...state.eco, unrest: undefined, unrestMonths: undefined, lastFeastMonth: undefined, pendingContacts: undefined },
+    }))?.eco).toMatchObject({ unrest: false, unrestMonths: 0, lastFeastMonth: -12, pendingContacts: [] });
   });
 
-  it('preserves unrest, feast cooldown, signed migration and a shrine in v5', () => {
+  it('preserves unrest, feast cooldown, signed migration and a shrine in v6', () => {
     const state = played();
     state.eco = {
-      ...state.eco, unrest: true, lastFeastMonth: 1,
+      ...state.eco, unrest: true, unrestMonths: 7, lastFeastMonth: 1,
+      pending: { id: 'firstContact', province: null, tick: 90, tribe: 2 },
+      pendingContacts: [2],
       provinces: state.eco.provinces.map((province, i) => ({
         ...province, moved: i === 0 ? -2 : 2,
         slots: i === 0 ? [{ building: 'shrine', monthsLeft: 1 }, ...province.slots.slice(1)] : province.slots,
       })),
       events: [...state.eco.events, { kind: 'unrestStarts', tick: 90 }],
     };
+    state.tribes = [
+      ...state.tribes,
+      {
+        id: 3, name: null, origin: 4, colour: 1, eco: newEconomy(line(8), [4]),
+        settlers: [], kin: true, parent: 1, attitude: 30, met: true, lastGiftMonth: -99, lastTradeMonth: 2,
+      },
+    ];
     const saved = parseGame(serializeGame(state));
-    expect(saved?.version).toBe(5);
+    expect(saved?.version).toBe(6);
     expect(saved?.eco).toEqual(state.eco);
+    expect(saved?.tribes).toEqual(state.tribes);
+  });
+
+  it('migrates a v5 save to v6 with default unrestMonths, pendingContacts and lastTradeMonth', () => {
+    const state = played();
+    const raw = JSON.parse(serializeGame(state)) as Record<string, unknown>;
+    raw.version = 5;
+    const rawEco = raw.eco as Record<string, unknown>;
+    delete rawEco.unrestMonths;
+    delete rawEco.pendingContacts;
+    const rawTribe = (raw.tribes as Record<string, unknown>[])[0]!;
+    delete rawTribe.lastTradeMonth;
+    delete (rawTribe.eco as Record<string, unknown>).unrestMonths;
+    delete (rawTribe.eco as Record<string, unknown>).pendingContacts;
+    const parsed = parseGame(JSON.stringify(raw));
+    expect(parsed?.version).toBe(6);
+    expect(parsed?.eco).toEqual(state.eco);
+    expect(parsed?.tribes).toEqual(state.tribes);
   });
 
   it('distinguishes a v5 world without tribes from a v4 save that has never spawned them', () => {
@@ -185,13 +214,29 @@ describe('parseGame rejects', () => {
     }
   });
 
-  it('malformed v3 economy additions', () => {
+  it('malformed v3 and v6 economy additions', () => {
     const eco = (f: (e: Record<string, unknown>) => void) => mutate((raw) => f(raw.eco as Record<string, unknown>));
     expect(parseGame(eco((e) => { delete e.unrest; }))).toBeNull();
     expect(parseGame(eco((e) => { e.unrest = 'false'; }))).toBeNull();
     expect(parseGame(eco((e) => { delete e.lastFeastMonth; }))).toBeNull();
     expect(parseGame(eco((e) => { e.lastFeastMonth = 1.5; }))).toBeNull();
     expect(parseGame(eco((e) => { (e.provinces as Record<string, unknown>[])[0]!.moved = '2'; }))).toBeNull();
+    expect(parseGame(eco((e) => { delete e.unrestMonths; }))).toBeNull();
+    expect(parseGame(eco((e) => { e.unrestMonths = -1; }))).toBeNull();
+    expect(parseGame(eco((e) => { delete e.pendingContacts; }))).toBeNull();
+    expect(parseGame(eco((e) => { e.pendingContacts = [1]; }))).toBeNull();
+    expect(parseGame(eco((e) => { e.pending = { id: 'firstContact', province: null, tick: 90 }; }))).toBeNull();
+  });
+
+  it('rejects null tribe name without origin and missing trade cooldown', () => {
+    const tribe = played().tribes[0]!;
+    expect(parseGame(mutate((raw) => { raw.tribes = [{ ...tribe, name: null }]; }))).toBeNull();
+    expect(parseGame(mutate((raw) => { raw.tribes = [{ ...tribe, name: null, origin: -1 }]; }))).toBeNull();
+    expect(parseGame(mutate((raw) => {
+      const copy = { ...tribe } as Record<string, unknown>;
+      delete copy.lastTradeMonth;
+      raw.tribes = [copy];
+    }))).toBeNull();
   });
 });
 

@@ -28,7 +28,8 @@ describe('logEntries', () => {
 
   it('puts every event kind into nature or tribe, and nature+tribe never overlap', () => {
     const all: GameEvent['kind'][] = ['winterStarts', 'springStarts', 'famine', 'disease', 'built', 'townGrew',
-      'scoutHired', 'scoutArrived', 'settled', 'settleFailed', 'mapExplored', 'found', 'goalDone', 'choiceMade'];
+      'scoutHired', 'scoutArrived', 'settled', 'settleFailed', 'mapExplored', 'found', 'goalDone', 'choiceMade',
+      'metTribe', 'unrestWarning', 'seceded', 'giftGiven', 'tradeDone'];
     for (const kind of all) {
       expect(matchesFilter(kind, 'nature') !== matchesFilter(kind, 'tribe')).toBe(true);
       expect(matchesFilter(kind, 'all')).toBe(true);

@@ -17,6 +17,11 @@ export type GameEvent =
   | { kind: 'mapExplored'; tick: number }
   | { kind: 'found'; tick: number; province: number; find: FindId }
   | { kind: 'goalDone'; tick: number; goal: GoalId }
-  | { kind: 'choiceMade'; tick: number; choice: ChoiceId; option: number };
+  | { kind: 'choiceMade'; tick: number; choice: ChoiceId; option: number }
+  | { kind: 'metTribe'; tick: number; tribe: number }
+  | { kind: 'unrestWarning'; tick: number }
+  | { kind: 'seceded'; tick: number; tribe: number; province: number }
+  | { kind: 'giftGiven'; tick: number; tribe: number; resource: 'food' | 'wood' }
+  | { kind: 'tradeDone'; tick: number; tribe: number; give: 'food'; get: 'stone' | 'wood' };
 
 export const MAX_EVENTS = 50;

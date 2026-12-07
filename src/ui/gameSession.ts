@@ -3,6 +3,7 @@ import type { BuildingId } from '../game/buildings';
 import { winterness } from '../game/calendar';
 import { advanceClock, faster, newClock, setSpeed, slower, SPEEDS, togglePause, type Clock } from '../game/clock';
 import { resolveChoice } from '../game/choices';
+import { applyContactChoice } from '../game/diplomacy';
 import { newEconomy, setWay, startBuilding, type Economy } from '../game/economy';
 import { holdFeast } from '../game/feast';
 import { discoverFinds } from '../game/finds';
@@ -276,7 +277,7 @@ export class GameSession {
     this.hud.update(eco, this.world, this.clock?.tick ?? 0);
     this.side.updateEconomy(eco, this.world, this.settlers);
     this.syncFinds(eco, this.world);
-    this.choiceModal.update(eco, this.world, this.clock?.tick ?? 0);
+    this.choiceModal.update(eco, this.world, this.clock?.tick ?? 0, this.tribes);
     if (eco.pending !== null && this.clock && !this.clock.paused) {
       this.clock = { ...this.clock, paused: true };
       this.bar.update(this.clock);
@@ -295,8 +296,10 @@ export class GameSession {
   private readonly pick = (index: number): void => {
     const { world, eco, clock } = this;
     if (!world || !eco || !clock) return;
+    const pending = eco.pending;
     const result = resolveChoice(eco, world, index, clock.tick);
     if (typeof result === 'string') return;
+    if (pending) this.tribes = applyContactChoice(this.tribes, pending, index);
     this.refreshEconomy(result);
     this.autosave();
   };

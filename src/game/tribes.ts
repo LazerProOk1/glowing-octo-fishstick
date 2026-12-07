@@ -6,7 +6,9 @@ import type { Settlers } from './settlers';
 
 export interface Tribe {
   id: number;
-  name: string;
+  /** Null for seceded kin tribes, whose display name comes from `origin` in UI i18n. */
+  name: string | null;
+  origin?: number;
   colour: number;
   eco: Economy;
   settlers: Settlers[];
@@ -15,6 +17,7 @@ export interface Tribe {
   attitude: number;
   met: boolean;
   lastGiftMonth: number;
+  lastTradeMonth?: number;
 }
 
 const MIN_LANDMASS = 25; // Same threshold as the player's start.
@@ -122,7 +125,7 @@ export function spawnTribes(world: World, playerIds: readonly number[]): Tribe[]
     if (food.length < 12 || food.some((stock) => stock <= (CORE_POP + VILLAGE_POP) * FOOD_PER_PERSON)) continue;
     tribes.push({
       id, name: tribeName(seed, colour), colour, eco, settlers: [], kin: false, parent: null,
-      attitude: 0, met: false, lastGiftMonth: -99,
+      attitude: 0, met: false, lastGiftMonth: -99, lastTradeMonth: -99,
     });
     if (tribes.length === target) break;
     landWithin(world, [core, village], TRIBE_DISTANCE - 1, block);

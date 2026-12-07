@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { BASE_BIOMES } from '../../src/content/packs/base/biomes';
-import { CHOICES } from '../../src/game/choices';
+import { CHOICES, FIRST_CONTACT_CHOICE } from '../../src/game/choices';
 import { newEconomy, type Economy } from '../../src/game/economy';
 import { provinceName } from '../../src/game/names';
+import type { Tribe } from '../../src/game/tribes';
 import { t, type RuKey } from '../../src/i18n/ru';
 import { defaultParams } from '../../src/sim/world/params';
 import type { Province, World } from '../../src/sim/world/types';
@@ -72,11 +73,28 @@ describe('choiceModel', () => {
   });
 
   it('has texts for every choice and option', () => {
-    for (const { id, options } of CHOICES) {
+    for (const { id, options } of [...CHOICES, FIRST_CONTACT_CHOICE]) {
       expect(t(`choice.${id}.text` as RuKey)).not.toBe(`choice.${id}.text`);
       options.forEach((_, index) => {
         expect(t(`choice.${id}.${index}` as RuKey)).not.toBe(`choice.${id}.${index}`);
       });
     }
+  });
+
+  it('formats firstContact choice with tribe name and province requirement', () => {
+    const tribe: Tribe = {
+      id: 2, name: null, origin: 0, colour: 0, eco: eco(), settlers: [],
+      kin: true, parent: 1, attitude: 0, met: true, lastGiftMonth: -99,
+    };
+    const model = choiceModel(
+      eco({ pending: { id: 'firstContact', province: null, tick: 10, tribe: 2 } }),
+      { id: 'firstContact', province: null, tick: 10, tribe: 2 },
+      world, 10, [tribe],
+    );
+    expect(model.title).toBe('Встреча с племенем');
+    expect(model.text).toContain(`Родичи из ${provinceName('1', 0)}`);
+    expect(model.options[0]).toMatchObject({ effect: '−40 еды · +25 к отношениям', enabled: true });
+    expect(model.options[1]).toMatchObject({ effect: '+2 власти', enabled: true });
+    expect(model.options[2]).toMatchObject({ enabled: false, reason: 'Нужно поселений: 5 (сейчас 1)' });
   });
 });

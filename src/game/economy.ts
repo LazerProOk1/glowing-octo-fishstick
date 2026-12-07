@@ -53,6 +53,7 @@ export interface Economy {
   stone: number;
   authority: number;
   unrest?: boolean;
+  unrestMonths?: number;
   lastFeastMonth?: number;
   lastMonth: Flow & { authority: number; spoiled: number };
   monthsRun: number;
@@ -64,6 +65,8 @@ export interface Economy {
   knownFinds: number[];
   goalsDone: GoalId[];
   pending: PendingChoice | null;
+  /** Tribe ids waiting for their first-contact choice when another choice was pending. */
+  pendingContacts?: number[];
   /** `monthsRun` when each choice was last made; choices are rolled by the caller (`rollChoice`). */
   lastChoiceMonth: ChoiceMonths;
 }
@@ -109,10 +112,10 @@ export function newEconomy(world: World, group: readonly number[]): Economy {
       };
     }),
     food: 60000, wood: 5000, stone: 0, authority: 1000,
-    unrest: false, lastFeastMonth: -12,
+    unrest: false, unrestMonths: 0, lastFeastMonth: -12,
     lastMonth: { food: 0, wood: 0, stone: 0, authority: 0, spoiled: 0 },
     monthsRun: 0, seed: world.params.seed, season: currentSeason(0), famineStreak: 0,
-    events: [], knownFinds: [], goalsDone: [], pending: null, lastChoiceMonth: {},
+    events: [], knownFinds: [], goalsDone: [], pending: null, pendingContacts: [], lastChoiceMonth: {},
   };
 }
 

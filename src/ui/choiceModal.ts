@@ -1,9 +1,11 @@
 import { canAfford, choiceDef, choiceVars, fillText, type ChoiceEffect, type PendingChoice } from '../game/choices';
 import type { Economy } from '../game/economy';
+import type { Tribe } from '../game/tribes';
 import type { World } from '../sim/world/types';
 import { t, type RuKey } from '../i18n/ru';
 import { el } from './dom';
 import { icon } from './icons';
+import { tribeNameById } from './tribeSession';
 import './choiceModal.css';
 
 export interface EffectPart {
@@ -29,8 +31,8 @@ export interface ChoiceModel {
   options: ChoiceOption[];
 }
 
-type Amount = keyof ChoiceEffect;
-const ORDER: readonly Amount[] = ['pop', 'food', 'foodPercent', 'wood', 'stone', 'authority'];
+type Amount = keyof Omit<ChoiceEffect, 'minProvinces'>;
+const ORDER: readonly Amount[] = ['pop', 'food', 'foodPercent', 'wood', 'stone', 'authority', 'attitude'];
 
 function signed(n: number): string {
   return n < 0 ? `−${-n}` : `+${n}`;
@@ -53,6 +55,9 @@ export function effectLine(effect: ChoiceEffect): string {
 /** The first thing that is missing for the effect with how much is needed, or null when it can be afforded. */
 export function unaffordableReason(eco: Economy, province: number | null, effect: ChoiceEffect): string | null {
   if (canAfford(eco, province, effect)) return null;
+  if (effect.minProvinces !== undefined && eco.provinces.length < effect.minProvinces) {
+    return t('choice.need.provinces').replace('{need}', String(effect.minProvinces)).replace('{have}', String(eco.provinces.length));
+  }
   const stocks = [['food', eco.food], ['wood', eco.wood], ['stone', eco.stone], ['authority', eco.authority]] as const;
   for (const [key, stock] of stocks) {
     const change = effect[key] ?? 0;
@@ -64,9 +69,12 @@ export function unaffordableReason(eco: Economy, province: number | null, effect
 }
 
 /** Everything the modal shows, with the province name and live numbers filled in. */
-export function choiceModel(eco: Economy, pending: PendingChoice, world: World, tick: number): ChoiceModel {
-  const { id, province } = pending;
-  const vars = { ...choiceVars(eco, pending, world, tick), season: t(`season.${eco.season}`) };
+export function choiceModel(
+  eco: Economy, pending: PendingChoice, world: World, tick: number, tribes?: readonly Tribe[],
+): ChoiceModel {
+  const { id, province, tribe } = pending;
+  const tribeText = tribe !== undefined ? tribeNameById(tribes, tribe, eco.seed) : undefined;
+  const vars = { ...choiceVars(eco, pending, world, tick, tribeText), season: t(`season.${eco.season}`) };
   return {
     title: t(`choice.${id}`),
     flavour: fillText(t(province === null ? 'choice.flavourTribe' : 'choice.flavour'), vars),
@@ -108,13 +116,13 @@ export class ChoiceModal {
     this.root.hidden = true;
   }
 
-  update(eco: Economy, world: World, tick: number): void {
+  update(eco: Economy, world: World, tick: number, tribes?: readonly Tribe[]): void {
     const { pending } = eco;
     if (pending === null) {
       this.clear();
       return;
     }
-    const model = choiceModel(eco, pending, world, tick);
+    const model = choiceModel(eco, pending, world, tick, tribes);
     const fresh = this.shown?.id !== pending.id || this.shown.tick !== pending.tick;
     this.shown = pending;
     this.root.hidden = false;

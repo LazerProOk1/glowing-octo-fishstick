@@ -83,7 +83,10 @@ function playMidgame(world: World) {
 
   for (let tick = 0; tick <= YEARS * YEAR_DAYS; tick++) {
     const before = state.eco;
-    if (tick > 0) state = stepDay(state, world, tick);
+    if (tick > 0) {
+      const next = stepDay(state, world, tick);
+      state = { eco: next.eco, vis: next.vis, scouts: next.scouts, settlers: next.settlers };
+    }
     const { eco } = state;
     const newMonth = eco.monthsRun !== before.monthsRun;
     for (const { id } of eco.provinces.slice(before.provinces.length)) founded.set(id, tick);

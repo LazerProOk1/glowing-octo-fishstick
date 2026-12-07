@@ -2,9 +2,11 @@ import { dateOfTick } from '../game/calendar';
 import type { BuildingId } from '../game/buildings';
 import type { GameEvent } from '../game/events';
 import { provinceName } from '../game/names';
+import type { Tribe } from '../game/tribes';
 import { formatDate, t } from '../i18n/ru';
 import { el } from './dom';
 import { icon, type IconName } from './icons';
+import { tribeNameById } from './tribeSession';
 import './eventFeed.css';
 
 const VISIBLE_EVENTS = 5;
@@ -27,7 +29,9 @@ const builtKey = {
   shrine: 'event.builtN',
 } as const satisfies Record<BuildingId, string>;
 
-function eventMessage(event: GameEvent, seed: string): Pick<EventRow, 'text' | 'tone' | 'icon'> {
+function eventMessage(
+  event: GameEvent, seed: string, tribes?: readonly Tribe[],
+): Pick<EventRow, 'text' | 'tone' | 'icon'> {
   switch (event.kind) {
     case 'winterStarts':
       return { text: t('event.winterStarts'), tone: 'neutral', icon: 'winter' };
@@ -85,24 +89,53 @@ function eventMessage(event: GameEvent, seed: string): Pick<EventRow, 'text' | '
       return { text: t('event.goalDone').replace('{goal}', t(`goal.${event.goal}`)), tone: 'neutral', icon: 'goals' };
     case 'choiceMade':
       return { text: t('event.choiceMade').replace('{choice}', t(`choice.${event.choice}`)), tone: 'neutral', icon: 'choice' };
+    case 'metTribe':
+      return {
+        text: t('event.metTribe').replace('{tribe}', tribeNameById(tribes, event.tribe, seed)),
+        tone: 'neutral',
+        icon: 'explore',
+      };
+    case 'unrestWarning':
+      return { text: t('event.unrestWarning'), tone: 'warning', icon: 'authority' };
+    case 'seceded':
+      return {
+        text: t('event.seceded').replace('{tribe}', t('tribe.kinName').replace('{name}', provinceName(seed, event.province))),
+        tone: 'warning',
+        icon: 'authority',
+      };
+    case 'giftGiven':
+      return {
+        text: t(event.resource === 'food' ? 'event.giftFood' : 'event.giftWood')
+          .replace('{tribe}', tribeNameById(tribes, event.tribe, seed)),
+        tone: 'neutral',
+        icon: event.resource,
+      };
+    case 'tradeDone':
+      return {
+        text: t(event.get === 'wood' ? 'event.tradeWood' : 'event.tradeStone')
+          .replace('{tribe}', tribeNameById(tribes, event.tribe, seed)),
+        tone: 'neutral',
+        icon: event.get,
+      };
   }
 }
 
-export function eventRow(event: GameEvent, seed: string): EventRow {
-  return { date: formatDate(dateOfTick(event.tick)), ...eventMessage(event, seed) };
+export function eventRow(event: GameEvent, seed: string, tribes?: readonly Tribe[]): EventRow {
+  return { date: formatDate(dateOfTick(event.tick)), ...eventMessage(event, seed, tribes) };
 }
 
 function visibleEvents(events: readonly GameEvent[]): GameEvent[] {
   return events.slice(-VISIBLE_EVENTS);
 }
 
-export function eventLines(events: readonly GameEvent[], seed: string): EventRow[] {
-  return visibleEvents(events).map((event) => eventRow(event, seed));
+export function eventLines(events: readonly GameEvent[], seed: string, tribes?: readonly Tribe[]): EventRow[] {
+  return visibleEvents(events).map((event) => eventRow(event, seed, tribes));
 }
 
 /** Only these pop up; everything else stays in the economy's event log. */
 const TOAST_KINDS: ReadonlySet<GameEvent['kind']> = new Set<GameEvent['kind']>([
   'famine', 'disease', 'found', 'settled', 'settleFailed', 'goalDone', 'townGrew', 'mapExplored',
+  'metTribe', 'seceded',
 ]);
 export const TOAST_MS = 8000;
 export const MAX_TOASTS = 3;

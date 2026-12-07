@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { GameEvent } from '../../src/game/events';
 import { provinceName } from '../../src/game/names';
+import { tribeName } from '../../src/game/tribes';
 import { EventFeed, eventLines, newToasts, TOAST_MS } from '../../src/ui/eventFeed';
 
 const seed = 'feed';
@@ -50,6 +51,24 @@ describe('eventLines', () => {
         icon: 'built',
       });
     }
+  });
+
+  it('formats neighbour, diplomacy and secession events', () => {
+    const tName = tribeName(seed, 0);
+    const pName = provinceName(seed, 4);
+    expect(eventLines([
+      { kind: 'metTribe', tick: 1, tribe: 2 },
+      { kind: 'unrestWarning', tick: 2 },
+      { kind: 'seceded', tick: 3, tribe: 3, province: 4 },
+      { kind: 'giftGiven', tick: 4, tribe: 2, resource: 'food' },
+      { kind: 'tradeDone', tick: 5, tribe: 2, give: 'food', get: 'stone' },
+    ], seed).map(({ text, tone }) => [text, tone])).toEqual([
+      [`Встречено племя «${tName}»`, 'neutral'],
+      ['Дальние деревни ропщут', 'warning'],
+      [`Отделились родичи: «Родичи из ${pName}»`, 'warning'],
+      [`Племени «${tName}» отправлен дар еды`, 'neutral'],
+      [`Обмен с племенем «${tName}»: еда за камень`, 'neutral'],
+    ]);
   });
 });
 

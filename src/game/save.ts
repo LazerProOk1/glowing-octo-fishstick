@@ -14,7 +14,8 @@ import type { Tribe } from './tribes';
 // 3: Adds unrest, feast cooldown and optional per-province migration.
 // 4: `settlers` became a list keyed by source province (v2/v3 single group migrates to a list).
 // 5: Adds tribes and their travelling settlers (v2–v4 spawn tribes on restore).
-export const SAVE_VERSION = 5;
+// 6: Adds unrestMonths, pending contact queue, tribe origin and trade cooldown.
+export const SAVE_VERSION = 6;
 
 /** The game state of one world; the world itself is regenerated from its params (`worldKey`). */
 export interface GameSave {
@@ -70,14 +71,19 @@ export function decodeBase64(text: string): Uint8Array | null {
 }
 
 function economyForSave(eco: Economy): Economy {
-  const { unrest = false, lastFeastMonth = -12 } = eco;
-  return { ...eco, unrest, lastFeastMonth };
+  const { unrest = false, unrestMonths = 0, lastFeastMonth = -12, pendingContacts = [] } = eco;
+  return { ...eco, unrest, unrestMonths, lastFeastMonth, pendingContacts };
+}
+
+function tribeForSave(tribe: Tribe): Tribe {
+  const { lastTradeMonth = -99 } = tribe;
+  return { ...tribe, lastTradeMonth, eco: economyForSave(tribe.eco) };
 }
 
 export function serializeGame(state: GameSnapshot): string {
   const save: GameSave = {
     ...state, version: SAVE_VERSION, eco: economyForSave(state.eco), vis: encodeBase64(state.vis),
-    tribes: state.tribes.map((tribe) => ({ ...tribe, eco: economyForSave(tribe.eco) })),
+    tribes: state.tribes.map(tribeForSave),
   };
   return JSON.stringify(save);
 }
@@ -117,8 +123,10 @@ function validFlow(v: unknown): boolean {
 }
 
 function validPending(v: unknown): boolean {
-  return v === null || (isObj(v) && oneOf(CHOICE_IDS, v.id) && (v.province === null || isInt(v.province))
-    && isInt(v.tick));
+  if (v === null) return true;
+  if (!isObj(v) || (v.province !== null && !isInt(v.province)) || !isInt(v.tick)) return false;
+  if (v.id === 'firstContact') return validTribeId(v.tribe);
+  return oneOf(CHOICE_IDS, v.id) && v.tribe === undefined;
 }
 
 function validChoiceMonths(v: unknown): boolean {
@@ -129,11 +137,12 @@ function validEconomy(v: unknown): v is Economy {
   return isObj(v)
     && Array.isArray(v.provinces) && v.provinces.every(validProvince)
     && ['food', 'wood', 'stone', 'authority'].every((k) => isNum(v[k]))
-    && typeof v.unrest === 'boolean' && isInt(v.lastFeastMonth)
+    && typeof v.unrest === 'boolean' && isInt(v.unrestMonths) && v.unrestMonths >= 0 && isInt(v.lastFeastMonth)
     && validFlow(v.lastMonth) && isInt(v.monthsRun) && isStr(v.seed) && oneOf(SEASONS, v.season)
     && isInt(v.famineStreak) && Array.isArray(v.events) && v.events.every(validEvent)
     && isIntList(v.knownFinds) && Array.isArray(v.goalsDone) && v.goalsDone.every((g) => oneOf(GOAL_IDS, g))
-    && validPending(v.pending) && validChoiceMonths(v.lastChoiceMonth);
+    && validPending(v.pending) && Array.isArray(v.pendingContacts) && v.pendingContacts.every(validTribeId)
+    && validChoiceMonths(v.lastChoiceMonth);
 }
 
 function validScout(v: unknown): boolean {
@@ -157,11 +166,15 @@ function validTribeId(v: unknown): v is number {
 }
 
 function validTribe(v: unknown): v is Tribe {
-  return isObj(v) && validTribeId(v.id) && isStr(v.name) && v.name.trim().length > 0
+  if (!isObj(v)) return false;
+  const validName = v.name === null
+    ? isInt(v.origin) && v.origin >= 0
+    : isStr(v.name) && v.name.trim().length > 0 && optInt(v.origin);
+  return validTribeId(v.id) && validName
     && typeof v.colour === 'number' && Number.isSafeInteger(v.colour) && v.colour >= 0 && validEconomy(v.eco)
     && typeof v.kin === 'boolean' && (v.parent === null || v.parent === 1 || (validTribeId(v.parent) && v.parent !== v.id))
     && isInt(v.attitude) && v.attitude >= -100 && v.attitude <= 100
-    && typeof v.met === 'boolean' && isInt(v.lastGiftMonth)
+    && typeof v.met === 'boolean' && isInt(v.lastGiftMonth) && isInt(v.lastTradeMonth)
     && Array.isArray(v.settlers)
     && v.settlers.every((group: unknown) => validSettlers(group) && isInt(group.progress) && group.progress >= 0);
 }
@@ -182,7 +195,8 @@ function validTribeRoute(group: Settlers, world: World): boolean {
 export function validTribesForWorld(tribes: readonly Tribe[], world: World, playerIds: readonly number[]): boolean {
   const claims = new Set(playerIds);
   const land = (id: number): boolean => world.provinces[id]?.isLand === true;
-  return tribes.every(({ eco, settlers }) => {
+  return tribes.every(({ eco, settlers, origin }) => {
+    if (origin !== undefined && !land(origin)) return false;
     for (const { id } of eco.provinces) {
       if (!land(id) || claims.has(id)) return false;
       claims.add(id);
@@ -203,6 +217,14 @@ function migrateV2(eco: unknown): unknown {
   return { ...eco, provinces, unrest: false, lastFeastMonth: -12 };
 }
 
+function migrateToV6Eco(eco: unknown): unknown {
+  return isObj(eco) ? { unrestMonths: 0, pendingContacts: [], ...eco } : eco;
+}
+
+function migrateToV6Tribe(tribe: unknown): unknown {
+  return isObj(tribe) ? { lastTradeMonth: -99, ...tribe, eco: migrateToV6Eco(tribe.eco) } : tribe;
+}
+
 /** Never throws: null for bad JSON, a wrong version or a wrong shape. */
 export function parseGame(text: string): GameSave | null {
   let raw: unknown;
@@ -213,8 +235,9 @@ export function parseGame(text: string): GameSave | null {
   }
   if (!isObj(raw)) return null;
   const { version, worldKey, clock, vis, scouts, settlers: rawSettlers, tribes: rawTribes } = raw;
-  if ((version !== SAVE_VERSION && version !== 4 && version !== 3 && version !== 2) || !isStr(worldKey)) return null;
-  const eco = version === 2 ? migrateV2(raw.eco) : raw.eco;
+  if ((version !== SAVE_VERSION && version !== 5 && version !== 4 && version !== 3 && version !== 2) || !isStr(worldKey)) return null;
+  const baseEco = version === 2 ? migrateV2(raw.eco) : raw.eco;
+  const eco = version < SAVE_VERSION ? migrateToV6Eco(baseEco) : baseEco;
   if (!isObj(clock) || !isInt(clock.tick) || !isInt(clock.speed) || clock.tick < 0) return null;
   if (!validEconomy(eco) || !validScouts(scouts) || !isStr(vis)) return null;
   let settlers: Settlers[];
@@ -226,10 +249,12 @@ export function parseGame(text: string): GameSave | null {
     settlers = rawSettlers === null ? [] : [rawSettlers];
   }
   let tribes: Tribe[] | null = null;
-  if (version === SAVE_VERSION) {
-    if (!Array.isArray(rawTribes) || !rawTribes.every(validTribe)) return null;
-    if (new Set(rawTribes.map(({ id }) => id)).size !== rawTribes.length) return null;
-    tribes = rawTribes;
+  if (version >= 5) {
+    if (!Array.isArray(rawTribes)) return null;
+    const migratedTribes = version < SAVE_VERSION ? rawTribes.map(migrateToV6Tribe) : rawTribes;
+    if (!migratedTribes.every(validTribe)) return null;
+    if (new Set(migratedTribes.map(({ id }) => id)).size !== migratedTribes.length) return null;
+    tribes = migratedTribes;
   }
   if (decodeBase64(vis) === null) return null;
   return {
