@@ -29,7 +29,7 @@ class TestElement {
 it('shows the monthly food change without a universal seasonal yield', () => {
   vi.stubGlobal('document', { createElement: () => new TestElement() });
   const parent = new TestElement();
-  const bar = new ResourceBar(parent as unknown as HTMLElement, () => { throw new Error('Unexpected selection'); });
+  const bar = new ResourceBar(parent as unknown as HTMLElement);
   const world = { provinces: [] } as unknown as World;
   const eco: Economy = {
     provinces: [], food: 0, wood: 0, stone: 0, authority: 0,

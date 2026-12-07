@@ -1,5 +1,6 @@
 // Hotkey registry: all app keys in one list, one keydown handler per window.
 import { t, type RuKey } from '../i18n/ru';
+import { MENU_ITEMS, type MenuId } from './menuModel';
 
 export interface Hotkey {
   id: string;
@@ -21,6 +22,8 @@ export interface KeyTarget {
 /** Actions the app keys are bound to. */
 export interface HotkeyActions {
   closePanel?(): void;
+  /** Opens or closes a left-menu panel. */
+  toggleMenu?(id: MenuId): void;
   toggleDebug(): void;
   nextMapMode(): void;
   togglePause(): void;
@@ -35,6 +38,9 @@ export interface HotkeyActions {
 export function appHotkeys(a: HotkeyActions): Hotkey[] {
   return [
     { id: 'closePanel', code: 'Escape', nameKey: 'key.closePanel', action: () => a.closePanel?.(), allowInInput: true },
+    ...MENU_ITEMS.map(({ id, code, hotkeyName }) => ({
+      id: `menu-${id}`, code, nameKey: hotkeyName, action: () => a.toggleMenu?.(id),
+    })),
     { id: 'debug', code: 'F3', nameKey: 'key.debug', action: a.toggleDebug, allowInInput: true },
     { id: 'mapMode', code: 'KeyM', nameKey: 'key.mapMode', action: a.nextMapMode },
     { id: 'fog', code: 'F4', nameKey: 'key.fog', action: a.toggleFog, allowInInput: true },

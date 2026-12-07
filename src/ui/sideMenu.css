@@ -1,0 +1,82 @@
+.side-menu {
+  position: fixed;
+  top: var(--left-top, 64px);
+  left: 10px;
+  z-index: 15;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.side-menu[hidden] {
+  display: none;
+}
+
+.side-menu__button {
+  position: relative;
+  box-sizing: border-box;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  color: var(--text-dim);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--frame), var(--shadow);
+  cursor: pointer;
+}
+
+.side-menu__button:hover {
+  color: var(--text);
+  background: var(--panel-solid);
+}
+
+.side-menu__button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.side-menu__button--active {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.side-menu__icon {
+  position: absolute;
+  top: calc(50% - 2px);
+  left: 50%;
+  font-size: 22px;
+  transform: translate(-50%, -50%);
+}
+
+.side-menu__key {
+  /* The hotkey is shown in the hover card; a letter on the button only cluttered the icon. */
+  display: none;
+}
+
+.side-menu__icon {
+  top: 50%;
+}
+
+.side-menu__badge {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  box-sizing: border-box;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  color: var(--accent);
+  background: var(--panel-solid);
+  border: 1px solid var(--accent);
+  border-radius: 9px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 15px;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.side-menu__badge[hidden] {
+  display: none;
+}

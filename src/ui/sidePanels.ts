@@ -1,0 +1,140 @@
+import type { Economy } from '../game/economy';
+import type { GameEvent } from '../game/events';
+import type { Scouts } from '../game/scouts';
+import { t } from '../i18n/ru';
+import type { World } from '../sim/world/types';
+import { ChroniclePanel } from './chroniclePanel';
+import { goalsSummary } from './chronicleModel';
+import { el } from './dom';
+import { JournalPanel } from './journalPanel';
+import { MENU_ITEMS, menuBadges, unreadCount, type MenuId } from './menuModel';
+import { ProvinceListPanel } from './provinceListPanel';
+import { ScoutPanel } from './scoutPanel';
+import { followBar, SideMenu } from './sideMenu';
+import './sidePanels.css';
+
+export interface SidePanelHandlers {
+  onProvince(id: number): void;
+  onLead(id: number): void;
+  onAuto(id: number): void;
+  /** A panel is about to open: the province card must give the slot up. */
+  onOpen(): void;
+}
+
+/**
+ * The left column: the menu buttons and the one panel slot they share (the province card uses the
+ * same slot, see GameSession). Opening a panel closes the other; the same button toggles it.
+ */
+export class SidePanels {
+  private readonly menu: SideMenu;
+  private readonly root = el('section', 'side-panel ui-panel');
+  private readonly title = el('h2', 'side-panel__title ui-title');
+  private readonly sections = new Map<MenuId, HTMLElement>();
+  private readonly list: ProvinceListPanel;
+  private readonly scouts: ScoutPanel;
+  private readonly chronicle = new ChroniclePanel();
+  private readonly journal = new JournalPanel();
+  private opened: MenuId | null = null;
+  private data: { eco: Economy; world: World } | null = null;
+  private scoutCount = 0;
+  /** Last event the player has seen in the journal; undefined until the first update of a game. */
+  private seen: GameEvent | null | undefined;
+
+  constructor(parent: HTMLElement, bar: HTMLElement, private readonly handlers: SidePanelHandlers) {
+    this.menu = new SideMenu(parent, (id) => this.toggle(id));
+    this.root.hidden = true;
+    this.root.append(this.title);
+    for (const { id } of MENU_ITEMS) {
+      const section = el('div', 'side-panel__section');
+      section.hidden = true;
+      this.sections.set(id, section);
+      this.root.append(section);
+    }
+    this.list = new ProvinceListPanel((id) => this.handlers.onProvince(id));
+    this.scouts = new ScoutPanel(this.section('scouts'), handlers.onLead, handlers.onAuto);
+    this.section('provinces').append(this.list.element);
+    this.section('chronicle').append(this.chronicle.element);
+    this.section('journal').append(this.journal.element);
+    parent.append(this.root);
+    followBar(parent, bar);
+  }
+
+  private section(id: MenuId): HTMLElement {
+    return this.sections.get(id)!;
+  }
+
+  get open(): MenuId | null {
+    return this.opened;
+  }
+
+  toggle(id: MenuId): void {
+    if (this.opened === id) {
+      this.close();
+      return;
+    }
+    if (!this.data) return;
+    this.handlers.onOpen();
+    this.opened = id;
+    const item = MENU_ITEMS.find((entry) => entry.id === id)!;
+    this.title.textContent = t(item.name);
+    for (const [key, section] of this.sections) section.hidden = key !== id;
+    this.root.hidden = false;
+    this.menu.setActive(id);
+    this.root.scrollTop = 0;
+    this.render();
+  }
+
+  /** Closes the open panel; false when none was open. */
+  close(): boolean {
+    if (this.opened === null) return false;
+    this.opened = null;
+    this.root.hidden = true;
+    this.menu.setActive(null);
+    return true;
+  }
+
+  updateEconomy(eco: Economy, world: World): void {
+    this.data = { eco, world };
+    this.render();
+  }
+
+  updateScouts(world: World, scouts: Scouts, ordering: number | null): void {
+    this.scoutCount = scouts.list.length;
+    this.scouts.update(world, scouts, ordering);
+    this.refreshBadges();
+  }
+
+  /** A new game or world: nothing is open, nothing is unread. */
+  clear(): void {
+    this.close();
+    this.data = null;
+    this.seen = undefined;
+    this.scoutCount = 0;
+    this.scouts.clear();
+  }
+
+  setVisible(on: boolean): void {
+    if (!on) this.clear();
+    this.menu.setVisible(on);
+  }
+
+  private render(): void {
+    const { data, opened } = this;
+    if (!data) return;
+    const { eco, world } = data;
+    if (this.seen === undefined || opened === 'journal') this.seen = eco.events[eco.events.length - 1] ?? null;
+    this.refreshBadges();
+    if (opened === 'provinces') this.list.update(world, eco);
+    else if (opened === 'chronicle') this.chronicle.update(eco, world);
+    else if (opened === 'journal') this.journal.update(eco.events, eco.seed);
+  }
+
+  private refreshBadges(): void {
+    if (!this.data) return;
+    const { eco } = this.data;
+    const { done, total } = goalsSummary(eco);
+    this.menu.setBadges(menuBadges({
+      scouts: this.scoutCount, unread: unreadCount(eco.events, this.seen), goalsDone: done, goalsTotal: total,
+    }));
+  }
+}

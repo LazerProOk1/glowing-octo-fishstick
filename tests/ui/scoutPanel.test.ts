@@ -102,13 +102,16 @@ describe('ScoutPanel', () => {
     const toggleAuto = vi.fn();
     const panel = new ScoutPanel(parent, leadScout, toggleAuto);
     const card = root.children[0]!;
-    expect(card.hidden).toBe(true);
+    const [hint0, empty, howTo] = card.children;
+    expect(empty!.hidden).toBe(false);
+    expect(howTo!.textContent).toBe(t('scout.howToHire'));
 
     panel.update(world, { list: [scout, { ...scout, id: 2 }], nextId: 3 }, null);
     const [row, otherRow, hint] = card.children;
+    expect(hint).toBe(hint0);
+    expect(empty!.hidden).toBe(true);
     const [glyph, details, actions] = row!.children;
     const [lead, auto] = actions!.children;
-    expect(card.hidden).toBe(false);
     expect(glyph?.attributes.get('aria-hidden')).toBe('true');
     expect(details!.children.map((child) => child.textContent)).toEqual(['Разведчик 1', 'Ждёт приказа']);
     expect(otherRow!.attributes.get('aria-label')).toBe('Разведчик 2');
@@ -131,12 +134,12 @@ describe('ScoutPanel', () => {
     expect(auto!.attributes.get('aria-pressed')).toBe('false');
 
     panel.clear();
-    expect(card.hidden).toBe(true);
-    expect(card.children).toEqual([hint]);
+    expect(empty!.hidden).toBe(false);
+    expect(card.children).toEqual([hint, empty, howTo]);
     panel.update(world, { list: [scout], nextId: 2 }, null);
     expect(card.children[0]).not.toBe(row);
     panel.update(world, { list: [], nextId: 2 }, null);
-    expect(card.hidden).toBe(true);
+    expect(empty!.hidden).toBe(false);
   });
 });
 

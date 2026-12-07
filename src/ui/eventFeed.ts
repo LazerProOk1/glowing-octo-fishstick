@@ -11,7 +11,7 @@ const VISIBLE_EVENTS = 5;
 
 type Tone = 'neutral' | 'warning';
 
-interface EventRow {
+export interface EventRow {
   date: string;
   text: string;
   tone: Tone;
@@ -84,7 +84,7 @@ function eventMessage(event: GameEvent, seed: string): Pick<EventRow, 'text' | '
   }
 }
 
-function eventRow(event: GameEvent, seed: string): EventRow {
+export function eventRow(event: GameEvent, seed: string): EventRow {
   return { date: formatDate(dateOfTick(event.tick)), ...eventMessage(event, seed) };
 }
 

@@ -1,0 +1,49 @@
+import type { GameEvent } from '../game/events';
+import type { RuKey } from '../i18n/ru';
+import type { IconName } from './icons';
+
+export type MenuId = 'provinces' | 'scouts' | 'chronicle' | 'journal';
+
+export interface MenuItem {
+  id: MenuId;
+  /** KeyboardEvent.code of the hotkey. */
+  code: string;
+  icon: IconName;
+  name: RuKey;
+  key: RuKey;
+  hint: RuKey;
+  hotkeyName: RuKey;
+}
+
+export const MENU_ITEMS: readonly MenuItem[] = [
+  { id: 'provinces', code: 'KeyP', icon: 'town', name: 'menu.provinces', key: 'menu.provinces.key', hint: 'menu.provinces.hint', hotkeyName: 'key.menuProvinces' },
+  { id: 'scouts', code: 'KeyR', icon: 'scout', name: 'menu.scouts', key: 'menu.scouts.key', hint: 'menu.scouts.hint', hotkeyName: 'key.menuScouts' },
+  { id: 'chronicle', code: 'KeyL', icon: 'goals', name: 'menu.chronicle', key: 'menu.chronicle.key', hint: 'menu.chronicle.hint', hotkeyName: 'key.menuChronicle' },
+  { id: 'journal', code: 'KeyJ', icon: 'hourglass', name: 'menu.journal', key: 'menu.journal.key', hint: 'menu.journal.hint', hotkeyName: 'key.menuJournal' },
+];
+
+const BADGE_CAP = 99;
+
+export interface BadgeInput {
+  scouts: number;
+  unread: number;
+  goalsDone: number;
+  goalsTotal: number;
+}
+
+/**
+ * Text of each button's badge; null = no badge. Only news earns a badge (unread journal entries):
+ * counts that are always there (scouts, goals 3/10) cluttered the icons and said nothing new.
+ */
+export function menuBadges({ unread }: BadgeInput): Record<MenuId, string | null> {
+  const count = (n: number): string | null => (n <= 0 ? null : n > BADGE_CAP ? `${BADGE_CAP}+` : String(n));
+  return { provinces: null, scouts: null, chronicle: null, journal: count(unread) };
+}
+
+/** Events after `lastSeen`; all of them when it has already scrolled out of the log, none when null. */
+export function unreadCount(events: readonly GameEvent[], lastSeen: GameEvent | null | undefined): number {
+  if (lastSeen === undefined) return 0;
+  if (lastSeen === null) return events.length;
+  const index = events.lastIndexOf(lastSeen);
+  return index < 0 ? events.length : events.length - index - 1;
+}

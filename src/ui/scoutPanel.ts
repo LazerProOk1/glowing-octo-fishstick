@@ -32,19 +32,19 @@ function action(label: string, handler: () => void): HTMLButtonElement {
 }
 
 export class ScoutPanel {
-  private readonly root = el('section', 'ui-panel scout-panel');
+  private readonly root = el('div', 'scout-panel');
   private readonly rows = new Map<number, ScoutRow>();
   private readonly hint = el('p', 'scout-panel__hint', t('scout.orderHint'));
+  private readonly empty = el('p', 'scout-panel__empty', t('scout.empty'));
 
   constructor(
     parent: HTMLElement,
     private readonly onLead: (id: number) => void,
     private readonly onAuto: (id: number) => void,
   ) {
-    this.root.hidden = true;
     this.root.setAttribute('aria-label', t('scout.panel'));
     this.hint.hidden = true;
-    this.root.append(this.hint);
+    this.root.append(this.hint, this.empty, el('p', 'scout-panel__howto', t('scout.howToHire')));
     parent.append(this.root);
   }
 
@@ -62,14 +62,14 @@ export class ScoutPanel {
       row.auto.setAttribute('aria-pressed', String(scout.auto));
     }
     this.hint.hidden = ordering === null || !this.rows.has(ordering);
-    this.root.hidden = this.rows.size === 0;
+    this.empty.hidden = this.rows.size > 0;
   }
 
   clear(): void {
     for (const row of this.rows.values()) row.root.remove();
     this.rows.clear();
     this.hint.hidden = true;
-    this.root.hidden = true;
+    this.empty.hidden = false;
   }
 
   private createRow(id: number): ScoutRow {

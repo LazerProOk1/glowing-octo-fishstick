@@ -14,13 +14,8 @@
   box-shadow: var(--frame), var(--shadow);
 }
 
-.resourcebar[hidden],
-.province-list[hidden] {
+.resourcebar[hidden] {
   display: none;
-}
-
-.resourcebar:has(> .province-list:not([hidden])) {
-  z-index: 16;
 }
 
 .resourcebar__stocks {
@@ -90,45 +85,10 @@
   color: var(--warning);
 }
 
-.resourcebar .resourcebar__toggle {
-  flex: none;
-  align-self: stretch;
-  border: 0;
-  border-left: 1px solid var(--line-soft);
-  border-radius: 0 var(--radius-panel) var(--radius-panel) 0;
-  padding-inline: 12px;
-  white-space: nowrap;
-}
-
-.resourcebar .resourcebar__toggle:focus-visible { outline-offset: -3px; }
-
-.resourcebar__toggle[aria-expanded='true'] {
-  background: var(--hover);
-  color: var(--accent);
-}
-
-.resourcebar__toggle:disabled {
-  color: var(--text-faint);
-  cursor: default;
-}
-
 .province-list {
-  position: absolute;
-  top: calc(100% + 9px);
-  left: 0;
-  width: min(390px, calc(100vw - 20px));
-  max-height: min(360px, calc(100dvh - 80px));
   margin: 0;
-  padding: 4px;
-  overflow: auto;
-  overscroll-behavior: contain;
+  padding: 0;
   list-style: none;
-  box-shadow: var(--frame), var(--shadow);
-}
-
-.topbar--stacked ~ .resourcebar .province-list {
-  top: calc(100% + 65px);
-  max-height: min(360px, calc(100dvh - 136px));
 }
 
 .province-list li + li {
@@ -156,7 +116,7 @@
 }
 
 .province-list__name { font-weight: 700; }
-.province-list__biome { color: var(--text-dim); font-size: 12px; }
+.province-list__biome { color: var(--text-dim); font-size: 13px; }
 .province-list__way { margin-right: 4px; vertical-align: -2px; }
 
 .province-list__food,
@@ -191,6 +151,4 @@
   .resourcebar__value { font-size: 14px; }
   .resourcebar__cap { font-size: 11px; }
   .resourcebar__delta { margin-left: 3px; }
-
-  .resourcebar .resourcebar__toggle { padding-inline: 6px; }
 }

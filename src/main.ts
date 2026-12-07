@@ -160,6 +160,7 @@ async function start(root: HTMLElement): Promise<void> {
   const notice = new Notice(root);
   const hotkeys = appHotkeys({
     closePanel: game.closePanel,
+    toggleMenu: game.toggleMenu,
     toggleDebug: () => debug.toggle(),
     togglePause: game.togglePause,
     setSpeed: game.setSpeed,

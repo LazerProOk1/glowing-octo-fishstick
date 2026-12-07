@@ -1,6 +1,7 @@
 import { SPEEDS, type Clock } from '../game/clock';
 import type { Economy } from '../game/economy';
 import { MAX_SCOUTS, SCOUT_FOOD, SCOUT_POP, findPath, travelDays, type HireError, type Scout, type Scouts } from '../game/scouts';
+import type { ScoutPath, ScoutToken } from '../render/scoutLayer';
 import type { World } from '../sim/world/types';
 
 interface Point { x: number; y: number }
@@ -58,4 +59,29 @@ export class ScoutPreview {
   clear(): void {
     this.cached = null;
   }
+}
+
+/** Map tokens of all scouts; their routes (and the preview of the selected one) are pushed to `paths`. */
+export function scoutTokens(
+  world: World,
+  eco: Economy | null,
+  scouts: Scouts,
+  { fraction, selected, hovered }: { fraction: number; selected: number | null; hovered: number | null },
+  preview: ScoutPreview,
+  paths: ScoutPath[],
+): ScoutToken[] {
+  return scouts.list.map((scout) => {
+    const position = scoutPosition(world, scout, fraction);
+    const isSelected = selected === scout.id;
+    if (scout.next !== null) {
+      const route = [scout.next, ...scout.path].map((id) => provinceCenter(world, id));
+      paths.push({ points: [position, ...route], preview: false });
+    }
+    if (isSelected && hovered !== null) {
+      const route = preview.route(world, scout.province, hovered);
+      if (route?.length) paths.push({ points: [position, ...route], preview: true });
+    }
+    const lift = eco ? scoutLift(world, eco, scout, fraction) : 0;
+    return { id: scout.id, ...position, selected: isSelected, lift };
+  });
 }

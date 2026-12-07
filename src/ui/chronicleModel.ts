@@ -1,0 +1,83 @@
+import { dateOfTick } from '../game/calendar';
+import type { Economy } from '../game/economy';
+import type { GameEvent } from '../game/events';
+import { activeGoals, goalProgress, goalReward, GOALS, type GoalId } from '../game/goals';
+import { provinceName } from '../game/names';
+import { seasonOfMonth } from '../game/seasons';
+import { formatYear, t, type RuKey } from '../i18n/ru';
+import type { World } from '../sim/world/types';
+
+export interface GoalView {
+  id: GoalId;
+  title: string;
+  text: string;
+  progress: string;
+  /** 0..1 */
+  ratio: number;
+  reward: string;
+}
+
+export interface ChronicleLine {
+  date: string;
+  text: string;
+  /** «date — text» */
+  line: string;
+}
+
+export function goalViews(eco: Economy, world: World): GoalView[] {
+  return activeGoals(eco).map((id) => {
+    const { value, target } = goalProgress(eco, world, id);
+    return {
+      id,
+      title: t(`goal.${id}`),
+      text: t(`goalText.${id}`),
+      progress: t('goals.progress').replace('{value}', String(value)).replace('{target}', String(target)),
+      ratio: target > 0 ? value / target : 0,
+      reward: t('chronicle.reward').replace('{n}', String(goalReward(id))),
+    };
+  });
+}
+
+export function goalsSummary(eco: Economy): { done: number; total: number } {
+  return { done: eco.goalsDone.length, total: GOALS.length };
+}
+
+/** «Весна 2999 г. до н. э.» */
+export function chronicleDate(tick: number): string {
+  const { month, year } = dateOfTick(tick);
+  const season = t(`season.${seasonOfMonth(month)}`);
+  return t('chronicle.date').replace('{season}', season.charAt(0).toUpperCase() + season.slice(1)).replace('{year}', formatYear({ year }));
+}
+
+function chronicleText(event: GameEvent, seed: string): string | null {
+  const place = (province: number): string => provinceName(seed, province);
+  switch (event.kind) {
+    case 'settled':
+      return t('chronicle.settled').replace('{name}', place(event.province));
+    case 'found':
+      return t('chronicle.found').replace('{name}', place(event.province)).replace('{find}', t(`find.${event.find}`).toLowerCase());
+    case 'townGrew': {
+      const key: RuKey = event.tier === 2 ? 'chronicle.village' : 'chronicle.city';
+      return t(key).replace('{name}', place(event.province));
+    }
+    case 'famine':
+      return t('chronicle.famine').replace('{n}', String(event.deaths));
+    case 'goalDone':
+      return t('chronicle.goalDone').replace('{goal}', t(`goal.${event.goal}`).toLowerCase());
+    default:
+      return null;
+  }
+}
+
+/** Dated chronicle lines of the tribe, newest first: settled, found, town growth, famine, goals done. */
+export function chronicleLines(events: readonly GameEvent[], seed: string): ChronicleLine[] {
+  const lines: ChronicleLine[] = [];
+  for (let i = events.length - 1; i >= 0; i--) {
+    const event = events[i]!;
+    const text = chronicleText(event, seed);
+    if (text === null) continue;
+    const date = chronicleDate(event.tick);
+    lines.push({ date, text, line: t('chronicle.line').replace('{date}', date).replace('{text}', text) });
+  }
+  return lines;
+}

@@ -1,33 +1,12 @@
-#app {
-  --scout-panel-height: min(220px, 40%);
-}
-
-.scout-panel {
-  position: fixed;
-  bottom: 10px;
-  left: 10px;
-  z-index: 13;
-  width: 320px;
-  max-width: calc(100% - 20px);
-  max-height: var(--scout-panel-height, 40%);
-  overflow: auto;
-  overscroll-behavior: contain;
-  overflow-wrap: anywhere;
-  border-radius: var(--radius-panel);
-  backdrop-filter: blur(8px);
-  box-shadow: var(--frame), var(--shadow);
-}
-
 .scout-panel__row {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 4px 8px;
-  padding: 8px 10px;
+  padding: 8px 0;
 }
 
-.scout-panel__row + .scout-panel__row,
-.scout-panel__hint {
+.scout-panel__row + .scout-panel__row {
   border-top: 1px solid var(--line-soft);
 }
 
@@ -38,23 +17,37 @@
 
 .scout-panel__name,
 .scout-panel__status,
-.scout-panel__hint {
+.scout-panel__hint,
+.scout-panel__empty,
+.scout-panel__howto {
   margin: 0;
 }
 
 .scout-panel__name {
-  font-size: 14px;
+  font-size: 15px;
 }
 
-.scout-panel__status,
-.scout-panel__hint {
+.scout-panel__status {
   color: var(--text-dim);
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .scout-panel__hint {
-  padding: 6px 10px;
+  padding: 6px 0;
   color: var(--accent);
+  font-size: 13px;
+}
+
+.scout-panel__empty {
+  padding: 4px 0 8px;
+  color: var(--text-dim);
+}
+
+.scout-panel__howto {
+  padding-top: 8px;
+  border-top: 1px solid var(--line-soft);
+  color: var(--text-faint);
+  font-size: 13px;
 }
 
 .scout-panel__actions {
@@ -65,7 +58,7 @@
 
 .scout-panel .scout-panel__button {
   padding: 4px 8px;
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .scout-panel__button[aria-pressed='true'] {
@@ -74,20 +67,11 @@
 }
 
 @media (max-width: 650px) {
-  .scout-panel {
-    width: calc(54% - 15px);
-  }
-
   .scout-panel__row {
     grid-template-columns: auto minmax(0, 1fr);
   }
 
   .scout-panel__actions {
     grid-column: 1 / -1;
-  }
-
-  #app:has(> .scout-panel:not([hidden])) > .event-feed {
-    width: calc(46% - 15px);
-    max-height: var(--scout-panel-height);
   }
 }
