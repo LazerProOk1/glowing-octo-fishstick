@@ -26,6 +26,15 @@ export interface BiomeConditions {
   arcana?: Range;
 }
 
+export interface BiomeEconomy {
+  /** Resource yields per worker per month, in hundredths. */
+  food: number;
+  wood: number;
+  stone: number;
+  /** People supported per ten cells. */
+  capacity: number;
+}
+
 export interface BiomeDef {
   /** Latin snake_case, unique: 'mushroom_forest'. */
   id: string;
@@ -35,6 +44,8 @@ export interface BiomeDef {
   kind: 'water' | 'land';
   /** Land biome a player may start in (src/game/start.ts); default false. */
   startable?: boolean;
+  /** Monthly yields and population capacity, for land biomes only. */
+  economy?: BiomeEconomy;
   /** Enabled only in a world with fantasy. */
   fantasy: boolean;
   /** sRGB 0..255, HSL saturation ≤ 0.45. */

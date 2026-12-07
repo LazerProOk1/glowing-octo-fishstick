@@ -63,6 +63,15 @@ export function validateBiome(def: BiomeDef): void {
   if (!(DETAIL_SLOT_NAMES as readonly string[]).includes(def.detail)) fail(`no atlas slot "${def.detail}"`);
   if (!Number.isFinite(def.priority)) fail('priority must be a finite number');
   if (hasTag(def, 'lake') && def.kind !== 'water') fail('a biome with the lake tag must be water');
+  const economy = def.economy;
+  if (economy !== undefined) {
+    if (def.kind !== 'land') fail('economy is only allowed on land');
+    if (economy === null || typeof economy !== 'object' || Array.isArray(economy)) fail('economy must be an object');
+    for (const key of ['food', 'wood', 'stone', 'capacity'] as const) {
+      const value = economy[key];
+      if (!Number.isSafeInteger(value) || value < 0) fail(`economy.${key} must be a non-negative safe integer`);
+    }
+  }
   for (const [k, r] of Object.entries(def.when) as Array<[string, readonly [number, number] | undefined]>) {
     if (r === undefined) continue;
     if (!(r[0] < r[1])) fail(`condition ${k}: min must be < max`);
