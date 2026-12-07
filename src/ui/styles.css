@@ -1,6 +1,8 @@
 /*
- * Interface: dark neutral panels, 1 px borders, one muted accent.
- * Hierarchy via text size and weight, no ornaments.
+ * Interface in the map's own language — an atlas, not an app: warm ink panels, parchment text,
+ * ochre accent, the player's red for "mine"; nearly square corners like paper; a thin double rule
+ * (the frame of an old map) on panels; PT Serif for names and titles as map lettering, PT Sans for
+ * everything read quickly. Hierarchy via type, not decoration.
  */
 
 @font-face {
@@ -19,31 +21,53 @@
   font-display: swap;
 }
 
+@font-face {
+  font-family: 'PT Serif';
+  src: url('../../assets/fonts/PT_Serif-Web-Regular.ttf') format('truetype');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'PT Serif';
+  src: url('../../assets/fonts/PT_Serif-Web-Bold.ttf') format('truetype');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
 :root {
   --font-ui: 'PT Sans', 'Segoe UI', Arial, sans-serif;
+  --font-title: 'PT Serif', Georgia, 'Times New Roman', serif;
   --font-mono: Consolas, 'Cascadia Mono', Menlo, 'DejaVu Sans Mono', monospace;
 
-  --page: #111315;
-  --panel: rgba(20, 22, 24, 0.94);
-  --panel-strip: rgba(20, 22, 24, 0.92);
-  --field: rgba(0, 0, 0, 0.25);
-  --line: rgba(255, 255, 255, 0.08);
-  --line-soft: rgba(255, 255, 255, 0.06);
-  --line-btn: rgba(255, 255, 255, 0.1);
-  --hover: rgba(255, 255, 255, 0.06);
-  --text: #e8e6e1;
-  --text-dim: #a8a6a0;
-  --text-faint: #8a8882;
-  --accent: #c9b98a;
-  --accent-text: #2a2418;
+  --page: #12110f;
+  --panel-solid: #1b1916;
+  --panel: rgba(27, 25, 22, 0.95);
+  --panel-strip: rgba(27, 25, 22, 0.93);
+  --field: rgba(0, 0, 0, 0.22);
+  --line: rgba(233, 222, 196, 0.14);
+  --line-soft: rgba(233, 222, 196, 0.07);
+  --line-btn: rgba(233, 222, 196, 0.18);
+  --hover: rgba(233, 222, 196, 0.07);
+  --text: #ebe3cf;
+  --text-dim: #b3a98f;
+  --text-faint: #8e8571;
+  --accent: #c9a96a;
+  --accent-text: #2a2213;
   --paper-pip: var(--accent);
-  --positive: #9bb07a;
-  --warning: #d9a066;
-  --radius-sm: 8px;
-  --radius-panel: 10px;
-  --radius-btn: 6px;
-  --radius-toggle: 7px;
-  --knob: rgba(255, 255, 255, 0.14);
+  --player: #a5523f;
+  --positive: #a3b37a;
+  --warning: #da9160;
+  --radius-sm: 3px;
+  --radius-panel: 4px;
+  --radius-btn: 3px;
+  --radius-toggle: 3px;
+  --knob: rgba(233, 222, 196, 0.16);
+  /* Double rule of an old map frame: outer 1px border + this inner hairline 3px inside. */
+  --frame: inset 0 0 0 3px var(--panel-solid), inset 0 0 0 4px var(--line-soft);
+  --shadow: 0 8px 24px rgba(0, 0, 0, 0.38);
 }
 
 html,
@@ -68,6 +92,27 @@ body {
   background: var(--panel);
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
+  box-shadow: var(--frame), var(--shadow);
+}
+
+/* Names and titles: map lettering. */
+.ui-title {
+  font-family: var(--font-title);
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+/* Section labels: small caps of an atlas legend. */
+.ui-label {
+  color: var(--text-faint);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+.ui-num {
+  font-variant-numeric: tabular-nums;
 }
 
 .debug.ui-panel,
@@ -409,4 +454,17 @@ body {
 .debug__check input:checked::before {
   background: var(--accent-text);
   transform: translateX(12px);
+}
+
+/* Map lettering for names and titles across panels (one place, so the voice stays consistent). */
+.province-panel__name,
+.choice-modal__title,
+.tooltip__title,
+.loading__title,
+.error-screen__title,
+.province-list__name,
+.scout-panel__name,
+.topbar__daymonth {
+  font-family: var(--font-title);
+  letter-spacing: 0.01em;
 }

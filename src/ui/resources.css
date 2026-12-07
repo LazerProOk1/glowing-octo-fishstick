@@ -11,7 +11,7 @@
   backdrop-filter: blur(8px);
   border: 1px solid var(--line);
   border-radius: var(--radius-panel);
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+  box-shadow: var(--frame), var(--shadow);
 }
 
 .resourcebar[hidden],
@@ -123,7 +123,7 @@
   overflow: auto;
   overscroll-behavior: contain;
   list-style: none;
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+  box-shadow: var(--frame), var(--shadow);
 }
 
 .topbar--stacked ~ .resourcebar .province-list {

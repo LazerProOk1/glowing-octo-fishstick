@@ -27,6 +27,10 @@ License text: https://creativecommons.org/publicdomain/zero/1.0/
   (unmodified). License: SIL Open Font License 1.1, full text in `fonts/OFL.txt`. Used for UI text.
 - `fonts/OFL.txt`: license text of PT Sans (SIL OFL 1.1), from
   https://raw.githubusercontent.com/google/fonts/main/ofl/ptsans/OFL.txt
+- `fonts/PT_Serif-Web-Regular.ttf`, `fonts/PT_Serif-Web-Bold.ttf`: PT Serif by ParaType, from
+  https://github.com/google/fonts/tree/main/ofl/ptserif (unmodified). License: SIL Open Font
+  License 1.1 (same text as `fonts/OFL.txt`, with the reserved font name "PT Serif"). Used for
+  titles and names, in the manner of map lettering.
 
 ## UI icons
 

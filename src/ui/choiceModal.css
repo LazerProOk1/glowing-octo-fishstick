@@ -24,7 +24,7 @@
   padding: 16px;
   overflow: auto;
   border-radius: var(--radius-panel);
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+  box-shadow: var(--frame), var(--shadow);
 }
 
 .choice-modal__title {

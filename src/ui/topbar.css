@@ -14,7 +14,7 @@
   backdrop-filter: blur(8px);
   border: 1px solid var(--line);
   border-radius: var(--radius-panel);
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+  box-shadow: var(--frame), var(--shadow);
   overflow: hidden;
   transform: translateX(-50%);
 }
