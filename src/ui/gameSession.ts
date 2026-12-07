@@ -7,6 +7,7 @@ import { newEconomy, pushEvents, setWay, startBuilding, stepEconomy, type Econom
 import { discoverFinds } from '../game/finds';
 import { hireScout, newScouts, orderScout, scoutEyes, setScoutAuto, stepScouts } from '../game/scouts';
 import { canSendSettlers, sendSettlers, stepSettlers, type Settlers } from '../game/settlers';
+import type { GameSave, GameSnapshot } from '../game/save';
 import { pickStartGroup } from '../game/start';
 import { sameVisibility, startVisibility, updateVisibility } from '../game/visibility';
 import type { MapView } from '../render/MapView';
@@ -17,6 +18,7 @@ import { el } from './dom';
 import { EventFeed } from './eventFeed';
 import { findMarkers, knownFindNames } from './findModel';
 import { GoalsCard } from './goalsCard';
+import { loadSave, onPageLeave, persistSnapshot, saveVisibility } from './saveControl';
 import { ProvincePanel, provincePanelModel } from './provincePanel';
 import { ResourceBar } from './resourceBar';
 import { dayFraction, provinceCenter, ScoutPreview, scoutHireError, scoutLift, scoutPosition } from './scoutControl';
@@ -48,6 +50,7 @@ export class GameSession {
   private readonly settleHint = el('div', 'settle-hint ui-panel');
   private clock: Clock | null = null;
   private world: World | null = null;
+  private worldKey: string | null = null;
   private eco: Economy | null = null;
   private vis: Uint8Array | null = null;
   private selection: number | null = null;
@@ -82,6 +85,7 @@ export class GameSession {
       this.selectProvince(null);
     }, this.build, this.hire, this.beginSettling, this.changeWay);
     this.scoutPanel = new ScoutPanel(parent, this.lead, this.toggleScoutAuto);
+    onPageLeave(this.autosave);
     this.view.onProvinceClick(this.onProvinceClick);
     this.view.onScoutClick(this.lead);
     this.view.onHover((id) => {
@@ -95,13 +99,21 @@ export class GameSession {
     });
   }
 
-  /** Call right after view.setWorld(world): 3-province start group, fog from zero, camera flight, paused clock. */
-  start(world: World): void {
-    const group = pickStartGroup(world);
+  /**
+   * Call right after view.setWorld(world): restores the stored save of this world key (paused), else a
+   * 3-province start group, fog from zero, paused clock. Returns the restored tick, null if fresh.
+   */
+  start(world: World, worldKey: string, fresh = false): number | null {
+    const save = fresh ? null : loadSave(worldKey);
+    this.worldKey = worldKey;
     this.clearUnits();
     this.world = world;
-    this.vis = startVisibility(world, group);
     this.selectProvince(null);
+    this.bar.setVisible(true);
+    this.resources.setVisible(true);
+    if (save && this.restore(save)) return save.clock.tick;
+    const group = pickStartGroup(world);
+    this.vis = startVisibility(world, group);
     this.view.setOwnProvinces(group);
     this.view.setVisibility(this.vis);
     this.setFogOff(false);
@@ -110,13 +122,49 @@ export class GameSession {
     this.clock = newClock();
     this.view.setWinter(winterness(0));
     this.bar.update(this.clock);
-    this.bar.setVisible(true);
     this.refreshEconomy(discoverFinds(newEconomy(world, group), world, this.vis, 0));
-    this.resources.setVisible(true);
+    return null;
   }
+
+  /** The state to store, or null before the game has started. */
+  snapshot(): GameSnapshot | null {
+    const { worldKey, clock, eco, vis, scouts, settlers } = this;
+    if (worldKey === null || !clock || !eco || !vis) return null;
+    return { worldKey, clock: { tick: clock.tick, speed: clock.speed }, eco, vis, scouts, settlers };
+  }
+
+  /** Puts a saved game in place (paused); false when it does not fit the current world. */
+  restore(save: GameSave): boolean {
+    const { world } = this;
+    const vis = world ? saveVisibility(save, world) : null;
+    if (!world || !vis) return false;
+    this.vis = vis;
+    this.scouts = save.scouts;
+    this.settlers = save.settlers;
+    const ids = save.eco.provinces.map(({ id }) => id);
+    this.view.setOwnProvinces(ids);
+    this.view.setVisibility(vis);
+    this.setFogOff(false);
+    const to = this.view.startView(ids.slice(0, 1));
+    if (to) this.view.flyTo(to.cell, to.zoom, FLIGHT_MS);
+    const speed = Math.min(Math.max(save.clock.speed, 0), SPEEDS.length - 1);
+    this.clock = { ...newClock(), tick: save.clock.tick, speed };
+    this.view.setWinter(winterness(save.clock.tick));
+    this.bar.update(this.clock);
+    this.refreshEconomy(save.eco);
+    this.refreshScoutPanel();
+    this.drawUnits();
+    return true;
+  }
+
+  private autosave = (): void => {
+    const snapshot = this.snapshot();
+    if (snapshot) persistSnapshot(snapshot);
+  };
 
   /** A new world is being built: the old game is gone. */
   reset(): void {
+    this.worldKey = null;
     this.clock = null;
     this.world = null;
     this.eco = null;
@@ -183,6 +231,7 @@ export class GameSession {
     if (scoutsChanged || this.settlers !== beforeSettlers || moving || previewChanged) {
       this.drawUnits();
     }
+    if (updated.monthsRun !== eco.monthsRun) this.autosave();
   }
 
   private build = (province: number, slot: number, building: BuildingId): void => {
@@ -250,7 +299,9 @@ export class GameSession {
     const { world, eco, clock } = this;
     if (!world || !eco || !clock) return;
     const result = resolveChoice(eco, world, index, clock.tick);
-    if (typeof result !== 'string') this.refreshEconomy(result);
+    if (typeof result === 'string') return;
+    this.refreshEconomy(result);
+    this.autosave();
   };
 
   private selectProvince(id: number | null): void {

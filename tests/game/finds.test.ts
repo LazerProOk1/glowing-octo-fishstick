@@ -48,15 +48,15 @@ describe('finds', () => {
     expect([...findsOf(world('hills', 400, false, '2'))]).not.toEqual([...findsOf(world('hills'))]);
   });
 
-  it('gives about one in eight eligible provinces a find allowed there', () => {
+  it('gives about one in fourteen eligible provinces a find allowed there', () => {
     const eligible = smallWorld.provinces.filter((province) => allowedFinds(province).length > 0);
     const finds = findsOf(smallWorld);
-    expect(finds.size).toBeGreaterThan(eligible.length / 16);
-    expect(finds.size).toBeLessThan(eligible.length / 5);
+    expect(finds.size).toBeGreaterThan(eligible.length / 28);
+    expect(finds.size).toBeLessThan(eligible.length / 8);
     for (const [id, find] of finds) expect(allowedFinds(smallWorld.provinces[id]!)).toContain(find);
     const hills = findsOf(world('hills', 2000)).size;
-    expect(hills).toBeGreaterThan(2000 / 10);
-    expect(hills).toBeLessThan(2000 / 6);
+    expect(hills).toBeGreaterThan(2000 / 18);
+    expect(hills).toBeLessThan(2000 / 11);
   });
 
   it('allows finds by biome and coast', () => {

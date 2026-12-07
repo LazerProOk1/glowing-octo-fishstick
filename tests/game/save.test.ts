@@ -1,0 +1,111 @@
+import { describe, expect, it } from 'vitest';
+import { BASE_BIOMES } from '../../src/content/packs/base/biomes';
+import { newEconomy, stepEconomy } from '../../src/game/economy';
+import { decodeBase64, encodeBase64, parseGame, SAVE_VERSION, serializeGame, type GameSnapshot } from '../../src/game/save';
+import { hireScout, newScouts, orderScout, stepScouts } from '../../src/game/scouts';
+import { sendSettlers } from '../../src/game/settlers';
+import { startVisibility, updateVisibility } from '../../src/game/visibility';
+import { createRng } from '../../src/sim/rng';
+import { defaultParams } from '../../src/sim/world/params';
+import type { Province, World } from '../../src/sim/world/types';
+
+function line(count: number): World {
+  const provinces: Province[] = Array.from({ length: count }, (_, id) => ({
+    id, neighbors: [id - 1, id + 1].filter((n) => n >= 0 && n < count), biome: 'plains', isLand: true,
+    water: null, center: { x: id, y: 0 }, cellCount: 320, coastal: false, lakeside: false,
+  }));
+  return { params: defaultParams('1'), biomes: BASE_BIOMES, provinces } as World;
+}
+
+function played(): GameSnapshot {
+  const world = line(8);
+  let eco = newEconomy(world, [0, 1]);
+  let vis = startVisibility(world, [0, 1]);
+  let scouts = newScouts();
+  const hired = hireScout(eco, scouts, 0, 0);
+  if (typeof hired === 'string') throw new Error(hired);
+  eco = hired.eco;
+  scouts = orderScout(hired.scouts, world, 1, 5) ?? hired.scouts;
+  const sent = sendSettlers(eco, world, vis, null, 1, 2, 0);
+  if (typeof sent === 'string') throw new Error(sent);
+  eco = sent.eco;
+  for (let tick = 1; tick <= 90; tick++) {
+    eco = stepEconomy(eco, world, tick);
+    const stepped = stepScouts(scouts, world, vis, tick);
+    scouts = stepped.scouts;
+    vis = updateVisibility(world, vis, eco.provinces.map(({ id }) => id), stepped.scouts.list.map(({ province }) => province));
+  }
+  eco = { ...eco, pending: { id: 'drought', province: null, tick: 90 } };
+  return { worldKey: '#seed=1', clock: { tick: 90, speed: 3 }, eco, vis, scouts, settlers: sent.group };
+}
+
+describe('save round trip', () => {
+  it('parses back exactly what was serialized', () => {
+    const state = played();
+    const save = parseGame(serializeGame(state));
+    expect(save).not.toBeNull();
+    expect(save?.version).toBe(SAVE_VERSION);
+    expect(save?.eco).toEqual(state.eco);
+    expect(save?.scouts).toEqual(state.scouts);
+    expect(save?.settlers).toEqual(state.settlers);
+    expect(save?.clock).toEqual(state.clock);
+    expect(save?.worldKey).toBe(state.worldKey);
+    expect(decodeBase64(save?.vis ?? '')).toEqual(state.vis);
+    expect(state.eco.pending).not.toBeNull();
+    expect(state.settlers).not.toBeNull();
+  });
+
+  it('handles a save without settlers', () => {
+    const state = { ...played(), settlers: null };
+    expect(parseGame(serializeGame(state))?.settlers).toBeNull();
+  });
+});
+
+describe('parseGame rejects', () => {
+  const good = serializeGame(played());
+  const mutate = (f: (raw: Record<string, unknown>) => void): string => {
+    const raw = JSON.parse(good) as Record<string, unknown>;
+    f(raw);
+    return JSON.stringify(raw);
+  };
+
+  it('garbage and truncated text', () => {
+    expect(parseGame('')).toBeNull();
+    expect(parseGame('not json')).toBeNull();
+    expect(parseGame('null')).toBeNull();
+    expect(parseGame('[1,2]')).toBeNull();
+    expect(parseGame(good.slice(0, good.length >> 1))).toBeNull();
+  });
+
+  it('a wrong version', () => {
+    expect(parseGame(mutate((raw) => { raw.version = SAVE_VERSION + 1; }))).toBeNull();
+    expect(parseGame(mutate((raw) => { delete raw.version; }))).toBeNull();
+  });
+
+  it('a wrong shape', () => {
+    expect(parseGame(mutate((raw) => { raw.eco = {}; }))).toBeNull();
+    expect(parseGame(mutate((raw) => { raw.clock = { tick: 'x', speed: 1 }; }))).toBeNull();
+    expect(parseGame(mutate((raw) => { raw.vis = '!!!'; }))).toBeNull();
+    expect(parseGame(mutate((raw) => { raw.scouts = { list: [{}], nextId: 1 }; }))).toBeNull();
+    expect(parseGame(mutate((raw) => { raw.settlers = 5; }))).toBeNull();
+    expect(parseGame(mutate((raw) => { delete raw.worldKey; }))).toBeNull();
+  });
+});
+
+describe('base64', () => {
+  it('round-trips seeded random bytes of every length mod 3', () => {
+    const rng = createRng('base64');
+    for (let length = 0; length < 40; length++) {
+      const bytes = Uint8Array.from({ length }, () => rng.int(0, 256));
+      expect(decodeBase64(encodeBase64(bytes))).toEqual(bytes);
+    }
+  });
+
+  it('matches known vectors and rejects bad input', () => {
+    expect(encodeBase64(new TextEncoder().encode('Man'))).toBe('TWFu');
+    expect(encodeBase64(new TextEncoder().encode('Ma'))).toBe('TWE=');
+    expect(encodeBase64(new TextEncoder().encode('M'))).toBe('TQ==');
+    expect(decodeBase64('TQ=')).toBeNull();
+    expect(decodeBase64('T*==')).toBeNull();
+  });
+});

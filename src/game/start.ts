@@ -7,11 +7,15 @@ const GROUP_SIZE = 3;
 const MIN_GROUP_CELLS = 600;
 /** Room to grow: land provinces around the group (not in it), so it is not a thin isthmus. */
 const MIN_OUTER_LAND = 4;
+/** Land provinces reachable over land from the start: an islet start leaves nowhere to scout or settle. */
+const MIN_LANDMASS = 25;
 
 /**
  * Start group: GROUP_SIZE adjacent land provinces, deterministic by seed; the first id is the core.
- * Candidate cores by tier (first non-empty wins): startable, full group, ≥ MIN_GROUP_CELLS, touching
- * water, with room to grow; the same without water; ≥ MIN_GROUP_CELLS with water; without; any size; then the old ladder (group may be smaller on islet worlds).
+ * Candidate cores by tier (first non-empty wins), all startable full groups of ≥ MIN_GROUP_CELLS:
+ * touching water with room to grow on a landmass of ≥ MIN_LANDMASS provinces; the same without
+ * water; then without the landmass rule: water and room; room; water; any; then any full group;
+ * then the old ladder (group may be smaller on islet worlds).
  * Throws only when the world has no land at all.
  */
 export function pickStartGroup(world: World): number[] {
@@ -54,6 +58,24 @@ export function pickStartGroup(world: World): number[] {
       .size;
   const hasRoom = (g: number[]): boolean => outerLand(g) >= MIN_OUTER_LAND;
 
+  // Connected land components (land neighbours only), size per province id.
+  const landmass = new Int32Array(world.provinces.length);
+  for (const p of land) {
+    if (landmass[p.id] !== 0) continue;
+    const members = [p.id];
+    landmass[p.id] = -1;
+    for (let i = 0; i < members.length; i++) {
+      for (const n of prov(members[i]!).neighbors) {
+        if (prov(n).isLand && landmass[n] === 0) {
+          landmass[n] = -1;
+          members.push(n);
+        }
+      }
+    }
+    for (const id of members) landmass[id] = members.length;
+  }
+  const roomy = (g: number[]): boolean => (landmass[g[0]!] ?? 0) >= MIN_LANDMASS;
+
   const startableCores = land.filter((p) => startable.has(p.biome));
   const full = startableCores.map((p) => growGroup(p.id)).filter((g) => g.length === GROUP_SIZE);
   const big = full.filter((g) => cells(g) >= MIN_GROUP_CELLS);
@@ -70,6 +92,8 @@ export function pickStartGroup(world: World): number[] {
   // Within a tier, groups without glacier/desert members win when there are any.
   const clean = (g: number[]): boolean => g.every((id) => !harsh(prov(id)));
   const tier = [
+    big.filter((g) => touchesWater(g) && hasRoom(g) && roomy(g)),
+    big.filter((g) => hasRoom(g) && roomy(g)),
     big.filter((g) => touchesWater(g) && hasRoom(g)),
     big.filter(hasRoom),
     big.filter(touchesWater),

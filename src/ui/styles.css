@@ -314,6 +314,13 @@ body {
   transform: translateX(-50%);
 }
 
+.notice--action {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  pointer-events: auto;
+}
+
 /* ---------- Error ---------- */
 
 .error-screen {

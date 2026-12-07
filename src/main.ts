@@ -1,7 +1,8 @@
 // Entry point (stage 1): the world is generated in the worker, the interface is the loading screen,
 // the tooltip at the cursor, the debug panel (F3), the map modes (M), the game clock, top bar and fog (ui/gameSession.ts). Keys live in ui/hotkeys.ts.
 import { Application, RendererType, type WebGLRenderer } from 'pixi.js';
-import { t, translate } from './i18n/ru';
+import { dateOfTick } from './game/calendar';
+import { formatDate, t, translate } from './i18n/ru';
 import { nextMapMode } from './render/mapModes';
 import { MapView } from './render/MapView';
 import { DebugPanel } from './ui/debugPanel';
@@ -10,6 +11,7 @@ import { appHotkeys, registerHotkeys } from './ui/hotkeys';
 import { GameSession } from './ui/gameSession';
 import { LoadingScreen } from './ui/loading';
 import { Notice } from './ui/notice';
+import { clearSave } from './ui/saveStore';
 import { ProvinceTooltip } from './ui/tooltip';
 import { defaultParams, type WorldParams } from './sim/world/params';
 import { isSuperseded, requestWorld, type GenResult } from './worker/genClient';
@@ -181,7 +183,18 @@ async function start(root: HTMLElement): Promise<void> {
       loading.hide(); // the map is already there — the loading block is removed immediately
       tooltip.setWorld(world);
       debug.setWorld(world, timings);
-      game.start(world);
+      const key = requestKey(current);
+      const resumed = game.start(world, key);
+      if (resumed !== null) {
+        const date = formatDate(dateOfTick(resumed));
+        notice.show(t('save.resumed').replace('{date}', date), {
+          label: t('save.restart'),
+          onClick: () => {
+            clearSave(key);
+            game.start(world, key, true);
+          },
+        });
+      }
     } catch (err) {
       if (isSuperseded(err)) return;
       console.error(err);

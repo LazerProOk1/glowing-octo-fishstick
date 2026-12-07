@@ -8,7 +8,8 @@ export type FindId = 'copper' | 'flint' | 'salt' | 'amber' | 'obsidian';
 export const FIND_IDS: readonly FindId[] = ['copper', 'flint', 'salt', 'amber', 'obsidian'];
 
 /** About one in this many provinces that allow a find gets one. */
-const FIND_ODDS = 8;
+// Was 8: on hilly maps that speckled the map with markers; a find should feel like news.
+const FIND_ODDS = 14;
 /** Authority (hundredths) per month from every owned known find; prestige finds add as much again. */
 export const FIND_AUTHORITY = 50;
 const PRESTIGE: ReadonlySet<FindId> = new Set(['copper', 'amber', 'obsidian']);

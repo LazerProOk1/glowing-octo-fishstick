@@ -1,0 +1,149 @@
+import { WAY_NAMES } from '../content/biomes/types';
+import { BUILDINGS } from './buildings';
+import { CHOICES } from './choices';
+import type { Clock } from './clock';
+import type { Economy } from './economy';
+import type { GameEvent } from './events';
+import { GOALS } from './goals';
+import type { Scouts } from './scouts';
+import type { Settlers } from './settlers';
+
+export const SAVE_VERSION = 1;
+
+/** The game state of one world; the world itself is regenerated from its params (`worldKey`). */
+export interface GameSave {
+  version: number;
+  worldKey: string;
+  clock: Pick<Clock, 'tick' | 'speed'>;
+  eco: Economy;
+  /** Base64 of the visibility Uint8Array. */
+  vis: string;
+  scouts: Scouts;
+  settlers: Settlers | null;
+}
+
+/** What the session hands to serializeGame (the clock is reduced to tick and speed). */
+export interface GameSnapshot {
+  worldKey: string;
+  clock: Pick<Clock, 'tick' | 'speed'>;
+  eco: Economy;
+  vis: Uint8Array;
+  scouts: Scouts;
+  settlers: Settlers | null;
+}
+
+const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+
+export function encodeBase64(bytes: Uint8Array): string {
+  let out = '';
+  for (let i = 0; i < bytes.length; i += 3) {
+    const a = bytes[i] ?? 0, b = bytes[i + 1] ?? 0, c = bytes[i + 2] ?? 0;
+    const n = (a << 16) | (b << 8) | c;
+    out += ALPHABET[(n >> 18) & 63]! + ALPHABET[(n >> 12) & 63]!;
+    out += i + 1 < bytes.length ? ALPHABET[(n >> 6) & 63]! : '=';
+    out += i + 2 < bytes.length ? ALPHABET[n & 63]! : '=';
+  }
+  return out;
+}
+
+/** Null on any malformed input. */
+export function decodeBase64(text: string): Uint8Array | null {
+  if (text.length % 4 !== 0 || !/^[A-Za-z0-9+/]*={0,2}$/.test(text)) return null;
+  const pad = text.endsWith('==') ? 2 : text.endsWith('=') ? 1 : 0;
+  const out = new Uint8Array((text.length / 4) * 3 - pad);
+  let at = 0;
+  for (let i = 0; i < text.length; i += 4) {
+    let n = 0;
+    for (let k = 0; k < 4; k++) n = (n << 6) | Math.max(0, ALPHABET.indexOf(text[i + k]!));
+    for (let k = 0; k < 3; k++) if (at < out.length) out[at++] = (n >> (16 - 8 * k)) & 255;
+  }
+  return out;
+}
+
+export function serializeGame(state: GameSnapshot): string {
+  const save: GameSave = { ...state, version: SAVE_VERSION, vis: encodeBase64(state.vis) };
+  return JSON.stringify(save);
+}
+
+type Obj = Record<string, unknown>;
+const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
+const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+const isInt = (v: unknown): v is number => isNum(v) && Number.isInteger(v);
+const isStr = (v: unknown): v is string => typeof v === 'string';
+const isIntList = (v: unknown): v is number[] => Array.isArray(v) && v.every(isInt);
+const oneOf = (list: readonly string[], v: unknown): boolean => isStr(v) && list.includes(v);
+const optInt = (v: unknown): boolean => v === undefined || isInt(v);
+
+const SEASONS = ['winter', 'spring', 'summer', 'autumn'];
+const BUILDING_IDS = BUILDINGS.map(({ id }) => id as string);
+const CHOICE_IDS = CHOICES.map(({ id }) => id as string);
+const GOAL_IDS = GOALS.map(({ id }) => id as string);
+
+function validSlot(v: unknown): boolean {
+  return v === null || (isObj(v) && oneOf(BUILDING_IDS, v.building) && isInt(v.monthsLeft));
+}
+
+function validProvince(v: unknown): boolean {
+  return isObj(v) && isInt(v.id) && isNum(v.pop) && isNum(v.carry)
+    && Array.isArray(v.slots) && v.slots.every(validSlot)
+    && (v.way === null || oneOf(WAY_NAMES, v.way)) && optInt(v.retrain) && optInt(v.settling);
+}
+
+function validEvent(v: unknown): v is GameEvent {
+  return isObj(v) && isStr(v.kind) && isInt(v.tick)
+    && Object.values(v).every((x) => isNum(x) || isStr(x));
+}
+
+function validFlow(v: unknown): boolean {
+  return isObj(v) && ['food', 'wood', 'stone', 'authority', 'spoiled'].every((k) => isNum(v[k]));
+}
+
+function validPending(v: unknown): boolean {
+  return v === null || (isObj(v) && oneOf(CHOICE_IDS, v.id) && (v.province === null || isInt(v.province))
+    && isInt(v.tick));
+}
+
+function validEconomy(v: unknown): v is Economy {
+  return isObj(v)
+    && Array.isArray(v.provinces) && v.provinces.every(validProvince)
+    && ['food', 'wood', 'stone', 'authority'].every((k) => isNum(v[k]))
+    && validFlow(v.lastMonth) && isInt(v.monthsRun) && isStr(v.seed) && oneOf(SEASONS, v.season)
+    && isInt(v.famineStreak) && Array.isArray(v.events) && v.events.every(validEvent)
+    && isIntList(v.knownFinds) && Array.isArray(v.goalsDone) && v.goalsDone.every((g) => oneOf(GOAL_IDS, g))
+    && validPending(v.pending) && isInt(v.lastChoiceMonth);
+}
+
+function validScout(v: unknown): boolean {
+  return isObj(v) && isInt(v.id) && isInt(v.province) && (v.next === null || isInt(v.next))
+    && isNum(v.progress) && isIntList(v.path) && (v.target === null || isInt(v.target))
+    && typeof v.auto === 'boolean';
+}
+
+function validScouts(v: unknown): v is Scouts {
+  return isObj(v) && isInt(v.nextId) && Array.isArray(v.list) && v.list.every(validScout);
+}
+
+function validSettlers(v: unknown): v is Settlers {
+  return isObj(v) && isInt(v.home) && isInt(v.province) && (v.next === null || isInt(v.next))
+    && isNum(v.progress) && isIntList(v.path) && isInt(v.target);
+}
+
+/** Never throws: null for bad JSON, a wrong version or a wrong shape. */
+export function parseGame(text: string): GameSave | null {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  if (!isObj(raw) || raw.version !== SAVE_VERSION || !isStr(raw.worldKey)) return null;
+  const { clock, eco, vis, scouts, settlers } = raw;
+  if (!isObj(clock) || !isInt(clock.tick) || !isInt(clock.speed) || clock.tick < 0) return null;
+  if (!validEconomy(eco) || !validScouts(scouts) || !isStr(vis)) return null;
+  if (settlers !== null && !validSettlers(settlers)) return null;
+  if (decodeBase64(vis) === null) return null;
+  return {
+    version: SAVE_VERSION, worldKey: raw.worldKey, clock: { tick: clock.tick, speed: clock.speed },
+    eco, vis, scouts, settlers,
+  };
+}
