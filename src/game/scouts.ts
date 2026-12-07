@@ -1,0 +1,162 @@
+import { MinHeap } from '../sim/world/minHeap';
+import type { World } from '../sim/world/types';
+import { pushEvents, type Economy } from './economy';
+import type { GameEvent } from './events';
+import { isVisible, updateVisibility } from './visibility';
+
+export const SCOUT_FOOD = 3000, SCOUT_POP = 1, MAX_SCOUTS = 2;
+
+export interface Scout {
+  id: number;
+  province: number;
+  next: number | null;
+  progress: number;
+  path: number[];
+  target: number | null;
+  auto: boolean;
+}
+
+export interface Scouts { list: Scout[]; nextId: number }
+export type HireError = 'notOwn' | 'noFood' | 'noPeople' | 'limit';
+
+export function newScouts(): Scouts {
+  return { list: [], nextId: 1 };
+}
+
+export function travelDays(world: World, province: number): number {
+  const land = world.provinces[province];
+  if (!land?.isLand) return Infinity;
+  return world.biomes.find((biome) => biome.id === land.biome)?.economy?.travelDays ?? 3;
+}
+
+/** Dijkstra, stopping at the cheapest matching province (then the lowest id). */
+function searchPath(world: World, from: number, goal: (id: number) => boolean): number[] | null {
+  if (!world.provinces[from]?.isLand) return null;
+  const distance = new Float64Array(world.provinces.length).fill(Infinity);
+  const previous = new Int32Array(world.provinces.length);
+  const frontier = new MinHeap(16);
+  distance[from] = 0;
+  frontier.push(0, from);
+  while (frontier.size) {
+    const id = frontier.pop();
+    const cost = frontier.lastKey;
+    if (cost !== distance[id]) continue;
+    if (goal(id)) {
+      const path: number[] = [];
+      for (let step = id; step !== from; step = previous[step]!) path.push(step);
+      return path.reverse();
+    }
+    for (const neighbor of world.provinces[id]!.neighbors) {
+      const candidate = cost + travelDays(world, neighbor);
+      // Equal-cost predecessors have equal distances, so the heap visits the lower id first.
+      if (candidate >= distance[neighbor]! || !Number.isFinite(candidate)) continue;
+      distance[neighbor] = candidate;
+      previous[neighbor] = id;
+      frontier.push(candidate, neighbor);
+    }
+  }
+  return null;
+}
+
+export function findPath(world: World, from: number, to: number): number[] | null {
+  if (!world.provinces[to]?.isLand) return null;
+  return searchPath(world, from, (id) => id === to);
+}
+
+export function hireScout(eco: Economy, scouts: Scouts, province: number, tick: number): { eco: Economy; scouts: Scouts } | HireError {
+  const owned = eco.provinces.find((entry) => entry.id === province);
+  if (!owned) return 'notOwn';
+  if (eco.food < SCOUT_FOOD) return 'noFood';
+  if (owned.pop - SCOUT_POP < 2) return 'noPeople';
+  if (scouts.list.length >= MAX_SCOUTS) return 'limit';
+
+  const scout: Scout = { id: scouts.nextId, province, next: null, progress: 0, path: [], target: null, auto: false };
+  const nextEco = {
+    ...eco,
+    food: eco.food - SCOUT_FOOD,
+    provinces: eco.provinces.map((entry) => entry === owned ? { ...entry, pop: entry.pop - SCOUT_POP } : entry),
+  };
+  return {
+    eco: pushEvents(nextEco, [{ kind: 'scoutHired', province, tick }]),
+    scouts: { list: [...scouts.list, scout], nextId: scouts.nextId + 1 },
+  };
+}
+
+function withRoute(scout: Scout, route: readonly number[], auto: boolean): Scout {
+  return {
+    ...scout,
+    next: route[0] ?? null,
+    progress: route[0] === scout.next ? scout.progress : 0,
+    path: route.slice(1),
+    target: route[route.length - 1] ?? null,
+    auto,
+  };
+}
+
+export function orderScout(scouts: Scouts, world: World, id: number, target: number): Scouts | null {
+  const scout = scouts.list.find((entry) => entry.id === id);
+  if (!scout) return null;
+  const route = findPath(world, scout.province, target);
+  if (route === null) return null;
+  return { ...scouts, list: scouts.list.map((entry) => entry === scout ? withRoute(scout, route, false) : entry) };
+}
+
+export function setScoutAuto(scouts: Scouts, id: number, on: boolean): Scouts {
+  const scout = scouts.list.find((entry) => entry.id === id);
+  if (!scout || scout.auto === on) return scouts;
+  return { ...scouts, list: scouts.list.map((entry) => entry === scout ? withRoute(scout, [], on) : entry) };
+}
+
+/** One game day: plan idle routes, move, then retarget with all of today's discoveries. */
+export function stepScouts(scouts: Scouts, world: World, vis: Uint8Array, tick: number): { scouts: Scouts; events: GameEvent[] } {
+  const events: GameEvent[] = [];
+  let exhausted = false;
+  const pickRoute = (scout: Scout, known: Uint8Array): Scout => {
+    const route = searchPath(world, scout.province, (id) => !isVisible(known, id));
+    if (route) return withRoute(scout, route, true);
+    exhausted = true;
+    return withRoute(scout, [], false);
+  };
+
+  // Only known/unknown matters here; vis already includes old sightings and owned provinces.
+  const knownFrom = (list: Scout[]): Uint8Array =>
+    updateVisibility(world, vis, [], list.map(({ province }) => province));
+  const isIdleAuto = (scout: Scout): boolean => scout.auto && scout.next === null;
+  let ready = scouts.list;
+  if (ready.some(isIdleAuto)) {
+    const known = knownFrom(ready);
+    ready = ready.map((scout) => isIdleAuto(scout) ? pickRoute(scout, known) : scout);
+  }
+
+  const moved = ready.map((scout): Scout => {
+    const { next, path, target } = scout;
+    if (next === null) return scout;
+    const progress = scout.progress + 1;
+    if (progress < travelDays(world, next)) return { ...scout, progress };
+    if (!scout.auto && next === target) events.push({ kind: 'scoutArrived', province: next, tick });
+    return { ...scout, province: next, next: path[0] ?? null, progress: 0, path: path.slice(1), target: path.length ? target : null };
+  });
+
+  const arrivedAuto = (scout: Scout, index: number): boolean =>
+    scout.auto && scout.province !== ready[index]!.province;
+  let list = moved;
+  if (moved.some(arrivedAuto)) {
+    const known = knownFrom(moved);
+    list = moved.map((scout, index) =>
+      arrivedAuto(scout, index) && (scout.target === null || isVisible(known, scout.target))
+        ? pickRoute(scout, known)
+        : scout);
+  }
+  if (exhausted && !list.some(({ auto }) => auto)) events.push({ kind: 'mapExplored', tick });
+  return { scouts: { ...scouts, list }, events };
+}
+
+export function scoutEyes(scouts: Scouts): number[] {
+  return scouts.list.map(({ province }) => province);
+}
+
+export function daysLeft(scouts: Scouts, world: World, id: number): number {
+  const scout = scouts.list.find((entry) => entry.id === id);
+  if (!scout || scout.next === null) return 0;
+  return scout.path.reduce((days, step) => days + travelDays(world, step), travelDays(world, scout.next) - scout.progress);
+}

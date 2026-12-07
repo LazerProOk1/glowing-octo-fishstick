@@ -33,6 +33,8 @@ export interface BiomeEconomy {
   stone: number;
   /** People supported per ten cells. */
   capacity: number;
+  /** Game days a scout needs to enter a province of this biome. */
+  travelDays: number;
 }
 
 export interface BiomeDef {
@@ -44,7 +46,7 @@ export interface BiomeDef {
   kind: 'water' | 'land';
   /** Land biome a player may start in (src/game/start.ts); default false. */
   startable?: boolean;
-  /** Monthly yields and population capacity, for land biomes only. */
+  /** Monthly yields, population capacity, and travel time, for land biomes only. */
   economy?: BiomeEconomy;
   /** Enabled only in a world with fantasy. */
   fantasy: boolean;

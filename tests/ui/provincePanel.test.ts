@@ -9,7 +9,7 @@ import { provincePanelModel } from '../../src/ui/provincePanel';
 const plains: BiomeDef = {
   id: 'plains', nameKey: 'biome.plains', kind: 'land', fantasy: false,
   color: [100, 100, 100], detail: 'grass', priority: 0, when: {},
-  economy: { food: 140, wood: 24, stone: 5, capacity: 24 },
+  economy: { food: 140, wood: 24, stone: 5, capacity: 24, travelDays: 3 },
 };
 
 function tiny(cellCount = 150, biome = plains): World {
@@ -59,7 +59,7 @@ describe('provincePanelModel', () => {
   });
 
   it('floors a fractional food deficit and caps the meter when a province is overcrowded', () => {
-    const world = tiny(10, { ...plains, economy: { food: 82, wood: 0, stone: 0, capacity: 8 } });
+    const world = tiny(10, { ...plains, economy: { food: 82, wood: 0, stone: 0, capacity: 8, travelDays: 3 } });
 
     expect(provincePanelModel(world, newEconomy(world, [0]), Uint8Array.of(1, 1), 0)?.owned).toMatchObject({
       pop: 120, cap: 8, population: '120 из 8', fill: 1, flow: { food: '−22', wood: '0', stone: '0' }, slots: 1,

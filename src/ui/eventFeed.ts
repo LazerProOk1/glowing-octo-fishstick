@@ -54,6 +54,15 @@ function eventMessage(event: GameEvent, seed: string): Pick<EventRow, 'text' | '
         tone: 'neutral',
         icon: 'town',
       };
+    case 'scoutHired':
+    case 'scoutArrived':
+      return {
+        text: t(`event.${event.kind}`).replace('{name}', provinceName(seed, event.province)),
+        tone: 'neutral',
+        icon: 'population',
+      };
+    case 'mapExplored':
+      return { text: t('event.mapExplored'), tone: 'neutral', icon: 'population' };
   }
 }
 

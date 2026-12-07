@@ -54,6 +54,8 @@ License text: https://creativecommons.org/publicdomain/zero/1.0/
 | built.svg | hammer |
 | town.svg | house-simple |
 | hourglass.svg | hourglass-simple |
+| scout.svg | person-simple-hike |
+| explore.svg | binoculars |
 
 ## Town sprites
 

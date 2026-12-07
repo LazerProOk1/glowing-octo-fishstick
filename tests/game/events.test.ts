@@ -9,7 +9,7 @@ function tiny({ seed = '1', food = 140, capacity = 100 } = {}): World {
   const biome: BiomeDef = {
     id: 'test_land', nameKey: 'biome.test_land', kind: 'land', fantasy: false,
     color: [100, 100, 100], detail: 'grass', priority: 0, when: {},
-    economy: { food, wood: 20, stone: 5, capacity },
+    economy: { food, wood: 20, stone: 5, capacity, travelDays: 3 },
   };
   const province: Province = {
     id: 0, isLand: true, water: null, center: { x: 0, y: 0 }, neighbors: [],

@@ -11,7 +11,7 @@ function setup(cellCount = 450) {
   const biome: BiomeDef = {
     id: 'test_land', nameKey: 'biome.test_land', kind: 'land', fantasy: false,
     color: [100, 100, 100], detail: 'grass', priority: 0, when: {},
-    economy: { food: 140, wood: 20, stone: 10, capacity: 30 },
+    economy: { food: 140, wood: 20, stone: 10, capacity: 30, travelDays: 3 },
   };
   const provinces: Province[] = [0, 1, 2].map((id) => ({
     id, isLand: true, water: null, center: { x: id, y: 0 }, neighbors: [],

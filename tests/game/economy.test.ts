@@ -21,7 +21,7 @@ function small(seed: string): World {
   return world;
 }
 
-const plains = { food: 140, wood: 20, stone: 5, capacity: 30 };
+const plains = { food: 140, wood: 20, stone: 5, capacity: 30, travelDays: 3 };
 type Site = Partial<Pick<Province, 'biome' | 'cellCount' | 'coastal' | 'lakeside'>>;
 function tiny(economy: BiomeDef['economy'] = plains, sites: Site[] = [{}]): World {
   const biome: BiomeDef = {
@@ -83,7 +83,7 @@ describe('settlement economy', () => {
     { shore: { lakeside: true }, foodWorkers: 32, produce: { food: 5_120, wood: 240, stone: 60 } },
     { shore: { coastal: true, lakeside: true }, foodWorkers: 32, produce: { food: 5_120, wood: 240, stone: 60 } },
   ])('allocates workers and applies the fish bonus once: $shore', ({ shore, foodWorkers, produce }) => {
-    const world = tiny({ food: 140, wood: 20, stone: 10, capacity: 15 }, [
+    const world = tiny({ food: 140, wood: 20, stone: 10, capacity: 15, travelDays: 3 }, [
       {}, { cellCount: 23, ...shore }, {},
     ]);
     const economy = newEconomy(world, [0, 1]);
@@ -143,7 +143,7 @@ describe('settlement economy', () => {
   });
 
   it('starves with zero food and keeps all workers on food when yield is zero', () => {
-    const world = tiny({ food: 0, wood: 100, stone: 100, capacity: 30 });
+    const world = tiny({ food: 0, wood: 100, stone: 100, capacity: 30, travelDays: 3 });
     const start = { ...newEconomy(world, [0]), food: 0 };
     expect(provinceReport(start, world, 0)).toMatchObject({
       foodWorkers: 120, otherWorkers: 0, produce: { food: 0, wood: 0, stone: 0 },

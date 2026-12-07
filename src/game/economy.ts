@@ -86,6 +86,11 @@ export function newEconomy(world: World, group: readonly number[]): Economy {
   };
 }
 
+export function pushEvents(eco: Economy, events: GameEvent[]): Economy {
+  if (events.length === 0 && eco.events.length <= MAX_EVENTS) return eco;
+  return { ...eco, events: [...eco.events, ...events].slice(-MAX_EVENTS) };
+}
+
 export function totalPop(eco: Economy): number {
   return eco.provinces.reduce((sum, { pop }) => sum + pop, 0);
 }
@@ -184,7 +189,7 @@ export function stepEconomy(eco: Economy, world: World, tick: number): Economy {
 
   const season = seasonOfMonth(month);
   const reports = eco.provinces.map((province) => report(world, province, season));
-  const events = [...eco.events];
+  const events: GameEvent[] = [];
   let { food, wood, stone } = eco;
   for (const { produce, eat } of reports) {
     food += produce.food - eat;
@@ -245,7 +250,6 @@ export function stepEconomy(eco: Economy, world: World, tick: number): Economy {
     ...eco, provinces, food, wood, stone, season,
     monthsRun: eco.monthsRun + 1,
     famineStreak: shortfall > 0 ? eco.famineStreak + 1 : 0,
-    events: events.slice(-MAX_EVENTS),
   };
   // Decline can lower storage capacity below the food kept earlier in the month.
   next.food = Math.min(food, foodCap(next));
@@ -253,5 +257,5 @@ export function stepEconomy(eco: Economy, world: World, tick: number): Economy {
   next.wood = Math.max(Math.min(wood, matCap), Math.min(eco.wood, wood));
   next.stone = Math.max(Math.min(stone, matCap), Math.min(eco.stone, stone));
   next.lastMonth = { food: next.food - eco.food, wood: next.wood - eco.wood, stone: next.stone - eco.stone };
-  return next;
+  return pushEvents(next, events);
 }

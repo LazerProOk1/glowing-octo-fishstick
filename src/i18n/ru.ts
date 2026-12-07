@@ -62,6 +62,9 @@ export const ru = {
   'event.builtN': '{name}: построено {building}',
   'event.village': '{name} стал деревней',
   'event.city': '{name} стал городом',
+  'event.scoutHired': '«{name}»: нанят разведчик',
+  'event.scoutArrived': 'Разведчик прибыл в провинцию «{name}»',
+  'event.mapExplored': 'Разведчик исследовал всю доступную сушу',
 
   'tip.province': 'Провинция',
   'tip.land': 'суша',

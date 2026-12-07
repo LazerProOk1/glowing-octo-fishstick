@@ -71,6 +71,9 @@ export function validateBiome(def: BiomeDef): void {
       const value = economy[key];
       if (!Number.isSafeInteger(value) || value < 0) fail(`economy.${key} must be a non-negative safe integer`);
     }
+    if (!Number.isSafeInteger(economy.travelDays) || economy.travelDays < 1) {
+      fail('economy.travelDays must be a positive safe integer');
+    }
   }
   for (const [k, r] of Object.entries(def.when) as Array<[string, readonly [number, number] | undefined]>) {
     if (r === undefined) continue;
