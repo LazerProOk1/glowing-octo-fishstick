@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { buildingDef, startBuilding, type BuildingId } from '../../src/game/buildings';
 import { MONTH_DAYS } from '../../src/game/calendar';
+import { canAfford, choiceDef, resolveChoice } from '../../src/game/choices';
 import { foodForecast, newEconomy, stepEconomy, totalPop, type Economy } from '../../src/game/economy';
 import {
   SETTLER_FOOD, SETTLER_WOOD, canSendSettlers, sendSettlers, settleTargetError, stepSettlers, type Settlers,
 } from '../../src/game/settlers';
+import { discoverFinds } from '../../src/game/finds';
 import { pickStartGroup } from '../../src/game/start';
 import { startVisibility, updateVisibility } from '../../src/game/visibility';
 import { generateWorld } from '../../src/sim/world/generateWorld';
@@ -37,24 +39,39 @@ function playCentury(world: World) {
   const start = pickStartGroup(world);
   let eco = newEconomy(world, start);
   let vis = startVisibility(world, start);
+  eco = discoverFinds(eco, world, vis, 0);
+  let choices = 0;
   let group: Settlers | null = null;
   let year20 = 0;
+  let year20Provinces = 0;
   let min = totalPop(eco);
   let max = min;
   let settled = 0;
 
   for (let tick = 0; tick <= 100 * YEAR_DAYS; tick++) {
     eco = stepEconomy(eco, world, tick);
+    const { pending } = eco;
+    if (pending !== null) {
+      const option = choiceDef(pending.id).options.findIndex((effect) => canAfford(eco, pending.province, effect));
+      const resolved = resolveChoice(eco, world, option, tick);
+      if (typeof resolved === 'string') throw new Error(`choice ${pending.id}: ${resolved}`);
+      eco = resolved;
+      choices++;
+    }
     if (group !== null) {
       const count = eco.provinces.length;
       ({ eco, group } = stepSettlers(eco, world, vis, group, tick));
       if (eco.provinces.length > count) {
         settled++;
         vis = updateVisibility(world, vis, eco.provinces.map(({ id }) => id), []);
+        eco = discoverFinds(eco, world, vis, tick);
       }
     }
     const population = totalPop(eco);
-    if (tick === 20 * YEAR_DAYS) year20 = population;
+    if (tick === 20 * YEAR_DAYS) {
+      year20 = population;
+      year20Provinces = eco.provinces.length;
+    }
     max = Math.max(max, population);
 
     let reservedWood = 0;
@@ -84,7 +101,10 @@ function playCentury(world: World) {
     min = Math.min(min, totalPop(eco));
   }
 
-  return { year20, year100: totalPop(eco), min, max, settled };
+  return {
+    year20, year20Provinces, year100: totalPop(eco), min, max, settled, provinces: eco.provinces.length,
+    finds: eco.knownFinds.length, goals: eco.goalsDone.length, choices,
+  };
 }
 
 describe('living economy over a century', () => {
@@ -94,6 +114,8 @@ describe('living economy over a century', () => {
     const result = playCentury(generateWorld(params));
     expect(result.min, `seed ${seed}: ${JSON.stringify(result)}`).toBeGreaterThan(0);
     expect(result.settled, `seed ${seed}: ${JSON.stringify(result)}`).toBeGreaterThan(0);
+    expect(result.choices, `seed ${seed}: ${JSON.stringify(result)}`).toBeGreaterThan(0);
+    expect(result.goals, `seed ${seed}: ${JSON.stringify(result)}`).toBeGreaterThan(0);
     expect(result.max, `seed ${seed}: ${JSON.stringify(result)}`).toBeLessThan(3000);
     expect(result.year20, `seed ${seed}: ${JSON.stringify(result)}`).toBeGreaterThanOrEqual(250);
     expect(result.year20, `seed ${seed}: ${JSON.stringify(result)}`).toBeLessThanOrEqual(1200);

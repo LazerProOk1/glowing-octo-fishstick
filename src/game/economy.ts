@@ -3,7 +3,10 @@ import { createRng } from '../sim/rng';
 import type { World } from '../sim/world/types';
 import { buildingDef, slotCount, type BuildingId } from './buildings';
 import { dateOfTick } from './calendar';
+import { rollChoice, START_CHOICE_MONTH, type PendingChoice } from './choices';
 import { MAX_EVENTS, type GameEvent } from './events';
+import { findAuthority, FLINT_PERCENT, hasFlint, spoilagePercent } from './finds';
+import { checkGoals, type GoalId } from './goals';
 import { seasonOfMonth, type Season } from './seasons';
 import { defaultWay, WAY_SEASON_PERCENT } from './ways';
 
@@ -50,6 +53,12 @@ export interface Economy {
   season: Season;
   famineStreak: number;
   events: GameEvent[];
+  /** Provinces whose find is known, sorted. */
+  knownFinds: number[];
+  goalsDone: GoalId[];
+  pending: PendingChoice | null;
+  /** `monthsRun` when the last choice was made. */
+  lastChoiceMonth: number;
 }
 
 export interface ProvinceReport {
@@ -102,6 +111,10 @@ export function newEconomy(world: World, group: readonly number[]): Economy {
     season: currentSeason(0),
     famineStreak: 0,
     events: [],
+    knownFinds: [],
+    goalsDone: [],
+    pending: null,
+    lastChoiceMonth: START_CHOICE_MONTH,
   };
 }
 
@@ -137,7 +150,7 @@ export function foodCap(eco: Economy): number {
   return 50000 + 600 * totalPop(eco) + builtFoodCap(eco);
 }
 
-function report(world: World, provinceEco: ProvinceEco, season: Season, elapsed = 0): ProvinceReport {
+function report(world: World, provinceEco: ProvinceEco, season: Season, elapsed = 0, flint = false): ProvinceReport {
   const { id, pop, slots, way, settling = 0, retrain = 0 } = provinceEco;
   const province = world.provinces[id]!;
   const economy = world.biomes.find((biome) => biome.id === province.biome)?.economy;
@@ -153,8 +166,8 @@ function report(world: World, provinceEco: ProvinceEco, season: Season, elapsed 
   const woodWorkers = otherYield === 0 ? 0 : Math.floor(otherWorkers * woodYield / otherYield);
   const wayPercent = way === null ? 0 : WAY_SEASON_PERCENT[way][season];
   let foodPercent = 100;
-  let woodPercent = 100;
-  let stonePercent = 100;
+  let woodPercent = flint ? 100 + FLINT_PERCENT : 100;
+  let stonePercent = woodPercent;
   let capacityPercent = 100;
   for (const slot of slots) {
     if (slot?.monthsLeft !== 0) continue;
@@ -184,14 +197,14 @@ function report(world: World, provinceEco: ProvinceEco, season: Season, elapsed 
 
 export function provinceReport(eco: Economy, world: World, id: number): ProvinceReport | null {
   const province = eco.provinces.find((p) => p.id === id);
-  return province ? report(world, province, eco.season) : null;
+  return province ? report(world, province, eco.season, 0, hasFlint(eco, world, id)) : null;
 }
 
 function monthlyFood(
-  start: number, reports: readonly ProvinceReport[], cap: number, protectedFood: number,
+  start: number, reports: readonly ProvinceReport[], cap: number, protectedFood: number, spoilage: number,
 ): { food: number; spoiled: number } {
   const stock = reports.reduce((sum, { produce, eat }) => sum + produce.food - eat, start);
-  const spoiled = Math.floor(Math.max(0, stock - protectedFood) * 4 / 100);
+  const spoiled = Math.floor(Math.max(0, stock - protectedFood) * spoilage / 100);
   return { food: Math.min(cap, stock - spoiled), spoiled };
 }
 
@@ -201,11 +214,12 @@ export function foodForecast(eco: Economy, world: World, tick: number): number {
   if (food <= 0) return 0;
   const cap = foodCap(eco);
   const protectedFood = builtFoodCap(eco);
+  const spoilage = spoilagePercent(eco, world);
   const { month } = dateOfTick(tick);
   for (let elapsed = 0; elapsed < 12; elapsed++) {
     const season = seasonOfMonth((month + elapsed) % 12 + 1);
-    const reports = eco.provinces.map((province) => report(world, province, season, elapsed));
-    food = monthlyFood(food, reports, cap, protectedFood).food;
+    const reports = eco.provinces.map((province) => report(world, province, season, elapsed, hasFlint(eco, world, province.id)));
+    food = monthlyFood(food, reports, cap, protectedFood, spoilage).food;
     if (food <= 0) return elapsed + 1;
   }
   return 12;
@@ -237,7 +251,7 @@ export function stepEconomy(eco: Economy, world: World, tick: number): Economy {
   if (day !== 1) return eco;
 
   const season = seasonOfMonth(month);
-  const reports = eco.provinces.map((province) => report(world, province, season));
+  const reports = eco.provinces.map((province) => report(world, province, season, 0, hasFlint(eco, world, province.id)));
   const events: GameEvent[] = [];
   let { wood, stone } = eco;
   for (const { produce } of reports) {
@@ -245,10 +259,12 @@ export function stepEconomy(eco: Economy, world: World, tick: number): Economy {
     stone += produce.stone;
   }
 
-  const { food: foodAfterSpoilage, spoiled } = monthlyFood(eco.food, reports, foodCap(eco), builtFoodCap(eco));
+  const { food: foodAfterSpoilage, spoiled } = monthlyFood(
+    eco.food, reports, foodCap(eco), builtFoodCap(eco), spoilagePercent(eco, world),
+  );
   const population = totalPop(eco);
   const upkeep = authorityUpkeep(eco.provinces.length);
-  const authority = Math.max(0, Math.min(AUTHORITY_CAP, eco.authority + population - upkeep));
+  const authority = Math.max(0, Math.min(AUTHORITY_CAP, eco.authority + population + findAuthority(eco, world) - upkeep));
   const shortfall = foodAfterSpoilage < 0 ? Math.ceil(-foodAfterSpoilage / FOOD_PER_PERSON) : 0;
   const deaths = Math.min(population, Math.ceil(shortfall * 20 / 100));
   const losses = starvationLosses(eco.provinces, deaths, population);
@@ -317,5 +333,6 @@ export function stepEconomy(eco: Economy, world: World, tick: number): Economy {
     food: next.food - eco.food, wood: next.wood - eco.wood, stone: next.stone - eco.stone,
     authority: next.authority - eco.authority, spoiled,
   };
-  return pushEvents(next, events);
+  const goals = checkGoals(next, world, tick);
+  return rollChoice(pushEvents(goals.eco, [...events, ...goals.events]), tick);
 }

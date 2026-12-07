@@ -62,6 +62,13 @@ License text: https://creativecommons.org/publicdomain/zero/1.0/
 | way-herds.svg | cow |
 | way-forage.svg | basket |
 | way-fish.svg | fish |
+| find-copper.svg | hexagon |
+| find-flint.svg | diamond |
+| find-salt.svg | drop-half |
+| find-amber.svg | circle-half |
+| find-obsidian.svg | diamonds-four |
+| goals.svg | scroll |
+| choice.svg | signpost |
 
 ## Town sprites
 

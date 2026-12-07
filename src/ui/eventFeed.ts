@@ -70,6 +70,17 @@ function eventMessage(event: GameEvent, seed: string): Pick<EventRow, 'text' | '
         tone: event.kind === 'settleFailed' ? 'warning' : 'neutral',
         icon: 'settlers',
       };
+    case 'found':
+      return {
+        text: t('event.found').replace('{name}', provinceName(seed, event.province))
+          .replace('{find}', t(`find.${event.find}`).toLowerCase()),
+        tone: 'neutral',
+        icon: 'explore',
+      };
+    case 'goalDone':
+      return { text: t('event.goalDone').replace('{goal}', t(`goal.${event.goal}`)), tone: 'neutral', icon: 'authority' };
+    case 'choiceMade':
+      return { text: t('event.choiceMade').replace('{choice}', t(`choice.${event.choice}`)), tone: 'neutral', icon: 'authority' };
   }
 }
 

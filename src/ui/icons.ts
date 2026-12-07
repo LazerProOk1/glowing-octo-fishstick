@@ -27,7 +27,14 @@ export type IconName =
   | 'way-fields'
   | 'way-herds'
   | 'way-forage'
-  | 'way-fish';
+  | 'way-fish'
+  | 'find-copper'
+  | 'find-flint'
+  | 'find-salt'
+  | 'find-amber'
+  | 'find-obsidian'
+  | 'goals'
+  | 'choice';
 
 export const ICON_URLS: Record<IconName, string> = {
   population: new URL('../../assets/icons/population.svg', import.meta.url).href,
@@ -56,6 +63,13 @@ export const ICON_URLS: Record<IconName, string> = {
   'way-herds': new URL('../../assets/icons/way-herds.svg', import.meta.url).href,
   'way-forage': new URL('../../assets/icons/way-forage.svg', import.meta.url).href,
   'way-fish': new URL('../../assets/icons/way-fish.svg', import.meta.url).href,
+  'find-copper': new URL('../../assets/icons/find-copper.svg', import.meta.url).href,
+  'find-flint': new URL('../../assets/icons/find-flint.svg', import.meta.url).href,
+  'find-salt': new URL('../../assets/icons/find-salt.svg', import.meta.url).href,
+  'find-amber': new URL('../../assets/icons/find-amber.svg', import.meta.url).href,
+  'find-obsidian': new URL('../../assets/icons/find-obsidian.svg', import.meta.url).href,
+  'goals': new URL('../../assets/icons/goals.svg', import.meta.url).href,
+  'choice': new URL('../../assets/icons/choice.svg', import.meta.url).href,
 };
 
 export function icon(name: IconName, cls = ''): HTMLElement {

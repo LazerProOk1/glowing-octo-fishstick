@@ -22,6 +22,7 @@ const start: Economy = {
   seed: 't',
   season: 'spring',
   famineStreak: 0,
+  knownFinds: [], goalsDone: [], pending: null, lastChoiceMonth: -12,
   events: [],
 };
 

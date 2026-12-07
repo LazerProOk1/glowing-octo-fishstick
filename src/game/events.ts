@@ -1,4 +1,7 @@
 import type { BuildingId } from './buildings';
+import type { ChoiceId } from './choices';
+import type { FindId } from './finds';
+import type { GoalId } from './goals';
 
 export type GameEvent =
   | { kind: 'winterStarts' | 'springStarts'; tick: number }
@@ -10,6 +13,9 @@ export type GameEvent =
   | { kind: 'scoutArrived'; tick: number; province: number }
   | { kind: 'settled'; tick: number; province: number }
   | { kind: 'settleFailed'; tick: number; province: number }
-  | { kind: 'mapExplored'; tick: number };
+  | { kind: 'mapExplored'; tick: number }
+  | { kind: 'found'; tick: number; province: number; find: FindId }
+  | { kind: 'goalDone'; tick: number; goal: GoalId }
+  | { kind: 'choiceMade'; tick: number; choice: ChoiceId; option: number };
 
 export const MAX_EVENTS = 50;

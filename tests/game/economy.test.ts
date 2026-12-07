@@ -7,6 +7,7 @@ import {
   AUTHORITY_CAP, allowedWays, defaultWay, foodCap, foodForecast, newEconomy, provinceReport, setWay, stepEconomy,
   totalPop, type Economy, type Way,
 } from '../../src/game/economy';
+import { GOALS } from '../../src/game/goals';
 import { SETTLER_POP, canSendSettlers, sendSettlers, stepSettlers } from '../../src/game/settlers';
 import { pickStartGroup } from '../../src/game/start';
 import { startVisibility } from '../../src/game/visibility';
@@ -107,7 +108,9 @@ describe('settlement economy', () => {
     const world = tiny(plains, sites);
     const start = newEconomy(world, Array.from(sites.keys()));
     const provinces = start.provinces.map((province, i) => ({ ...province, pop: pops[i]! }));
-    const april = stepEconomy({ ...start, provinces, authority: stock }, world, 31);
+    // Goal rewards are covered in goals.test.ts.
+    const goalsDone = GOALS.map(({ id }) => id);
+    const april = stepEconomy({ ...start, provinces, authority: stock, goalsDone }, world, 31);
     expect(april.authority).toBe(next);
     expect(april.lastMonth.authority).toBe(next - stock);
   });

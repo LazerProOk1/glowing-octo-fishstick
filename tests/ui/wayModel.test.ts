@@ -15,6 +15,7 @@ const eco = (food: number, spoiled = 0): Economy => ({
   food, wood: 0, stone: 0, authority: 0,
   lastMonth: { food: 0, wood: 0, stone: 0, authority: 0, spoiled },
   monthsRun: 0, seed: 'w', season: 'spring', famineStreak: 0, events: [],
+  knownFinds: [], goalsDone: [], pending: null, lastChoiceMonth: -12,
 }) as Economy;
 
 describe('seasonBars', () => {

@@ -35,6 +35,7 @@ it('shows the monthly food change without a universal seasonal yield', () => {
     provinces: [], food: 0, wood: 0, stone: 0, authority: 0,
     lastMonth: { food: 0, wood: 0, stone: 0, authority: 0, spoiled: 0 },
     monthsRun: 0, seed: 'season', season: 'winter', famineStreak: 0, events: [],
+    knownFinds: [], goalsDone: [], pending: null, lastChoiceMonth: -12,
   };
 
   bar.update(eco, world);
