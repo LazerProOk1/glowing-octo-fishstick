@@ -5,13 +5,13 @@ const ALL_ICONS: IconName[] = [
   'population', 'food', 'wood', 'stone',
   'farm', 'sawmill', 'quarry', 'housing', 'granary',
   'winter', 'spring', 'summer', 'autumn',
-  'famine', 'disease', 'built', 'town', 'hourglass', 'scout', 'explore',
+  'famine', 'disease', 'built', 'town', 'hourglass', 'scout', 'explore', 'settlers', 'authority',
 ];
 
 describe('icons', () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  it('registers static URLs for all 20 icons', () => {
+  it('registers static URLs for all 22 icons', () => {
     expect(Object.keys(ICON_URLS).sort()).toEqual([...ALL_ICONS].sort());
     for (const name of ALL_ICONS) {
       expect(ICON_URLS[name]).toContain(`${name}.svg`);

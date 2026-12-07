@@ -21,7 +21,9 @@ export type IconName =
   | 'town'
   | 'hourglass'
   | 'scout'
-  | 'explore';
+  | 'explore'
+  | 'settlers'
+  | 'authority';
 
 export const ICON_URLS: Record<IconName, string> = {
   population: new URL('../../assets/icons/population.svg', import.meta.url).href,
@@ -44,6 +46,8 @@ export const ICON_URLS: Record<IconName, string> = {
   hourglass: new URL('../../assets/icons/hourglass.svg', import.meta.url).href,
   scout: new URL('../../assets/icons/scout.svg', import.meta.url).href,
   explore: new URL('../../assets/icons/explore.svg', import.meta.url).href,
+  settlers: new URL('../../assets/icons/settlers.svg', import.meta.url).href,
+  authority: new URL('../../assets/icons/authority.svg', import.meta.url).href,
 };
 
 export function icon(name: IconName, cls = ''): HTMLElement {

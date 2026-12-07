@@ -8,6 +8,8 @@ export type GameEvent =
   | { kind: 'townGrew'; tick: number; province: number; tier: 2 | 3 }
   | { kind: 'scoutHired'; tick: number; province: number }
   | { kind: 'scoutArrived'; tick: number; province: number }
+  | { kind: 'settled'; tick: number; province: number }
+  | { kind: 'settleFailed'; tick: number; province: number }
   | { kind: 'mapExplored'; tick: number };
 
 export const MAX_EVENTS = 50;

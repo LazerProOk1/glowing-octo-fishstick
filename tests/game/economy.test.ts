@@ -3,7 +3,7 @@ import type { BiomeDef } from '../../src/content/biomes/types';
 import { slotCount } from '../../src/game/buildings';
 import { MONTH_DAYS } from '../../src/game/calendar';
 import {
-  foodCap, newEconomy, provinceReport, stepEconomy, totalPop,
+  AUTHORITY_CAP, foodCap, newEconomy, provinceReport, stepEconomy, totalPop,
   type Economy,
 } from '../../src/game/economy';
 import { pickStartGroup } from '../../src/game/start';
@@ -55,8 +55,8 @@ describe('settlement economy', () => {
         id, pop: i === 0 ? 120 : 50, carry: 0,
         slots: Array<null>(slotCount(world.provinces[id]!.cellCount)).fill(null),
       })),
-      food: 30_000, wood: 5_000, stone: 0,
-      lastMonth: { food: 0, wood: 0, stone: 0 }, monthsRun: 0,
+      food: 30_000, wood: 5_000, stone: 0, authority: 1_000,
+      lastMonth: { food: 0, wood: 0, stone: 0, authority: 0 }, monthsRun: 0,
       seed: '1', events: [], famineStreak: 0,
     });
     expect(totalPop(economy)).toBe(220);
@@ -75,6 +75,50 @@ describe('settlement economy', () => {
     expect(april.monthsRun).toBe(1);
     expect(start).toEqual(original);
     expect(stepEconomy(april, world, 32)).toBe(april);
+  });
+
+  it.each([
+    { count: 1, pop: 120, stock: 1_000, next: 1_120 },
+    { count: 3, pop: 220, stock: 1_000, next: 1_220 },
+    { count: 5, pop: 320, stock: 1_000, next: 1_220 },
+    { count: 1, pop: 120, stock: AUTHORITY_CAP - 20, next: AUTHORITY_CAP },
+    { count: 4, pop: 40, stock: 1_000, next: 990 },
+    { count: 4, pop: 40, stock: 5, next: 0 },
+  ])('updates authority from $pop people across $count provinces with stock $stock', ({ count, pop, stock, next }) => {
+    const sites = Array.from({ length: count }, () => ({}));
+    const world = tiny(plains, sites);
+    const start = newEconomy(world, Array.from(sites.keys()));
+    const provinces = pop === 40 ? start.provinces.map((province) => ({ ...province, pop: 10 })) : start.provinces;
+    const april = stepEconomy({ ...start, provinces, authority: stock }, world, 31);
+    expect(april.authority).toBe(next);
+    expect(april.lastMonth.authority).toBe(next - stock);
+  });
+
+  it('halves only production for six monthly steps and restores it on the seventh', () => {
+    const world = tiny();
+    const base = newEconomy(world, [0]);
+    let economy: Economy = { ...base, provinces: [{ ...base.provinces[0]!, pop: 20, settling: 6 }] };
+    const original = structuredClone(economy);
+    const ticks = Array.from(monthStarts(1)).slice(0, 7);
+    const initial = provinceReport(economy, world, 0)!;
+    expect(initial).toMatchObject({ cap: 300, foodWorkers: 15, otherWorkers: 5, eat: 2_000 });
+    expect(initial.produce).toEqual({ food: 1_050, wood: 40, stone: 2 });
+    expect(stepEconomy(economy, world, 30)).toBe(economy);
+    for (const [month, tick] of ticks.entries()) {
+      const before = economy;
+      economy = stepEconomy(before, world, tick);
+      const { produce, eat } = provinceReport({
+        ...before, season: economy.season, provinces: [{ ...before.provinces[0]!, settling: 0 }],
+      }, world, 0)!;
+      const divisor = month < 6 ? 2 : 1;
+      expect(economy.lastMonth).toMatchObject({
+        food: Math.floor(produce.food / divisor) - eat,
+        wood: Math.floor(produce.wood / divisor),
+        stone: Math.floor(produce.stone / divisor),
+      });
+      expect(economy.provinces[0]?.settling ?? 0).toBe(Math.max(0, 5 - month));
+      if (month === 0) expect(before).toEqual(original);
+    }
   });
 
   it.each([
@@ -151,7 +195,7 @@ describe('settlement economy', () => {
     const april = stepEconomy(start, world, 31);
     expect(april.food).toBe(0);
     expect(totalPop(april)).toBe(96); // 20% of 120 unfed people.
-    expect(april.lastMonth).toEqual({ food: 0, wood: 0, stone: 0 });
+    expect(april.lastMonth).toMatchObject({ food: 0, wood: 0, stone: 0 });
   });
 
   it('rounds shortage deaths up and gives the proportional remainder to the largest province', () => {
@@ -188,7 +232,7 @@ describe('settlement economy', () => {
     expect(april.food).toBe(122_000);
     expect(april.wood).toBe(5_440);
     expect(april.stone).toBe(120);
-    expect(april.lastMonth).toEqual({ food: 1, wood: 440, stone: 120 });
+    expect(april.lastMonth).toMatchObject({ food: 1, wood: 440, stone: 120 });
     expect(totalPop(april)).toBe(121);
     expect(foodCap(april)).toBe(122_600);
   });
@@ -203,10 +247,11 @@ describe('settlement economy', () => {
         economy = stepEconomy(economy, world, tick);
         hadDisease ||= economy.events.some((event) => event.kind === 'disease');
         if (!check) continue;
-        const { provinces, food, wood, stone, monthsRun, lastMonth } = economy;
-        const inBounds = [food, wood, stone, monthsRun, ...provinces.flatMap(({ id, pop, carry }) => [id, pop, carry])]
+        const { provinces, food, wood, stone, authority, monthsRun, lastMonth } = economy;
+        const inBounds = [food, wood, stone, authority, monthsRun, ...provinces.flatMap(({ id, pop, carry }) => [id, pop, carry])]
           .every((value) => Number.isSafeInteger(value) && value >= 0);
         expect(inBounds && Object.values(lastMonth).every(Number.isSafeInteger), `tick ${tick}`).toBe(true);
+        expect(authority).toBeLessThanOrEqual(AUTHORITY_CAP);
       }
       return { economy, hadDisease };
     }

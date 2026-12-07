@@ -80,6 +80,8 @@ export const ru = {
   'event.scoutHired': '«{name}»: нанят разведчик',
   'event.scoutArrived': 'Разведчик дошёл до «{name}»',
   'event.mapExplored': 'Разведчик исследовал всю доступную сушу',
+  'event.settled': '«{name}»: основано новое поселение',
+  'event.settleFailed': '«{name}»: поселение основать не удалось, переселенцы вернулись домой',
 
   'tip.province': 'Провинция',
   'tip.land': 'суша',

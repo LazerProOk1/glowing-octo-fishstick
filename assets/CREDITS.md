@@ -56,6 +56,8 @@ License text: https://creativecommons.org/publicdomain/zero/1.0/
 | hourglass.svg | hourglass-simple |
 | scout.svg | person-simple-hike |
 | explore.svg | binoculars |
+| settlers.svg | tent (fill set to white for map tinting) |
+| authority.svg | campfire |
 
 ## Town sprites
 

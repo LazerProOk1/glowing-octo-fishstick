@@ -8,7 +8,8 @@ const start: Economy = {
   food: 30000,
   wood: 5000,
   stone: 0,
-  lastMonth: { food: 0, wood: 0, stone: 0 },
+  authority: 1000,
+  lastMonth: { food: 0, wood: 0, stone: 0, authority: 0 },
   monthsRun: 0,
   seed: 't',
   season: 'spring',
@@ -32,7 +33,7 @@ describe('resourceBarModel', () => {
       food: 31299,
       wood: 4499,
       stone: 99,
-      lastMonth: { food: 1499, wood: -501, stone: 99 },
+      lastMonth: { food: 1499, wood: -501, stone: 99, authority: 0 },
     });
     const [, food, wood, stone] = cells;
     expect(food).toMatchObject({

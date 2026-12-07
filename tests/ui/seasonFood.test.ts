@@ -35,8 +35,8 @@ it('appends the season to the food tooltip only and refreshes it as the season c
   const parent = new TestElement();
   const bar = new ResourceBar(parent as unknown as HTMLElement);
   const eco: Economy = {
-    provinces: [], food: 0, wood: 0, stone: 0,
-    lastMonth: { food: 0, wood: 0, stone: 0 },
+    provinces: [], food: 0, wood: 0, stone: 0, authority: 0,
+    lastMonth: { food: 0, wood: 0, stone: 0, authority: 0 },
     monthsRun: 0, seed: 'season', season: 'winter', famineStreak: 0, events: [],
   };
 

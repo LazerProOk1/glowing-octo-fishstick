@@ -63,6 +63,13 @@ function eventMessage(event: GameEvent, seed: string): Pick<EventRow, 'text' | '
       };
     case 'mapExplored':
       return { text: t('event.mapExplored'), tone: 'neutral', icon: 'explore' };
+    case 'settled':
+    case 'settleFailed':
+      return {
+        text: t(`event.${event.kind}`).replace('{name}', provinceName(seed, event.province)),
+        tone: event.kind === 'settleFailed' ? 'warning' : 'neutral',
+        icon: 'settlers',
+      };
   }
 }
 
