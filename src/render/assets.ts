@@ -25,3 +25,11 @@ export type DetailSlot = (typeof DetailSlot)[keyof typeof DetailSlot];
 
 /** Atlas slot by the name from the biome data (BiomeDef.detail): index in DETAIL_SLOT_NAMES = slot. */
 export const DETAIL_SLOT_OF = Object.fromEntries(DETAIL_SLOT_NAMES.map((n, k) => [n, k])) as Record<DetailSlotName, DetailSlot>;
+
+export const FIND_URLS = {
+  copper: new URL('../../assets/icons/find-copper.svg', import.meta.url).href,
+  flint: new URL('../../assets/icons/find-flint.svg', import.meta.url).href,
+  salt: new URL('../../assets/icons/find-salt.svg', import.meta.url).href,
+  amber: new URL('../../assets/icons/find-amber.svg', import.meta.url).href,
+  obsidian: new URL('../../assets/icons/find-obsidian.svg', import.meta.url).href,
+} as const;

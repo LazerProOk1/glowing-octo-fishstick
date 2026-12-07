@@ -2,7 +2,9 @@ import type { Way } from '../content/biomes/types';
 import type { BuildingId } from '../game/buildings';
 import { winterness } from '../game/calendar';
 import { advanceClock, faster, newClock, setSpeed, slower, SPEEDS, togglePause, type Clock } from '../game/clock';
+import { resolveChoice } from '../game/choices';
 import { newEconomy, pushEvents, setWay, startBuilding, stepEconomy, type Economy } from '../game/economy';
+import { discoverFinds } from '../game/finds';
 import { hireScout, newScouts, orderScout, scoutEyes, setScoutAuto, stepScouts } from '../game/scouts';
 import { canSendSettlers, sendSettlers, stepSettlers, type Settlers } from '../game/settlers';
 import { pickStartGroup } from '../game/start';
@@ -10,15 +12,18 @@ import { sameVisibility, startVisibility, updateVisibility } from '../game/visib
 import type { MapView } from '../render/MapView';
 import type { ScoutPath, ScoutToken } from '../render/scoutLayer';
 import type { World } from '../sim/world/types';
+import { ChoiceModal } from './choiceModal';
 import { el } from './dom';
 import { EventFeed } from './eventFeed';
+import { findMarkers, knownFindNames } from './findModel';
+import { GoalsCard } from './goalsCard';
 import { ProvincePanel, provincePanelModel } from './provincePanel';
 import { ResourceBar } from './resourceBar';
 import { dayFraction, provinceCenter, ScoutPreview, scoutHireError, scoutLift, scoutPosition } from './scoutControl';
 import { ScoutPanel } from './scoutPanel';
 import { SettlePreview, settleHint, settleTooltip, settlerMarker } from './settlerControl';
 import { TopBar } from './topBar';
-import { stackBarsWhenCrowded } from './barLayout';
+import { lowerWhenCrowded, stackBarsWhenCrowded } from './barLayout';
 import type { ProvinceTooltip } from './tooltip';
 
 // Author 2026-11-21: no flight to the start, the camera is there at once (0 = jump on the first frame).
@@ -36,6 +41,8 @@ export class GameSession {
   private readonly events: EventFeed;
   private readonly panel: ProvincePanel;
   private readonly scoutPanel: ScoutPanel;
+  private readonly goals: GoalsCard;
+  private readonly choiceModal: ChoiceModal;
   private readonly preview = new ScoutPreview();
   private readonly settlePreview = new SettlePreview();
   private readonly settleHint = el('div', 'settle-hint ui-panel');
@@ -49,6 +56,7 @@ export class GameSession {
   private settlers: Settlers | null = null;
   private order: Order | null = null;
   private hovered: number | null = null;
+  private shownFinds: readonly number[] | null = null;
 
   constructor(
     parent: HTMLElement,
@@ -66,6 +74,9 @@ export class GameSession {
     this.resources = new ResourceBar(parent, this.flyToProvince, () => this.selectProvince(null));
     stackBarsWhenCrowded(this.bar.element, [this.resources.element]);
     this.events = new EventFeed(parent);
+    this.goals = new GoalsCard(parent);
+    lowerWhenCrowded(this.goals.element, this.bar.element);
+    this.choiceModal = new ChoiceModal(parent, this.pick);
     this.panel = new ProvincePanel(parent, () => {
       if (this.order?.kind === 'settlers') this.setOrder(null);
       this.selectProvince(null);
@@ -100,7 +111,7 @@ export class GameSession {
     this.view.setWinter(winterness(0));
     this.bar.update(this.clock);
     this.bar.setVisible(true);
-    this.refreshEconomy(newEconomy(world, group));
+    this.refreshEconomy(discoverFinds(newEconomy(world, group), world, this.vis, 0));
     this.resources.setVisible(true);
   }
 
@@ -111,6 +122,11 @@ export class GameSession {
     this.eco = null;
     this.view.setTowns([]);
     this.events.update([], '');
+    this.goals.clear();
+    this.choiceModal.clear();
+    this.shownFinds = null;
+    this.view.setFinds([]);
+    this.tooltip.setFinds(new Map());
     this.vis = null;
     this.clearUnits();
     this.bar.setVisible(false);
@@ -144,7 +160,9 @@ export class GameSession {
         updated = pushEvents(updated, events);
       }
       if (this.scouts.list.length > 0 || updated.provinces.length !== count) {
-        visibility = updateVisibility(world, visibility, updated.provinces.map(({ id }) => id), scoutEyes(this.scouts));
+        const seen = updateVisibility(world, visibility, updated.provinces.map(({ id }) => id), scoutEyes(this.scouts));
+        if (!sameVisibility(visibility, seen)) updated = discoverFinds(updated, world, seen, tick);
+        visibility = seen;
       }
     }
     if (updated.provinces.length !== eco.provinces.length) {
@@ -210,9 +228,30 @@ export class GameSession {
     this.view.setTowns(eco.provinces.map(({ id, pop }) => ({ province: id, pop })));
     this.resources.update(eco, this.world, this.clock?.tick ?? 0);
     this.events.update(eco.events, eco.seed);
+    this.goals.update(eco, this.world);
+    this.syncFinds(eco, this.world);
+    this.choiceModal.update(eco);
+    if (eco.pending !== null && this.clock && !this.clock.paused) {
+      this.clock = { ...this.clock, paused: true };
+      this.bar.update(this.clock);
+    }
     if (this.selection !== null) this.selectProvince(this.selection);
     if (this.order?.kind === 'settlers') this.drawUnits();
   }
+
+  private syncFinds(eco: Economy, world: World): void {
+    if (eco.knownFinds === this.shownFinds) return;
+    this.shownFinds = eco.knownFinds;
+    this.view.setFinds(findMarkers(world, eco));
+    this.tooltip.setFinds(knownFindNames(world, eco));
+  }
+
+  private readonly pick = (index: number): void => {
+    const { world, eco, clock } = this;
+    if (!world || !eco || !clock) return;
+    const result = resolveChoice(eco, world, index, clock.tick);
+    if (typeof result !== 'string') this.refreshEconomy(result);
+  };
 
   private selectProvince(id: number | null): void {
     if (id !== null) this.resources.closeList(); // the list and the card share the left column
@@ -353,7 +392,7 @@ export class GameSession {
   }
 
   private change(f: (c: Clock) => Clock): void {
-    if (!this.clock) return;
+    if (!this.clock || this.eco?.pending) return;
     const clock = this.clock;
     const next = f(clock);
     const speed = SPEEDS[next.speed] ?? SPEEDS[2];

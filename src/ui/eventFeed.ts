@@ -75,12 +75,12 @@ function eventMessage(event: GameEvent, seed: string): Pick<EventRow, 'text' | '
         text: t('event.found').replace('{name}', provinceName(seed, event.province))
           .replace('{find}', t(`find.${event.find}`).toLowerCase()),
         tone: 'neutral',
-        icon: 'explore',
+        icon: `find-${event.find}`,
       };
     case 'goalDone':
-      return { text: t('event.goalDone').replace('{goal}', t(`goal.${event.goal}`)), tone: 'neutral', icon: 'authority' };
+      return { text: t('event.goalDone').replace('{goal}', t(`goal.${event.goal}`)), tone: 'neutral', icon: 'goals' };
     case 'choiceMade':
-      return { text: t('event.choiceMade').replace('{choice}', t(`choice.${event.choice}`)), tone: 'neutral', icon: 'authority' };
+      return { text: t('event.choiceMade').replace('{choice}', t(`choice.${event.choice}`)), tone: 'neutral', icon: 'choice' };
   }
 }
 

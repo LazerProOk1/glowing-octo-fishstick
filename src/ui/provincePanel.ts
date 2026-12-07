@@ -3,11 +3,13 @@ import { provinceReport, type Economy } from '../game/economy';
 import { provinceName } from '../game/names';
 import { MAX_SCOUTS, SCOUT_FOOD, SCOUT_POP, type HireError } from '../game/scouts';
 import { SETTLER_AUTHORITY, SETTLER_FOOD, SETTLER_POP, SETTLER_WOOD, type SettleError } from '../game/settlers';
+import { findsOf } from '../game/finds';
 import { isVisible } from '../game/visibility';
 import { t, translate } from '../i18n/ru';
 import type { World } from '../sim/world/types';
 import { buildChoiceButton, buildingSlotModel, buildMenuModel } from './buildMenu';
 import { el } from './dom';
+import { findLine } from './findModel';
 import { icon } from './icons';
 import { waySection, type WaySection } from './wayModel';
 import type { Way } from '../content/biomes/types';
@@ -36,6 +38,7 @@ export function provincePanelModel(
   const location = {
     name: provinceName(world.params.seed, id),
     biome: biomeName.charAt(0).toUpperCase() + biomeName.slice(1),
+    find: eco.knownFinds.includes(id) ? findLine(findsOf(world).get(id)!) : null,
   };
   const report = provinceReport(eco, world, id);
   const owned = eco.provinces.find((entry) => entry.id === id);
@@ -164,7 +167,7 @@ export class ProvincePanel {
     this.biome.textContent = model.biome;
     this.hire.hidden = !('hire' in model);
     if ('construction' in model) {
-      this.showOwned(model.owned, model.construction.slots);
+      this.showOwned(model.owned, model.construction.slots, model.find);
       const { cost, reason } = model.hire;
       const hireFocused = document.activeElement === this.hireButton;
       const reasonFocused = document.activeElement === this.hireReason;
@@ -181,6 +184,7 @@ export class ProvincePanel {
       this.details.replaceChildren(
         el('p', 'province-panel__secondary', model.status),
         el('p', 'province-panel__secondary', model.size),
+        ...(model.find === null ? [] : [el('p', 'province-panel__find', model.find)]),
       );
     }
   }
@@ -199,7 +203,7 @@ export class ProvincePanel {
     if (reasonFocused && error === null) this.settleButton.focus({ preventScroll: true });
   }
 
-  private showOwned({ population, fill, foodWorkers, otherWorkers, flow, way }: OwnedProvince, slots: Construction['slots']): void {
+  private showOwned({ population, fill, foodWorkers, otherWorkers, flow, way }: OwnedProvince, slots: Construction['slots'], find: string | null): void {
     const meter = el('div', 'province-panel__meter');
     const bar = el('div', 'province-panel__meter-fill');
     bar.style.width = `${fill * 100}%`;
@@ -252,6 +256,7 @@ export class ProvincePanel {
       el('h3', 'province-panel__subhead', t('province.work')), workers,
       el('h3', 'province-panel__subhead', t('province.monthlyNet')), monthly,
       el('h3', 'province-panel__subhead', t('province.buildings')), boxes,
+      ...(find === null ? [] : [el('p', 'province-panel__find', find)]),
     );
   }
 

@@ -28,7 +28,7 @@ const loading = new Map<TokenKind, Promise<Texture>>();
  * Rasterises the glyph SVG on a 2D canvas in parchment colour: Pixi's SVG loader plus a sprite tint
  * drew this duotone icon black.
  */
-function rasterGlyph(url: string, px: number): Promise<Texture> {
+export function rasterGlyph(url: string, px: number, color: number = PARCHMENT): Promise<Texture> {
   return new Promise((resolve, reject) => {
     const img = new Image();
     img.onload = () => {
@@ -39,7 +39,7 @@ function rasterGlyph(url: string, px: number): Promise<Texture> {
         ctx.drawImage(img, 0, 0, px, px);
         // Colour baked in instead of a sprite tint (tinting rendered black on some GPUs).
         ctx.globalCompositeOperation = 'source-in';
-        ctx.fillStyle = `#${PARCHMENT.toString(16).padStart(6, '0')}`;
+        ctx.fillStyle = `#${color.toString(16).padStart(6, '0')}`;
         ctx.fillRect(0, 0, px, px);
       }
       resolve(Texture.from(canvas));

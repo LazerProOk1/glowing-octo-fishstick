@@ -44,7 +44,7 @@ describe('provincePanelModel', () => {
 
     expect(provincePanelModel(world, newEconomy(world, [0]), Uint8Array.of(1, 1), 1)).toEqual({
       name: provinceName(world.params.seed, 1), biome: 'Равнины',
-      size: 'Размер: 150 клеток', status: 'Ничейная земля', owned: null,
+      size: 'Размер: 150 клеток', status: 'Ничейная земля', find: null, owned: null,
     });
   });
 

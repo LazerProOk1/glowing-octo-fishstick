@@ -31,7 +31,8 @@ interface ChoiceDef {
 
 const MIN_GAP_MONTHS = 8;
 const ROLL_ODDS = 12;
-export const START_CHOICE_MONTH = -12;
+// The first choice comes no earlier than MIN_GAP_MONTHS into the game: the start is for settling in.
+export const START_CHOICE_MONTH = 0;
 
 function largest(provinces: readonly ProvinceEco[]): number | undefined {
   let best: ProvinceEco | undefined;

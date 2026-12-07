@@ -27,6 +27,7 @@ import { MAP_FRAGMENT, MAP_VERTEX } from './mapShader';
 import { PROVINCE_FLAGS, ProvinceData, WEBGL2_MIN_TEXTURE_SIZE } from './provinceData';
 import { FogLayer } from './fogLayer';
 import { RiverLayer } from './riverLayer';
+import { FindLayer, type FindMarker } from './findLayer';
 import { ScoutLayer, type ScoutPath, type ScoutToken } from './scoutLayer';
 import { TownLayer } from './townLayer';
 import { coastAt, pickProvince, type ProvinceMaps } from './softProvince';
@@ -49,6 +50,7 @@ export class MapView {
   private readonly rivers = new RiverLayer();
   private readonly towns = new TownLayer();
   private readonly scouts = new ScoutLayer();
+  private readonly finds = new FindLayer();
   private readonly uniforms: UniformGroup;
   private readonly camU = new Float32Array(4);
   private readonly viewU = new Float32Array(2);
@@ -101,7 +103,7 @@ export class MapView {
     this.mesh = new Mesh<MeshGeometry, Shader>({ geometry: this.geometry, shader: this.shader });
     this.fog = new FogLayer(this.shader, this.uniforms, this.rivers.container, this.maxTextureSize, app.renderer);
     this.mesh.visible = false;
-    this.root.addChild(this.mesh, this.rivers.container, this.towns.container, this.scouts.container);
+    this.root.addChild(this.mesh, this.rivers.container, this.towns.container, this.finds.container, this.scouts.container);
     app.stage.addChild(this.root);
 
     this.input = new MapInput({
@@ -206,12 +208,9 @@ export class MapView {
   setTowns(towns: readonly { province: number; pop: number }[]): void {
     this.towns.setTowns(this.world, towns);
   }
-  setScouts(tokens: readonly ScoutToken[]): void {
-    this.scouts.setScouts(tokens);
-  }
-  setScoutPaths(paths: readonly ScoutPath[]): void {
-    this.scouts.setPaths(paths);
-  }
+  setScouts(tokens: readonly ScoutToken[]): void { this.scouts.setScouts(tokens); }
+  setScoutPaths(paths: readonly ScoutPath[]): void { this.scouts.setPaths(paths); }
+  setFinds(list: readonly FindMarker[]): void { this.finds.setFinds(list); }
   setOrdering(on: boolean, provinceClicksOnly = false): void {
     this.provinceClicksOnly = on && provinceClicksOnly;
     this.input.setOrdering(on);
@@ -338,6 +337,7 @@ export class MapView {
     this.rivers.destroy();
     this.towns.destroy();
     this.scouts.destroy();
+    this.finds.destroy();
     this.mesh.destroy();
     this.geometry.destroy();
     this.fog.destroy();
@@ -400,7 +400,7 @@ export class MapView {
     this.viewU[0] = width;
     this.viewU[1] = height;
     this.uniforms.update();
-    for (const layer of [this.rivers, this.towns, this.scouts]) {
+    for (const layer of [this.rivers, this.towns, this.finds, this.scouts]) {
       layer.container.scale.set(zoom);
       layer.container.position.set(width / 2 - x * zoom, height / 2 - y * zoom);
       layer.update(zoom);

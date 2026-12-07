@@ -21,3 +21,24 @@ export function stackBarsWhenCrowded(topbar: HTMLElement, neighbours: readonly H
   for (const e of [topbar, ...neighbours]) ro.observe(e);
   window.addEventListener('resize', check);
 }
+
+/** Gap (px) between the top bar's bottom and a card that had to drop below it. */
+const DROP_GAP = 10;
+
+/**
+ * Moves a top-right card under the centred top bar when the two would touch horizontally
+ * (narrow screens); otherwise the card keeps its CSS position at the corner.
+ */
+export function lowerWhenCrowded(card: HTMLElement, topbar: HTMLElement): void {
+  const check = (): void => {
+    if (card.hidden || topbar.hidden) return;
+    const t = topbar.getBoundingClientRect();
+    card.style.top = '';
+    if (crowded(t, card.getBoundingClientRect())) card.style.top = `${Math.ceil(t.bottom) + DROP_GAP}px`;
+  };
+  const ro = new ResizeObserver(check);
+  ro.observe(topbar);
+  ro.observe(card);
+  new MutationObserver(check).observe(topbar, { attributes: true, attributeFilter: ['class', 'hidden'] });
+  window.addEventListener('resize', check);
+}

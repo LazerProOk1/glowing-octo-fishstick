@@ -373,3 +373,10 @@
   color: var(--warning);
   font-size: 12px;
 }
+
+.province-panel__find {
+  margin: 8px 0 0;
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--accent);
+}

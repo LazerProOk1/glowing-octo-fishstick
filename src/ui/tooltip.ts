@@ -30,6 +30,8 @@ export class ProvinceTooltip {
   private readonly titleEl: HTMLElement;
   private readonly infoEl: HTMLElement;
   private readonly orderEl: HTMLElement;
+  private readonly findEl: HTMLElement;
+  private finds: ReadonlyMap<number, string> = new Map();
   private world: World | null = null;
   private id: number | null = null;
   private orderId: number | null = null;
@@ -47,7 +49,9 @@ export class ProvinceTooltip {
     this.infoEl = el('div', 'tooltip__info');
     this.orderEl = el('div', 'tooltip__info');
     this.orderEl.hidden = true;
-    this.root.append(this.titleEl, this.infoEl, this.orderEl);
+    this.findEl = el('div', 'tooltip__info');
+    this.findEl.hidden = true;
+    this.root.append(this.titleEl, this.infoEl, this.findEl, this.orderEl);
     parent.append(this.root);
     window.addEventListener('pointermove', this.onMove);
   }
@@ -64,6 +68,12 @@ export class ProvinceTooltip {
     this.setProvince(this.id);
   }
 
+  /** Names of the finds the player knows, by province. */
+  setFinds(finds: ReadonlyMap<number, string>): void {
+    this.finds = finds;
+    this.setProvince(this.id);
+  }
+
   setProvince(id: number | null): void {
     this.id = id;
     this.updateOrderInfo();
@@ -77,10 +87,14 @@ export class ProvinceTooltip {
       const f = fogInfo(p, biomes);
       this.titleEl.textContent = f.title;
       this.infoEl.textContent = f.info;
+      this.findEl.hidden = true;
     } else {
       // Land gets its generated name; water is just «Море» / «Озеро» (an id means nothing to a player).
       this.titleEl.textContent = p.isLand && this.world ? provinceName(this.world.params.seed, p.id) : t(p.water === 'lake' ? 'tip.lakeTitle' : 'tip.seaTitle');
       this.infoEl.textContent = provinceInfo(p, biomes);
+      const find = this.finds.get(p.id);
+      this.findEl.textContent = find ?? '';
+      this.findEl.hidden = find === undefined;
     }
     this.update();
   }
