@@ -9,6 +9,8 @@ import type { World } from '../sim/world/types';
 import { buildChoiceButton, buildingSlotModel, buildMenuModel } from './buildMenu';
 import { el } from './dom';
 import { icon } from './icons';
+import { waySection, type WaySection } from './wayModel';
+import type { Way } from '../content/biomes/types';
 
 const SETTLER_COST = t('settle.cost')
   .replace('{people}', String(SETTLER_POP))
@@ -23,7 +25,7 @@ function signedWhole(hundredths: number): string {
 
 /** Only visible land provinces have a panel; only owned ones show economic details. */
 export function provincePanelModel(
-  world: World, eco: Economy, vis: Uint8Array, id: number | null, hireError: HireError | null = null,
+  world: World, eco: Economy, vis: Uint8Array, id: number | null, hireError: HireError | null = null, tick = 0,
 ) {
   if (id === null || !isVisible(vis, id)) return null;
   const province = world.provinces[id];
@@ -71,6 +73,7 @@ export function provincePanelModel(
         stone: signedWhole(report.produce.stone),
       },
       slots: owned.slots.length,
+      way: waySection(world, id, owned.way, owned.retrain ?? 0, tick),
     },
   };
 }
@@ -111,6 +114,7 @@ export class ProvincePanel {
     private readonly onBuild: (province: number, slot: number, building: BuildingId) => void,
     onHire: (province: number) => void,
     onSettle: (province: number) => void,
+    private readonly onWay: (province: number, way: Way) => void = () => {},
   ) {
     const close = el('button', 'ui-button province-panel__close', '×');
     close.type = 'button';
@@ -195,7 +199,7 @@ export class ProvincePanel {
     if (reasonFocused && error === null) this.settleButton.focus({ preventScroll: true });
   }
 
-  private showOwned({ population, fill, foodWorkers, otherWorkers, flow }: OwnedProvince, slots: Construction['slots']): void {
+  private showOwned({ population, fill, foodWorkers, otherWorkers, flow, way }: OwnedProvince, slots: Construction['slots']): void {
     const meter = el('div', 'province-panel__meter');
     const bar = el('div', 'province-panel__meter-fill');
     bar.style.width = `${fill * 100}%`;
@@ -244,10 +248,44 @@ export class ProvincePanel {
     this.details.replaceChildren(
       el('h3', 'province-panel__subhead', t('resource.population')),
       el('p', 'province-panel__population', population), meter,
+      ...this.wayNodes(way),
       el('h3', 'province-panel__subhead', t('province.work')), workers,
       el('h3', 'province-panel__subhead', t('province.monthlyNet')), monthly,
       el('h3', 'province-panel__subhead', t('province.buildings')), boxes,
     );
+  }
+
+  private wayNodes(way: WaySection | null): HTMLElement[] {
+    if (!way) return [];
+    const head = el('div', 'way-current');
+    const bars = el('span', 'way-bars');
+    bars.setAttribute('role', 'group');
+    for (const { height, current, title } of way.bars) {
+      const bar = el('span', current ? 'way-bar way-bar--now' : 'way-bar');
+      bar.style.height = `${height}px`;
+      bar.title = title;
+      bars.append(bar);
+    }
+    head.append(icon(way.current.icon, 'way-current__icon'), el('span', 'way-current__name', way.current.name), bars);
+    const switcher = el('div', 'way-switch');
+    switcher.setAttribute('role', 'group');
+    switcher.setAttribute('aria-label', t('way.title'));
+    for (const choice of way.choices) {
+      const button = el('button', 'ui-button way-switch__button');
+      button.type = 'button';
+      button.title = choice.title;
+      button.setAttribute('aria-label', choice.title);
+      button.setAttribute('aria-pressed', String(choice.current));
+      button.disabled = choice.current;
+      button.append(icon(choice.icon));
+      button.addEventListener('click', () => {
+        if (this.construction) this.onWay(this.construction.province, choice.way);
+      });
+      switcher.append(button);
+    }
+    const nodes = [el('h3', 'province-panel__subhead', t('way.title')), head, switcher];
+    if (way.retrain) nodes.push(el('p', 'way-retrain', way.retrain));
+    return nodes;
   }
 
   private readonly keepSpaceOnButton = (event: KeyboardEvent): void => {

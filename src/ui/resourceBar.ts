@@ -4,6 +4,7 @@ import { formatInt, t, translate } from '../i18n/ru';
 import type { World } from '../sim/world/types';
 import { el } from './dom';
 import { icon } from './icons';
+import { foodForecastModel, wayIcon } from './wayModel';
 
 const resources = ['food', 'wood', 'stone'] as const;
 
@@ -14,6 +15,7 @@ interface ResourceCell {
   cap: string;
   delta: string;
   title: string;
+  note?: string;
 }
 
 const statusIcons = { building: 'built', settling: 'settlers', hungry: 'famine' } as const;
@@ -22,6 +24,7 @@ type ProvinceStatus = keyof typeof statusIcons;
 interface ProvinceRow {
   id: number;
   name: string;
+  way: ReturnType<typeof wayIcon> | null;
   biome: string;
   population: string;
   food: string;
@@ -55,7 +58,7 @@ function authorityCell(eco: Economy, population: number): ResourceCell {
   };
 }
 
-export function resourceBarModel(eco: Economy): ResourceCell[] {
+export function resourceBarModel(eco: Economy, world?: World, tick = 0): ResourceCell[] {
   const label = t('resource.population');
   const population = totalPop(eco);
   const value = formatInt(population);
@@ -69,13 +72,15 @@ export function resourceBarModel(eco: Economy): ResourceCell[] {
       const title = (food ? t('resource.foodTitle') : t('resource.monthlyTitle'))
         .replace('{label}', label)
         .replace('{delta}', delta || '0');
+      const forecast = food && world ? foodForecastModel(eco, world, tick) : null;
       return {
         resource,
         label,
         value: formatInt(Math.floor(eco[resource] / 100)),
         cap: ` / ${formatInt(Math.floor((food ? foodCap(eco) : materialCap(eco)) / 100))}`,
         delta,
-        title,
+        title: forecast ? [title, ...forecast.lines].join('\n') : title,
+        ...(forecast?.note ? { note: forecast.note } : {}),
       };
     }),
     authorityCell(eco, population),
@@ -84,7 +89,7 @@ export function resourceBarModel(eco: Economy): ResourceCell[] {
 
 export function provinceListModel(world: World, eco: Economy): ProvinceRow[] {
   const rows: ProvinceRow[] = [];
-  for (const { id, slots, settling = 0 } of eco.provinces) {
+  for (const { id, slots, settling = 0, way } of eco.provinces) {
     const province = world.provinces[id];
     if (!province?.isLand) continue;
     const report = provinceReport(eco, world, id);
@@ -98,6 +103,7 @@ export function provinceListModel(world: World, eco: Economy): ProvinceRow[] {
     rows.push({
       id,
       name: provinceName(world.params.seed, id),
+      way: way ? wayIcon(way) : null,
       biome: biome ? translate(biome.nameKey) : province.biome,
       population: `${formatInt(report.pop)} / ${formatInt(report.cap)}`,
       food: signedInt(Math.floor((report.produce.food - report.eat) / 100)),
@@ -139,9 +145,9 @@ export class ResourceBar {
     parent.append(this.root);
   }
 
-  update(eco: Economy, world: World): void {
+  update(eco: Economy, world: World, tick = 0): void {
     this.snapshot = { eco, world };
-    this.cells.replaceChildren(...resourceBarModel(eco).map(({ resource, label, value, cap, delta, title }) => {
+    this.cells.replaceChildren(...resourceBarModel(eco, world, tick).map(({ resource, label, value, cap, delta, title, note }) => {
       const cell = el('div', 'resourcebar__cell');
       cell.title = title;
       cell.setAttribute('aria-label', label);
@@ -151,6 +157,7 @@ export class ResourceBar {
         const tone = delta.startsWith('+') ? 'positive' : 'negative';
         values.append(el('span', `resourcebar__delta resourcebar__delta--${tone}`, delta));
       }
+      if (note) values.append(el('span', 'resourcebar__delta resourcebar__delta--negative', note));
       cell.append(icon(resource, `resourcebar__icon resourcebar__icon--${resource}`), values);
       return cell;
     }));
@@ -165,7 +172,7 @@ export class ResourceBar {
     const { eco, world } = this.snapshot;
     const focused = (document.activeElement as HTMLElement | null)?.dataset.province;
     let focusTarget: HTMLButtonElement | undefined;
-    const rows = provinceListModel(world, eco).map(({ id, name, biome, population, food, statuses }) => {
+    const rows = provinceListModel(world, eco).map(({ id, name, way, biome, population, food, statuses }) => {
       const row = el('li');
       const button = el('button', 'ui-button province-list__row');
       button.type = 'button';
@@ -176,7 +183,10 @@ export class ResourceBar {
         this.onProvinceClick(id);
       });
       const location = el('span', 'province-list__location');
-      location.append(el('span', 'province-list__name', name), el('span', 'province-list__biome', biome));
+      const biomeLine = el('span', 'province-list__biome');
+      if (way) biomeLine.append(icon(way, 'province-list__way'));
+      biomeLine.append(biome);
+      location.append(el('span', 'province-list__name', name), biomeLine);
       const foodValue = el('span', 'province-list__food');
       foodValue.title = t('provinceList.food').replace('{n}', food);
       foodValue.setAttribute('role', 'img');

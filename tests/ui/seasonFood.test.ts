@@ -40,11 +40,11 @@ it('shows the monthly food change without a universal seasonal yield', () => {
   bar.update(eco, world);
   expect(parent.children[0]?.children[0]?.children.slice(0, 4).map(({ title }) => title)).toEqual([
     'Население: 0',
-    'Еда: прирост за месяц 0. Люди едят по 1 в месяц.',
+    'Еда: прирост за месяц 0. Люди едят по 1 в месяц.\nИспортилось за месяц: 0\nХватит на: 0 мес.',
     'Дерево: прирост за месяц 0.',
     'Камень: прирост за месяц 0.',
   ]);
 
   bar.update({ ...eco, season: 'spring' }, world);
-  expect(parent.children[0]?.children[0]?.children[1]?.title).toBe('Еда: прирост за месяц 0. Люди едят по 1 в месяц.');
+  expect(parent.children[0]?.children[0]?.children[1]?.title).toContain('Еда: прирост за месяц 0. Люди едят по 1 в месяц.');
 });

@@ -1,7 +1,8 @@
+import type { Way } from '../content/biomes/types';
 import type { BuildingId } from '../game/buildings';
 import { winterness } from '../game/calendar';
 import { advanceClock, faster, newClock, setSpeed, slower, SPEEDS, togglePause, type Clock } from '../game/clock';
-import { newEconomy, pushEvents, startBuilding, stepEconomy, type Economy } from '../game/economy';
+import { newEconomy, pushEvents, setWay, startBuilding, stepEconomy, type Economy } from '../game/economy';
 import { hireScout, newScouts, orderScout, scoutEyes, setScoutAuto, stepScouts } from '../game/scouts';
 import { canSendSettlers, sendSettlers, stepSettlers, type Settlers } from '../game/settlers';
 import { pickStartGroup } from '../game/start';
@@ -68,7 +69,7 @@ export class GameSession {
     this.panel = new ProvincePanel(parent, () => {
       if (this.order?.kind === 'settlers') this.setOrder(null);
       this.selectProvince(null);
-    }, this.build, this.hire, this.beginSettling);
+    }, this.build, this.hire, this.beginSettling, this.changeWay);
     this.scoutPanel = new ScoutPanel(parent, this.lead, this.toggleScoutAuto);
     this.view.onProvinceClick(this.onProvinceClick);
     this.view.onScoutClick(this.lead);
@@ -173,6 +174,13 @@ export class GameSession {
     if (typeof updated !== 'string') this.refreshEconomy(updated);
   };
 
+  private changeWay = (province: number, way: Way): void => {
+    const { world, eco } = this;
+    if (!world || !eco) return;
+    const updated = setWay(eco, world, province, way);
+    if (typeof updated !== 'string') this.refreshEconomy(updated);
+  };
+
   /** Escape first cancels a pending order, leaving the province panel unchanged. */
   closePanel = (): void => {
     if (this.order !== null) this.setOrder(null);
@@ -200,7 +208,7 @@ export class GameSession {
     if (!this.world) return;
     this.eco = eco;
     this.view.setTowns(eco.provinces.map(({ id, pop }) => ({ province: id, pop })));
-    this.resources.update(eco, this.world);
+    this.resources.update(eco, this.world, this.clock?.tick ?? 0);
     this.events.update(eco.events, eco.seed);
     if (this.selection !== null) this.selectProvince(this.selection);
     if (this.order?.kind === 'settlers') this.drawUnits();
@@ -210,7 +218,7 @@ export class GameSession {
     if (id !== null) this.resources.closeList(); // the list and the card share the left column
     const { world, eco, vis } = this;
     const model = id !== null && world && eco && vis
-      ? provincePanelModel(world, eco, vis, id, scoutHireError(eco, this.scouts, id))
+      ? provincePanelModel(world, eco, vis, id, scoutHireError(eco, this.scouts, id), this.clock?.tick ?? 0)
       : null;
     this.selection = model === null ? null : id;
     this.panel.update(model);

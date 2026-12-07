@@ -320,3 +320,56 @@
     display: none;
   }
 }
+
+.way-current {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  min-height: 22px;
+}
+
+.way-current__icon { align-self: center; font-size: 18px; color: var(--accent); }
+.way-current__name { align-self: center; flex: 1; }
+
+.way-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 24px;
+}
+
+.way-bar {
+  width: 7px;
+  border-radius: 1px;
+  min-height: 0;
+  background: var(--text-faint);
+  opacity: 0.55;
+}
+
+.way-bar--now {
+  background: var(--accent);
+  opacity: 1;
+}
+
+.way-switch {
+  display: flex;
+  margin-top: 6px;
+}
+
+.way-switch__button {
+  flex: 1;
+  padding: 3px 0;
+  font-size: 16px;
+  border-radius: 0;
+}
+
+.way-switch__button:first-child { border-radius: var(--radius-btn) 0 0 var(--radius-btn); }
+.way-switch__button:last-child { border-radius: 0 var(--radius-btn) var(--radius-btn) 0; }
+.way-switch__button + .way-switch__button { margin-left: -1px; }
+.way-switch__button:disabled { background: var(--hover); color: var(--accent); opacity: 1; cursor: default; }
+
+.way-retrain {
+  margin: 6px 0 0;
+  color: var(--warning);
+  font-size: 12px;
+}

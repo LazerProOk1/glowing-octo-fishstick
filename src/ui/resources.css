@@ -157,6 +157,7 @@
 
 .province-list__name { font-weight: 700; }
 .province-list__biome { color: var(--text-dim); font-size: 12px; }
+.province-list__way { margin-right: 4px; vertical-align: -2px; }
 
 .province-list__food,
 .province-list__statuses {

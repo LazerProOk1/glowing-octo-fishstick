@@ -55,6 +55,7 @@ describe('provincePanelModel', () => {
       pop: 90, cap: 220, population: '90 из 220', fill: 90 / 220,
       foodWorkers: 64, otherWorkers: 26,
       flow: { food: '0', wood: '+5', stone: '0' }, slots: 2,
+      way: expect.objectContaining({ current: expect.objectContaining({ way: 'herds' }), retrain: null }),
     });
   });
 
