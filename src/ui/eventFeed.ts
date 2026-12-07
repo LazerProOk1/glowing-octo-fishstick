@@ -23,7 +23,8 @@ const builtKey = {
   sawmill: 'event.builtF',
   quarry: 'event.builtF',
   granary: 'event.builtM',
-  housing: 'event.builtN',
+  housing: 'event.builtPlural',
+  shrine: 'event.builtN',
 } as const satisfies Record<BuildingId, string>;
 
 function eventMessage(event: GameEvent, seed: string): Pick<EventRow, 'text' | 'tone' | 'icon'> {
@@ -32,6 +33,9 @@ function eventMessage(event: GameEvent, seed: string): Pick<EventRow, 'text' | '
       return { text: t('event.winterStarts'), tone: 'neutral', icon: 'winter' };
     case 'springStarts':
       return { text: t('event.springStarts'), tone: 'neutral', icon: 'spring' };
+    case 'unrestStarts':
+    case 'unrestEnds':
+      return { text: t(`event.${event.kind}`), tone: event.kind === 'unrestStarts' ? 'warning' : 'neutral', icon: 'authority' };
     case 'famine':
       return { text: t('event.famine').replace('{n}', String(event.deaths)), tone: 'warning', icon: 'famine' };
     case 'disease':

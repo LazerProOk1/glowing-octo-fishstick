@@ -16,7 +16,7 @@ export interface Settlers {
 }
 
 export type SettleError = 'notOwn' | 'noPeople' | 'noFood' | 'noWood' | 'noAuthority' | 'busy'
-  | 'notLand' | 'owned' | 'unknown' | 'barren' | 'notAdjacent' | 'unreachable';
+  | 'notLand' | 'owned' | 'unknown' | 'barren' | 'notAdjacent' | 'unreachable' | 'unrest';
 
 /** Checks the target independently of the departure province and its route. */
 export function settleTargetError(eco: Economy, world: World, vis: Uint8Array, target: number): SettleError | null {
@@ -33,6 +33,7 @@ export function settleTargetError(eco: Economy, world: World, vis: Uint8Array, t
 export function canSendSettlers(eco: Economy, group: Settlers | null, home: number): SettleError | null {
   const owned = eco.provinces.find(({ id }) => id === home);
   if (!owned) return 'notOwn';
+  if (eco.unrest) return 'unrest';
   if (owned.pop - SETTLER_POP < 20) return 'noPeople';
   if (eco.food < SETTLER_FOOD) return 'noFood';
   if (eco.wood < SETTLER_WOOD) return 'noWood';

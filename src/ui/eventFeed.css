@@ -4,11 +4,11 @@
   bottom: 10px;
   z-index: 12;
   box-sizing: border-box;
-  width: 300px;
+  width: var(--panel-w);
   max-width: calc(100% - 20px);
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--sp-2);
   margin: 0;
   padding: 0;
   pointer-events: none;
@@ -20,15 +20,15 @@
 .event-feed__row {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 8px 12px;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
   background: var(--panel);
   backdrop-filter: blur(8px);
   border: 1px solid var(--line);
   border-radius: var(--radius-panel);
   box-shadow: var(--frame), var(--shadow);
   /* Matches TOAST_MS in eventFeed.ts: fade in, hold, fade out. */
-  animation: event-feed-life 8s ease-out forwards;
+  animation: event-feed-life 8s var(--ease-out) forwards;
 }
 
 .event-feed__body {
@@ -49,13 +49,13 @@
 
 .event-feed__date {
   color: var(--text-faint);
-  font-size: 12px;
+  font-size: var(--fs-s);
   font-variant-numeric: tabular-nums;
 }
 
 .event-feed__message {
   color: var(--text);
-  font-size: 13px;
+  font-size: var(--fs-s);
 }
 
 .event-feed__row--warning .event-feed__message {
@@ -63,8 +63,8 @@
 }
 
 @keyframes event-feed-life {
-  0% { opacity: 0; }
-  4% { opacity: 1; }
+  0% { opacity: 0; translate: 8px 0; }
+  3% { opacity: 1; translate: 0 0; }
   92% { opacity: 1; }
   100% { opacity: 0; }
 }

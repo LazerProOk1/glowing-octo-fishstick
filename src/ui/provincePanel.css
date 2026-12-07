@@ -5,11 +5,12 @@
   left: 58px;
   z-index: 15;
   box-sizing: border-box;
-  width: 300px;
+  width: var(--panel-w);
   max-width: calc(100% - 20px);
   max-height: calc(100dvh - var(--province-top) - 16px);
-  padding: 14px 16px;
+  padding: 0 var(--sp-4) var(--sp-4);
   overflow: auto;
+  overscroll-behavior: contain;
   background: var(--panel);
   backdrop-filter: blur(8px);
   border: 1px solid var(--line);
@@ -17,22 +18,45 @@
   box-shadow: var(--frame), var(--shadow);
 }
 
+/* Name stays on top while the card scrolls; it covers the frame's inner hairline with solid ink. */
+.province-panel__head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  margin: 0 calc(-1 * var(--sp-4));
+  padding: var(--sp-3) var(--sp-4) var(--sp-2);
+  background: var(--panel-solid);
+  border-bottom: 1px solid var(--line-soft);
+  box-shadow: inset 3px 0 var(--panel-solid), inset -3px 0 var(--panel-solid);
+}
+
 .province-panel__name {
   margin: 0;
   padding-right: 32px;
-  font-size: 18px;
+  font-size: var(--fs-l);
   font-weight: 700;
   line-height: 1.25;
   overflow-wrap: anywhere;
 }
 
+/* The player's red marks the card of an own province: a short identity rule under the name. */
+.province-panel--own .province-panel__name::after {
+  content: '';
+  display: block;
+  width: 28px;
+  height: 2px;
+  margin-top: var(--sp-1);
+  background: var(--player);
+}
+
 .province-panel__close {
   position: absolute;
-  top: 8px;
-  right: 8px;
+  top: var(--sp-2);
+  right: var(--sp-2);
   width: 24px;
   height: 24px;
   padding: 0;
+  border-color: transparent;
   color: var(--text-dim);
   font-size: 20px;
   line-height: 1;
@@ -43,34 +67,34 @@
 }
 
 .province-panel__place {
-  margin: 1px 0 0;
+  margin: var(--sp-1) 0 0;
   color: var(--text-dim);
-  font-size: 13px;
+  font-size: var(--fs-s);
 }
 
 .province-panel__secondary {
-  margin: 4px 0 0;
+  margin: var(--sp-1) 0 0;
   color: var(--text-dim);
-  font-size: 13px;
+  font-size: var(--fs-s);
   line-height: 1.35;
 }
 
 .province-panel__hint {
-  margin-left: 8px;
+  margin-left: var(--sp-2);
   color: var(--text-faint);
-  font-size: 13px;
+  font-size: var(--fs-s);
   font-weight: 400;
   letter-spacing: 0;
   text-transform: none;
 }
 
 .province-panel__details {
-  margin-top: 10px;
+  margin-top: var(--sp-3);
 }
 
 .province-panel__action {
-  margin-top: 12px;
-  padding-top: 10px;
+  margin-top: var(--sp-3);
+  padding-top: var(--sp-2);
   border-top: 1px solid var(--line-soft);
 }
 
@@ -85,7 +109,7 @@
 }
 
 .province-panel__action .province-panel__secondary {
-  margin-top: 6px;
+  margin-top: var(--sp-2);
 }
 
 .topbar:has(> .settle-hint:not([hidden])) {
@@ -100,11 +124,11 @@
   width: max-content;
   max-width: calc(100vw - 20px);
   margin: 0;
-  padding: 6px 12px;
+  padding: var(--sp-2) var(--sp-3);
   transform: translateX(-50%);
   box-shadow: var(--frame), var(--shadow);
   color: var(--accent);
-  font-size: 13px;
+  font-size: var(--fs-s);
   text-align: center;
   pointer-events: none;
 }
@@ -115,7 +139,7 @@
 }
 
 .province-panel__population {
-  padding: 2px 0 4px;
+  padding: 2px 0 var(--sp-1);
 }
 
 .province-panel__pop-value {
@@ -124,15 +148,15 @@
 }
 
 .province-panel__growth {
-  margin: 4px 0 0;
+  margin: var(--sp-1) 0 0;
   color: var(--text-dim);
-  font-size: 13px;
+  font-size: var(--fs-s);
 }
 
 .province-panel__row {
   display: flex;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--sp-2);
   padding-block: 2px;
   color: var(--text-dim);
 }
@@ -151,7 +175,7 @@
 
 .province-panel__meter {
   height: 3px;
-  margin: 5px 0 0;
+  margin: var(--sp-1) 0 0;
   overflow: hidden;
   border-radius: var(--radius-sm);
   background: var(--knob);
@@ -163,21 +187,17 @@
 }
 
 .province-panel__subhead {
-  margin: 12px 0 4px;
-  padding-top: 10px;
+  margin: var(--sp-4) 0 var(--sp-1);
+  padding-top: var(--sp-3);
   border-top: 1px solid var(--line-soft);
-  font-size: 13px;
-}
-
-.province-panel__subhead .ui-label {
-  font-size: 12px;
+  font-size: var(--fs-s);
 }
 
 .province-panel__slots {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-  margin: 6px 0 4px;
+  gap: var(--sp-2);
+  margin: var(--sp-2) 0 var(--sp-1);
 }
 
 .province-panel__slot {
@@ -247,20 +267,19 @@
 }
 
 .build-menu {
-  margin-top: 8px;
-  overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-btn);
-  background: var(--field);
+  margin-top: var(--sp-2);
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line-soft);
+  animation: ui-rise var(--t-panel) var(--ease-out);
 }
 
 .build-menu__choice {
   display: grid;
   grid-template-columns: 36px minmax(0, 1fr) auto;
   align-items: center;
-  gap: 8px;
+  gap: var(--sp-2);
   width: 100%;
-  padding: 6px 8px;
+  padding: var(--sp-2) var(--sp-1);
   border: 0;
   background: transparent;
   color: var(--text);
@@ -275,9 +294,6 @@
   place-items: center;
   width: 36px;
   height: 36px;
-  background: var(--field);
-  border: 1px solid var(--line-soft);
-  border-radius: var(--radius-sm);
 }
 
 .build-menu__icon {
@@ -314,20 +330,20 @@
 }
 
 .build-menu__name {
-  font-size: 15px;
+  font-size: var(--fs-m);
 }
 
 .build-menu__effect {
   overflow: hidden;
   color: var(--text-dim);
-  font-size: 13px;
+  font-size: var(--fs-s);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .build-menu__terms {
   color: var(--text-faint);
-  font-size: 13px;
+  font-size: var(--fs-s);
   text-align: right;
   white-space: nowrap;
 }
@@ -349,8 +365,8 @@
 }
 
 .province-panel__find {
-  margin: 8px 0 0;
-  font-size: 13px;
+  margin: var(--sp-2) 0 0;
+  font-size: var(--fs-s);
   line-height: 1.35;
   color: var(--accent);
 }

@@ -2,8 +2,8 @@
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: 4px 8px;
-  padding: 8px 0;
+  gap: var(--sp-1) var(--sp-2);
+  padding: var(--sp-2) 0;
 }
 
 .scout-panel__row + .scout-panel__row {
@@ -24,41 +24,41 @@
 }
 
 .scout-panel__name {
-  font-size: 15px;
+  font-size: var(--fs-m);
 }
 
 .scout-panel__status {
   color: var(--text-dim);
-  font-size: 13px;
+  font-size: var(--fs-s);
 }
 
 .scout-panel__hint {
-  padding: 6px 0;
+  padding: var(--sp-2) 0;
   color: var(--accent);
-  font-size: 13px;
+  font-size: var(--fs-s);
 }
 
 .scout-panel__empty {
-  padding: 4px 0 8px;
+  padding: var(--sp-1) 0 var(--sp-2);
   color: var(--text-dim);
 }
 
 .scout-panel__howto {
-  padding-top: 8px;
+  padding-top: var(--sp-2);
   border-top: 1px solid var(--line-soft);
   color: var(--text-faint);
-  font-size: 13px;
+  font-size: var(--fs-s);
 }
 
 .scout-panel__actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
+  gap: var(--sp-1);
 }
 
 .scout-panel .scout-panel__button {
-  padding: 4px 8px;
-  font-size: 13px;
+  padding: var(--sp-1) var(--sp-2);
+  font-size: var(--fs-s);
 }
 
 .scout-panel__button[aria-pressed='true'] {

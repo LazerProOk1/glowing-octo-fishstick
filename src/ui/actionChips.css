@@ -1,19 +1,19 @@
+/* Price as a line of text: «12 чел. · 30 еды», the missing part in the warning colour. */
 .action-chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
-  margin-top: 6px;
+  align-items: baseline;
+  margin-top: var(--sp-1);
+  color: var(--text-dim);
+  font-size: var(--fs-s);
 }
 
-.action-chip {
-  padding: 1px 7px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  color: var(--text-dim);
-  font-size: 13px;
+.action-chip + .action-chip::before {
+  content: '·';
+  margin: 0 6px;
+  color: var(--text-faint);
 }
 
 .action-chip--short {
-  border-color: var(--warning);
   color: var(--warning);
 }

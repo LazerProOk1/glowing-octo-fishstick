@@ -84,6 +84,8 @@ uniform sampler2D uFogField; // RGBA8 linear, fogFieldSize: R land, G sea visibi
 uniform float uFogOn;        // 1 = fog shown, 0 = the whole map visible (uFogField not read)
 
 const vec3 FOG_TINT = ${glslVec3(MAP_COLORS.fog)};
+// Warm paper hue of the fog grey (#5a564e normalised to unit luminance), so fog matches the panels.
+const vec3 FOG_PAPER = vec3(1.043, 0.997, 0.904);
 const float FOG_MID = 0.28;     // fog mid-tone luminance
 const float FOG_CONTRAST = 0.28; // share of the original luminance contrast kept under fog
 const float FOG_KNEE = 0.4;      // luminance above which highlights are compressed under fog
@@ -167,7 +169,7 @@ vec3 fogged(vec3 c) {
   // Highlights above FOG_KNEE are halved first: shallow lake and sea rims are the brightest thing
   // on the map and still read as a pale ring under fog; darker relief keeps its full contrast.
   float f = mix(FOG_MID, l - 0.5 * max(l - FOG_KNEE, 0.0), FOG_CONTRAST);
-  return mix(mix(vec3(f), c * (f / max(l, 1e-3)), 0.06), FOG_TINT, 0.16);
+  return mix(mix(f * FOG_PAPER, c * (f / max(l, 1e-3)), 0.06), FOG_TINT, 0.16);
 }
 
 // Explored but not watched now: real colours, calmly desaturated and a little darker (EU style),

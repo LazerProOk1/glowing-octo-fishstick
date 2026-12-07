@@ -65,6 +65,7 @@ export function scoutBlocker(error: HireError | null): string | null {
 
 export function settleBlocker(error: SettleError | null): string | null {
   if (error === 'busy') return t('act.busy');
+  if (error === 'unrest') return t('settle.unrest');
   if (error === 'noPeople') return t('act.minPop').replace('{n}', String(SETTLER_POP + SETTLERS_LEFT_BEHIND));
   return null;
 }

@@ -2,9 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { buildingDef, startBuilding, type BuildingId } from '../../src/game/buildings';
 import { MONTH_DAYS } from '../../src/game/calendar';
 import { canAfford, choiceDef, resolveChoice, rollChoice } from '../../src/game/choices';
-import { foodForecast, newEconomy, stepEconomy, totalPop, type Economy } from '../../src/game/economy';
 import {
-  SETTLER_FOOD, SETTLER_WOOD, canSendSettlers, sendSettlers, settleTargetError, stepSettlers, type Settlers,
+  FOOD_PER_PERSON, WATER_CAPACITY, authorityUpkeep, foodForecast, monthlyAuthority,
+  newEconomy, report, stepEconomy, totalPop, type Economy,
+} from '../../src/game/economy';
+import {
+  SETTLER_AUTHORITY, SETTLER_FOOD, SETTLER_POP, SETTLER_WOOD,
+  canSendSettlers, sendSettlers, settleTargetError, stepSettlers, type Settlers,
 } from '../../src/game/settlers';
 import { discoverFinds } from '../../src/game/finds';
 import { pickStartGroup } from '../../src/game/start';
@@ -17,12 +21,25 @@ const YEAR_DAYS = MONTH_DAYS.reduce((sum, days) => sum + days, 0);
 const BUILD_ORDER = ['farm', 'granary'] as const satisfies readonly BuildingId[];
 
 function sendNextSettlers(eco: Economy, world: World, vis: Uint8Array, tick: number) {
+  const count = eco.provinces.length;
+  const addedUpkeep = authorityUpkeep(count + 1) - authorityUpkeep(count);
+  // Account for both the new upkeep and the authority production lost while settlers travel.
+  const nextBalance = monthlyAuthority(eco, world) - SETTLER_AUTHORITY - SETTLER_POP - addedUpkeep;
+  if (nextBalance < 0) return null;
+
   const homes = eco.provinces.filter(({ id }) => canSendSettlers(eco, null, id) === null);
   if (homes.length === 0) return null;
 
-  const frontier = new Set(eco.provinces.flatMap(({ id }) => world.provinces[id]!.neighbors));
-  for (const target of frontier) {
-    if (settleTargetError(eco, world, vis, target) !== null) continue;
+  // Prefer room to grow over whichever province happens to come first in the map data.
+  const frontier = [...new Set(eco.provinces.flatMap(({ id }) => world.provinces[id]!.neighbors))]
+    .filter((target) => settleTargetError(eco, world, vis, target) === null)
+    .map((target) => {
+      const province = world.provinces[target]!;
+      const economy = world.biomes.find(({ id }) => id === province.biome)?.economy;
+      const capacity = (economy?.capacity ?? 0) + (province.coastal || province.lakeside ? WATER_CAPACITY : 0);
+      return { target, capacity };
+    }).sort((a, b) => b.capacity - a.capacity || a.target - b.target);
+  for (const { target } of frontier) {
     // Prefer a short trip from a neighbouring village, then try the other homes in founding order.
     const neighbors = world.provinces[target]!.neighbors;
     const ordered = [...homes.filter(({ id }) => neighbors.includes(id)),
@@ -45,7 +62,6 @@ function playCentury(world: World) {
   let year20 = 0;
   let year20Provinces = 0;
   let min = totalPop(eco);
-  let max = min;
   let settled = 0;
 
   for (let tick = 0; tick <= 100 * YEAR_DAYS; tick++) {
@@ -53,10 +69,13 @@ function playCentury(world: World) {
     eco = stepEconomy(eco, world, tick);
     if (eco.monthsRun !== month) eco = rollChoice(eco, { world, tick, scouts: 0 });
     const { pending } = eco;
+    let choiceArrivals = 0;
     if (pending !== null) {
-      const option = choiceDef(pending.id).options.findIndex((effect) => canAfford(eco, pending.province, effect));
+      const { options } = choiceDef(pending.id);
+      const option = options.findIndex((effect) => canAfford(eco, pending.province, effect));
       const resolved = resolveChoice(eco, world, option, tick);
       if (typeof resolved === 'string') throw new Error(`choice ${pending.id}: ${resolved}`);
+      choiceArrivals = Math.max(0, options[option]?.pop ?? 0);
       eco = resolved;
       choices++;
     }
@@ -70,11 +89,16 @@ function playCentury(world: World) {
       }
     }
     const population = totalPop(eco);
+    if (eco.monthsRun !== month) {
+      const capacity = eco.provinces.reduce((sum, province) => sum + report(world, province, eco.season).cap, 0);
+      // People who join after the monthly population update have not faced its overcrowding check yet.
+      expect(population, `seed ${eco.seed}, month ${eco.monthsRun}, capacity ${capacity}, choice arrivals ${choiceArrivals}`)
+        .toBeLessThanOrEqual(capacity + choiceArrivals);
+    }
     if (tick === 20 * YEAR_DAYS) {
       year20 = population;
       year20Provinces = eco.provinces.length;
     }
-    max = Math.max(max, population);
 
     let reservedWood = 0;
     for (const province of eco.provinces) {
@@ -94,7 +118,8 @@ function playCentury(world: World) {
       tick < 100 * YEAR_DAYS
       && group === null
       && eco.wood >= SETTLER_WOOD + reservedWood
-      && eco.food >= SETTLER_FOOD + 20_000
+      // Leave three months of food behind so a new village does not interrupt bonus growth.
+      && eco.food >= SETTLER_FOOD + population * FOOD_PER_PERSON * 3
       && foodForecast(eco, world, tick) >= 9
     ) {
       const order = sendNextSettlers(eco, world, vis, tick);
@@ -104,7 +129,7 @@ function playCentury(world: World) {
   }
 
   return {
-    year20, year20Provinces, year100: totalPop(eco), min, max, settled, provinces: eco.provinces.length,
+    year20, year20Provinces, year100: totalPop(eco), min, settled, provinces: eco.provinces.length,
     finds: eco.knownFinds.length, goals: eco.goalsDone.length, choices,
   };
 }
@@ -114,13 +139,14 @@ describe('living economy over a century', () => {
     const params = defaultParams(seed);
     params.options.size = 'small';
     const result = playCentury(generateWorld(params));
-    expect(result.min, `seed ${seed}: ${JSON.stringify(result)}`).toBeGreaterThan(0);
-    expect(result.settled, `seed ${seed}: ${JSON.stringify(result)}`).toBeGreaterThan(0);
-    expect(result.choices, `seed ${seed}: ${JSON.stringify(result)}`).toBeGreaterThan(0);
-    expect(result.goals, `seed ${seed}: ${JSON.stringify(result)}`).toBeGreaterThan(0);
-    expect(result.max, `seed ${seed}: ${JSON.stringify(result)}`).toBeLessThan(3000);
-    expect(result.year20, `seed ${seed}: ${JSON.stringify(result)}`).toBeGreaterThanOrEqual(250);
-    expect(result.year20, `seed ${seed}: ${JSON.stringify(result)}`).toBeLessThanOrEqual(1200);
-    expect(result.year100, `seed ${seed}: ${JSON.stringify(result)}`).toBeGreaterThan(result.year20);
+    const context = `seed ${seed}: ${JSON.stringify(result)}`;
+    expect(result.min, context).toBeGreaterThan(0);
+    expect(result.settled, context).toBeGreaterThan(0);
+    expect(result.choices, context).toBeGreaterThan(0);
+    expect(result.goals, context).toBeGreaterThan(0);
+    expect(result.year20Provinces, context).toBeGreaterThanOrEqual(8);
+    expect(result.year20, context).toBeGreaterThanOrEqual(450);
+    expect(result.year20, context).toBeLessThanOrEqual(1200);
+    expect(result.year100, context).toBeGreaterThan(result.year20);
   }, 60_000);
 });

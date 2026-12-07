@@ -5,77 +5,116 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 10px;
+  padding: var(--sp-3);
   box-sizing: border-box;
-  background: rgba(0, 0, 0, 0.45);
+  background: rgba(14, 12, 9, 0.5);
+  animation: ui-fade var(--t-panel) ease-out;
 }
 
 .choice-modal[hidden] {
   display: none;
 }
 
+/* A page of the chronicle: kicker, title, a paragraph, then the options as a ruled list. */
 .choice-modal__card {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  width: 420px;
+  width: var(--modal-w);
   max-width: 100%;
   max-height: 100%;
-  padding: 16px;
+  padding: var(--sp-5) var(--sp-5) var(--sp-4);
   overflow: auto;
   border-radius: var(--radius-panel);
   box-shadow: var(--frame), var(--shadow);
+  animation: ui-rise var(--t-panel) var(--ease-out);
+}
+
+.choice-modal__card:focus {
+  outline: none;
+}
+
+.choice-modal__flavour {
+  margin: 0;
 }
 
 .choice-modal__title {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin: 0;
-  font-size: 16px;
+  gap: var(--sp-2);
+  margin: var(--sp-1) 0 0;
+  font-size: var(--fs-xl);
   font-weight: 700;
+  line-height: 1.2;
   color: var(--text);
 }
 
 .choice-modal__icon {
   color: var(--accent);
-  font-size: 20px;
-}
-
-.choice-modal__flavour {
-  margin: -4px 0 0;
-  color: var(--text-faint);
+  font-size: 22px;
 }
 
 .choice-modal__text {
-  margin: 0 0 6px;
-  font-size: 13px;
-  line-height: 1.4;
+  margin: var(--sp-3) 0 var(--sp-4);
+  font-size: var(--fs-m);
+  line-height: 1.5;
   color: var(--text-dim);
 }
 
-.choice-modal__option {
+.choice-modal__options {
+  border-top: 1px solid var(--line);
+}
+
+.choice-modal .choice-modal__option {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: 2px;
-  padding: 8px 12px;
+  width: 100%;
+  padding: var(--sp-2) var(--sp-3);
+  border: 0;
+  border-bottom: 1px solid var(--line-soft);
+  border-left: 2px solid transparent;
+  border-radius: 0;
   text-align: left;
   cursor: pointer;
 }
 
+.choice-modal__option:hover:not(:disabled) {
+  border-left-color: var(--accent);
+}
+
+.choice-modal__option:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
 .choice-modal__option:disabled {
-  opacity: 0.5;
   cursor: not-allowed;
 }
 
+.choice-modal__option:disabled .choice-modal__name {
+  color: var(--text-faint);
+}
+
 .choice-modal__name {
-  font-size: 14px;
+  font-size: var(--fs-m);
+  font-weight: 700;
   color: var(--text);
 }
 
 .choice-modal__effect {
-  font-size: 12px;
-  color: var(--text-faint);
+  font-size: var(--fs-s);
   font-variant-numeric: tabular-nums;
+}
+
+.choice-modal__sep,
+.choice-modal__fx--neutral {
+  color: var(--text-faint);
+}
+
+.choice-modal__fx--positive { color: var(--positive); }
+.choice-modal__fx--negative { color: var(--warning); }
+
+.choice-modal__option:disabled .choice-modal__fx {
+  opacity: 0.6;
 }

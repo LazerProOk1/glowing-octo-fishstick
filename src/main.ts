@@ -82,7 +82,7 @@ async function createApp(): Promise<Application> {
     autoDensity: true,
     resolution: renderResolution(),
     preference: 'webgl',
-    background: '#383e40',
+    background: '#1e1b16',
   });
   return app;
 }

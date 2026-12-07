@@ -1,7 +1,7 @@
 import type { World } from '../sim/world/types';
 import type { Economy } from './economy';
 
-export type BuildingId = 'farm' | 'sawmill' | 'quarry' | 'housing' | 'granary';
+export type BuildingId = 'farm' | 'sawmill' | 'quarry' | 'housing' | 'granary' | 'shrine';
 
 export interface BuildingDef {
   id: BuildingId;
@@ -16,28 +16,34 @@ export interface BuildingDef {
   capacityPercent: number;
   /** Storage bonus in hundredths of food. */
   foodCap: number;
+  /** Monthly authority income in hundredths. */
+  authority: number;
 }
 
 const buildingById: Record<BuildingId, BuildingDef> = {
   farm: {
     id: 'farm', wood: 40, stone: 0, months: 2, maxPerProvince: 2,
-    foodPercent: 25, woodPercent: 0, stonePercent: 0, capacityPercent: 0, foodCap: 0,
+    foodPercent: 25, woodPercent: 0, stonePercent: 0, capacityPercent: 0, foodCap: 0, authority: 0,
   },
   sawmill: {
     id: 'sawmill', wood: 30, stone: 0, months: 1, maxPerProvince: 1,
-    foodPercent: 0, woodPercent: 40, stonePercent: 0, capacityPercent: 0, foodCap: 0,
+    foodPercent: 0, woodPercent: 40, stonePercent: 0, capacityPercent: 0, foodCap: 0, authority: 0,
   },
   quarry: {
     id: 'quarry', wood: 40, stone: 0, months: 2, maxPerProvince: 1,
-    foodPercent: 0, woodPercent: 0, stonePercent: 50, capacityPercent: 0, foodCap: 0,
+    foodPercent: 0, woodPercent: 0, stonePercent: 50, capacityPercent: 0, foodCap: 0, authority: 0,
   },
   housing: {
     id: 'housing', wood: 50, stone: 0, months: 2, maxPerProvince: 2,
-    foodPercent: 0, woodPercent: 0, stonePercent: 0, capacityPercent: 25, foodCap: 0,
+    foodPercent: 0, woodPercent: 0, stonePercent: 0, capacityPercent: 25, foodCap: 0, authority: 0,
   },
   granary: {
-    id: 'granary', wood: 40, stone: 20, months: 3, maxPerProvince: 1,
-    foodPercent: 0, woodPercent: 0, stonePercent: 0, capacityPercent: 0, foodCap: 20_000,
+    id: 'granary', wood: 50, stone: 0, months: 3, maxPerProvince: 1,
+    foodPercent: 0, woodPercent: 0, stonePercent: 0, capacityPercent: 0, foodCap: 20_000, authority: 0,
+  },
+  shrine: {
+    id: 'shrine', wood: 30, stone: 20, months: 3, maxPerProvince: 1,
+    foodPercent: 0, woodPercent: 0, stonePercent: 0, capacityPercent: 0, foodCap: 0, authority: 50,
   },
 };
 
@@ -51,7 +57,7 @@ export function slotCount(cellCount: number): number {
   return Math.min(4, 1 + Math.floor(cellCount / 150));
 }
 
-export type BuildError = 'notOwn' | 'badSlot' | 'slotBusy' | 'maxReached' | 'noWood' | 'noStone' | 'busy';
+export type BuildError = 'notOwn' | 'badSlot' | 'slotBusy' | 'maxReached' | 'noWood' | 'noStone' | 'noStoneHere' | 'busy';
 
 const STOCK_PER_UNIT = 100;
 
@@ -59,13 +65,17 @@ export function canBuild(
   eco: Economy, world: World, province: number, slot: number, building: BuildingId,
 ): BuildError | null {
   const owned = eco.provinces.find(({ id }) => id === province);
-  if (!owned || !world.provinces[province]) return 'notOwn';
+  const land = world.provinces[province];
+  if (!owned || !land) return 'notOwn';
   if (!Number.isInteger(slot) || slot < 0 || slot >= owned.slots.length) return 'badSlot';
   if (owned.slots[slot] !== null) return 'slotBusy';
   if (owned.slots.some((entry) => entry !== null && entry.monthsLeft > 0)) return 'busy';
 
   const def = buildingDef(building);
   if (owned.slots.filter((entry) => entry?.building === building).length >= def.maxPerProvince) return 'maxReached';
+  if (building === 'quarry' && (world.biomes?.find(({ id }) => id === land.biome)?.economy?.stone ?? 0) === 0) {
+    return 'noStoneHere';
+  }
   if (eco.wood < def.wood * STOCK_PER_UNIT) return 'noWood';
   if (eco.stone < def.stone * STOCK_PER_UNIT) return 'noStone';
   return null;

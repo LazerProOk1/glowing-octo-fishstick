@@ -5,7 +5,7 @@ const ALL_ICONS: IconName[] = [
   'population', 'food', 'wood', 'stone',
   'farm', 'sawmill', 'quarry', 'housing', 'granary',
   'winter', 'spring', 'summer', 'autumn',
-  'famine', 'disease', 'built', 'town', 'hourglass', 'scout', 'explore', 'settlers', 'authority', 'way-fields', 'way-herds', 'way-forage', 'way-fish', 'find-copper', 'find-flint', 'find-salt', 'find-amber', 'find-obsidian', 'goals', 'choice',
+  'famine', 'disease', 'built', 'town', 'journal', 'scout', 'explore', 'settlers', 'authority', 'way-fields', 'way-herds', 'way-forage', 'way-fish', 'find-copper', 'find-flint', 'find-salt', 'find-amber', 'find-obsidian', 'goals', 'choice',
 ];
 
 describe('icons', () => {

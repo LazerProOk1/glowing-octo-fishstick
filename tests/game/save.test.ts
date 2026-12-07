@@ -59,6 +59,43 @@ describe('save round trip', () => {
     const state = { ...played(), settlers: null };
     expect(parseGame(serializeGame(state))?.settlers).toBeNull();
   });
+
+  it('serializes the defaults when optional economy fields are absent', () => {
+    const state = played();
+    expect(parseGame(serializeGame({ ...state, eco: { ...state.eco, unrest: undefined, lastFeastMonth: undefined } }))
+      ?.eco).toMatchObject({ unrest: false, lastFeastMonth: -12 });
+  });
+
+  it('preserves unrest, feast cooldown, signed migration and a shrine in v3', () => {
+    const state = played();
+    state.eco = {
+      ...state.eco, unrest: true, lastFeastMonth: 1,
+      provinces: state.eco.provinces.map((province, i) => ({
+        ...province, moved: i === 0 ? -2 : 2,
+        slots: i === 0 ? [{ building: 'shrine', monthsLeft: 1 }, ...province.slots.slice(1)] : province.slots,
+      })),
+      events: [...state.eco.events, { kind: 'unrestStarts', tick: 90 }],
+    };
+    const saved = parseGame(serializeGame(state));
+    expect(saved?.version).toBe(3);
+    expect(saved?.eco).toEqual(state.eco);
+  });
+
+  it('migrates v2 to v3 without losing economy, travel or choice state', () => {
+    const state = played();
+    const oldEco: Partial<typeof state.eco> = { ...state.eco };
+    delete oldEco.unrest;
+    delete oldEco.lastFeastMonth;
+    const provinces = state.eco.provinces.map((province) => {
+      const old = { ...province };
+      delete old.moved;
+      return old;
+    });
+    const previous = { ...state, version: 2, eco: { ...oldEco, provinces }, vis: encodeBase64(state.vis) };
+    expect(parseGame(JSON.stringify(previous))).toEqual({
+      ...previous, version: 3, eco: { ...previous.eco, unrest: false, lastFeastMonth: -12 },
+    });
+  });
 });
 
 describe('parseGame rejects', () => {
@@ -102,6 +139,15 @@ describe('parseGame rejects', () => {
     expect(parseGame(mutate((raw) => { raw.scouts = { list: [{}], nextId: 1 }; }))).toBeNull();
     expect(parseGame(mutate((raw) => { raw.settlers = 5; }))).toBeNull();
     expect(parseGame(mutate((raw) => { delete raw.worldKey; }))).toBeNull();
+  });
+
+  it('malformed v3 economy additions', () => {
+    const eco = (f: (e: Record<string, unknown>) => void) => mutate((raw) => f(raw.eco as Record<string, unknown>));
+    expect(parseGame(eco((e) => { delete e.unrest; }))).toBeNull();
+    expect(parseGame(eco((e) => { e.unrest = 'false'; }))).toBeNull();
+    expect(parseGame(eco((e) => { delete e.lastFeastMonth; }))).toBeNull();
+    expect(parseGame(eco((e) => { e.lastFeastMonth = 1.5; }))).toBeNull();
+    expect(parseGame(eco((e) => { (e.provinces as Record<string, unknown>[])[0]!.moved = '2'; }))).toBeNull();
   });
 });
 

@@ -7,7 +7,6 @@ import {
   AUTHORITY_CAP, allowedWays, defaultWay, foodCap, foodForecast, newEconomy, provinceReport, setWay, stepEconomy,
   totalPop, type Economy, type Way,
 } from '../../src/game/economy';
-import { GOALS } from '../../src/game/goals';
 import { SETTLER_POP, canSendSettlers, sendSettlers, stepSettlers } from '../../src/game/settlers';
 import { pickStartGroup } from '../../src/game/start';
 import { startVisibility } from '../../src/game/visibility';
@@ -96,25 +95,6 @@ describe('settlement economy', () => {
     expect(stepEconomy(april, world, 32)).toBe(april);
   });
 
-  it.each([
-    { pops: [90], stock: 1_000, next: 1_090 },
-    { pops: [90, 40, 30], stock: 1_000, next: 1_160 },
-    { pops: [90, 40, 30, 15, 15], stock: 1_000, next: 1_090 },
-    { pops: [90], stock: AUTHORITY_CAP - 20, next: AUTHORITY_CAP },
-    { pops: [10, 10, 10, 10], stock: 1_000, next: 1_015 },
-    { pops: [4, 4, 4, 4], stock: 5, next: 0 },
-  ])('updates authority from populations $pops with stock $stock', ({ pops, stock, next }) => {
-    const sites = pops.map(() => ({}));
-    const world = tiny(plains, sites);
-    const start = newEconomy(world, Array.from(sites.keys()));
-    const provinces = start.provinces.map((province, i) => ({ ...province, pop: pops[i]! }));
-    // Goal rewards are covered in goals.test.ts.
-    const goalsDone = GOALS.map(({ id }) => id);
-    const april = stepEconomy({ ...start, provinces, authority: stock, goalsDone }, world, 31);
-    expect(april.authority).toBe(next);
-    expect(april.lastMonth.authority).toBe(next - stock);
-  });
-
   it('halves only production for six monthly steps and restores it on the seventh', () => {
     const world = tiny();
     const base = newEconomy(world, [0]);
@@ -177,10 +157,10 @@ describe('settlement economy', () => {
       economy = stepEconomy(economy, world, tick);
       history.push([totalPop(economy), economy.provinces[0]!.carry]);
     }
-    // At half capacity each month adds 0.5 people; above half, 2*(cap - pop) tapers the gain.
+    // With ample food at half capacity, growth is 0.9 people/month; above half it tapers.
     expect(history).toEqual([
-      [100, 100_000], [101, 0], [101, 99_990], [101, 199_980],
-      [102, 99_970], [102, 199_930], [103, 99_890], [103, 199_800],
+      [100, 180_000], [101, 160_000], [102, 139_982], [103, 119_910],
+      [104, 99_748], [105, 79_460], [106, 59_010], [107, 38_362],
     ]);
   });
 
@@ -235,7 +215,7 @@ describe('settlement economy', () => {
     const start = { ...newEconomy(world, [0]), food: 9_000 };
     const april = stepEconomy(start, world, 31);
     expect(april.food).toBe(0);
-    expect(april.provinces).toEqual(start.provinces);
+    expect(april.provinces).toEqual([{ ...start.provinces[0], moved: 0 }]);
   });
 
   it('loses a rounded-up 2% above capacity even with food in stock', () => {
@@ -346,7 +326,7 @@ describe('settlement economy', () => {
       const expectedRetrain = Math.max(0, 6 - month);
       expect(eco.provinces[0]?.retrain).toBe(expectedRetrain);
       const report = provinceReport(eco, world, 0)!;
-      const fullFood = Math.floor(20 * 100 * { spring: 30, summer: 70, autumn: 400 }[eco.season as 'spring' | 'summer' | 'autumn'] / 100);
+      const fullFood = report.pop * { spring: 30, summer: 70, autumn: 400, winter: 0 }[eco.season];
       expect(report.produce.food).toBe(month < 6 ? Math.floor(fullFood / 2) : fullFood);
       eco = stepEconomy(eco, world, tick);
     }

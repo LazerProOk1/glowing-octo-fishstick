@@ -53,12 +53,18 @@ export function lineLabel(line: BreakdownLine): string {
     case 'spoil': return countText('bd.spoil', line);
     case 'unmet': return countText('bd.unmet', line);
     case 'flint': return t('bd.flint');
+    case 'unrest': return t('bd.unrest');
     case 'people': return countText('bd.people', line);
     case 'finds': return t('bd.finds');
+    case 'shrines': return t('bd.shrines');
     case 'upkeep': return countText('bd.upkeep', line);
+    case 'unrestAuthority': return t('bd.unrestAuthority');
     case 'bound': return t('bd.bound');
     case 'growth': return t('bd.growth');
+    case 'plenty': return t('bd.plenty');
     case 'starve': return t('bd.starve');
+    case 'movedIn': return t('bd.movedIn');
+    case 'movedOut': return t('bd.movedOut');
     default: return line.key;
   }
 }

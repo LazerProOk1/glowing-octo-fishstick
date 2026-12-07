@@ -66,6 +66,23 @@ describe('settler orders', () => {
     expect(result).toEqual(sent(exact, world, vis, 1, 2));
   });
 
+  it('blocks new departures during unrest, but lets a group already travelling settle', () => {
+    const world = tiny([[[1]], [[0]]]);
+    const calm = newEconomy(world, [0]);
+    const vis = startVisibility(world, [0]);
+    const unrest = { ...calm, unrest: true };
+    freezeEconomy(unrest);
+    expect(canSendSettlers(unrest, null, 0)).toBe('unrest');
+    expect(sendSettlers(unrest, world, vis, null, 0, 1, 0)).toBe('unrest');
+
+    const { eco, group } = sent(calm, world, vis, 0, 1);
+    const arrived = stepSettlers({ ...eco, unrest: true }, world, vis, {
+      ...group, progress: settlerDays(world, 1) - 1,
+    }, 6);
+    expect(arrived.group).toBeNull();
+    expect(arrived.eco.events).toContainEqual({ kind: 'settled', province: 1, tick: 6 });
+  });
+
   it('requires known, free, habitable land next to any owned province and reachable from home', () => {
     const world = tiny([
       [[1]], [[0, 2], 'coast'], [[1, 3, 4, 5]], [[2], 'glacier'], [[2]], [[2, 6]], [[5]],

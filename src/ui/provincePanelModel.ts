@@ -1,5 +1,5 @@
 import { provinceBreakdown } from '../game/breakdown';
-import { growthTenths, provinceReport, WATER_CAPACITY, type Economy } from '../game/economy';
+import { growthTenths, isWellFed, provinceReport, WATER_CAPACITY, type Economy } from '../game/economy';
 import { findsOf } from '../game/finds';
 import { provinceName } from '../game/names';
 import type { HireError } from '../game/scouts';
@@ -49,8 +49,8 @@ function populationCard(world: World, id: number, pop: number, cap: number, biom
   };
 }
 
-function growthLine(pop: number, cap: number, fed: boolean): string {
-  const tenths = fed ? growthTenths(pop, cap) : 0;
+function growthLine(pop: number, cap: number, fed: boolean, wellFed: boolean): string {
+  const tenths = fed ? growthTenths(pop, cap, wellFed) : 0;
   if (tenths > 0) return t('province.growth').replace('{n}', (tenths / 10).toLocaleString('ru-RU'));
   if (pop >= cap) return t('province.crowded');
   return t(fed ? 'province.growthSlow' : 'province.growthStopped');
@@ -102,7 +102,7 @@ export function provincePanelModel(
       cap: report.cap,
       population: t('province.population').replace('{pop}', String(report.pop)).replace('{cap}', String(report.cap)),
       fill: report.cap > 0 ? Math.min(1, report.pop / report.cap) : Number(report.pop > 0),
-      growth: growthLine(report.pop, report.cap, fed),
+      growth: growthLine(report.pop, report.cap, fed, isWellFed(eco)),
       populationCard: populationCard(world, id, report.pop, report.cap, biomeName),
       foodWorkers: report.foodWorkers,
       otherWorkers: report.otherWorkers,

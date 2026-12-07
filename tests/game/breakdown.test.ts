@@ -53,6 +53,17 @@ function scenarios(world: World): Record<string, Economy> {
   };
 }
 
+/** Give production in every resource and ample room for growth, regardless of the start biome. */
+function productiveWorld(): World {
+  const world = small('1');
+  return {
+    ...world,
+    biomes: world.biomes.map((biome) => biome.economy
+      ? { ...biome, economy: { ...biome.economy, capacity: 300, food: 200, wood: 100, stone: 100 } }
+      : biome),
+  };
+}
+
 describe('monthBreakdown', () => {
   for (const seed of ['1', '2']) {
     const world = small(seed);
@@ -105,6 +116,52 @@ describe('monthBreakdown', () => {
     const lines = monthBreakdown(changed, world, 0).food.lines;
     expect(lines.find((line) => line.key === 'retrain')?.amount ?? 0).toBeLessThanOrEqual(0);
   });
+
+  it('explains shrine income and the authority shortfall that cuts all production', () => {
+    const world = productiveWorld();
+    const eco = newEconomy(world, world.provinces.filter(({ isLand }) => isLand).slice(0, 8).map(({ id }) => id));
+    eco.authority = 0;
+    eco.provinces = eco.provinces.map((p, i) => ({
+      ...p, pop: 12, way: 'fields',
+      slots: i < 2 ? [{ building: 'shrine', monthsLeft: i }] : p.slots,
+    }));
+    const forecast = monthBreakdown(eco, world, 0);
+    expect(forecast.authority.lines).toEqual(expect.arrayContaining([
+      expect.objectContaining({ key: 'shrines', amount: 50 }),
+      expect.objectContaining({ key: 'unrestAuthority', amount: 179 }),
+    ]));
+    expect(forecast.authority.total).toBe(0);
+    const next = stepEconomy(eco, world, MONTH_DAYS[2]);
+    expect(next.unrest).toBe(true);
+    for (const resource of ['food', 'wood', 'stone'] as const) {
+      expect(forecast[resource].lines.find(({ key }) => key === 'unrest')?.amount).toBeLessThan(0);
+      expect(forecast[resource].total).toBe(next[resource] - eco[resource]);
+    }
+    const recovered = monthBreakdown({ ...eco, authority: 179, unrest: true }, world, 0);
+    expect(recovered.food.lines.some(({ key }) => key === 'unrest')).toBe(false);
+    expect(recovered.authority.total).toBe(-179);
+  });
+
+  it('explains extra births when opening stores cover three months of food', () => {
+    const world = productiveWorld();
+    const eco = newEconomy(world, pickStartGroup(world));
+    eco.provinces[0]!.pop = 120;
+    eco.food = totalPop(eco) * 300;
+    const forecast = monthBreakdown(eco, world, 0).population;
+    expect(forecast.lines).toContainEqual({ key: 'plenty', amount: 1 });
+    expect(forecast.total).toBe(1);
+    expect(monthBreakdown({ ...eco, food: eco.food - 1 }, world, 0).population.total).toBe(0);
+  });
+
+  it('lists projected arrivals and departures without changing total tribe population', () => {
+    const world = productiveWorld();
+    const eco = newEconomy(world, pickStartGroup(world));
+    eco.provinces[0]!.pop = 240;
+    const forecast = monthBreakdown(eco, world, 0).population;
+    expect(forecast.lines).toContainEqual({ key: 'movedIn', amount: 4 });
+    expect(forecast.lines).toContainEqual({ key: 'movedOut', amount: -4 });
+    expect(forecast.total).toBe(0);
+  });
 });
 
 describe('provinceBreakdown', () => {
@@ -119,5 +176,21 @@ describe('provinceBreakdown', () => {
       expect(breakdown.stone.total).toBe(report.produce.stone);
     }
     expect(provinceBreakdown(eco, world, -1)).toBeNull();
+  });
+
+  it('shows current unrest separately from settling penalties', () => {
+    const world = productiveWorld();
+    const eco = newEconomy(world, pickStartGroup(world));
+    const province = eco.provinces[0]!;
+    province.settling = 1;
+    const calm = provinceBreakdown(eco, world, province.id)!;
+    const unrest = provinceBreakdown({ ...eco, unrest: true }, world, province.id)!;
+    for (const resource of ['food', 'wood', 'stone'] as const) {
+      const penalty = unrest[resource].lines.find(({ key }) => key === 'unrest')?.amount ?? 0;
+      expect(penalty).toBeLessThan(0);
+      expect(unrest[resource].total).toBe(calm[resource].total + penalty);
+      expect(unrest[resource].lines.find(({ key }) => key === 'settling'))
+        .toEqual(calm[resource].lines.find(({ key }) => key === 'settling'));
+    }
   });
 });

@@ -87,7 +87,7 @@ describe('choice events', () => {
     expect(rollChoice(rolled!, ctx({ tick: 6 }))).toBe(rolled);
   });
 
-  it('over 60 years comes now and then, never the same event twice within five years', () => {
+  it('over 60 years comes now and then, never the same event twice within ten years', () => {
     const params = defaultParams('1');
     const real = generateWorld({ ...params, options: { ...params.options, size: 'small' } });
     let eco: Economy = { ...newEconomy(real, pickStartGroup(real)), goalsDone: GOALS.map(({ id }) => id) };
@@ -115,8 +115,8 @@ describe('choice events', () => {
     expect(eco.events.some(({ kind }) => kind === 'choiceMade')).toBe(true);
   });
 
-  it('does not offer an event decided less than five years ago', () => {
-    const eco = tribe({ season: 'summer', monthsRun: 100 });
+  it('does not offer an event decided less than ten years ago', () => {
+    const eco = tribe({ season: 'summer', monthsRun: 160 });
     expect(ids({ ...eco, lastChoiceMonth: { drought: 41 } })).not.toContain('drought');
     expect(ids({ ...eco, lastChoiceMonth: { drought: 40 } })).toContain('drought');
   });

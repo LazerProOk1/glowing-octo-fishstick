@@ -30,6 +30,7 @@ import { RiverLayer } from './riverLayer';
 import { FindLayer, type FindMarker } from './findLayer';
 import { ScoutLayer, type ScoutPath, type ScoutToken } from './scoutLayer';
 import { TownLayer } from './townLayer';
+import { LabelLayer } from './labelLayer';
 import { coastAt, pickProvince, type ProvinceMaps } from './softProvince';
 import {
   createAtlasPlaceholder,
@@ -49,6 +50,7 @@ export class MapView {
   private readonly mesh: Mesh<MeshGeometry, Shader>;
   private readonly rivers = new RiverLayer();
   private readonly towns = new TownLayer();
+  private readonly labels = new LabelLayer();
   private readonly scouts = new ScoutLayer();
   private readonly finds = new FindLayer();
   private readonly uniforms: UniformGroup;
@@ -103,7 +105,7 @@ export class MapView {
     this.mesh = new Mesh<MeshGeometry, Shader>({ geometry: this.geometry, shader: this.shader });
     this.fog = new FogLayer(this.shader, this.uniforms, this.rivers.container, this.maxTextureSize, app.renderer);
     this.mesh.visible = false;
-    this.root.addChild(this.mesh, this.rivers.container, this.towns.container, this.finds.container, this.scouts.container);
+    this.root.addChild(this.mesh, this.rivers.container, this.towns.container, this.labels.container, this.finds.container, this.scouts.container);
     app.stage.addChild(this.root);
 
     this.input = new MapInput({
@@ -182,6 +184,7 @@ export class MapView {
     }
     this.textures = next;
     this.towns.setTowns(null, []);
+    this.labels.setWorld(world);
     this.scouts.clear();
     this.setOrdering(false);
     this.world = world;
@@ -250,6 +253,7 @@ export class MapView {
    */
   setVisibility(vis: Uint8Array): void {
     this.fog.setVisibility(vis);
+    this.labels.setVisibility(vis);
   }
 
   /** Smooth camera flight to a world cell and zoom (ease-in-out, clamped); user drag/zoom cancels it. */
@@ -267,7 +271,9 @@ export class MapView {
 
   /** The player's own provinces: a crisp border in the player colour; the rest lose the flag. */
   setOwnProvinces(ids: Iterable<number>): void {
-    this.fog.setOwnProvinces(ids);
+    const own = [...ids];
+    this.fog.setOwnProvinces(own);
+    this.labels.setOwnProvinces(own);
   }
 
   /** Fog switch: off shows the whole world without changing the visibility data. */
@@ -336,6 +342,7 @@ export class MapView {
     this.root.removeFromParent();
     this.rivers.destroy();
     this.towns.destroy();
+    this.labels.destroy();
     this.scouts.destroy();
     this.finds.destroy();
     this.mesh.destroy();
@@ -380,6 +387,7 @@ export class MapView {
     const range = this.provData?.takeDirty();
     if (range && this.provSource) this.provSource.update(range.start, range.end);
     this.fog.flush(this.app.ticker.deltaMS);
+    this.labels.flush();
     const cam = this.flight.step(this.app.ticker.deltaMS);
     if (cam) {
       this.cam = cam;
@@ -405,6 +413,7 @@ export class MapView {
       layer.container.position.set(width / 2 - x * zoom, height / 2 - y * zoom);
       layer.update(zoom);
     }
+    this.labels.sync(this.cam, width, height);
   }
 
   /** CPU pick mirrors the shader's softSide, so the picked province is the highlighted one. */

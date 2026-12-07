@@ -34,8 +34,8 @@ describe('buildings', () => {
 
   it('lists prices in whole units but pays the exact stock cost upfront without mutating the input', () => {
     const { world, eco } = setup();
-    expect(BUILDINGS.find(({ id }) => id === 'granary')).toMatchObject({ wood: 40, stone: 20 });
-    const funded = { ...eco, wood: 4_000, stone: 2_000 };
+    expect(BUILDINGS.find(({ id }) => id === 'granary')).toMatchObject({ wood: 50, stone: 0 });
+    const funded = { ...eco, wood: 5_000 };
     const before = structuredClone(funded);
     expect(canBuild(funded, world, 0, 2, 'granary')).toBeNull();
     const started = startBuilding(funded, world, 0, 2, 'granary');
@@ -52,7 +52,8 @@ describe('buildings', () => {
     { province: 0, slot: -1, building: 'farm', wood: 5_000, stone: 0, error: 'badSlot' },
     { province: 0, slot: 4, building: 'farm', wood: 5_000, stone: 0, error: 'badSlot' },
     { province: 0, slot: 0, building: 'farm', wood: 3_999, stone: 0, error: 'noWood' },
-    { province: 0, slot: 0, building: 'granary', wood: 4_000, stone: 1_999, error: 'noStone' },
+    { province: 0, slot: 0, building: 'granary', wood: 4_999, stone: 0, error: 'noWood' },
+    { province: 0, slot: 0, building: 'shrine', wood: 3_000, stone: 1_999, error: 'noStone' },
   ] as const)('rejects a build with $error without changing stocks or slots', ({ province, slot, building, wood, stone, error }) => {
     const { world, eco } = setup();
     const current = { ...eco, wood, stone };
@@ -60,6 +61,38 @@ describe('buildings', () => {
     expect(canBuild(current, world, province, slot, building)).toBe(error);
     expect(startBuilding(current, world, province, slot, building)).toBe(error);
     expect(current).toEqual(before);
+  });
+
+  it('only allows a quarry where the local biome yields stone', () => {
+    const { world, eco } = setup();
+    expect(canBuild(eco, world, 0, 0, 'quarry')).toBeNull();
+    const biome = world.biomes[0]!;
+    const noStone = { ...world, biomes: [{ ...biome, economy: { ...biome.economy!, stone: 0 } }] };
+    expect(canBuild(eco, noStone, 0, 0, 'quarry')).toBe('noStoneHere');
+    expect(startBuilding(eco, noStone, 0, 0, 'quarry')).toBe('noStoneHere');
+    const withoutCatalog = { params: world.params, provinces: world.provinces } as World;
+    expect(canBuild(eco, withoutCatalog, 0, 0, 'quarry')).toBe('noStoneHere');
+  });
+
+  it('pays for and completes a shrine, then earns 50 hundredths of authority per month', () => {
+    const { world, eco } = setup();
+    const funded = { ...eco, wood: 3_000, stone: 2_000 };
+    expect(BUILDINGS.find(({ id }) => id === 'shrine')).toMatchObject({ authority: 50 });
+    const started = startBuilding(funded, world, 0, 0, 'shrine');
+    if (typeof started === 'string') throw new Error(started);
+    expect(started).toMatchObject({ wood: 0, stone: 0 });
+    expect(started.provinces[0]?.slots[0]).toEqual({ building: 'shrine', monthsLeft: 3 });
+
+    let withShrine = started;
+    let without = funded;
+    for (const tick of [31, 61, 92, 122]) {
+      withShrine = stepEconomy(withShrine, world, tick);
+      without = stepEconomy(without, world, tick);
+      if (tick < 92) expect(withShrine.lastMonth.authority).toBe(without.lastMonth.authority);
+      if (tick === 122) expect(withShrine.lastMonth.authority - without.lastMonth.authority).toBe(50);
+    }
+    expect(withShrine.events).toContainEqual({ kind: 'built', tick: 92, province: 0, building: 'shrine' });
+    expect(canBuild(withShrine, world, 0, 1, 'shrine')).toBe('maxReached');
   });
 
   it('rejects a busy province, an occupied slot and a duplicate sawmill, but allows a different province', () => {
@@ -137,10 +170,9 @@ describe('buildings', () => {
 
   it('adds 20,000 hundredths to food storage only once a granary is built', () => {
     const { world, eco } = setup();
-    const funded = { ...eco, stone: 2_000 };
-    const started = startBuilding(funded, world, 0, 0, 'granary');
+    const started = startBuilding(eco, world, 0, 0, 'granary');
     if (typeof started === 'string') throw new Error(started);
-    let without = funded;
+    let without = eco;
     let withGranary = started;
     for (const tick of [31, 61, 92]) {
       without = stepEconomy(without, world, tick);

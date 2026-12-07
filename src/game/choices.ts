@@ -45,8 +45,8 @@ interface ChoiceDef {
 
 const MIN_GAP_MONTHS = 8;
 const ROLL_ODDS = 16;
-/** The same event never comes back sooner than five years after it was decided. */
-export const REPEAT_MONTHS = 60;
+/** The same event never comes back sooner than ten years after it was decided. */
+export const REPEAT_MONTHS = 120;
 /** The first choice comes no earlier than MIN_GAP_MONTHS into the game: the start is for settling in. */
 export const START_CHOICE_MONTH = 0;
 const STONE_CIRCLE = 40;

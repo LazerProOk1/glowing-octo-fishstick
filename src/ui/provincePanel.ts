@@ -38,6 +38,8 @@ export class ProvincePanel {
   private readonly root = el('section', 'province-panel');
   private readonly name = el('h2', 'province-panel__name');
   private readonly place = el('p', 'province-panel__place');
+  /** Name, place and close button: stays on top while the card scrolls. */
+  private readonly head = el('header', 'province-panel__head');
   private readonly details = el('div', 'province-panel__details');
   private readonly menu = el('div', 'build-menu');
   private readonly hire: ActionBlock;
@@ -76,7 +78,8 @@ export class ProvincePanel {
       if (this.construction) onWay(this.construction.province, way);
     });
     this.root.addEventListener('keydown', this.keepSpaceOnButton);
-    this.root.append(this.name, close, this.place, this.details, this.menu, this.hire.root, this.settle.root);
+    this.head.append(this.name, close, this.place);
+    this.root.append(this.head, this.details, this.menu, this.hire.root, this.settle.root);
     parent.append(this.root);
   }
 
@@ -100,6 +103,7 @@ export class ProvincePanel {
     this.name.textContent = model.name;
     this.place.textContent = model.place;
     this.hire.root.hidden = !('hire' in model);
+    this.root.className = 'construction' in model ? 'province-panel province-panel--own' : 'province-panel';
     if ('construction' in model) {
       this.showOwned(model.owned, model.construction.slots, model.find);
       const { chips, blocker, disabled } = model.hire;

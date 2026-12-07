@@ -6,9 +6,16 @@ import { el } from './dom';
 import { icon } from './icons';
 import './choiceModal.css';
 
+export interface EffectPart {
+  text: string;
+  tone: 'positive' | 'negative' | 'neutral';
+}
+
 export interface ChoiceOption {
   name: string;
   effect: string;
+  /** The same effect split into coloured parts. */
+  effects: EffectPart[];
   enabled: boolean;
   /** Why the option is disabled. */
   reason: string | null;
@@ -29,13 +36,18 @@ function signed(n: number): string {
   return n < 0 ? `−${-n}` : `+${n}`;
 }
 
+/** Each non-zero amount as its own part; an empty effect is one neutral «без последствий». */
+export function effectParts(effect: ChoiceEffect): EffectPart[] {
+  const parts = ORDER.flatMap((key): EffectPart[] => {
+    const n = effect[key] ?? 0;
+    return n === 0 ? [] : [{ text: t(`choice.fx.${key}`).replace('{n}', signed(n)), tone: n > 0 ? 'positive' : 'negative' }];
+  });
+  return parts.length === 0 ? [{ text: t('choice.fx.none'), tone: 'neutral' }] : parts;
+}
+
 /** «+12 чел. · −20 еды»; an empty effect reads «без последствий». */
 export function effectLine(effect: ChoiceEffect): string {
-  const parts = ORDER.flatMap((key) => {
-    const n = effect[key] ?? 0;
-    return n === 0 ? [] : [t(`choice.fx.${key}`).replace('{n}', signed(n))];
-  });
-  return parts.length === 0 ? t('choice.fx.none') : parts.join(' · ');
+  return effectParts(effect).map(({ text }) => text).join(' · ');
 }
 
 /** The first thing that is missing for the effect, or null when it can be afforded. */
@@ -64,6 +76,7 @@ export function choiceModel(eco: Economy, pending: PendingChoice, world: World, 
       return {
         name: fillText(t(`choice.${id}.${index}` as RuKey), vars),
         effect: effectLine(effect),
+        effects: effectParts(effect),
         enabled: reason === null,
         reason,
       };
@@ -71,7 +84,10 @@ export function choiceModel(eco: Economy, pending: PendingChoice, world: World, 
   };
 }
 
-/** Required choice: a centred card with one button per option. Esc and clicks outside do nothing. */
+/**
+ * Required choice: a centred chronicle page with one row per option. Nothing is preselected: the
+ * page itself takes focus, so Enter cannot pick an option by accident. Esc and clicks outside do nothing.
+ */
 export class ChoiceModal {
   private readonly root = el('div', 'choice-modal');
   private readonly card = el('section', 'choice-modal__card ui-panel');
@@ -82,6 +98,7 @@ export class ChoiceModal {
     this.card.setAttribute('role', 'dialog');
     this.card.setAttribute('aria-modal', 'true');
     this.card.setAttribute('aria-label', t('choice.modal'));
+    this.card.tabIndex = -1;
     this.root.append(this.card);
     parent.append(this.root);
   }
@@ -108,15 +125,23 @@ export class ChoiceModal {
       button.type = 'button';
       button.disabled = !option.enabled;
       button.title = option.reason ?? '';
-      button.append(el('span', 'choice-modal__name', option.name), el('span', 'choice-modal__effect', option.effect));
+      const effects = el('span', 'choice-modal__effect');
+      option.effects.forEach(({ text, tone }, i) => {
+        if (i > 0) effects.append(el('span', 'choice-modal__sep', ' · '));
+        effects.append(el('span', `choice-modal__fx choice-modal__fx--${tone}`, text));
+      });
+      button.append(el('span', 'choice-modal__name', option.name), effects);
       button.addEventListener('click', () => {
         if (!button.disabled) this.onPick(index);
       });
       return button;
     });
+    const options = el('div', 'choice-modal__options');
+    options.append(...buttons);
     this.card.replaceChildren(
-      head, el('p', 'choice-modal__flavour ui-label', model.flavour), el('p', 'choice-modal__text', model.text), ...buttons,
+      el('p', 'choice-modal__flavour ui-label', model.flavour), head, el('p', 'choice-modal__text', model.text),
+      options,
     );
-    if (fresh) buttons.find((button) => !button.disabled)?.focus({ preventScroll: true });
+    if (fresh) this.card.focus({ preventScroll: true });
   }
 }

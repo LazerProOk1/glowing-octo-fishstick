@@ -5,6 +5,7 @@ import type { GoalId } from './goals';
 
 export type GameEvent =
   | { kind: 'winterStarts' | 'springStarts'; tick: number }
+  | { kind: 'unrestStarts' | 'unrestEnds'; tick: number }
   | { kind: 'famine'; tick: number; deaths: number }
   | { kind: 'disease'; tick: number; province: number; deaths: number }
   | { kind: 'built'; tick: number; province: number; building: BuildingId }

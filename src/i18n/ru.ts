@@ -58,6 +58,7 @@ export const ru = {
   'settle.noFood': 'Не хватает еды',
   'settle.noWood': 'Не хватает дерева',
   'settle.noAuthority': 'Не хватает власти вождя',
+  'settle.unrest': 'Во время смуты нельзя отправить переселенцев',
   'settle.busy': 'Одна группа переселенцев уже в пути',
   'settle.notLand': 'Поселение можно основать только на суше',
   'settle.owned': 'Эта провинция уже принадлежит вам',
@@ -65,24 +66,25 @@ export const ru = {
   'settle.barren': 'Эта земля непригодна для поселения',
   'settle.notAdjacent': 'Выберите провинцию по соседству с вашей землёй',
   'settle.unreachable': 'Сюда нет пути по суше',
-
   'provinceList.food': 'Еда за месяц после потребления: {n}',
   'provinceList.building': 'Идёт строительство',
   'provinceList.settling': 'Поселение обустраивается',
   'provinceList.hungry': 'Голод',
-
-  'building.farm': 'Ферма',
-  'building.sawmill': 'Лесопилка',
+  'building.farm': 'Пашня',
+  'building.sawmill': 'Делянка',
   'building.quarry': 'Каменоломня',
-  'building.housing': 'Жильё',
+  'building.housing': 'Жилища',
   'building.granary': 'Амбар',
+  'building.shrine': 'Святилище',
   'effect.farm': '+25% еды',
   'effect.sawmill': '+40% дерева',
   'effect.quarry': '+50% камня',
   'effect.housing': '+25% места для людей',
   'effect.granary': '+200 к запасу еды',
+  'effect.shrine': '+0,5 власти в мес.',
   'build.noWood': 'Не хватает дерева',
   'build.noStone': 'Не хватает камня',
+  'build.noStoneHere': 'В этой провинции не добывают камень',
   'build.maxReached': 'Больше нельзя в этой провинции',
   'build.busy': 'Сначала закончите текущую стройку',
   'build.wood': '{n} дерева',
@@ -90,14 +92,16 @@ export const ru = {
   'build.months': '{n} мес.',
   'build.remaining': 'Строится: ещё {n} мес.',
   'build.open': 'Строить на месте №{n}',
-
   'event.winterStarts': 'Пришла зима: еды добывают меньше',
   'event.springStarts': 'Пришла весна',
+  'event.unrestStarts': 'Смута: власти не хватает, работа идёт хуже',
+  'event.unrestEnds': 'Смута улеглась',
   'event.famine': 'Голод: умерло {n} чел.',
   'event.disease': '«{name}»: болезнь, умерло {n} чел.',
   'event.builtF': '{name}: построена {building}',
   'event.builtM': '{name}: построен {building}',
   'event.builtN': '{name}: построено {building}',
+  'event.builtPlural': '{name}: построены {building}',
   'event.village': '{name} стал деревней',
   'event.city': '{name} стал городом',
   'event.scoutHired': '«{name}»: нанят разведчик',
@@ -108,13 +112,11 @@ export const ru = {
   'event.found': '«{name}»: найдено — {find}',
   'event.goalDone': 'Летопись: {goal}',
   'event.choiceMade': 'Решено: {choice}',
-
   'find.copper': 'Медь',
   'find.flint': 'Кремень',
   'find.salt': 'Соль',
   'find.amber': 'Янтарь',
   'find.obsidian': 'Обсидиан',
-
   'goal.firstWinter': 'Пережить первую зиму',
   'goal.pop250': 'Племя в 250 человек',
   'goal.granary': 'Построить амбар',
@@ -125,7 +127,6 @@ export const ru = {
   'goal.fiveProvinces': 'Пять поселений',
   'goal.allWays': 'Три уклада жизни',
   'goal.eightProvinces': 'Восемь поселений',
-
   'choice.strangers': 'Чужаки у стоянки',
   'choice.drought': 'Засуха',
   'choice.wolves': 'Волки у стад',
@@ -138,7 +139,6 @@ export const ru = {
   'choice.flintTraders': 'Менялы за кремнём',
   'choice.hardWinter': 'Лютая зима',
   'choice.stoneCircle': 'Каменный круг',
-
   'choice.flavour': '«{name}», {season}',
   'choice.flavourTribe': 'Всё племя, {season}',
   'choice.strangers.text': 'К селению «{name}» вышли двенадцать чужаков с детьми: их род разбили в стычке. Они просят огня и крова. Людей в селении — {pop}, еды в запасе — {food}.',
@@ -196,16 +196,13 @@ export const ru = {
   'choice.need.stone': 'Не хватает камня',
   'choice.need.authority': 'Не хватает власти',
   'choice.need.pop': 'Слишком мало людей в селении',
-
   'find.effect.copper': '+1 власти в месяц',
   'find.effect.flint': '+0,5 власти в месяц, +20 % дерева и камня в провинции',
   'find.effect.salt': '+0,5 власти в месяц, еда портится медленнее',
   'find.effect.amber': '+1 власти в месяц',
   'find.effect.obsidian': '+1 власти в месяц',
   'province.find': 'Находка: {find} — {effect}',
-
   'goals.progress': '{value} / {target}',
-
   'menu.provinces': 'Провинции',
   'menu.provinces.key': 'П',
   'menu.provinces.hint': 'Все ваши поселения: сколько людей и хватает ли еды.',
@@ -226,7 +223,6 @@ export const ru = {
   'provinceList.empty': 'Своих провинций пока нет.',
   'scout.empty': 'Разведчиков пока нет.',
   'scout.howToHire': 'Нанять разведчика можно в карточке своей провинции.',
-
   'chronicle.goals': 'Цели',
   'chronicle.history': 'Летопись племени',
   'chronicle.empty': 'Пока ничего не записано.',
@@ -249,7 +245,6 @@ export const ru = {
   'goalText.fiveProvinces': 'Племя должно владеть пятью поселениями.',
   'goalText.allWays': 'Пусть в поселениях племени будут три разных промысла.',
   'goalText.eightProvinces': 'Племя должно владеть восемью поселениями.',
-
   'log.filters': 'Какие записи показывать',
   'log.filter.all': 'Все',
   'log.filter.key': 'Важное',
@@ -399,20 +394,24 @@ export const ru = {
   'bd.retrain': 'Переучиваются, еды вдвое меньше · {n} {provinces}',
   'bd.work': 'Работа · {n} {provinces}',
   'bd.flint': 'Кремневые орудия (+20 %)',
+  'bd.unrest': 'Смута −20 %',
   'bd.people': 'От людей ({people} чел.)',
   'bd.finds': 'Находки',
+  'bd.shrines': 'Святилища',
   'bd.upkeep': 'Содержание провинций сверх трёх ({provinces})',
   'bd.bound': 'Предел власти',
+  'bd.unrestAuthority': 'Смута: не хватило власти',
   'bd.growth': 'Рождаются дети',
+  'bd.plenty': 'Больше рождений благодаря запасам еды',
   'bd.crowd': 'Теснота: уходят · {n} {provinces}',
   'bd.starve': 'Умирают от голода',
+  'bd.movedIn': 'Прибудут в другие селения племени',
+  'bd.movedOut': 'Уедут из своих селений',
   'bd.disease': 'Болезнь в этом месяце: риск до {percent} % в провинции',
   'bd.diseaseNone': 'Болезни в этом месяце почти не угрожают.',
   'bd.total': 'Итого за месяц',
 } as const satisfies Record<string, string>;
-
 export type RuKey = keyof typeof ru;
-
 export function t(key: RuKey): string {
   return ru[key];
 }
@@ -427,20 +426,9 @@ export function translate(key: string): string {
 
 /** Month names in the genitive case ("1 марта"). */
 export const MONTHS_GENITIVE = [
-  'января',
-  'февраля',
-  'марта',
-  'апреля',
-  'мая',
-  'июня',
-  'июля',
-  'августа',
-  'сентября',
-  'октября',
-  'ноября',
-  'декабря',
+  'января', 'февраля', 'марта', 'апреля', 'мая', 'июня',
+  'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря',
 ] as const;
-
 /** "1 марта 3000 г. до н. э."; a negative year is BC, there is no year zero. */
 export function formatDate(d: { day: number; month: number; year: number }): string {
   const era = d.year < 0 ? 'до н. э.' : 'н. э.';
@@ -450,7 +438,6 @@ export function formatDate(d: { day: number; month: number; year: number }): str
 export function formatDayMonth(d: { day: number; month: number }): string {
   return `${d.day} ${MONTHS_GENITIVE[d.month - 1] ?? ''}`;
 }
-
 export function formatYear(d: { year: number }): string {
   const era = d.year < 0 ? 'до н. э.' : 'н. э.';
   return `${Math.abs(d.year)} г. ${era}`;

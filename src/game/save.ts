@@ -9,7 +9,8 @@ import type { Scouts } from './scouts';
 import type { Settlers } from './settlers';
 
 // 2: `lastChoiceMonth` became a per-choice record; version 1 saves are rejected.
-export const SAVE_VERSION = 2;
+// 3: Adds unrest, feast cooldown and optional per-province migration.
+export const SAVE_VERSION = 3;
 
 /** The game state of one world; the world itself is regenerated from its params (`worldKey`). */
 export interface GameSave {
@@ -62,7 +63,10 @@ export function decodeBase64(text: string): Uint8Array | null {
 }
 
 export function serializeGame(state: GameSnapshot): string {
-  const save: GameSave = { ...state, version: SAVE_VERSION, vis: encodeBase64(state.vis) };
+  const { unrest = false, lastFeastMonth = -12 } = state.eco;
+  const save: GameSave = {
+    ...state, version: SAVE_VERSION, eco: { ...state.eco, unrest, lastFeastMonth }, vis: encodeBase64(state.vis),
+  };
   return JSON.stringify(save);
 }
 
@@ -87,7 +91,7 @@ function validSlot(v: unknown): boolean {
 function validProvince(v: unknown): boolean {
   return isObj(v) && isInt(v.id) && isNum(v.pop) && isNum(v.carry)
     && Array.isArray(v.slots) && v.slots.every(validSlot)
-    && (v.way === null || oneOf(WAY_NAMES, v.way)) && optInt(v.retrain) && optInt(v.settling)
+    && (v.way === null || oneOf(WAY_NAMES, v.way)) && optInt(v.retrain) && optInt(v.settling) && optInt(v.moved)
     && (v.prevWay === undefined || v.prevWay === null || oneOf(WAY_NAMES, v.prevWay));
 }
 
@@ -113,6 +117,7 @@ function validEconomy(v: unknown): v is Economy {
   return isObj(v)
     && Array.isArray(v.provinces) && v.provinces.every(validProvince)
     && ['food', 'wood', 'stone', 'authority'].every((k) => isNum(v[k]))
+    && typeof v.unrest === 'boolean' && isInt(v.lastFeastMonth)
     && validFlow(v.lastMonth) && isInt(v.monthsRun) && isStr(v.seed) && oneOf(SEASONS, v.season)
     && isInt(v.famineStreak) && Array.isArray(v.events) && v.events.every(validEvent)
     && isIntList(v.knownFinds) && Array.isArray(v.goalsDone) && v.goalsDone.every((g) => oneOf(GOAL_IDS, g))
@@ -134,6 +139,17 @@ function validSettlers(v: unknown): v is Settlers {
     && isNum(v.progress) && isIntList(v.path) && isInt(v.target);
 }
 
+function migrateV2(eco: unknown): unknown {
+  if (!isObj(eco) || !Array.isArray(eco.provinces)) return eco;
+  const provinces = eco.provinces.map((province: unknown) => {
+    if (!isObj(province)) return province;
+    const migrated = { ...province };
+    delete migrated.moved;
+    return migrated;
+  });
+  return { ...eco, provinces, unrest: false, lastFeastMonth: -12 };
+}
+
 /** Never throws: null for bad JSON, a wrong version or a wrong shape. */
 export function parseGame(text: string): GameSave | null {
   let raw: unknown;
@@ -142,8 +158,9 @@ export function parseGame(text: string): GameSave | null {
   } catch {
     return null;
   }
-  if (!isObj(raw) || raw.version !== SAVE_VERSION || !isStr(raw.worldKey)) return null;
-  const { clock, eco, vis, scouts, settlers } = raw;
+  if (!isObj(raw) || (raw.version !== SAVE_VERSION && raw.version !== 2) || !isStr(raw.worldKey)) return null;
+  const { clock, vis, scouts, settlers } = raw;
+  const eco = raw.version === 2 ? migrateV2(raw.eco) : raw.eco;
   if (!isObj(clock) || !isInt(clock.tick) || !isInt(clock.speed) || clock.tick < 0) return null;
   if (!validEconomy(eco) || !validScouts(scouts) || !isStr(vis)) return null;
   if (settlers !== null && !validSettlers(settlers)) return null;

@@ -19,7 +19,7 @@ export type IconName =
   | 'disease'
   | 'built'
   | 'town'
-  | 'hourglass'
+  | 'journal'
   | 'scout'
   | 'explore'
   | 'settlers'
@@ -54,7 +54,7 @@ export const ICON_URLS: Record<IconName, string> = {
   disease: new URL('../../assets/icons/disease.svg', import.meta.url).href,
   built: new URL('../../assets/icons/built.svg', import.meta.url).href,
   town: new URL('../../assets/icons/town.svg', import.meta.url).href,
-  hourglass: new URL('../../assets/icons/hourglass.svg', import.meta.url).href,
+  journal: new URL('../../assets/icons/journal.svg', import.meta.url).href,
   scout: new URL('../../assets/icons/scout.svg', import.meta.url).href,
   explore: new URL('../../assets/icons/explore.svg', import.meta.url).href,
   settlers: new URL('../../assets/icons/settlers.svg', import.meta.url).href,
@@ -72,9 +72,9 @@ export const ICON_URLS: Record<IconName, string> = {
   'choice': new URL('../../assets/icons/choice.svg', import.meta.url).href,
 };
 
-export function icon(name: IconName, cls = ''): HTMLElement {
+export function icon(name: IconName | 'shrine', cls = ''): HTMLElement {
   const node = el('span', cls ? `icon ${cls}` : 'icon');
   node.setAttribute('aria-hidden', 'true');
-  node.style.setProperty('--icon', `url("${ICON_URLS[name]}")`);
+  node.style.setProperty('--icon', `url("${ICON_URLS[name === 'shrine' ? 'authority' : name]}")`);
   return node;
 }

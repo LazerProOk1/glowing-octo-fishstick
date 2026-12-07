@@ -19,7 +19,7 @@ export const MENU_ITEMS: readonly MenuItem[] = [
   { id: 'provinces', code: 'KeyP', icon: 'town', name: 'menu.provinces', key: 'menu.provinces.key', hint: 'menu.provinces.hint', hotkeyName: 'key.menuProvinces' },
   { id: 'scouts', code: 'KeyR', icon: 'scout', name: 'menu.scouts', key: 'menu.scouts.key', hint: 'menu.scouts.hint', hotkeyName: 'key.menuScouts' },
   { id: 'chronicle', code: 'KeyL', icon: 'goals', name: 'menu.chronicle', key: 'menu.chronicle.key', hint: 'menu.chronicle.hint', hotkeyName: 'key.menuChronicle' },
-  { id: 'journal', code: 'KeyJ', icon: 'hourglass', name: 'menu.journal', key: 'menu.journal.key', hint: 'menu.journal.hint', hotkeyName: 'key.menuJournal' },
+  { id: 'journal', code: 'KeyJ', icon: 'journal', name: 'menu.journal', key: 'menu.journal.key', hint: 'menu.journal.hint', hotkeyName: 'key.menuJournal' },
 ];
 
 const BADGE_CAP = 99;
