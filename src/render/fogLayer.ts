@@ -94,6 +94,9 @@ export class FogLayer {
   private field: RenderTexture | null = null;
   /** The field no longer matches the province state or the owner maps. */
   private fieldDirty = false;
+  /** Owner colours by owner index (256×1 RGBA8, uOwnerColours of the map shader). */
+  private readonly ownerColours = new Uint8Array(256 * 4);
+  private readonly ownerSource = rgba8(this.ownerColours, 256, 1, false);
 
   constructor(
     private readonly shader: Shader,
@@ -111,6 +114,7 @@ export class FogLayer {
         uProvState: shader.resources.uProvState as TextureSource,
       },
     });
+    shader.resources.uOwnerColours = this.ownerSource;
     this.fieldMesh = new Mesh<MeshGeometry, Shader>({ geometry: this.fieldGeometry, shader: this.fieldShader });
     this.fieldRoot.addChild(this.fieldMesh);
     this.riverFilter = new Filter({
@@ -171,6 +175,24 @@ export class FogLayer {
     for (let id = 0; id < st.count; id++) st.setOwn(id, own.has(id));
   }
 
+  /** Owner index per province id (0 none, 1 player, 2..255 tribe); authoritative, the player flag follows. */
+  setOwners(owners: ArrayLike<number>): void {
+    const st = this.state;
+    if (!st) return;
+    if (owners.length !== st.count) throw new Error(`owners length ${owners.length} != ${st.count} provinces`);
+    for (let id = 0; id < st.count; id++) st.setOwner(id, owners[id] ?? 0);
+  }
+
+  /** Colours (0xRRGGBB) by owner index; indices 0 and 1 are not drawn by the wash. */
+  setOwnerColours(colours: readonly number[]): void {
+    this.ownerColours.fill(0);
+    for (let i = 0; i < Math.min(colours.length, 256); i++) {
+      const c = colours[i] ?? 0;
+      this.ownerColours.set([(c >> 16) & 255, (c >> 8) & 255, c & 255, 255], i * 4);
+    }
+    this.ownerSource.update();
+  }
+
   /** Settler-mode marks by province id (MARK_* of provinceState.ts); null clears them. */
   setMarks(marks: Uint8Array | null): void {
     const st = this.state;
@@ -209,6 +231,7 @@ export class FogLayer {
     this.field = null;
     this.source?.destroy();
     this.source = null;
+    this.ownerSource.destroy();
     this.state = null;
     this.fade = null;
   }

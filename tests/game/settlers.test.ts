@@ -204,6 +204,26 @@ describe('settler journey', () => {
     expect(stepSettlers(state.eco, world, vis, state.groups, 6)).toEqual(failed);
   });
 
+  it('rejects foreign-owned land at departure and rechecks ownership on arrival', () => {
+    const world = tiny([[[1]], [[0]]]);
+    const vis = startVisibility(world, [0]);
+    const start = newEconomy(world, [0]);
+    const owners = Int16Array.of(1, 2);
+    expect(settleTargetError(start, world, vis, 1, owners)).toBe('taken');
+    expect(sendSettlers(start, world, vis, [], 0, 1, 0, owners)).toBe('taken');
+    expect(settleTargetError(start, world, vis, 0, owners)).toBe('owned');
+
+    const order = sent(start, world, vis, 0, 1);
+    const tick = settlerDays(world, 1);
+    const groups = order.groups.map((group) => ({ ...group, progress: tick - 1 }));
+    const result = stepSettlers(order.eco, world, vis, groups, tick, owners);
+    expect(result.groups).toEqual([]);
+    expect(result.eco.provinces).toEqual(start.provinces);
+    expect(result.eco.food).toBe(order.eco.food);
+    expect(result.eco.events).toEqual([{ kind: 'settleFailed', province: 1, tick }]);
+    expect(owners).toEqual(Int16Array.of(1, 2));
+  });
+
   it('flies multiple groups from distinct sources simultaneously and resolves racing arrivals cleanly', () => {
     const world = tiny([[[2]], [[2]], [[0, 1]]]);
     const vis = startVisibility(world, [0, 1]);

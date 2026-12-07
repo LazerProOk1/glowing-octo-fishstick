@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { BASE_BIOMES } from '../../src/content/packs/base/biomes';
+import { stepTribes } from '../../src/game/ai';
 import { buildingDef, startBuilding, type BuildingId } from '../../src/game/buildings';
 import { MONTH_DAYS } from '../../src/game/calendar';
 import { canAfford, choiceDef, resolveChoice, rollChoice } from '../../src/game/choices';
@@ -11,16 +13,21 @@ import {
   canSendSettlers, sendSettlers, settleTargetError, stepSettlers, type Settlers,
 } from '../../src/game/settlers';
 import { discoverFinds } from '../../src/game/finds';
+import { ownersArray } from '../../src/game/owners';
 import { pickStartGroup } from '../../src/game/start';
+import { spawnTribes } from '../../src/game/tribes';
 import { startVisibility, updateVisibility } from '../../src/game/visibility';
 import { generateWorld } from '../../src/sim/world/generateWorld';
 import { defaultParams } from '../../src/sim/world/params';
-import type { World } from '../../src/sim/world/types';
+import type { Province, World } from '../../src/sim/world/types';
 
 const YEAR_DAYS = MONTH_DAYS.reduce((sum, days) => sum + days, 0);
 const BUILD_ORDER = ['farm', 'granary'] as const satisfies readonly BuildingId[];
+const CENTURY_BUDGET_MS = 60_000;
 
-function sendNextSettlers(eco: Economy, world: World, vis: Uint8Array, groups: readonly Settlers[], tick: number) {
+function sendNextSettlers(
+  eco: Economy, world: World, vis: Uint8Array, groups: readonly Settlers[], tick: number, owners: Int16Array,
+) {
   const count = eco.provinces.length + groups.length;
   const addedUpkeep = authorityUpkeep(count + 1) - authorityUpkeep(count);
   // Account for both the new upkeep and the authority production lost while settlers travel.
@@ -33,7 +40,7 @@ function sendNextSettlers(eco: Economy, world: World, vis: Uint8Array, groups: r
   const claimed = new Set(groups.map(({ target }) => target));
   // Prefer room to grow over whichever province happens to come first in the map data.
   const frontier = [...new Set(eco.provinces.flatMap(({ id }) => world.provinces[id]!.neighbors))]
-    .filter((target) => !claimed.has(target) && settleTargetError(eco, world, vis, target) === null)
+    .filter((target) => !claimed.has(target) && settleTargetError(eco, world, vis, target, owners) === null)
     .map((target) => {
       const province = world.provinces[target]!;
       const economy = world.biomes.find(({ id }) => id === province.biome)?.economy;
@@ -46,7 +53,7 @@ function sendNextSettlers(eco: Economy, world: World, vis: Uint8Array, groups: r
     const ordered = [...homes.filter(({ id }) => neighbors.includes(id)),
       ...homes.filter(({ id }) => !neighbors.includes(id))];
     for (const { id: home } of ordered) {
-      const order = sendSettlers(eco, world, vis, groups, home, target, tick);
+      const order = sendSettlers(eco, world, vis, groups, home, target, tick, owners);
       if (typeof order !== 'string') return order;
     }
   }
@@ -58,12 +65,16 @@ function playCentury(world: World) {
   let eco = newEconomy(world, start);
   let vis = startVisibility(world, start);
   eco = discoverFinds(eco, world, vis, 0);
+  let tribes = spawnTribes(world, start);
+  const tribeCount = tribes.length;
   let choices = 0;
   let groups: Settlers[] = [];
   let year20 = 0;
   let year20Provinces = 0;
   let min = totalPop(eco);
   let settled = 0;
+  const snapshots = [];
+  let ownedCount = 0;
 
   for (let tick = 0; tick <= 100 * YEAR_DAYS; tick++) {
     const month = eco.monthsRun;
@@ -82,7 +93,7 @@ function playCentury(world: World) {
     }
     if (groups.length > 0) {
       const count = eco.provinces.length;
-      ({ eco, groups } = stepSettlers(eco, world, vis, groups, tick));
+      ({ eco, groups } = stepSettlers(eco, world, vis, groups, tick, ownersArray({ eco, tribes, vis })));
       if (eco.provinces.length > count) {
         settled += eco.provinces.length - count;
         vis = updateVisibility(world, vis, eco.provinces.map(({ id }) => id), []);
@@ -122,16 +133,72 @@ function playCentury(world: World) {
       && eco.food >= SETTLER_FOOD + population * FOOD_PER_PERSON * 3
       && foodForecast(eco, world, tick) >= 9
     ) {
-      const order = sendNextSettlers(eco, world, vis, groups, tick);
+      const order = sendNextSettlers(eco, world, vis, groups, tick, ownersArray({ eco, tribes, vis }));
       if (order) ({ eco, groups } = order);
+    }
+    tribes = stepTribes(tribes, world, eco, vis, groups, tick);
+    const count = tribes.reduce((sum, tribe) => sum + tribe.eco.provinces.length, eco.provinces.length);
+    if (count !== ownedCount) {
+      ownedCount = count;
+      const seen = new Set<number>();
+      for (const economy of [eco, ...tribes.map(({ eco }) => eco)]) {
+        for (const { id } of economy.provinces) {
+          if (seen.has(id)) throw new Error(`seed ${eco.seed}, day ${tick}: overlapping province ${id}`);
+          seen.add(id);
+        }
+      }
+    }
+    if (tick === 10 * YEAR_DAYS || tick === 20 * YEAR_DAYS || tick === 30 * YEAR_DAYS) {
+      snapshots.push({
+        year: tick / YEAR_DAYS, player: { population: totalPop(eco), provinces: eco.provinces.length },
+        tribes: tribes.map(({ id, eco }) => ({ id, population: totalPop(eco), provinces: eco.provinces.length })),
+      });
     }
     min = Math.min(min, totalPop(eco));
   }
 
   return {
     year20, year20Provinces, year100: totalPop(eco), min, settled, provinces: eco.provinces.length,
-    finds: eco.knownFinds.length, goals: eco.goalsDone.length, choices,
+    finds: eco.knownFinds.length, goals: eco.goalsDone.length, choices, tribeCount, snapshots,
   };
+}
+
+/** 5,000 connected land provinces guarantee the spawn cap in a reproducible stress run. */
+function crowdedWorld(): World {
+  const width = 100, height = 50;
+  const provinces: Province[] = Array.from({ length: width * height }, (_, id) => {
+    const x = id % width, y = Math.floor(id / width);
+    const neighbors = [];
+    if (x > 0) neighbors.push(id - 1);
+    if (x + 1 < width) neighbors.push(id + 1);
+    if (y > 0) neighbors.push(id - width);
+    if (y + 1 < height) neighbors.push(id + width);
+    return {
+      id, neighbors, biome: x % 3 === 0 ? 'hills' : x % 3 === 1 ? 'forest' : 'plains',
+      center: { x, y }, water: null, isLand: true, coastal: true, lakeside: false, cellCount: 320,
+    };
+  });
+  return { params: defaultParams('century-20'), biomes: BASE_BIOMES, provinces } as World;
+}
+
+function expectTribesToGrow(result: ReturnType<typeof playCentury>, context: string): void {
+  if (process.env.CENTURY_REPORT === '1') {
+    console.table(result.snapshots.map(({ year, player, tribes }) => ({
+      year,
+      playerPopulation: player.population,
+      playerProvinces: player.provinces,
+      tribes: tribes.length,
+      tribePopulation: tribes.reduce((sum, { population }) => sum + population, 0),
+      tribeProvincesById: tribes.map(({ id, provinces }) => `${id}:${provinces}`).join(', '),
+    })));
+  }
+  const year30 = result.snapshots.find(({ year }) => year === 30)!;
+  const detail = `${context}; year 30: ${JSON.stringify(year30)}`;
+  for (const tribe of year30.tribes) {
+    expect(tribe.population, detail).toBeGreaterThan(0);
+    expect(tribe.provinces, detail).toBeGreaterThanOrEqual(3);
+    expect(tribe.provinces, detail).toBeLessThanOrEqual(15);
+  }
 }
 
 describe('living economy over a century', () => {
@@ -140,6 +207,8 @@ describe('living economy over a century', () => {
     params.options.size = 'small';
     const result = playCentury(generateWorld(params));
     const context = `seed ${seed}: ${JSON.stringify(result)}`;
+    expect(result.tribeCount, context).toBeGreaterThanOrEqual(8);
+    expectTribesToGrow(result, context);
     expect(result.min, context).toBeGreaterThan(0);
     expect(result.settled, context).toBeGreaterThan(0);
     expect(result.choices, context).toBeGreaterThan(0);
@@ -149,5 +218,16 @@ describe('living economy over a century', () => {
     // The bot now reaches about 2,930 people by year 20; allow roughly 20% headroom.
     expect(result.year20, context).toBeLessThanOrEqual(3500);
     expect(result.year100, context).toBeGreaterThan(result.year20);
-  }, 60_000);
+  }, CENTURY_BUDGET_MS);
+
+  it('runs a century with 20 active neighbours within the budget', () => {
+    const start = performance.now();
+    const result = playCentury(crowdedWorld());
+    const elapsed = performance.now() - start;
+    const context = `20-tribe run: ${JSON.stringify(result)}`;
+    expect(result.tribeCount, context).toBe(20);
+    expectTribesToGrow(result, context);
+    expect(result.min, context).toBeGreaterThan(0);
+    expect(elapsed, context).toBeLessThan(CENTURY_BUDGET_MS);
+  }, CENTURY_BUDGET_MS);
 });

@@ -7,6 +7,7 @@ import { DEPTH_TONE_K, SEA_DEPTH_MAX, SEA_DEPTH_STEP, WATER_GRAIN } from './seaD
 import { WAVE_GLSL } from './seaWaves';
 import { FOG_GLSL, FOG_STATE_GLSL } from './shaders/fog';
 import { SOFT_GLSL } from './shaders/softProvince';
+import { OWNER_GLSL } from './shaders/owners';
 
 /** A number as a GLSL float literal. */
 const f = (n: number): string => n.toFixed(4);
@@ -203,6 +204,7 @@ float lakeShare(float cls[16], vec2 pc, vec2 pw, vec2 p) {
 ${SOFT_GLSL}
 ${FOG_STATE_GLSL}
 ${FOG_GLSL}
+${OWNER_GLSL}
 // Map mode fill on one side: best province, blended into the runner-up across 1 px at their edge.
 vec4 sideFill(Side sd) {
   if (sd.best < 0.0) return vec4(0.0);
@@ -346,6 +348,10 @@ void main() {
   float zoomFade = mix(0.08, 1.0, smoothstep(0.9, 3.5, zoom));
   float borderA = zoomFade * (0.35 * landMask * lineLand + 0.15 * (1.0 - landMask) * lineSea);
   col = mix(col, BORDER, borderA);
+
+  // ---- foreign tribes: light wash of the owner colour and a crisp owner border (shaders/owners.ts)
+  float ownerW = 1.6 * uCam.w;
+  if (showLand) col = ownerPaint(col, sl, landMask, max(0.5 * ownerW - 0.5, 0.0), 0.5 * ownerW + 0.5);
 
   // ---- fog of war over everything drawn so far (every map mode); grain and hover stay on top.
   // Each side of the coastline has its own field (one fetch gives both), mixed by the coast mask.

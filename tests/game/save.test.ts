@@ -1,13 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { BASE_BIOMES } from '../../src/content/packs/base/biomes';
 import { newEconomy, stepEconomy } from '../../src/game/economy';
-import { decodeBase64, encodeBase64, parseGame, SAVE_VERSION, serializeGame, type GameSnapshot } from '../../src/game/save';
+import {
+  decodeBase64, encodeBase64, parseGame, SAVE_VERSION, serializeGame, validTribesForWorld, type GameSnapshot,
+} from '../../src/game/save';
 import { hireScout, newScouts, orderScout, stepScouts } from '../../src/game/scouts';
-import { sendSettlers } from '../../src/game/settlers';
+import { sendSettlers, settlerDays } from '../../src/game/settlers';
 import { startVisibility, updateVisibility } from '../../src/game/visibility';
 import { createRng } from '../../src/sim/rng';
 import { defaultParams } from '../../src/sim/world/params';
 import type { Province, World } from '../../src/sim/world/types';
+import { stepDay } from '../../src/ui/sessionStep';
+import { isKnownTribeLand, restoreTribes } from '../../src/ui/tribeSession';
 
 function line(count: number): World {
   const provinces: Province[] = Array.from({ length: count }, (_, id) => ({
@@ -36,7 +40,16 @@ function played(): GameSnapshot {
     vis = updateVisibility(world, vis, eco.provinces.map(({ id }) => id), stepped.scouts.list.map(({ province }) => province));
   }
   eco = { ...eco, pending: { id: 'drought', province: null, tick: 90 } };
-  return { worldKey: '#seed=1', clock: { tick: 90, speed: 3 }, eco, vis, scouts, settlers: sent.groups };
+  const tribe = {
+    id: 2, name: 'Сувеки', colour: 0, eco: newEconomy(world, [6, 7]), kin: false, parent: null,
+    attitude: 15, met: true, lastGiftMonth: 1,
+    settlers: [{ home: 7, province: 6, next: 5, target: 5, path: [], progress: 1 }],
+  };
+  return { worldKey: '#seed=1', clock: { tick: 90, speed: 3 }, eco, vis, scouts, settlers: sent.groups, tribes: [tribe] };
+}
+
+function legacyPayload({ worldKey, clock, eco, vis, scouts, settlers }: GameSnapshot) {
+  return { worldKey, clock, eco, vis: encodeBase64(vis), scouts, settlers };
 }
 
 describe('save round trip', () => {
@@ -48,6 +61,7 @@ describe('save round trip', () => {
     expect(save?.eco).toEqual(state.eco);
     expect(save?.scouts).toEqual(state.scouts);
     expect(save?.settlers).toEqual(state.settlers);
+    expect(save?.tribes).toEqual(state.tribes);
     expect(save?.clock).toEqual(state.clock);
     expect(save?.worldKey).toBe(state.worldKey);
     expect(decodeBase64(save?.vis ?? '')).toEqual(state.vis);
@@ -66,7 +80,7 @@ describe('save round trip', () => {
       ?.eco).toMatchObject({ unrest: false, lastFeastMonth: -12 });
   });
 
-  it('preserves unrest, feast cooldown, signed migration and a shrine in v4', () => {
+  it('preserves unrest, feast cooldown, signed migration and a shrine in v5', () => {
     const state = played();
     state.eco = {
       ...state.eco, unrest: true, lastFeastMonth: 1,
@@ -77,21 +91,28 @@ describe('save round trip', () => {
       events: [...state.eco.events, { kind: 'unrestStarts', tick: 90 }],
     };
     const saved = parseGame(serializeGame(state));
-    expect(saved?.version).toBe(4);
+    expect(saved?.version).toBe(5);
     expect(saved?.eco).toEqual(state.eco);
+  });
+
+  it('distinguishes a v5 world without tribes from a v4 save that has never spawned them', () => {
+    const state = played();
+    expect(parseGame(serializeGame({ ...state, tribes: [] }))?.tribes).toEqual([]);
+    const v4 = { ...legacyPayload(state), version: 4 };
+    expect(parseGame(JSON.stringify(v4))).toEqual({ ...v4, version: SAVE_VERSION, tribes: null });
   });
 
   it('migrates v3 single settler group or null into the settlers list', () => {
     const state = played();
-    const v3WithGroup = { ...state, version: 3, vis: encodeBase64(state.vis), settlers: state.settlers[0]! };
+    const v3WithGroup = { ...legacyPayload(state), version: 3, settlers: state.settlers[0]! };
     expect(parseGame(JSON.stringify(v3WithGroup))).toEqual({
-      ...state, version: SAVE_VERSION, vis: encodeBase64(state.vis),
+      ...legacyPayload(state), version: SAVE_VERSION, tribes: null,
     });
     const v3Empty = { ...v3WithGroup, settlers: null };
     expect(parseGame(JSON.stringify(v3Empty))?.settlers).toEqual([]);
   });
 
-  it('migrates v2 to v4 without losing economy, travel or choice state', () => {
+  it('migrates v2 to v5 without losing economy, travel or choice state', () => {
     const state = played();
     const oldEco: Partial<typeof state.eco> = { ...state.eco };
     delete oldEco.unrest;
@@ -102,11 +123,11 @@ describe('save round trip', () => {
       return old;
     });
     const previous = {
-      ...state, version: 2, eco: { ...oldEco, provinces }, vis: encodeBase64(state.vis), settlers: state.settlers[0]!,
+      ...legacyPayload(state), version: 2, eco: { ...oldEco, provinces }, settlers: state.settlers[0]!,
     };
     expect(parseGame(JSON.stringify(previous))).toEqual({
       ...previous, version: SAVE_VERSION, eco: { ...previous.eco, unrest: false, lastFeastMonth: -12 },
-      settlers: state.settlers,
+      settlers: state.settlers, tribes: null,
     });
   });
 });
@@ -154,6 +175,16 @@ describe('parseGame rejects', () => {
     expect(parseGame(mutate((raw) => { delete raw.worldKey; }))).toBeNull();
   });
 
+  it('malformed tribe records, including AI economy and settler groups', () => {
+    const tribe = played().tribes[0]!;
+    for (const tribes of [undefined, null, {}, [null], [tribe, tribe], [{ ...tribe, id: 1 }],
+      [{ ...tribe, id: 256 }], [{ ...tribe, attitude: 101 }], [{ ...tribe, colour: -1 }],
+      [{ ...tribe, parent: 0 }], [{ ...tribe, met: 1 }], [{ ...tribe, settlers: [{}] }],
+      [{ ...tribe, eco: { ...tribe.eco, food: 'bad' } }]]) {
+      expect(parseGame(mutate((raw) => { raw.tribes = tribes; }))).toBeNull();
+    }
+  });
+
   it('malformed v3 economy additions', () => {
     const eco = (f: (e: Record<string, unknown>) => void) => mutate((raw) => f(raw.eco as Record<string, unknown>));
     expect(parseGame(eco((e) => { delete e.unrest; }))).toBeNull();
@@ -161,6 +192,96 @@ describe('parseGame rejects', () => {
     expect(parseGame(eco((e) => { delete e.lastFeastMonth; }))).toBeNull();
     expect(parseGame(eco((e) => { e.lastFeastMonth = 1.5; }))).toBeNull();
     expect(parseGame(eco((e) => { (e.provinces as Record<string, unknown>[])[0]!.moved = '2'; }))).toBeNull();
+  });
+});
+
+describe('tribes fit the saved world', () => {
+  it('checks tribe territory and every province in a travelling group', () => {
+    const state = played();
+    const tribe = state.tribes[0]!;
+    const group = tribe.settlers[0]!;
+    const playerIds = state.eco.provinces.map(({ id }) => id);
+    const world = line(8);
+    expect(validTribesForWorld([tribe], world, playerIds)).toBe(true);
+    expect(validTribesForWorld([tribe], line(7), playerIds)).toBe(false);
+    expect(validTribesForWorld([tribe], world, [0, 6])).toBe(false);
+    expect(validTribesForWorld([tribe, { ...tribe, id: 3 }], world, playerIds)).toBe(false);
+    for (const patch of [{ home: 8 }, { province: -1 }, { next: 8 }, { target: 8 }, { path: [8] }]) {
+      expect(validTribesForWorld([{ ...tribe, settlers: [{ ...group, ...patch }] }], world, playerIds)).toBe(false);
+    }
+  });
+
+  it('checks the home, progress and all remaining legs of an AI route', () => {
+    const world = line(8);
+    const tribe = played().tribes[0]!;
+    const group = { ...tribe.settlers[0]!, path: [4, 3], target: 3 };
+    const fits = (patch: Partial<typeof group>) =>
+      validTribesForWorld([{ ...tribe, settlers: [{ ...group, ...patch }] }], world, [0, 1]);
+    expect(fits({ progress: 0 })).toBe(true);
+    expect(fits({ progress: settlerDays(world, group.next!) - 1 })).toBe(true);
+    for (const patch of [{ next: null }, { home: 0 }, { home: 4 }, { progress: -1 }, { progress: 0.5 },
+      { progress: settlerDays(world, group.next!) }, { next: 4, path: [3] }, { path: [3] },
+      { path: [4] }, { path: [] }, { path: [4, 3, 4, 3] }]) {
+      expect(fits(patch), JSON.stringify(patch)).toBe(false);
+    }
+  });
+
+  it('spawns neighbours for a legacy save but preserves an empty v5 world', () => {
+    const world = line(90);
+    const playerIds = [0, 1];
+    const state = { ...played(), vis: startVisibility(world, playerIds), tribes: [] };
+    const legacy = parseGame(JSON.stringify({ ...legacyPayload(state), version: 4 }))!;
+    const spawned = restoreTribes(legacy, world, playerIds);
+    expect(spawned?.length).toBeGreaterThan(0);
+    expect(restoreTribes(legacy, world, playerIds)).toEqual(spawned);
+    expect(restoreTribes(parseGame(serializeGame(state))!, world, playerIds)).toEqual([]);
+  });
+
+  it('suppresses the settler hover preview only for known neighbour land', () => {
+    const { tribes } = played();
+    const vis = new Uint8Array([2, 2, 2, 0, 0, 0, 1, 0]);
+    expect(isKnownTribeLand(tribes, vis, 6)).toBe(true);
+    expect(isKnownTribeLand(tribes, vis, 7)).toBe(false);
+    expect(isKnownTribeLand(tribes, vis, 2)).toBe(false);
+  });
+
+  it('rejects a saved tribe whose route leaves the map instead of spawning a replacement', () => {
+    const state = played();
+    const tribe = state.tribes[0]!;
+    tribe.settlers[0]!.path = [8];
+    expect(restoreTribes(parseGame(serializeGame(state))!, line(8), [0, 1])).toBeNull();
+  });
+
+  it('continues both saved settler groups and resolves a same-day claim for the player first', () => {
+    const world = line(8);
+    const state = played();
+    const target = 2;
+    const progress = settlerDays(world, target) - 1;
+    state.settlers = [{ ...state.settlers[0]!, progress }];
+    const tribe = state.tribes[0]!;
+    state.tribes = [{ ...tribe, eco: newEconomy(world, [3]), settlers: [
+      { home: 3, province: 3, next: target, target, path: [], progress },
+    ] }];
+    const saved = parseGame(serializeGame(state))!;
+    const tribes = restoreTribes(saved, world, [0, 1])!;
+    const next = stepDay({ ...saved, vis: decodeBase64(saved.vis)!, tribes }, world, 2);
+    expect(next.eco.provinces.map(({ id }) => id)).toEqual([0, 1, target]);
+    expect(next.tribes[0]?.eco.provinces.map(({ id }) => id)).toEqual([3]);
+    expect(next.tribes[0]?.settlers).toEqual([]);
+  });
+
+  it('prevents a saved player group from settling an already claimed province', () => {
+    const world = line(8);
+    const state = played();
+    const target = 2;
+    state.settlers = [{ ...state.settlers[0]!, progress: settlerDays(world, target) - 1 }];
+    state.tribes = [{ ...state.tribes[0]!, eco: newEconomy(world, [target]), settlers: [] }];
+    const saved = parseGame(serializeGame(state))!;
+    const tribes = restoreTribes(saved, world, [0, 1])!;
+    const next = stepDay({ ...saved, vis: decodeBase64(saved.vis)!, tribes }, world, 2);
+    expect(next.eco.provinces.map(({ id }) => id)).toEqual([0, 1]);
+    expect(next.eco.events.at(-1)).toEqual({ kind: 'settleFailed', province: target, tick: 2 });
+    expect(next.settlers).toEqual([]);
   });
 });
 

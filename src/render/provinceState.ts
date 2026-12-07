@@ -1,12 +1,17 @@
 // Province game state for the shader: a second RGBA8 texture, one texel per province (by id), in the
 // same layout as ProvinceData. R — fog visibility 0..255 (0 unknown, 255 seen), G — 255 on own
-// provinces, B settler-mode mark (0 none, 128 dimmed, 255 valid target), A free. No Pixi here — only the CPU copy; MapView uploads it to the GPU.
+// provinces, B settler-mode mark (0 none, 128 dimmed, 255 valid target), A owner index (0 none,
+// 1 player, 2..255 tribe; colours in MapView.setOwnerColours). No Pixi here — only the CPU copy; MapView uploads it to the GPU.
 import { provinceDataLayout } from './provinceData';
 
 /** Channel offsets inside a texel. */
 const FOG = 0;
 const OWN = 1;
 const MARK = 2;
+const OWNER = 3;
+
+/** Owner index of the player in channel A. */
+export const OWNER_PLAYER = 1;
 
 /** Settler-mode marks for setMark. */
 export const MARK_NONE = 0, MARK_DIM = 128, MARK_VALID = 255;
@@ -35,9 +40,23 @@ export class ProvinceState {
     this.write(id, FOG, level);
   }
 
-  /** Marks a province as the player's own (or not). */
+  /** Marks a province as the player's own (owner 1) or not (clears the owner only if it was the player). */
   setOwn(id: number, own: boolean): void {
-    this.write(id, OWN, own ? 255 : 0);
+    if (own) this.setOwner(id, OWNER_PLAYER);
+    else if (this.ownerOf(id) === OWNER_PLAYER) this.setOwner(id, 0);
+    else this.write(id, OWN, 0);
+  }
+
+  /** Owner index of a province: 0 none, 1 player, 2..255 tribe; else RangeError. G follows (255 for the player). */
+  setOwner(id: number, owner: number): void {
+    if (!Number.isInteger(owner) || owner < 0 || owner > 255) throw new RangeError(`owner out of 0..255: ${owner}`);
+    this.write(id, OWNER, owner);
+    this.write(id, OWN, owner === OWNER_PLAYER ? 255 : 0);
+  }
+
+  /** Owner index written by setOwner / setOwn. */
+  ownerOf(id: number): number {
+    return this.data[id * 4 + OWNER] ?? 0;
   }
 
   /** Settler-mode mark of a province: MARK_NONE, MARK_DIM or MARK_VALID. */

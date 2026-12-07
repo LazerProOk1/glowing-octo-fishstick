@@ -31,6 +31,8 @@ import { FindLayer, type FindMarker } from './findLayer';
 import { ScoutLayer, type ScoutPath, type ScoutToken } from './scoutLayer';
 import { TownLayer } from './townLayer';
 import { LabelLayer } from './labelLayer';
+import { TribeLabelLayer, type TribeLabel } from './tribeLabelLayer';
+import { installTribeDebug } from './debugTribes';
 import { coastAt, pickProvince, type ProvinceMaps } from './softProvince';
 import {
   createAtlasPlaceholder,
@@ -51,6 +53,8 @@ export class MapView {
   private readonly rivers = new RiverLayer();
   private readonly towns = new TownLayer();
   private readonly labels = new LabelLayer();
+  private readonly tribeLabels = new TribeLabelLayer();
+  private ownIds: readonly number[] = [];
   private readonly scouts = new ScoutLayer();
   private readonly finds = new FindLayer();
   private readonly uniforms: UniformGroup;
@@ -105,7 +109,7 @@ export class MapView {
     this.mesh = new Mesh<MeshGeometry, Shader>({ geometry: this.geometry, shader: this.shader });
     this.fog = new FogLayer(this.shader, this.uniforms, this.rivers.container, this.maxTextureSize, app.renderer);
     this.mesh.visible = false;
-    this.root.addChild(this.mesh, this.rivers.container, this.towns.container, this.labels.container, this.finds.container, this.scouts.container);
+    this.root.addChild(this.mesh, this.rivers.container, this.towns.container, this.tribeLabels.container, this.labels.container, this.finds.container, this.scouts.container);
     app.stage.addChild(this.root);
 
     this.input = new MapInput({
@@ -132,6 +136,7 @@ export class MapView {
     });
     app.renderer.on('resize', this.onResize);
     app.ticker.add(this.flushProvinceData);
+    if (import.meta.env.DEV) installTribeDebug(this, () => this.world, () => this.ownIds);
 
     loadAtlas()
       .then((source) => {
@@ -185,6 +190,7 @@ export class MapView {
     this.textures = next;
     this.towns.setTowns(null, []);
     this.labels.setWorld(world);
+    this.tribeLabels.setWorld(world);
     this.scouts.clear();
     this.setOrdering(false);
     this.world = world;
@@ -285,7 +291,14 @@ export class MapView {
     const own = [...ids];
     this.fog.setOwnProvinces(own);
     this.labels.setOwnProvinces(own);
+    this.tribeLabels.setOwnProvinces(own);
+    this.ownIds = own;
   }
+
+  /** Owner index per province (0 none, 1 player, 2..255 tribe; authoritative), colours by owner index, met tribes' names. */
+  setProvinceOwners(owners: ArrayLike<number>): void { this.fog.setOwners(owners); }
+  setOwnerColours(colours: readonly number[]): void { this.fog.setOwnerColours(colours); }
+  setTribeLabels(labels: readonly TribeLabel[]): void { this.tribeLabels.set(labels); }
 
   /** Settler mode: valid targets washed in the player ink, other foreign land dimmed; null clears. */
   setSettleMarks(marks: Uint8Array | null): void {
@@ -359,6 +372,7 @@ export class MapView {
     this.rivers.destroy();
     this.towns.destroy();
     this.labels.destroy();
+    this.tribeLabels.destroy();
     this.scouts.destroy();
     this.finds.destroy();
     this.mesh.destroy();
@@ -430,6 +444,7 @@ export class MapView {
       layer.update(zoom);
     }
     this.labels.sync(this.cam, width, height);
+    this.tribeLabels.sync(this.cam, width, height);
   }
 
   /** CPU pick mirrors the shader's softSide, so the picked province is the highlighted one. */

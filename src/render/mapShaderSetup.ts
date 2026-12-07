@@ -35,6 +35,7 @@ export function createMapShader(
       uProvData: blank,
       uProvState: blank,
       uFogField: blank,
+      uOwnerColours: blank,
     },
   });
   return { shader, uniforms };

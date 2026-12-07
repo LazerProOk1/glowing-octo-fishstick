@@ -6,11 +6,13 @@ import { resolveChoice } from '../game/choices';
 import { newEconomy, setWay, startBuilding, type Economy } from '../game/economy';
 import { holdFeast } from '../game/feast';
 import { discoverFinds } from '../game/finds';
+import { ownersArray } from '../game/owners';
 import { hireScout, newScouts, orderScout, setScoutAuto } from '../game/scouts';
 import { canSendSettlers, sendSettlers, type Settlers } from '../game/settlers';
 import type { GameSave, GameSnapshot } from '../game/save';
 import { pickStartGroup } from '../game/start';
-import { sameVisibility, startVisibility } from '../game/visibility';
+import { spawnTribes, type Tribe } from '../game/tribes';
+import { isVisible, sameVisibility, startVisibility } from '../game/visibility';
 import type { MapView } from '../render/MapView';
 import type { ScoutPath } from '../render/scoutLayer';
 import type { World } from '../sim/world/types';
@@ -23,21 +25,19 @@ import { Hud } from './hud';
 import type { MenuId } from './menuModel';
 import { hideRichTooltip } from './richTooltip';
 import { dayFraction, provinceCenter, ScoutPreview, scoutHireError, scoutTokens } from './scoutControl';
-import { stepDay, type DayState } from './sessionStep';
+import { stepDay } from './sessionStep';
 import { SidePanels } from './sidePanels';
 import { SettleMode, SettlePreview, settleHint, settlerMarker } from './settlerControl';
 import { TopBar } from './topBar';
 import type { ProvinceTooltip } from './tooltip';
+import { isKnownTribeLand, restoreTribes } from './tribeSession';
 
 // Author 2026-11-21: no flight to the start, the camera is there at once (0 = jump on the first frame).
 const FLIGHT_MS = 0;
 const PROVINCE_FLIGHT_MS = 600;
 type Order = { kind: 'scout'; id: number } | { kind: 'settlers'; home: number };
 
-/**
- * Per-world game state on the main thread: clock, start group, fog, economy and selection.
- * start() builds all of it from scratch, reset() drops it — nothing survives a new world.
- */
+/** Per-world game state on the main thread; reset drops it before a new world. */
 export class GameSession {
   private readonly bar: TopBar;
   private readonly hud: Hud;
@@ -57,6 +57,7 @@ export class GameSession {
   private fogOff = false;
   private scouts = newScouts();
   private settlers: Settlers[] = [];
+  private tribes: Tribe[] = [];
   private order: Order | null = null;
   private hovered: number | null = null;
   private shownFinds: readonly number[] | null = null;
@@ -101,10 +102,7 @@ export class GameSession {
     });
   }
 
-  /**
-   * Call right after view.setWorld(world): restores the stored save of this world key (paused), else a
-   * 3-province start group, fog from zero, paused clock. Returns the restored tick, null if fresh.
-   */
+  /** After view.setWorld, returns the restored tick or null for a fresh start. Starts paused. */
   start(world: World, worldKey: string, fresh = false): number | null {
     const save = fresh ? null : loadSave(worldKey);
     this.worldKey = worldKey;
@@ -117,6 +115,7 @@ export class GameSession {
     this.side.setVisible(true);
     if (save && this.restore(save)) return save.clock.tick;
     const group = pickStartGroup(world);
+    this.tribes = spawnTribes(world, group);
     this.vis = startVisibility(world, group);
     this.view.setOwnProvinces(group);
     this.view.setVisibility(this.vis);
@@ -132,9 +131,9 @@ export class GameSession {
 
   /** The state to store, or null before the game has started. */
   snapshot(): GameSnapshot | null {
-    const { worldKey, clock, eco, vis, scouts, settlers } = this;
+    const { worldKey, clock, eco, vis, scouts, settlers, tribes } = this;
     if (worldKey === null || !clock || !eco || !vis) return null;
-    return { worldKey, clock: { tick: clock.tick, speed: clock.speed }, eco, vis, scouts, settlers };
+    return { worldKey, clock: { tick: clock.tick, speed: clock.speed }, eco, vis, scouts, settlers, tribes };
   }
 
   /** Puts a saved game in place (paused); false when it does not fit the current world. */
@@ -142,10 +141,13 @@ export class GameSession {
     const { world } = this;
     const vis = world ? saveVisibility(save, world) : null;
     if (!world || !vis) return false;
+    const ids = save.eco.provinces.map(({ id }) => id);
+    const tribes = restoreTribes(save, world, ids);
+    if (tribes === null) return false;
     this.vis = vis;
     this.scouts = save.scouts;
     this.settlers = save.settlers;
-    const ids = save.eco.provinces.map(({ id }) => id);
+    this.tribes = tribes;
     this.view.setOwnProvinces(ids);
     this.view.setVisibility(vis);
     this.setFogOff(false);
@@ -186,20 +188,20 @@ export class GameSession {
     this.selectProvince(null);
   }
 
-  /** Per frame, real milliseconds. */
   tick(dtMs: number): void {
-    const { clock, world, eco, vis, scouts: before, settlers: beforeSettlers } = this;
+    const { clock, world, eco, vis, scouts: before, settlers: beforeSettlers, tribes } = this;
     if (!clock || !world || !eco || !vis) return;
     const next = advanceClock(clock, dtMs);
     this.clock = next.clock;
     this.bar.update(next.clock);
     this.view.setWinter(winterness(next.clock.tick));
 
-    let day: DayState = { eco, vis, scouts: this.scouts, settlers: this.settlers };
+    let day = { eco, vis, scouts: before, settlers: beforeSettlers, tribes };
     for (let i = 1; i <= next.ticks; i++) day = stepDay(day, world, clock.tick + i);
     const { eco: updated, vis: visibility } = day;
     this.scouts = day.scouts;
     this.settlers = day.settlers;
+    this.tribes = day.tribes;
     if (updated.provinces.length !== eco.provinces.length) {
       this.view.setOwnProvinces(updated.provinces.map(({ id }) => id));
     }
@@ -214,7 +216,7 @@ export class GameSession {
     const moving = next.clock.carryMs !== clock.carryMs
       && (this.settlers.length > 0 || this.scouts.list.some((scout) => scout.next !== null));
     if (scoutsChanged) this.refreshScoutPanel();
-    const previewChanged = visibilityChanged && this.order?.kind === 'settlers' && updated === eco;
+    const previewChanged = (visibilityChanged || tribes !== day.tribes) && this.order?.kind === 'settlers' && updated === eco;
     if (scoutsChanged || this.settlers !== beforeSettlers || moving || previewChanged) {
       this.drawUnits();
     }
@@ -354,7 +356,7 @@ export class GameSession {
   };
 
   private readonly onProvinceClick = (id: number | null): void => {
-    const { world, order, eco, vis, clock } = this;
+    const { world, order, eco, vis, clock, tribes } = this;
     if (order === null) {
       this.selectProvince(id);
       return;
@@ -362,8 +364,12 @@ export class GameSession {
     if (!world || id === null) return;
     if (order.kind === 'settlers') {
       if (!eco || !vis || !clock) return;
-      const result = sendSettlers(eco, world, vis, this.settlers, order.home, id, clock.tick);
-      if (typeof result === 'string') { this.settleMode.reject(result); return; }
+      const result = sendSettlers(eco, world, vis, this.settlers, order.home, id, clock.tick, ownersArray({ eco, tribes, vis }));
+      if (typeof result === 'string') {
+        if (result === 'taken' && isVisible(vis, id)) this.settleHint.textContent = settleHint(order.home);
+        else this.settleMode.reject(result === 'taken' ? 'unknown' : result);
+        return;
+      }
       this.settlers = result.groups;
       this.setOrder(null);
       this.refreshEconomy(result.eco);
@@ -397,6 +403,7 @@ export class GameSession {
   private clearUnits(): void {
     this.scouts = newScouts();
     this.settlers = [];
+    this.tribes = [];
     this.order = null;
     this.hovered = null;
     this.preview.clear();
@@ -423,7 +430,7 @@ export class GameSession {
         if (path) paths.push(path);
       }
     }
-    const target = order?.kind === 'settlers' && eco && vis && hovered !== null
+    const target = order?.kind === 'settlers' && eco && vis && hovered !== null && !isKnownTribeLand(this.tribes, vis, hovered)
       ? this.settlePreview.target(world, eco, vis, settlers, order.home, hovered) : null;
     if (target && 'points' in target) paths.push({ points: target.points, preview: true });
     const home = order?.kind === 'settlers' ? order.home : null;

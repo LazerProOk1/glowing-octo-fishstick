@@ -17,7 +17,7 @@ const style = (own: boolean): TextStyle => new TextStyle({
   stroke: { color: '#e8dfc8', alpha: 0.85, width: 4, join: 'round' },
 });
 /** Screen px from the province centre to the label top: below the town icon's foot. */
-const OFFSET_PX = 8;
+export const OFFSET_PX = 8;
 /** Screen px beyond the viewport edge a label still counts as visible. */
 const MARGIN_PX = 120;
 /** Screen px a typical province must span before explored names fade in. */
@@ -26,8 +26,8 @@ const FADE_START = 0.7;
 /** A name shows fully once its province spans this many label widths on screen (fades in from 0.7×). */
 const SPAN_PER_WIDTH = 1.1;
 /** Estimated screen box of an uppercase label (px per letter incl. spacing, height): for overlap culling. */
-const CHAR_PX = 9;
-const LABEL_H = 16;
+export const CHAR_PX = 9;
+export const LABEL_H = 16;
 /** Text objects created per frame at most (the rest follow next frames). */
 const CREATE_PER_FRAME = 48;
 /** Above this many cached labels the hidden ones are dropped. */

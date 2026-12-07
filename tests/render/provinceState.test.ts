@@ -14,11 +14,12 @@ describe('ProvinceState', () => {
     s.setFog(7, 200);
     s.setOwn(2, true);
     expect([...s.data.subarray(28, 32)]).toEqual([200, 0, 0, 0]);
-    expect([...s.data.subarray(8, 12)]).toEqual([0, 255, 0, 0]);
+    expect([...s.data.subarray(8, 12)]).toEqual([0, 255, 0, 1]);
     expect(s.takeDirty()).toEqual({ start: 2, end: 8 });
     expect(s.takeDirty()).toBeNull();
     s.setOwn(2, false);
     expect(s.data[9]).toBe(0);
+    expect(s.data[11]).toBe(0);
     expect(s.takeDirty()).toEqual({ start: 2, end: 3 });
   });
 
@@ -36,5 +37,18 @@ describe('ProvinceState', () => {
     expect(() => s.setFog(0, 256)).toThrow(RangeError);
     expect(() => s.setFog(0, 1.5)).toThrow(RangeError);
     expect(() => s.setFog(0, Number.NaN)).toThrow(RangeError);
+  });
+
+  it('setOwner writes A, G follows the player; setOwn(false) keeps tribe owners', () => {
+    const s = new ProvinceState(4, 4);
+    s.setOwner(1, 7);
+    s.setOwner(2, 1);
+    expect([...s.data.subarray(4, 8)]).toEqual([0, 0, 0, 7]);
+    expect([...s.data.subarray(8, 12)]).toEqual([0, 255, 0, 1]);
+    s.setOwn(1, false);
+    expect(s.ownerOf(1)).toBe(7);
+    s.setOwner(2, 3);
+    expect([s.data[9], s.ownerOf(2)]).toEqual([0, 3]);
+    expect(() => s.setOwner(0, 256)).toThrow(RangeError);
   });
 });

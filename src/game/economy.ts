@@ -354,7 +354,7 @@ function townTier(pop: number): 1 | 2 | 3 {
 }
 
 /** Runs on day 1 after tick 0, using the season of the month that just started. */
-export function stepEconomy(eco: Economy, world: World, tick: number): Economy {
+export function stepEconomy(eco: Economy, world: World, tick: number, player = true): Economy {
   if (tick <= 0) return eco;
   const { day, month } = dateOfTick(tick);
   if (day !== 1) return eco;
@@ -366,7 +366,7 @@ export function stepEconomy(eco: Economy, world: World, tick: number): Economy {
   const reports = eco.provinces.map((province) =>
     report(world, province, season, 0, hasFlint(eco, world, province.id), unrest));
   const events: GameEvent[] = [];
-  if (unrest !== (eco.unrest ?? false)) events.push({ kind: unrest ? 'unrestStarts' : 'unrestEnds', tick });
+  if (player && unrest !== (eco.unrest ?? false)) events.push({ kind: unrest ? 'unrestStarts' : 'unrestEnds', tick });
   let { wood, stone } = eco;
   for (const { produce } of reports) {
     wood += produce.wood;
@@ -383,7 +383,7 @@ export function stepEconomy(eco: Economy, world: World, tick: number): Economy {
   const wellFed = isWellFed(eco);
   const { shortfall, deaths } = famineOf(foodAfterSpoilage, population);
   const losses = starvationLosses(eco.provinces, deaths, population);
-  if (deaths > 0 && eco.famineStreak === 0) events.push({ kind: 'famine', tick, deaths });
+  if (player && deaths > 0 && eco.famineStreak === 0) events.push({ kind: 'famine', tick, deaths });
   const food = Math.max(0, foodAfterSpoilage);
 
   const provinces = eco.provinces.map((province, i) => {
@@ -397,7 +397,7 @@ export function stepEconomy(eco: Economy, world: World, tick: number): Economy {
     if (draw < chance && pop > 0) {
       const deaths = Math.ceil(pop * DISEASE_DEATHS_PERCENT / 100);
       pop -= deaths;
-      events.push({ kind: 'disease', tick, province: id, deaths });
+      if (player) events.push({ kind: 'disease', tick, province: id, deaths });
     }
     return {
       ...province, pop, carry,
@@ -413,18 +413,20 @@ export function stepEconomy(eco: Economy, world: World, tick: number): Economy {
     province.slots = province.slots.map((slot) => {
       if (!slot || slot.monthsLeft === 0) return slot;
       const monthsLeft = slot.monthsLeft - 1;
-      if (monthsLeft === 0) events.push({ kind: 'built', tick, province: province.id, building: slot.building });
+      if (player && monthsLeft === 0) events.push({ kind: 'built', tick, province: province.id, building: slot.building });
       return { ...slot, monthsLeft };
     });
   }
-  for (const [i, { id, pop }] of provinces.entries()) {
-    const tier = townTier(pop);
-    if (tier !== 1 && tier > townTier(eco.provinces[i]!.pop)) {
-      events.push({ kind: 'townGrew', tick, province: id, tier });
+  if (player) {
+    for (const [i, { id, pop }] of provinces.entries()) {
+      const tier = townTier(pop);
+      if (tier !== 1 && tier > townTier(eco.provinces[i]!.pop)) {
+        events.push({ kind: 'townGrew', tick, province: id, tier });
+      }
     }
+    if (month === 12) events.push({ kind: 'winterStarts', tick });
+    if (month === 3) events.push({ kind: 'springStarts', tick });
   }
-  if (month === 12) events.push({ kind: 'winterStarts', tick });
-  if (month === 3) events.push({ kind: 'springStarts', tick });
 
   const next: Economy = {
     ...eco, provinces, food, wood, stone, authority, unrest, season,
@@ -440,6 +442,7 @@ export function stepEconomy(eco: Economy, world: World, tick: number): Economy {
     food: next.food - eco.food, wood: next.wood - eco.wood, stone: next.stone - eco.stone,
     authority: next.authority - eco.authority, spoiled,
   };
+  if (!player) return next;
   const goals = checkGoals(next, world, tick);
   return pushEvents(goals.eco, [...events, ...goals.events]);
 }

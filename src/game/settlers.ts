@@ -18,12 +18,20 @@ export interface Settlers {
 
 export type SettleError = 'notOwn' | 'noPeople' | 'noFood' | 'noWood' | 'noAuthority' | 'busy'
   | 'notLand' | 'owned' | 'unknown' | 'barren' | 'notAdjacent' | 'unreachable' | 'unrest';
+export type SettleTargetError = SettleError | 'taken';
 
 /** Checks the target independently of the departure province and its route. */
-export function settleTargetError(eco: Economy, world: World, vis: Uint8Array, target: number): SettleError | null {
+export function settleTargetError(eco: Economy, world: World, vis: Uint8Array, target: number): SettleError | null;
+export function settleTargetError(
+  eco: Economy, world: World, vis: Uint8Array, target: number, owners: Int16Array | undefined,
+): SettleTargetError | null;
+export function settleTargetError(
+  eco: Economy, world: World, vis: Uint8Array, target: number, owners?: Int16Array,
+): SettleTargetError | null {
   const province = world.provinces[target];
   if (!province?.isLand) return 'notLand';
   if (eco.provinces.some(({ id }) => id === target)) return 'owned';
+  if ((owners?.[target] ?? 0) !== 0) return 'taken';
   if (!isVisible(vis, target)) return 'unknown';
   const biome = world.biomes.find(({ id }) => id === province.biome);
   if ((biome?.economy?.capacity ?? 0) <= 0) return 'barren';
@@ -45,10 +53,18 @@ export function canSendSettlers(eco: Economy, groups: readonly Settlers[], home:
 
 export function sendSettlers(
   eco: Economy, world: World, vis: Uint8Array, groups: readonly Settlers[], home: number, target: number, tick: number,
-): { eco: Economy; groups: Settlers[] } | SettleError {
+): { eco: Economy; groups: Settlers[] } | SettleError;
+export function sendSettlers(
+  eco: Economy, world: World, vis: Uint8Array, groups: readonly Settlers[], home: number, target: number, tick: number,
+  owners: Int16Array | undefined,
+): { eco: Economy; groups: Settlers[] } | SettleTargetError;
+export function sendSettlers(
+  eco: Economy, world: World, vis: Uint8Array, groups: readonly Settlers[], home: number, target: number, tick: number,
+  owners?: Int16Array,
+): { eco: Economy; groups: Settlers[] } | SettleTargetError {
   // Departure has no event; only arrival uses its day's tick.
   void tick;
-  const error = canSendSettlers(eco, groups, home) ?? settleTargetError(eco, world, vis, target);
+  const error = canSendSettlers(eco, groups, home) ?? settleTargetError(eco, world, vis, target, owners);
   if (error !== null) return error;
   const route = findPath(world, home, target);
   if (route === null) return 'unreachable';
@@ -69,6 +85,20 @@ export function sendSettlers(
 
 export function stepSettlers(
   eco: Economy, world: World, vis: Uint8Array, groups: readonly Settlers[], tick: number,
+  owners?: Int16Array,
+): { eco: Economy; groups: Settlers[] } {
+  return moveSettlers(eco, world, vis, groups, tick, true, owners);
+}
+
+export function stepTribeSettlers(
+  eco: Economy, world: World, vis: Uint8Array, groups: readonly Settlers[], tick: number, owners: Int16Array,
+): { eco: Economy; groups: Settlers[] } {
+  return moveSettlers(eco, world, vis, groups, tick, false, owners);
+}
+
+function moveSettlers(
+  eco: Economy, world: World, vis: Uint8Array, groups: readonly Settlers[], tick: number, player: boolean,
+  owners?: Int16Array,
 ): { eco: Economy; groups: Settlers[] } {
   if (groups.length === 0) return { eco, groups: groups as Settlers[] };
   let nextEco = eco;
@@ -88,10 +118,11 @@ export function stepSettlers(
       nextGroups.push({ ...group, province: next, next: path[0] ?? null, progress: 0, path: path.slice(1) });
       continue;
     }
-    if (settleTargetError(nextEco, world, vis, target) !== null) {
+    if (settleTargetError(nextEco, world, vis, target, owners) !== null) {
       const provinces = nextEco.provinces.map((province) => province.id === home
         ? { ...province, pop: province.pop + SETTLER_POP } : province);
-      nextEco = pushEvents({ ...nextEco, provinces }, [{ kind: 'settleFailed', province: target, tick }]);
+      nextEco = { ...nextEco, provinces };
+      if (player) nextEco = pushEvents(nextEco, [{ kind: 'settleFailed', province: target, tick }]);
       continue;
     }
 
@@ -99,7 +130,9 @@ export function stepSettlers(
       id: target, pop: SETTLER_POP, carry: 0, settling: 6, way: defaultWay(world, target),
       slots: Array.from({ length: slotCount(world.provinces[target]!.cellCount, SETTLER_POP) }, () => null),
     };
-    const founded = pushEvents({ ...nextEco, provinces: [...nextEco.provinces, village] }, [{ kind: 'settled', province: target, tick }]);
+    nextEco = { ...nextEco, provinces: [...nextEco.provinces, village] };
+    if (!player) continue;
+    const founded = pushEvents(nextEco, [{ kind: 'settled', province: target, tick }]);
     const goals = checkGoals(founded, world, tick);
     nextEco = pushEvents(goals.eco, goals.events);
   }
