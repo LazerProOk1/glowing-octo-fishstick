@@ -47,6 +47,7 @@ export class GameSession {
     const group = pickStartGroup(world);
     this.world = world;
     this.eco = newEconomy(world, group);
+    this.updateTowns(this.eco);
     this.vis = startVisibility(world, group);
     this.closePanel();
     this.view.setOwnProvinces(group);
@@ -66,6 +67,7 @@ export class GameSession {
     this.clock = null;
     this.world = null;
     this.eco = null;
+    this.view.setTowns([]);
     this.vis = null;
     this.bar.setVisible(false);
     this.resources.setVisible(false);
@@ -84,6 +86,7 @@ export class GameSession {
     for (let i = 1; i <= next.ticks; i++) updated = stepEconomy(updated, world, clock.tick + i);
     if (updated === eco) return;
     this.eco = updated;
+    this.updateTowns(updated);
     this.resources.update(updated);
     if (this.selection !== null) this.selectProvince(this.selection);
   }
@@ -105,6 +108,10 @@ export class GameSession {
 
   toggleFog(): void {
     this.setFogOff(!this.fogOff);
+  }
+
+  private updateTowns(eco: Economy): void {
+    this.view.setTowns(eco.provinces.map(({ id, pop }) => ({ province: id, pop })));
   }
 
   private selectProvince(id: number | null): void {

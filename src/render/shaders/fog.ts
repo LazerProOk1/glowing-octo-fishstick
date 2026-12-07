@@ -31,6 +31,9 @@ float ownLine(float best, float second, float edgePx, float lo, float hi) {
  */
 export const FOG_STEP = 2;
 
+/** Half-size in cells (even) of the own-share box in the fog field B channel (border ribbon). */
+const OWN_BLUR = 4;
+
 /**
  * Size of the fog field texture for a map of w×h cells: texel j holds the lattice point at cell
  * min(FOG_STEP·j, w − 1); one texel past the last lattice point inside the map, so clamp-to-edge
@@ -41,7 +44,8 @@ export function fogFieldSize(w: number, h: number): { w: number; h: number } {
   return { w: n(w), h: n(h) };
 }
 
-// The fog field pass: one fragment per lattice point, R land visibility, G sea visibility.
+// The fog field pass: one fragment per lattice point, R land visibility, G sea visibility,
+// B own land (player's provinces, for the border ribbon in the map shader).
 // Rendered into a small texture only when the visibility changes (fogLayer.ts).
 export const FOG_FIELD_FRAGMENT = /* glsl */ `#version 300 es
 precision highp float;
@@ -54,18 +58,29 @@ uniform sampler2D uProvinceSea;
 uniform vec2 uWorldSize;
 uniform float uProvDataW;
 ${FOG_STATE_GLSL}
-float visAt(vec4 t) {
-  return provState(round(t.r * 255.0) + round(t.g * 255.0) * 256.0).r;
+vec4 stateAt(vec4 t) {
+  return provState(round(t.r * 255.0) + round(t.g * 255.0) * 256.0);
 }
 
 void main() {
   ivec2 cell = min(ivec2(gl_FragCoord.xy) * ${FOG_STEP}, ivec2(uWorldSize) - 1);
-  finalColor = vec4(visAt(texelFetch(uProvince, cell, 0)), visAt(texelFetch(uProvinceSea, cell, 0)), 0.0, 1.0);
+  vec4 land = stateAt(texelFetch(uProvince, cell, 0));
+  // Own share in a box of OWN_BLUR cells around the lattice point (stride 2): a soft gradient
+  // ~2·OWN_BLUR cells wide across the own border, for the border ribbon. Rendered only on change.
+  float own = 0.0;
+  for (int dy = -${OWN_BLUR}; dy <= ${OWN_BLUR}; dy += 2) {
+    for (int dx = -${OWN_BLUR}; dx <= ${OWN_BLUR}; dx += 2) {
+      ivec2 c = clamp(cell + ivec2(dx, dy), ivec2(0), ivec2(uWorldSize) - 1);
+      own += stateAt(texelFetch(uProvince, c, 0)).g;
+    }
+  }
+  own /= float((${OWN_BLUR} + 1) * (${OWN_BLUR} + 1));
+  finalColor = vec4(land.r, stateAt(texelFetch(uProvinceSea, cell, 0)).r, own, 1.0);
 }
 `;
 
 export const FOG_GLSL = /* glsl */ `
-uniform sampler2D uFogField; // RGBA8 linear, fogFieldSize: R land, G sea visibility per lattice point
+uniform sampler2D uFogField; // RGBA8 linear, fogFieldSize: R land, G sea visibility, B own land per lattice point
 uniform float uFogOn;        // 1 = fog shown, 0 = the whole map visible (uFogField not read)
 
 const vec3 FOG_TINT = ${glslVec3(MAP_COLORS.fog)};
@@ -103,7 +118,8 @@ float fogNoise(vec2 p) {
 // One shared field leaked: shore water took land ids (a seen lake stayed fogged) or, with water
 // ids, a seen sea lit a pale beach strip of unknown land.
 // 4 texture fetches; the map shader and the river fog filter share it, so their edges match.
-vec2 fogSeen(vec2 p) {
+// Cubic B-spline of the fog field at world point p (rgb), 4 bilinear fetches.
+vec3 fogField(vec2 p) {
   vec2 q = (p - 0.5) / FOG_STEP;
   vec2 qc = floor(q);
   vec2 f = q - qc;
@@ -114,8 +130,17 @@ vec2 fogSeen(vec2 p) {
   vec2 inv = 1.0 / vec2(textureSize(uFogField, 0));
   vec2 t0 = (qc - 0.5 + vec2(wx.y, wy.y) / g0) * inv;
   vec2 t1 = (qc + 1.5 + vec2(wx.w, wy.w) / g1) * inv;
-  vec2 v = g0.y * (g0.x * texture(uFogField, t0).rg + g1.x * texture(uFogField, vec2(t1.x, t0.y)).rg)
-    + g1.y * (g0.x * texture(uFogField, vec2(t0.x, t1.y)).rg + g1.x * texture(uFogField, t1).rg);
+  return g0.y * (g0.x * texture(uFogField, t0).rgb + g1.x * texture(uFogField, vec2(t1.x, t0.y)).rgb)
+    + g1.y * (g0.x * texture(uFogField, vec2(t0.x, t1.y)).rgb + g1.x * texture(uFogField, t1).rgb);
+}
+
+// Smooth own-land share 0..1 (~0.5 on the own border, 1 a few cells inside).
+float ownField(vec2 p) {
+  return fogField(p).b;
+}
+
+vec2 fogSeen(vec2 p) {
+  vec2 v = fogField(p).rg;
   float n = fogNoise(p * 0.11) + 0.5 * fogNoise(p * 0.29 + vec2(7.3, 2.1)) - 0.75;
   vec2 t = clamp(v + 1.6 * n * v * (1.0 - v), 0.0, 1.0);
   return smoothstep(0.1, 0.9, t);

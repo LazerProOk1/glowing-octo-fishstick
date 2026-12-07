@@ -1,3 +1,4 @@
+import { provinceName } from '../game/names';
 import { t, translate } from '../i18n/ru';
 import type { BiomeDef } from '../content/biomes/types';
 import { isVisible } from '../game/visibility';
@@ -71,7 +72,8 @@ export class ProvinceTooltip {
       this.titleEl.textContent = f.title;
       this.infoEl.textContent = f.info;
     } else {
-      this.titleEl.textContent = `${t('tip.province')} ${p.id}`;
+      // Land gets its generated name; water keeps the plain label with the id.
+      this.titleEl.textContent = p.isLand && this.world ? provinceName(this.world.params.seed, p.id) : `${t('tip.province')} ${p.id}`;
       this.infoEl.textContent = provinceInfo(p, biomes);
     }
     this.update();

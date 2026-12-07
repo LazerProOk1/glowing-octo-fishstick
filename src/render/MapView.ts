@@ -5,14 +5,15 @@ import {
   Mesh,
   MeshGeometry,
   RendererType,
-  Shader,
-  UniformGroup,
   type Application,
+  type Shader,
   type TextureSource,
+  type UniformGroup,
   type WebGLRenderer,
 } from 'pixi.js';
 import { DEFAULT_SIZE, SIZE_PRESETS } from '../sim/world/params';
 import type { World } from '../sim/world/types';
+import { createMapShader } from './mapShaderSetup';
 import type { FrameStats } from './frameBench';
 import { benchmarkFrames } from './gpuBench';
 import { CameraFlight } from './cameraFlight';
@@ -25,6 +26,7 @@ import { MAP_FRAGMENT, MAP_VERTEX } from './mapShader';
 import { PROVINCE_FLAGS, ProvinceData, WEBGL2_MIN_TEXTURE_SIZE } from './provinceData';
 import { FogLayer } from './fogLayer';
 import { RiverLayer } from './riverLayer';
+import { TownLayer } from './townLayer';
 import { coastAt, pickProvince, type ProvinceMaps } from './softProvince';
 import {
   createAtlasPlaceholder,
@@ -39,7 +41,7 @@ import {
 const ZOOM_STEP = 1.12;
 
 /**
- * Map: a full-screen quad with the terrain/biomes/borders shader and the river layer on top.
+ * Map: a full-screen terrain/biomes/borders shader with river and town layers on top.
  * Owns the camera and the input (drag, wheel, hover).
  */
 export class MapView {
@@ -49,6 +51,7 @@ export class MapView {
   private readonly shader: Shader;
   private readonly mesh: Mesh<MeshGeometry, Shader>;
   private readonly rivers = new RiverLayer();
+  private readonly towns = new TownLayer();
   private readonly uniforms: UniformGroup;
   private readonly camU = new Float32Array(4);
   private readonly viewU = new Float32Array(2);
@@ -79,15 +82,6 @@ export class MapView {
 
   constructor(app: Application) {
     this.app = app;
-    this.uniforms = new UniformGroup({
-      uCam: { value: this.camU, type: 'vec4<f32>' },
-      uView: { value: this.viewU, type: 'vec2<f32>' },
-      uWorldSize: { value: this.worldU, type: 'vec2<f32>' },
-      uHovered: { value: -1, type: 'f32' },
-      uFill: { value: 0, type: 'f32' },
-      uProvDataW: { value: 1, type: 'f32' },
-      uFogOn: { value: 0, type: 'f32' },
-    });
     const first = MAP_MODES[0];
     if (!first) throw new Error('MAP_MODES is empty');
     this.mode = first;
@@ -95,24 +89,10 @@ export class MapView {
     this.maxTextureSize = gl ? (gl.getParameter(gl.MAX_TEXTURE_SIZE) as number) : WEBGL2_MIN_TEXTURE_SIZE;
     this.blank = createAtlasPlaceholder();
     this.atlas = createAtlasPlaceholder();
-    this.shader = new Shader({
-      glProgram: GlProgram.from({ vertex: MAP_VERTEX, fragment: MAP_FRAGMENT, name: 'map' }),
-      resources: {
-        mapUniforms: this.uniforms,
-        uTerrain: this.blank,
-        uHeight: this.blank,
-        uSurface: this.blank,
-        uBiomeColor: this.blank,
-        uSeaDepth: this.blank,
-        uProvince: this.blank,
-        uProvinceSea: this.blank,
-        uPalette: this.blank,
-        uAtlas: this.atlas,
-        uProvData: this.blank,
-        uProvState: this.blank,
-        uFogField: this.blank,
-      },
-    });
+    const program = GlProgram.from({ vertex: MAP_VERTEX, fragment: MAP_FRAGMENT, name: 'map' });
+    const { shader, uniforms } = createMapShader(program, this.blank, this.atlas, this.camU, this.viewU, this.worldU);
+    this.shader = shader;
+    this.uniforms = uniforms;
     const quad = new Float32Array([0, 0, 1, 0, 1, 1, 0, 1]);
     this.geometry = new MeshGeometry({
       positions: quad,
@@ -122,7 +102,7 @@ export class MapView {
     this.mesh = new Mesh<MeshGeometry, Shader>({ geometry: this.geometry, shader: this.shader });
     this.fog = new FogLayer(this.shader, this.uniforms, this.rivers.container, this.maxTextureSize, app.renderer);
     this.mesh.visible = false;
-    this.root.addChild(this.mesh, this.rivers.container);
+    this.root.addChild(this.mesh, this.rivers.container, this.towns.container);
     app.stage.addChild(this.root);
 
     const canvas = app.canvas;
@@ -187,6 +167,7 @@ export class MapView {
       this.cam = { x: world.w / 2, y: world.h / 2, zoom: minZoom(width, height, this.map) };
     }
     this.textures = next;
+    this.towns.setTowns(null, []);
     this.world = world;
     this.owners = { w: world.w, h: world.h, land: bake.provinceRG, sea: bake.provinceSeaRG, surface: bake.surface };
     this.worldU[0] = world.w;
@@ -199,6 +180,10 @@ export class MapView {
     this.setHoveredProvince(null);
     this.mesh.visible = true;
     this.sync();
+  }
+
+  setTowns(towns: readonly { province: number; pop: number }[]): void {
+    this.towns.setTowns(this.world, towns);
   }
 
   /**
@@ -322,6 +307,7 @@ export class MapView {
     this.app.ticker.remove(this.flushProvinceData);
     this.root.removeFromParent();
     this.rivers.destroy();
+    this.towns.destroy();
     this.mesh.destroy();
     this.geometry.destroy();
     this.fog.destroy();
@@ -371,7 +357,7 @@ export class MapView {
     }
   };
 
-  /** Applies the camera constraints and updates the uniforms, the quad and the river layer. */
+  /** Applies the camera constraints and aligns the shader and overlays. */
   private sync(): void {
     const { width, height } = this.app.screen;
     this.cam = clampCamera(this.cam, width, height, this.map);
@@ -384,9 +370,11 @@ export class MapView {
     this.viewU[0] = width;
     this.viewU[1] = height;
     this.uniforms.update();
-    this.rivers.container.scale.set(zoom);
-    this.rivers.container.position.set(width / 2 - x * zoom, height / 2 - y * zoom);
-    this.rivers.update(zoom);
+    for (const layer of [this.rivers, this.towns]) {
+      layer.container.scale.set(zoom);
+      layer.container.position.set(width / 2 - x * zoom, height / 2 - y * zoom);
+      layer.update(zoom);
+    }
   }
 
   /** Pointer coordinates in CSS pixels of the Pixi screen. */

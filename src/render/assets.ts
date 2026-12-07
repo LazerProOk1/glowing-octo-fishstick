@@ -4,6 +4,12 @@ import { DETAIL_SLOT_NAMES, type DetailSlotName } from '../content/biomes/types'
 export const ATLAS_URL: string = new URL('../../assets/terrain/atlas.png', import.meta.url).href;
 export const ATLAS_GRID = 4;
 
+export const TOWN_URLS = {
+  1: new URL('../../assets/sprites/town-1.svg', import.meta.url).href,
+  2: new URL('../../assets/sprites/town-2.svg', import.meta.url).href,
+  3: new URL('../../assets/sprites/town-3.svg', import.meta.url).href,
+} as const;
+
 export const DetailSlot = {
   GRASS: 0,
   FOREST: 1,
@@ -17,3 +23,4 @@ export type DetailSlot = (typeof DetailSlot)[keyof typeof DetailSlot];
 
 /** Atlas slot by the name from the biome data (BiomeDef.detail): index in DETAIL_SLOT_NAMES = slot. */
 export const DETAIL_SLOT_OF = Object.fromEntries(DETAIL_SLOT_NAMES.map((n, k) => [n, k])) as Record<DetailSlotName, DetailSlot>;
+

@@ -101,6 +101,7 @@ const vec3 LAKE_DEEP = ${glslVec3(MAP_COLORS.lakeDeep)};
 const vec3 LAKE_SHALLOW = ${glslVec3(MAP_COLORS.lakeShallow)};
 const vec3 COAST_LINE = ${glslVec3(MAP_COLORS.coastLine)};
 const vec3 BORDER = ${glslVec3(MAP_COLORS.border)};
+const float OWN_RIBBON = 0.38; // own land: player-colour ribbon strength at the outer border
 const vec3 VOID_COLOR = ${glslVec3(MAP_COLORS.void)};
 const vec3 SNOW = ${glslVec3(MAP_COLORS.snow)};
 
@@ -347,9 +348,18 @@ void main() {
   }
   col = mix(fogged(col), col, seen);
 
-  // ---- own province: crisp thin line in the player colour on its equal-share line, a bit
-  // stronger than the province border; along its coast just inside the coastline. No glow.
-  float ownW = 1.6 * uCam.w;
+  // ---- own land: interior keeps its colours; "mine" reads from a ribbon of the player colour
+  // along the outer border (as on printed political maps), strongest at the border and fading
+  // over a few cells inward. The smooth own share comes from the fog field (B channel), so the
+  // ribbon follows the same soft lattice as the fog edge. Own land is always seen: after the fog.
+  if (showLand && sl.best >= 0.0 && provState(sl.best).g > 0.5) {
+    float k = 1.0 - smoothstep(0.5, 0.97, ownField(p));
+    col = mix(col, PLAYER, OWN_RIBBON * k * k * landMask);
+  }
+
+  // ---- own province: crisp line in a dark ink shade of the player colour on its equal-share
+  // line; along its coast just inside the coastline.
+  float ownW = 2.0 * uCam.w;
   float ownLo = max(0.5 * ownW - 0.5, 0.0);
   float ownHi = 0.5 * ownW + 0.5;
   float own = landMask * ownLine(sl.best, sl.second, sl.edgePx, ownLo, ownHi)
@@ -358,7 +368,7 @@ void main() {
     float c = coastPx - (0.5 * ownW + 0.5 * coastW);
     own = max(own, landMask * (1.0 - smoothstep(ownLo, ownHi, abs(c))));
   }
-  col = mix(col, PLAYER, 0.9 * own);
+  col = mix(col, PLAYER * 0.62, 0.95 * own);
 
   // ---- hover: soft edge (~6 px) on the same line; at the coast the coastline cuts it.
   float hovered = 0.0;
