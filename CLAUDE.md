@@ -19,7 +19,8 @@ Next session, in order (once the author's weekly limits reset):
 2. Run `ponytail-audit` (installed as a skill; Task B of `docs/reports/deepseek-review.md`) and triage the findings together.
 3. ~~Merge `stage-1-map` into `main`~~ — done 2026-11-20.
 4. ~~Milestone 1, sub-stage 1.1 (time, start, fog)~~ — done; start with a 3-province group, time bar redesigned; `stage-1-1-time-fog` fast-forwarded into `main` 2026-12-07 (decisions: `docs/superpowers/stage-1-1-decisions.md`).
-5. Next: sub-stage 1.2 "The settlement lives" — brainstorm with the author first (Part 2 of `docs/tasks/next-session-1-1-fixes.md`). Still deferred from 1.1: 10-minute top-speed run, lake-rim brightness and river-tip stub under fog.
+5. ~~Sub-stages 1.2 (settlement lives: pop, food, wood, stone, seasons) and 1.3 (buildings, events, storage caps)~~ — done, in `main` 2026-12-07 (plans `docs/superpowers/plans/2026-12-07-stage-1-{2,3}-*.md`). Polish: Phosphor duotone icons (`src/ui/icons.ts`), town sprites, own-country ink border + ribbon, winter tint. Author rejected: title card, game-icons.net look.
+6. Next: show the author 1.3; deferred: MapView.ts ~465 lines (split), narrow-window overlap of resource bar and top bar, 10-minute top-speed run.
    Code graph built 2026-11-20 (see «Where things are»).
 
 Roadmap (2026-11-20): development goes by milestones split into sub-stages, spec §8. Each sub-stage ends polished and viewable (mechanic → polish by checklist → before/after screenshots + "what to look at" note → author notes); raw work between sub-stages is not shown. Old "stage N" names map to sub-stages at the end of spec §8.
