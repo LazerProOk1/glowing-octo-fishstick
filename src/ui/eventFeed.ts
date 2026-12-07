@@ -4,6 +4,7 @@ import type { GameEvent } from '../game/events';
 import { provinceName } from '../game/names';
 import { formatDate, t } from '../i18n/ru';
 import { el } from './dom';
+import { icon, type IconName } from './icons';
 import './eventFeed.css';
 
 const VISIBLE_EVENTS = 5;
@@ -14,6 +15,7 @@ interface EventRow {
   date: string;
   text: string;
   tone: Tone;
+  icon: IconName;
 }
 
 const builtKey = {
@@ -24,29 +26,33 @@ const builtKey = {
   housing: 'event.builtN',
 } as const satisfies Record<BuildingId, string>;
 
-function eventMessage(event: GameEvent, seed: string): Pick<EventRow, 'text' | 'tone'> {
+function eventMessage(event: GameEvent, seed: string): Pick<EventRow, 'text' | 'tone' | 'icon'> {
   switch (event.kind) {
     case 'winterStarts':
+      return { text: t('event.winterStarts'), tone: 'neutral', icon: 'winter' };
     case 'springStarts':
-      return { text: t(`event.${event.kind}`), tone: 'neutral' };
+      return { text: t('event.springStarts'), tone: 'neutral', icon: 'spring' };
     case 'famine':
-      return { text: t('event.famine').replace('{n}', String(event.deaths)), tone: 'warning' };
+      return { text: t('event.famine').replace('{n}', String(event.deaths)), tone: 'warning', icon: 'famine' };
     case 'disease':
       return {
         text: t('event.disease').replace('{name}', provinceName(seed, event.province))
           .replace('{n}', String(event.deaths)),
         tone: 'warning',
+        icon: 'disease',
       };
     case 'built':
       return {
         text: t(builtKey[event.building]).replace('{name}', provinceName(seed, event.province))
           .replace('{building}', t(`building.${event.building}`).toLowerCase()),
         tone: 'neutral',
+        icon: 'built',
       };
     case 'townGrew':
       return {
         text: t(event.tier === 2 ? 'event.village' : 'event.city').replace('{name}', provinceName(seed, event.province)),
         tone: 'neutral',
+        icon: 'town',
       };
   }
 }
@@ -63,9 +69,11 @@ export function eventLines(events: readonly GameEvent[], seed: string): EventRow
   return visibleEvents(events).map((event) => eventRow(event, seed));
 }
 
-function createRow({ date, text, tone }: EventRow): HTMLLIElement {
+function createRow({ date, text, tone, icon: iconName }: EventRow): HTMLLIElement {
   const row = el('li', `event-feed__row event-feed__row--${tone}`);
-  row.append(el('div', 'event-feed__date', date), el('div', 'event-feed__message', text));
+  const body = el('div', 'event-feed__body');
+  body.append(el('div', 'event-feed__date', date), el('div', 'event-feed__message', text));
+  row.append(icon(iconName, `event-feed__icon event-feed__icon--${iconName}`), body);
   return row;
 }
 

@@ -22,11 +22,10 @@
 .resourcebar__cell {
   position: relative;
   display: flex;
-  flex-direction: column;
-  justify-content: center;
-  padding: 0 12px;
+  align-items: center;
+  gap: 8px;
+  padding: 0 14px;
   line-height: 1.1;
-  text-align: center;
   white-space: nowrap;
 }
 
@@ -41,11 +40,14 @@
   pointer-events: none;
 }
 
-.resourcebar__label {
-  color: var(--text-faint);
-  font-size: 11px;
-  letter-spacing: 0.04em;
+.resourcebar__icon {
+  font-size: 20px;
 }
+
+.resourcebar__icon--population { color: var(--ic-pop); }
+.resourcebar__icon--food { color: var(--ic-food); }
+.resourcebar__icon--wood { color: var(--ic-wood); }
+.resourcebar__icon--stone { color: var(--ic-stone); }
 
 .resourcebar__value {
   color: var(--text);

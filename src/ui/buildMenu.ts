@@ -3,6 +3,7 @@ import type { Economy, Slot } from '../game/economy';
 import { t } from '../i18n/ru';
 import type { World } from '../sim/world/types';
 import { el } from './dom';
+import { icon } from './icons';
 
 interface BuildChoice {
   id: BuildingId;
@@ -36,6 +37,7 @@ export function buildingSlotModel(slot: Slot | null) {
   const { building, monthsLeft } = slot;
   const name = t(`building.${building}`);
   return {
+    id: building,
     name,
     title: monthsLeft > 0
       ? t('build.remaining').replace('{n}', String(monthsLeft))
@@ -51,11 +53,13 @@ export function buildChoiceButton(choice: BuildChoice, onSelect: (id: BuildingId
   button.disabled = reason !== null;
   button.title = reason ?? effect;
   button.dataset.building = id;
+  const iconBox = el('span', 'build-menu__icon-box');
+  iconBox.append(icon(id, 'build-menu__icon'));
   const description = el('span', 'build-menu__description');
   description.append(el('span', 'build-menu__name', name), el('span', 'build-menu__effect', effect));
   const terms = el('span', 'build-menu__terms');
   terms.append(el('span', undefined, cost), el('span', undefined, duration));
-  button.append(description, terms);
+  button.append(iconBox, description, terms);
   button.addEventListener('click', () => onSelect(id));
   return button;
 }

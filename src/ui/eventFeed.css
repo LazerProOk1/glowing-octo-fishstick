@@ -22,9 +22,28 @@
 }
 
 .event-feed__row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   padding: 8px 12px;
   animation: event-feed-enter 300ms ease-out;
 }
+
+.event-feed__body {
+  min-width: 0;
+  flex: 1;
+}
+
+.event-feed__icon {
+  font-size: 18px;
+}
+
+.event-feed__icon--winter { color: var(--ic-winter); }
+.event-feed__icon--spring { color: var(--ic-spring); }
+.event-feed__icon--famine,
+.event-feed__icon--disease { color: var(--ic-bad); }
+.event-feed__icon--built,
+.event-feed__icon--town { color: var(--ic-good); }
 
 .event-feed__row + .event-feed__row {
   border-top: 1px solid var(--line-soft);

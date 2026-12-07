@@ -60,10 +60,10 @@ describe('buildingSlotModel', () => {
     expect(buildingSlotModel(null)).toBeNull();
     expect(buildingSlotModel(farm)).toMatchObject({ progress: 0 });
     expect(buildingSlotModel({ ...farm, monthsLeft: 1 })).toEqual({
-      name: t('building.farm'), title: t('build.remaining').replace('{n}', '1'), progress: 0.5,
+      id: 'farm', name: t('building.farm'), title: t('build.remaining').replace('{n}', '1'), progress: 0.5,
     });
     expect(buildingSlotModel({ ...farm, monthsLeft: 0 })).toEqual({
-      name: t('building.farm'), title: `${t('building.farm')}: ${t('effect.farm')}`, progress: null,
+      id: 'farm', name: t('building.farm'), title: `${t('building.farm')}: ${t('effect.farm')}`, progress: null,
     });
   });
 });

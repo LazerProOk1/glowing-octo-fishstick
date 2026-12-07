@@ -1,0 +1,22 @@
+:root {
+  --ic-food: #d9b55f;
+  --ic-wood: #b88a5c;
+  --ic-stone: #a3a7ab;
+  --ic-pop: #c9c4b8;
+  --ic-winter: #a9c8ea;
+  --ic-spring: #9cc07a;
+  --ic-summer: #e3bd5c;
+  --ic-autumn: #d48c50;
+  --ic-bad: var(--warning);
+  --ic-good: var(--accent);
+}
+
+.icon {
+  display: inline-block;
+  flex: none;
+  width: 1em;
+  height: 1em;
+  background-color: currentColor;
+  -webkit-mask: var(--icon) center / contain no-repeat;
+  mask: var(--icon) center / contain no-repeat;
+}

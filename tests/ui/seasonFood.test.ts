@@ -13,7 +13,13 @@ it('explains the seasonal food yield in all four seasons', () => {
 
 class TestElement {
   title = '';
+  attributes = new Map<string, string>();
+  style = { setProperty: () => {} };
   children: TestElement[] = [];
+
+  setAttribute(name: string, value: string): void {
+    this.attributes.set(name, value);
+  }
 
   append(...children: TestElement[]): void {
     this.children.push(...children);

@@ -11,9 +11,9 @@ describe('eventLines', () => {
   it('formats dates and puts the latest items at the bottom, including events on the same day', () => {
     const famine: GameEvent = { kind: 'famine', tick: 365, deaths: 12 };
     expect(eventLines([winter, spring, famine], seed)).toEqual([
-      { date: '1 декабря 3000 г. до н. э.', text: 'Пришла зима: еды добывают меньше', tone: 'neutral' },
-      { date: '1 марта 2999 г. до н. э.', text: 'Пришла весна', tone: 'neutral' },
-      { date: '1 марта 2999 г. до н. э.', text: 'Голод: умерло 12 чел.', tone: 'warning' },
+      { date: '1 декабря 3000 г. до н. э.', text: 'Пришла зима: еды добывают меньше', tone: 'neutral', icon: 'winter' },
+      { date: '1 марта 2999 г. до н. э.', text: 'Пришла весна', tone: 'neutral', icon: 'spring' },
+      { date: '1 марта 2999 г. до н. э.', text: 'Голод: умерло 12 чел.', tone: 'warning', icon: 'famine' },
     ]);
   });
 
@@ -31,10 +31,10 @@ describe('eventLines', () => {
       { kind: 'disease', tick: 1, province: 7, deaths: 8 },
       { kind: 'townGrew', tick: 2, province: 7, tier: 2 },
       { kind: 'townGrew', tick: 3, province: 7, tier: 3 },
-    ], seed).map(({ text, tone }) => [text, tone])).toEqual([
-      [`Болезнь в ${name}: умерло 8 чел.`, 'warning'],
-      [`${name} стал деревней`, 'neutral'],
-      [`${name} стал городом`, 'neutral'],
+    ], seed).map(({ text, tone, icon }) => [text, tone, icon])).toEqual([
+      [`Болезнь в ${name}: умерло 8 чел.`, 'warning', 'disease'],
+      [`${name} стал деревней`, 'neutral', 'town'],
+      [`${name} стал городом`, 'neutral', 'town'],
     ]);
   });
 
@@ -47,6 +47,7 @@ describe('eventLines', () => {
       expect(eventLines([{ kind: 'built', tick: 1, province: 7, building }], seed)[0]).toMatchObject({
         text: `${provinceName(seed, 7)}: ${message}`,
         tone: 'neutral',
+        icon: 'built',
       });
     }
   });
@@ -58,6 +59,9 @@ class TestElement {
   textContent = '';
   children: TestElement[] = [];
   parent: TestElement | undefined;
+  style = { setProperty: () => {} };
+
+  setAttribute(): void {}
 
   get firstChild(): TestElement | null { return this.children[0] ?? null; }
 
@@ -106,7 +110,7 @@ describe('EventFeed', () => {
     expect(root.children).toHaveLength(5);
     previousRows.slice(1).forEach((row, index) => expect(root.children[index]).toBe(row));
     expect(previousRows[0]?.parent).toBeUndefined();
-    expect(root.children.at(-1)?.children[1]?.textContent).toBe('Пришла зима: еды добывают меньше');
+    expect(root.children.at(-1)?.children[1]?.children[1]?.textContent).toBe('Пришла зима: еды добывают меньше');
 
     feed.update([], '');
     expect(root.hidden).toBe(true);

@@ -1,0 +1,50 @@
+import { el } from './dom';
+import './icons.css';
+
+export type IconName =
+  | 'population'
+  | 'food'
+  | 'wood'
+  | 'stone'
+  | 'farm'
+  | 'sawmill'
+  | 'quarry'
+  | 'housing'
+  | 'granary'
+  | 'winter'
+  | 'spring'
+  | 'summer'
+  | 'autumn'
+  | 'famine'
+  | 'disease'
+  | 'built'
+  | 'town'
+  | 'hourglass';
+
+export const ICON_URLS: Record<IconName, string> = {
+  population: new URL('../../assets/icons/population.svg', import.meta.url).href,
+  food: new URL('../../assets/icons/food.svg', import.meta.url).href,
+  wood: new URL('../../assets/icons/wood.svg', import.meta.url).href,
+  stone: new URL('../../assets/icons/stone.svg', import.meta.url).href,
+  farm: new URL('../../assets/icons/farm.svg', import.meta.url).href,
+  sawmill: new URL('../../assets/icons/sawmill.svg', import.meta.url).href,
+  quarry: new URL('../../assets/icons/quarry.svg', import.meta.url).href,
+  housing: new URL('../../assets/icons/housing.svg', import.meta.url).href,
+  granary: new URL('../../assets/icons/granary.svg', import.meta.url).href,
+  winter: new URL('../../assets/icons/winter.svg', import.meta.url).href,
+  spring: new URL('../../assets/icons/spring.svg', import.meta.url).href,
+  summer: new URL('../../assets/icons/summer.svg', import.meta.url).href,
+  autumn: new URL('../../assets/icons/autumn.svg', import.meta.url).href,
+  famine: new URL('../../assets/icons/famine.svg', import.meta.url).href,
+  disease: new URL('../../assets/icons/disease.svg', import.meta.url).href,
+  built: new URL('../../assets/icons/built.svg', import.meta.url).href,
+  town: new URL('../../assets/icons/town.svg', import.meta.url).href,
+  hourglass: new URL('../../assets/icons/hourglass.svg', import.meta.url).href,
+};
+
+export function icon(name: IconName, cls = ''): HTMLElement {
+  const node = el('span', cls ? `icon ${cls}` : 'icon');
+  node.setAttribute('aria-hidden', 'true');
+  node.style.setProperty('--icon', `url("${ICON_URLS[name]}")`);
+  return node;
+}

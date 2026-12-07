@@ -6,6 +6,7 @@ import { t, translate } from '../i18n/ru';
 import type { World } from '../sim/world/types';
 import { buildChoiceButton, buildingSlotModel, buildMenuModel } from './buildMenu';
 import { el } from './dom';
+import { icon } from './icons';
 
 function signedWhole(hundredths: number): string {
   const whole = Math.floor(hundredths / 100);
@@ -163,7 +164,8 @@ export class ProvincePanel {
       } else {
         const box = el('span', 'province-panel__slot');
         box.title = building.title;
-        box.append(el('span', 'province-panel__slot-name', building.name));
+        box.setAttribute('aria-label', building.title);
+        box.append(icon(building.id, 'province-panel__slot-icon'));
         if (building.progress !== null) {
           box.classList.add('province-panel__slot--working');
           const progress = el('span', 'province-panel__slot-progress');

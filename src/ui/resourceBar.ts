@@ -2,6 +2,7 @@ import { foodCap, materialCap, totalPop, type Economy } from '../game/economy';
 import { SEASON_FOOD_PERCENT, type Season } from '../game/seasons';
 import { formatInt, t } from '../i18n/ru';
 import { el } from './dom';
+import { icon } from './icons';
 
 const resources = ['food', 'wood', 'stone'] as const;
 
@@ -57,13 +58,14 @@ export class ResourceBar {
     this.root.replaceChildren(...resourceBarModel(eco).map(({ resource, label, value, cap, delta, title }) => {
       const cell = el('div', 'resourcebar__cell');
       cell.title = resource === 'food' ? `${title} ${seasonFoodTooltip(eco.season)}` : title;
+      cell.setAttribute('aria-label', label);
       const values = el('div', 'resourcebar__value', value);
       if (cap) values.append(el('span', 'resourcebar__cap', cap));
       if (delta) {
         const tone = delta.startsWith('+') ? 'positive' : 'negative';
         values.append(el('span', `resourcebar__delta resourcebar__delta--${tone}`, delta));
       }
-      cell.append(el('div', 'resourcebar__label', label), values);
+      cell.append(icon(resource, `resourcebar__icon resourcebar__icon--${resource}`), values);
       return cell;
     }));
   }
