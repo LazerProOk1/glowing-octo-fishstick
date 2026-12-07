@@ -1,10 +1,12 @@
 import type { World } from '../sim/world/types';
+import type { Army } from './armies';
 import { startBuilding, type BuildingId } from './buildings';
 import { dateOfTick } from './calendar';
 import { WATER_CAPACITY, authorityCap, stepEconomy, type Economy } from './economy';
 import { holdFeast } from './feast';
 import { ownersArray } from './owners';
 import { canSendSettlers, sendSettlers, stepTribeSettlers, type Settlers } from './settlers';
+import { armyWarriorsByOwner } from './strength';
 import { landWithin, type Tribe } from './tribes';
 import { startVisibility } from './visibility';
 
@@ -62,10 +64,12 @@ function depart(
 /** Runs after the player's actions. A claim is recorded before another tribe can found the same province. */
 export function stepTribes(
   tribes: Tribe[], world: World, eco: Economy, vis: Uint8Array, settlers: Settlers[], tick: number,
+  armies?: readonly Army[],
 ): Tribe[] {
   if (tick <= 0 || tribes.length === 0) return tribes;
   const monthly = dateOfTick(tick).day === 1;
   if (!monthly && !tribes.some((tribe) => tribe.settlers.length > 0)) return tribes;
+  const warriorsByOwner = monthly && armies && armies.length > 0 ? armyWarriorsByOwner(armies) : undefined;
   const owners = ownersArray({ eco, tribes, vis });
   // Treat active reservations as player claims in this local AI map, including arrivals already underway.
   for (const { reservations } of tribes) {
@@ -76,7 +80,9 @@ export function stepTribes(
     }
   }
   const moved = tribes.map((tribe) => {
-    const economy = monthly ? stepEconomy(tribe.eco, world, tick, false) : tribe.eco;
+    const economy = monthly
+      ? stepEconomy(tribe.eco, world, tick, false, warriorsByOwner?.get(tribe.id) ?? 0)
+      : tribe.eco;
     if (tribe.settlers.length === 0) return monthly ? { ...tribe, eco: economy } : tribe;
     const known = startVisibility(world, economy.provinces.map(({ id }) => id));
     const result = stepTribeSettlers(economy, world, known, tribe.settlers, tick, owners);

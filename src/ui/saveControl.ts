@@ -19,7 +19,7 @@ export function saveVisibility(save: GameSave, world: World): Uint8Array | null 
   const vis = decodeBase64(save.vis);
   if (vis === null || vis.length !== count) return null;
   const ok = (id: number | null): boolean => id === null || (id >= 0 && id < count);
-  const { eco, scouts, settlers } = save;
+  const { eco, scouts, settlers, armies, battles } = save;
   if (eco.provinces.length === 0 || !eco.provinces.every(({ id }) => ok(id) && id !== null)) return null;
   if (!eco.knownFinds.every(ok)) return null;
   if (eco.pending && !ok(eco.pending.province)) return null;
@@ -27,6 +27,8 @@ export function saveVisibility(save: GameSave, world: World): Uint8Array | null 
   if (!scouts.list.every((s) => ok(s.province) && ok(s.next) && ok(s.target) && route(s.path))) return null;
   if (!settlers.every((s) => ok(s.home) && ok(s.province) && ok(s.next) && ok(s.target)
     && route(s.path))) return null;
+  if (!armies.every((a) => ok(a.province) && ok(a.target) && route(a.path))) return null;
+  if (!battles.every((b) => ok(b.province))) return null;
   return vis;
 }
 

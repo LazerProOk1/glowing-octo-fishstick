@@ -1,0 +1,26 @@
+export const ruArmies = {
+  'memory.capture': 'захват земли',
+
+  'event.battleStarted': 'У «{name}» начался бой с племенем «{tribe}»',
+  'event.battleEnded.win': 'Победа у «{name}» над «{tribe}» ({ours}→{oursEnd} против {theirs}→{theirsEnd}){reasons}',
+  'event.battleEnded.lose': 'Поражение у «{name}» от «{tribe}» ({ours}→{oursEnd} против {theirs}→{theirsEnd}){reasons}',
+  'battle.reason.winPrefix': ' · Почему победили: {list}',
+  'battle.reason.losePrefix': ' · Почему проиграли: {list}',
+  'battle.reason.terrainHills.defWin': 'наши холмы (+25 %)',
+  'battle.reason.terrainHills.attLose': 'враг держал холмы (+25 %)',
+  'battle.reason.terrainHills.other': 'холмы (+25 %)',
+  'battle.reason.terrainMountains.defWin': 'наши горы (+50 %)',
+  'battle.reason.terrainMountains.attLose': 'враг держал горы (+50 %)',
+  'battle.reason.terrainMountains.other': 'горы (+50 %)',
+  'battle.reason.terrainForest.defWin': 'наш лес (+10 %)',
+  'battle.reason.terrainForest.attLose': 'враг держал лес (+10 %)',
+  'battle.reason.terrainForest.other': 'лес (+10 %)',
+  'battle.reason.riverCrossing': 'переправа через реку (−20 %)',
+  'battle.reason.outnumbered': 'их было вдвое больше',
+  'battle.reason.outnumbering': 'нас было вдвое больше',
+  'battle.reason.attrition': 'войско было истощено',
+
+  'event.provinceCaptured': 'Захвачена провинция «{name}» (было: «{tribe}»)',
+  'event.provinceLost': 'Потеряна провинция «{name}» — заняло племя «{tribe}»',
+  'event.tribeDestroyed': 'Племя «{tribe}» уничтожено',
+} as const;

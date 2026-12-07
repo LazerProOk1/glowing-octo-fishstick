@@ -14,7 +14,7 @@ export interface Tribute {
 
 export const MEMORY_REASONS = [
   'gift', 'trade', 'contact', 'showStrength', 'borderFriction',
-  'famineRequest', 'borderDispute', 'defectors', 'marriage', 'war', 'aggressor', 'peace', 'tribute', 'pact',
+  'famineRequest', 'borderDispute', 'defectors', 'marriage', 'war', 'aggressor', 'peace', 'tribute', 'pact', 'capture',
 ] as const;
 export type MemoryReason = typeof MEMORY_REASONS[number];
 export interface AttitudeMemory { reason: MemoryReason; value: number; month: number }

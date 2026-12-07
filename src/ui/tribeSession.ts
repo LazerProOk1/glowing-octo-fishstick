@@ -1,7 +1,7 @@
 import { START_YEAR } from '../game/calendar';
 import { resolveChoice } from '../game/choices';
 import { applyContactChoice, giveGift, trade, type GiftKind, type TradeGet } from '../game/diplomacy';
-import type { Economy } from '../game/economy';
+import type { Economy, FallenTribe } from '../game/economy';
 import { provinceName } from '../game/names';
 import {
   declareWar, demandTribute, offerPeace, proposePact, resolveRelationChoice, type PeaceKind,
@@ -32,9 +32,11 @@ export function tribeDisplayName(tribe: Pick<Tribe, 'id' | 'name' | 'origin'>, s
   return tribeName(seed, tribe.id - 2);
 }
 
-export function tribeNameById(tribes: readonly Tribe[] | undefined, id: number, seed: string): string {
-  const found = tribes?.find((tribe) => tribe.id === id);
-  return found ? tribeDisplayName(found, seed) : tribeName(seed, id - 2);
+export function tribeNameById(
+  tribes: readonly Tribe[] | undefined, id: number, seed: string, fallen?: readonly FallenTribe[],
+): string {
+  const found = tribes?.find((tribe) => tribe.id === id) ?? fallen?.find((tribe) => tribe.id === id);
+  return found ? tribeDisplayName({ id: found.id, name: found.name, origin: found.origin }, seed) : tribeName(seed, id - 2);
 }
 
 export function formatRelationFood(food: number): string {

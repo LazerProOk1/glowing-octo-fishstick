@@ -1,4 +1,6 @@
 import type { Way } from '../content/biomes/types';
+import type { Army } from '../game/armies';
+import type { Battle } from '../game/battles';
 import type { BuildingId } from '../game/buildings';
 import { winterness } from '../game/calendar';
 import { advanceClock, faster, newClock, setSpeed, slower, SPEEDS, togglePause, type Clock } from '../game/clock';
@@ -62,6 +64,8 @@ export class GameSession {
   private scouts = newScouts();
   private settlers: Settlers[] = [];
   private tribes: Tribe[] = [];
+  private armies: Army[] = [];
+  private battles: Battle[] = [];
   private mapOwners: Int16Array | null = null;
   private order: Order | null = null;
   private hovered: number | null = null;
@@ -130,9 +134,9 @@ export class GameSession {
 
   /** The state to store, or null before the game has started. */
   snapshot(): GameSnapshot | null {
-    const { worldKey, clock, eco, vis, scouts, settlers, tribes } = this;
+    const { worldKey, clock, eco, vis, scouts, settlers, tribes, armies, battles } = this;
     if (worldKey === null || !clock || !eco || !vis) return null;
-    return { worldKey, clock: { tick: clock.tick, speed: clock.speed }, eco, vis, scouts, settlers, tribes };
+    return { worldKey, clock: { tick: clock.tick, speed: clock.speed }, eco, vis, scouts, settlers, tribes, armies, battles };
   }
 
   /** Puts a saved game in place (paused); false when it does not fit the current world. */
@@ -146,6 +150,8 @@ export class GameSession {
     this.scouts = save.scouts;
     this.settlers = save.settlers;
     this.tribes = tribes;
+    this.armies = save.armies;
+    this.battles = save.battles;
     const speed = Math.min(Math.max(save.clock.speed, 0), SPEEDS.length - 1);
     this.clock = { ...newClock(), tick: save.clock.tick, speed };
     this.mountWorld(ids, vis, save.eco, save.clock.tick, ids.slice(0, 1));
@@ -203,11 +209,16 @@ export class GameSession {
     this.bar.update(next.clock);
     this.view.setWinter(winterness(next.clock.tick));
 
-    const day = stepDays({ eco, vis, scouts: before, settlers: beforeSettlers, tribes }, world, clock.tick, next.ticks);
+    const day = stepDays(
+      { eco, vis, scouts: before, settlers: beforeSettlers, tribes, armies: this.armies, battles: this.battles },
+      world, clock.tick, next.ticks,
+    );
     const { eco: updated, vis: visibility } = day;
     this.scouts = day.scouts;
     this.settlers = day.settlers;
     this.tribes = day.tribes;
+    this.armies = day.armies;
+    this.battles = day.battles;
     const ownChanged = !sameProvinceIds(eco.provinces, updated.provinces);
     if (ownChanged) this.view.setOwnProvinces(updated.provinces.map(({ id }) => id));
     const visibilityChanged = !sameVisibility(vis, visibility);
@@ -415,6 +426,8 @@ export class GameSession {
     this.scouts = newScouts();
     this.settlers = [];
     this.tribes = [];
+    this.armies = [];
+    this.battles = [];
     this.mapOwners = null;
     this.order = null;
     this.hovered = null;

@@ -1,9 +1,10 @@
 import { createRng, type Rng } from '../sim/rng';
 import type { World } from '../sim/world/types';
+import type { Army } from './armies';
 import type { DiplomacyState } from './diplomacy';
 import { foodCap, pushEvents, type Economy } from './economy';
 import { beginWar, PEACE_MIN_MONTHS, relationOf, type PeaceKind, type RelationEvent } from './relations';
-import { strength } from './strength';
+import { armyWarriorsByOwner, strength } from './strength';
 import type { Tribe } from './tribes';
 
 const PLAYER = 1;
@@ -149,18 +150,48 @@ function raid(
   return { people, food };
 }
 
+function armyNearbyZones(armies: readonly Army[] | undefined, world: World): Map<number, Set<number>> {
+  const zones = new Map<number, Set<number>>();
+  if (!armies || armies.length === 0) return zones;
+  for (const army of armies) {
+    let set = zones.get(army.owner);
+    if (!set) {
+      set = new Set<number>();
+      zones.set(army.owner, set);
+    }
+    const frontier: number[] = [army.province];
+    set.add(army.province);
+    for (let step = 0; step < 2; step++) {
+      const next: number[] = [];
+      for (const id of frontier) {
+        for (const n of world.provinces[id]?.neighbors ?? []) {
+          if (!world.provinces[n]?.isLand) continue;
+          set.add(n);
+          if (step === 0) next.push(n);
+        }
+      }
+      frontier.length = 0;
+      frontier.push(...next);
+    }
+  }
+  return zones;
+}
+
 function resolveRaids(
   borders: readonly Border[], tribes: ReadonlyMap<number, Tribe>,
   economies: Map<number, Economy>, powers: ReadonlyMap<number, number>, rng: Rng, tick: number, events: RelationEvent[],
+  armyZones: ReadonlyMap<number, ReadonlySet<number>>,
 ): void {
   const attempts = new Map<number, number>();
   for (const { a, b, edges } of borders) {
     if (a === PLAYER ? tribes.get(b)?.relation !== 'war' : !tribes.get(a)?.wars?.includes(b)) continue;
+    const zoneA = armyZones.get(a);
+    const zoneB = armyZones.get(b);
     for (const [attacker, defender] of [[a, b], [b, a]] as const) {
       const power = powers.get(attacker)!;
       if (power <= 0 || (attempts.get(attacker) ?? 0) >= MAX_RAIDS) continue;
       const defense = powers.get(defender)!;
-      const chance = defense > 0 ? Math.max(5, Math.min(60, 30 * power / defense)) : 60;
+      const chance = (defense > 0 ? Math.max(5, Math.min(60, 30 * power / defense)) : 60) / 2;
       // Stable variation spreads attempts over the whole frontier instead of always targeting the first provinces.
       const order = edges.map(([first, second]) => {
         const draw = rng.fork(`raid:${attacker}:${first}:${second}`);
@@ -171,6 +202,7 @@ function resolveRaids(
       let people = 0;
       let food = 0;
       for (const { from, to, draw } of order) {
+        if (zoneA?.has(from) || zoneA?.has(to) || zoneB?.has(from) || zoneB?.has(to)) continue;
         const used = attempts.get(attacker) ?? 0;
         if (used >= MAX_RAIDS) break;
         attempts.set(attacker, used + 1);
@@ -250,7 +282,8 @@ export function stepRelations(state: DiplomacyState, world: World): { eco: Econo
   const tribes = new Map(state.tribes.map((tribe) => [tribe.id, expireAgreements(tribe, before, month, tick, events)]));
   const economies = new Map<number, Economy>([[PLAYER, state.eco]]);
   for (const { id, eco } of tribes.values()) economies.set(id, eco);
-  const powers = new Map([...economies].map(([id, eco]) => [id, Math.round(strength(eco) * 100)]));
+  const warriorsByOwner = state.armies && state.armies.length > 0 ? armyWarriorsByOwner(state.armies) : undefined;
+  const powers = new Map([...economies].map(([id, eco]) => [id, Math.round(strength(eco, warriorsByOwner?.get(id) ?? 0) * 100)]));
   const borders = bordersOf(economies, world);
   const rng = createRng(`${seed}#relations`);
   formAlliances(tribes, powers, tick, events);
@@ -263,7 +296,7 @@ export function stepRelations(state: DiplomacyState, world: World): { eco: Econo
   economies.set(PLAYER, afterDeclarations.eco);
   for (const tribe of afterDeclarations.tribes) tribes.set(tribe.id, tribe);
   payTribute(afterDeclarations.tribes, before, economies, month);
-  resolveRaids(borders, tribes, economies, powers, rng.fork(String(month)), tick, events);
+  resolveRaids(borders, tribes, economies, powers, rng.fork(String(month)), tick, events, armyNearbyZones(state.armies, world));
   let eco = economies.get(PLAYER)!;
   if (afterDeclarations.tribes.some(({ relation }) => relation === 'war')) {
     eco = { ...eco, authority: Math.max(0, eco.authority - WAR_EXHAUSTION) };

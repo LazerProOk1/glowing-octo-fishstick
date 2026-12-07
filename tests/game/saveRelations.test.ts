@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { newEconomy } from '../../src/game/economy';
-import { parseGame, serializeGame, validSaveNeighboursForWorld, type GameSnapshot } from '../../src/game/save';
+import { parseGame, SAVE_VERSION, serializeGame, validSaveNeighboursForWorld, type GameSnapshot } from '../../src/game/save';
 import { newScouts } from '../../src/game/scouts';
 import { defaultParams } from '../../src/sim/world/params';
 import type { World } from '../../src/sim/world/types';
@@ -46,7 +46,7 @@ describe('save v8 relations', () => {
       { kind: 'tribeWar', tick: 400, tribe: 2, other: 3, atWar: true },
     ];
     const saved = parseGame(serializeGame(state));
-    expect(saved?.version).toBe(8);
+    expect(saved?.version).toBe(SAVE_VERSION);
     expect(saved?.eco).toEqual(state.eco);
     expect(saved?.tribes?.[0]).toMatchObject(state.tribes[0]!);
     expect(saved?.tribes?.[1]).toMatchObject(state.tribes[1]!);

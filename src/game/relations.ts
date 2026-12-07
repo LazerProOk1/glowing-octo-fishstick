@@ -1,8 +1,9 @@
 import type { World } from '../sim/world/types';
 import { createRng } from '../sim/rng';
+import type { Army } from './armies';
 import type { DiplomacyState } from './diplomacy';
 import { pushEvents, report, type Economy } from './economy';
-import { strengthHundredths } from './strength';
+import { armyWarriorsByOwner, strengthHundredths } from './strength';
 import { changeAttitude, type Relation, type Tribe, type Tribute } from './tribes';
 
 export type PeaceKind = 'white' | 'tribute';
@@ -113,12 +114,16 @@ function warMonths(tribe: Tribe, month: number): number {
 }
 
 // Compare integer hundredths to keep the exact ratio boundaries inclusive.
-function powerPair(eco: Economy, tribe: Tribe): [number, number] {
-  return [strengthHundredths(eco), strengthHundredths(tribe.eco)];
+function powerPair(eco: Economy, tribe: Tribe, armies?: readonly Army[]): [number, number] {
+  const warriorsByOwner = armies && armies.length > 0 ? armyWarriorsByOwner(armies) : undefined;
+  return [
+    strengthHundredths(eco, warriorsByOwner?.get(1) ?? 0),
+    strengthHundredths(tribe.eco, warriorsByOwner?.get(tribe.id) ?? 0),
+  ];
 }
 
-function weakerPayer(eco: Economy, tribe: Tribe): Side | undefined {
-  const [own, other] = powerPair(eco, tribe);
+function weakerPayer(eco: Economy, tribe: Tribe, armies?: readonly Army[]): Side | undefined {
+  const [own, other] = powerPair(eco, tribe, armies);
   if (own === other) return undefined;
   if (other * 5 <= own * 4) return 'tribe';
   if (own * 5 <= other * 4) return 'player';
@@ -131,10 +136,10 @@ export function peaceError(state: DiplomacyState, id: number, kind: PeaceKind): 
   if (tribe.relation !== 'war') return 'notAtWar';
   const months = warMonths(tribe, state.eco.monthsRun);
   if (months < PEACE_MIN_MONTHS) return 'tooSoon';
-  const [own, other] = powerPair(state.eco, tribe);
+  const [own, other] = powerPair(state.eco, tribe, state.armies);
   if (kind === 'white') return months >= 12 || other < own ? null : 'refused';
   if (kind !== 'tribute') return 'refused';
-  const payer = weakerPayer(state.eco, tribe);
+  const payer = weakerPayer(state.eco, tribe, state.armies);
   return payer === 'player' || (payer === 'tribe' && other * 10 <= own * 7) ? null : 'refused';
 }
 
@@ -161,7 +166,7 @@ export function offerPeace<T extends RelationState>(state: T, id: number, kind: 
   const error = peaceError(state, id, kind);
   if (error) return error;
   const tribe = metTribe(state, id)!;
-  return makePeace(state, tribe, kind, kind === 'tribute' ? weakerPayer(state.eco, tribe) : undefined);
+  return makePeace(state, tribe, kind, kind === 'tribute' ? weakerPayer(state.eco, tribe, state.armies) : undefined);
 }
 
 export function pactError(state: DiplomacyState, id: number): RelationError | null {
@@ -208,7 +213,7 @@ export function demandTribute<T extends RelationState>(state: T, id: number): T 
   if (error) return error;
   const tribe = metTribe(state, id)!;
   const { eco } = state;
-  const [own, other] = powerPair(eco, tribe);
+  const [own, other] = powerPair(eco, tribe, state.armies);
   if (own > 0 && own * 2 >= other * 3) return imposeTribute(state, tribe, 'tribe');
   const next = update(state, changeAttitude(tribe, -15, 'tribute', eco.monthsRun), []);
   const draw = createRng(`${eco.seed}:tribute-refusal:${eco.monthsRun}:${id}`).int(0, 2);
@@ -228,7 +233,7 @@ export function resolveRelationChoice<T extends RelationState>(
   if (id === 'peaceOffer') {
     if (index === 1 || tribe.relation !== 'war' || warMonths(tribe, eco.monthsRun) < PEACE_MIN_MONTHS) return next;
     const kind = pending.peaceKind ?? 'white';
-    const payer = kind === 'tribute' ? weakerPayer(eco, tribe) : undefined;
+    const payer = kind === 'tribute' ? weakerPayer(eco, tribe, state.armies) : undefined;
     return kind === 'white' || payer ? makePeace(next, tribe, kind, payer) : next;
   }
   if (demandError(tribe, eco.monthsRun)) return next;

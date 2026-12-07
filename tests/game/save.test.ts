@@ -104,7 +104,7 @@ describe('save round trip', () => {
       },
     ];
     const saved = parseGame(serializeGame(state));
-    expect(saved?.version).toBe(8);
+    expect(saved?.version).toBe(SAVE_VERSION);
     expect(saved?.eco).toEqual(state.eco);
     expect(saved?.tribes).toEqual(state.tribes);
   });
@@ -122,7 +122,7 @@ describe('save round trip', () => {
     delete (rawTribe.eco as Record<string, unknown>).unrestMonths;
     delete (rawTribe.eco as Record<string, unknown>).pendingContacts;
     const parsed = parseGame(JSON.stringify(raw));
-    expect(parsed?.version).toBe(8);
+    expect(parsed?.version).toBe(SAVE_VERSION);
     expect(parsed?.eco).toEqual(state.eco);
     expect(parsed?.tribes).toEqual(state.tribes);
   });
@@ -134,7 +134,7 @@ describe('save round trip', () => {
     }));
     const raw = { ...legacyPayload(state), version, tribes };
     const parsed = parseGame(JSON.stringify(raw));
-    expect(parsed?.version).toBe(8);
+    expect(parsed?.version).toBe(SAVE_VERSION);
     expect(parsed?.tribes).toEqual(state.tribes);
     expect(parseGame(serializeGame({ ...state, tribes: raw.tribes }))?.tribes).toEqual(state.tribes);
   });
@@ -169,14 +169,14 @@ describe('save round trip', () => {
     const state = played();
     expect(parseGame(serializeGame({ ...state, tribes: [] }))?.tribes).toEqual([]);
     const v4 = { ...legacyPayload(state), version: 4 };
-    expect(parseGame(JSON.stringify(v4))).toEqual({ ...v4, version: SAVE_VERSION, tribes: null });
+    expect(parseGame(JSON.stringify(v4))).toEqual({ ...v4, version: SAVE_VERSION, tribes: null, armies: [], battles: [] });
   });
 
   it('migrates v3 single settler group or null into the settlers list', () => {
     const state = played();
     const v3WithGroup = { ...legacyPayload(state), version: 3, settlers: state.settlers[0]! };
     expect(parseGame(JSON.stringify(v3WithGroup))).toEqual({
-      ...legacyPayload(state), version: SAVE_VERSION, tribes: null,
+      ...legacyPayload(state), version: SAVE_VERSION, tribes: null, armies: [], battles: [],
     });
     const v3Empty = { ...v3WithGroup, settlers: null };
     expect(parseGame(JSON.stringify(v3Empty))?.settlers).toEqual([]);
@@ -197,7 +197,7 @@ describe('save round trip', () => {
     };
     expect(parseGame(JSON.stringify(previous))).toEqual({
       ...previous, version: SAVE_VERSION, eco: { ...previous.eco, unrest: false, lastFeastMonth: -12 },
-      settlers: state.settlers, tribes: null,
+      settlers: state.settlers, tribes: null, armies: [], battles: [],
     });
   });
 });

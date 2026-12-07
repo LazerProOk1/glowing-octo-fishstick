@@ -1,6 +1,8 @@
+import type { BattleReason, BattleReport } from '../game/battles';
 import { dateOfTick } from '../game/calendar';
 import type { BuildingId } from '../game/buildings';
 import { fillText } from '../game/choices';
+import type { FallenTribe } from '../game/economy';
 import type { GameEvent } from '../game/events';
 import { provinceName } from '../game/names';
 import type { Tribe } from '../game/tribes';
@@ -30,10 +32,37 @@ const builtKey = {
   shrine: 'event.builtN',
 } as const satisfies Record<BuildingId, string>;
 
+function battleReasonText(reason: BattleReason, won: boolean, isDefender: boolean): string {
+  const role = won && isDefender ? 'defWin' : !won && !isDefender ? 'attLose' : 'other';
+  switch (reason) {
+    case 'terrainHills': return t(`battle.reason.terrainHills.${role}`);
+    case 'terrainMountains': return t(`battle.reason.terrainMountains.${role}`);
+    case 'terrainForest': return t(`battle.reason.terrainForest.${role}`);
+    case 'riverCrossing': return t('battle.reason.riverCrossing');
+    case 'outnumbered': return t('battle.reason.outnumbered');
+    case 'outnumbering': return t('battle.reason.outnumbering');
+    case 'attrition': return t('battle.reason.attrition');
+  }
+}
+
+export function formatBattleReport(report: BattleReport): {
+  won: boolean; ours: number; oursEnd: number; theirs: number; theirsEnd: number; reasons: string;
+} {
+  const isDefender = report.defender.owner === 1;
+  const won = report.winner === 1;
+  const ours = isDefender ? report.defender : report.attacker;
+  const theirs = isDefender ? report.attacker : report.defender;
+  const list = report.reasons.map((r) => battleReasonText(r, won, isDefender)).join(', ');
+  const reasons = list.length > 0
+    ? t(won ? 'battle.reason.winPrefix' : 'battle.reason.losePrefix').replace('{list}', list)
+    : '';
+  return { won, ours: ours.start, oursEnd: ours.end, theirs: theirs.start, theirsEnd: theirs.end, reasons };
+}
+
 function eventMessage(
-  event: GameEvent, seed: string, tribes?: readonly Tribe[],
+  event: GameEvent, seed: string, tribes?: readonly Tribe[], fallen?: readonly FallenTribe[],
 ): Pick<EventRow, 'text' | 'tone' | 'icon'> {
-  const name = (id: number) => tribeNameById(tribes, id, seed);
+  const name = (id: number) => tribeNameById(tribes, id, seed, fallen);
   switch (event.kind) {
     case 'winterStarts':
       return { text: t('event.winterStarts'), tone: 'neutral', icon: 'winter' };
@@ -171,25 +200,64 @@ function eventMessage(
         tone: key === 'event.tribePeace' ? 'neutral' : 'warning', icon: 'users-three',
       };
     }
+    case 'battleStarted':
+      return {
+        text: fillText(t('event.battleStarted'), { name: provinceName(seed, event.province), tribe: name(event.enemy) }),
+        tone: 'warning', icon: 'authority',
+      };
+    case 'battleEnded': {
+      const info = formatBattleReport(event.report);
+      return {
+        text: fillText(t(info.won ? 'event.battleEnded.win' : 'event.battleEnded.lose'), {
+          name: provinceName(seed, event.province),
+          tribe: name(event.enemy),
+          ours: formatInt(info.ours),
+          oursEnd: formatInt(info.oursEnd),
+          theirs: formatInt(info.theirs),
+          theirsEnd: formatInt(info.theirsEnd),
+          reasons: info.reasons,
+        }),
+        tone: info.won ? 'neutral' : 'warning', icon: 'authority',
+      };
+    }
+    case 'provinceCaptured':
+      return {
+        text: fillText(t('event.provinceCaptured'), { name: provinceName(seed, event.province), tribe: name(event.from) }),
+        tone: 'neutral', icon: 'town',
+      };
+    case 'provinceLost':
+      return {
+        text: fillText(t('event.provinceLost'), { name: provinceName(seed, event.province), tribe: name(event.by) }),
+        tone: 'warning', icon: 'authority',
+      };
+    case 'tribeDestroyed':
+      return {
+        text: fillText(t('event.tribeDestroyed'), { tribe: name(event.tribe) }),
+        tone: 'neutral', icon: 'authority',
+      };
   }
 }
 
-export function eventRow(event: GameEvent, seed: string, tribes?: readonly Tribe[]): EventRow {
-  return { date: formatDate(dateOfTick(event.tick)), ...eventMessage(event, seed, tribes) };
+export function eventRow(
+  event: GameEvent, seed: string, tribes?: readonly Tribe[], fallen?: readonly FallenTribe[],
+): EventRow {
+  return { date: formatDate(dateOfTick(event.tick)), ...eventMessage(event, seed, tribes, fallen) };
 }
 
 function visibleEvents(events: readonly GameEvent[]): GameEvent[] {
   return events.slice(-VISIBLE_EVENTS);
 }
 
-export function eventLines(events: readonly GameEvent[], seed: string, tribes?: readonly Tribe[]): EventRow[] {
-  return visibleEvents(events).map((event) => eventRow(event, seed, tribes));
+export function eventLines(
+  events: readonly GameEvent[], seed: string, tribes?: readonly Tribe[], fallen?: readonly FallenTribe[],
+): EventRow[] {
+  return visibleEvents(events).map((event) => eventRow(event, seed, tribes, fallen));
 }
 
 /** Only these pop up; everything else stays in the economy's event log. */
 const TOAST_KINDS: ReadonlySet<GameEvent['kind']> = new Set<GameEvent['kind']>([
   'famine', 'disease', 'found', 'settled', 'settleFailed', 'goalDone', 'townGrew', 'mapExplored',
-  'metTribe', 'seceded', 'raid',
+  'metTribe', 'seceded', 'raid', 'battleEnded', 'provinceCaptured', 'provinceLost', 'tribeDestroyed',
 ]);
 
 export function isKeyEventKind(kind: GameEvent['kind']): boolean {

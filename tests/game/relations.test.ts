@@ -30,8 +30,10 @@ describe('military strength', () => {
   it('counts fighters, limits the province bonus to ten, and keeps fractional strength', () => {
     const eco = newEconomy(world, provinces.map(({ id }) => id));
     for (const province of eco.provinces) province.pop = 3;
-    expect(warriors(eco)).toBe(5);
-    expect(strength(eco)).toBe(7.5);
+    expect(warriors(eco)).toBe(3);
+    expect(strength(eco)).toBe(4.5);
+    expect(warriors(eco, 2)).toBe(5);
+    expect(strength(eco, 2)).toBe(7.5);
   });
 
   it('uses inclusive thresholds only on the stronger side', () => {
@@ -97,7 +99,7 @@ describe('player relations', () => {
     expect(offerPeace(afterSixMonths(140), 2, 'tribute')).toMatchObject({
       tribes: [{ tribute: { payer: 'tribe' } }],
     });
-    expect(offerPeace(afterSixMonths(147), 2, 'tribute')).toBe('refused');
+    expect(offerPeace(afterSixMonths(150), 2, 'tribute')).toBe('refused');
   });
 
   it('imposes a 24-month tribute once and records the loss of goodwill', () => {

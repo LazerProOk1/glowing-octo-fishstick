@@ -47,6 +47,12 @@ export interface Flow {
   stone: number;
 }
 
+export interface FallenTribe {
+  id: number;
+  name: string | null;
+  origin?: number;
+}
+
 export interface Economy {
   provinces: ProvinceEco[];
   food: number;
@@ -70,6 +76,8 @@ export interface Economy {
   pendingContacts?: number[];
   /** `monthsRun` when each choice was last made; choices are rolled by the caller (`rollChoice`). */
   lastChoiceMonth: ChoiceMonths;
+  /** Destroyed tribes kept in memory for journal event names. */
+  fallenTribes?: FallenTribe[];
 }
 
 export interface ProvinceReport {
@@ -250,8 +258,9 @@ export function provinceReport(eco: Economy, world: World, id: number): Province
 
 export function monthlyFood(
   start: number, reports: readonly ProvinceReport[], cap: number, protectedFood: number, spoilage: number,
+  extraEat = 0,
 ): { food: number; spoiled: number } {
-  const stock = reports.reduce((sum, { produce, eat }) => sum + produce.food - eat, start);
+  const stock = reports.reduce((sum, { produce, eat }) => sum + produce.food - eat, start) - extraEat;
   const spoiled = Math.floor(Math.max(0, stock - protectedFood) * spoilage / 100);
   return { food: Math.min(cap, stock - spoiled), spoiled };
 }
@@ -260,7 +269,7 @@ export function monthlyFood(
  * Food stock after each of the next `months` monthly updates, starting with the next one: future
  * seasons, spoilage, penalties and unrest; population and caps are held at today's values.
  */
-export function foodProjection(eco: Economy, world: World, tick: number, months = 12): number[] {
+export function foodProjection(eco: Economy, world: World, tick: number, months = 12, armyWarriors = 0): number[] {
   let { food, authority } = eco;
   const cap = foodCap(eco);
   const protectedFood = builtFoodCap(eco);
@@ -268,6 +277,7 @@ export function foodProjection(eco: Economy, world: World, tick: number, months 
   const { month } = dateOfTick(tick);
   const authorityChange = monthlyAuthority(eco, world) - authority;
   const authCap = authorityCap(eco);
+  const extraEat = armyWarriors * FOOD_PER_PERSON;
   const path: number[] = [];
   for (let elapsed = 0; elapsed < months; elapsed++) {
     const season = seasonOfMonth((month + elapsed) % 12 + 1);
@@ -276,7 +286,7 @@ export function foodProjection(eco: Economy, world: World, tick: number, months 
     authority = Math.max(0, Math.min(authCap, authority));
     const reports = eco.provinces.map((province) =>
       report(world, province, season, elapsed, hasFlint(eco, world, province.id), unrest));
-    food = monthlyFood(food, reports, cap, protectedFood, spoilage).food;
+    food = monthlyFood(food, reports, cap, protectedFood, spoilage, extraEat).food;
     path.push(food);
     if (food <= 0) break;
   }
@@ -358,7 +368,9 @@ function townTier(pop: number): 1 | 2 | 3 {
 }
 
 /** Runs on day 1 after tick 0, using the season of the month that just started. */
-export function stepEconomy(eco: Economy, world: World, tick: number, player = true): Economy {
+export function stepEconomy(
+  eco: Economy, world: World, tick: number, player = true, armyWarriors = 0,
+): Economy {
   if (tick <= 0) return eco;
   const { day, month } = dateOfTick(tick);
   if (day !== 1) return eco;
@@ -376,7 +388,7 @@ export function stepEconomy(eco: Economy, world: World, tick: number, player = t
     stone += produce.stone;
   }
   const { food: foodAfterSpoilage, spoiled } = monthlyFood(
-    eco.food, reports, foodCap(eco), builtFoodCap(eco), spoilagePercent(eco, world),
+    eco.food, reports, foodCap(eco), builtFoodCap(eco), spoilagePercent(eco, world), armyWarriors * FOOD_PER_PERSON,
   );
   const population = totalPop(eco);
   const firewood = winterFirewood(season, population);

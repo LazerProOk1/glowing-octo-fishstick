@@ -1,0 +1,231 @@
+import { MinHeap } from '../sim/world/minHeap';
+import type { World } from '../sim/world/types';
+import type { Economy } from './economy';
+import type { Tribe } from './tribes';
+
+const BASE_STEP_DAYS = 4;
+const RIVER_CROSSING_DAYS = 2;
+
+// Reusable scratch buffers for Dijkstra so 4000-province pathfinding allocates zero large typed arrays.
+let stampCounter = 1;
+let stampBuf = new Uint32Array(0);
+let distBuf = new Float64Array(0);
+let prevBuf = new Int32Array(0);
+const heap = new MinHeap(64);
+
+function ensureBuffers(size: number): void {
+  if (stampBuf.length < size) {
+    stampBuf = new Uint32Array(size);
+    distBuf = new Float64Array(size);
+    prevBuf = new Int32Array(size);
+    stampCounter = 1;
+    return;
+  }
+  stampCounter++;
+  if (stampCounter === 0) {
+    stampBuf.fill(0);
+    stampCounter = 1;
+  }
+}
+
+export function buildWarCheck(tribes: readonly Tribe[]): (a: number, b: number) => boolean {
+  const playerWars = new Set<number>();
+  const tribeWars = new Map<number, ReadonlySet<number>>();
+  for (const tribe of tribes) {
+    if (tribe.relation === 'war') playerWars.add(tribe.id);
+    if (tribe.wars && tribe.wars.length > 0) tribeWars.set(tribe.id, new Set(tribe.wars));
+  }
+  return (a: number, b: number): boolean => {
+    if (a === b || a === 0 || b === 0) return false;
+    if (a === 1) return playerWars.has(b);
+    if (b === 1) return playerWars.has(a);
+    return tribeWars.get(a)?.has(b) === true;
+  };
+}
+
+export function areAtWar(a: number, b: number, tribes: readonly Tribe[]): boolean {
+  if (a === b || a === 0 || b === 0) return false;
+  if (a === 1) return tribes.some((tribe) => tribe.id === b && tribe.relation === 'war');
+  if (b === 1) return tribes.some((tribe) => tribe.id === a && tribe.relation === 'war');
+  const tribeA = tribes.find((tribe) => tribe.id === a);
+  return tribeA?.wars?.includes(b) === true;
+}
+
+export function buildOwnSets(
+  eco: Pick<Economy, 'provinces'>,
+  tribes: readonly Pick<Tribe, 'id' | 'eco'>[],
+): Map<number, Set<number>> {
+  const sets = new Map<number, Set<number>>();
+  sets.set(1, new Set(eco.provinces.map(({ id }) => id)));
+  for (const tribe of tribes) sets.set(tribe.id, new Set(tribe.eco.provinces.map(({ id }) => id)));
+  return sets;
+}
+
+export function ownersFromState(
+  eco: Pick<Economy, 'provinces'>,
+  tribes: readonly Pick<Tribe, 'id' | 'eco'>[],
+  provinceCount: number,
+): Int16Array {
+  const owners = new Int16Array(provinceCount);
+  for (const tribe of tribes) {
+    for (const { id } of tribe.eco.provinces) owners[id] = tribe.id;
+  }
+  for (const { id } of eco.provinces) owners[id] = 1;
+  return owners;
+}
+
+export function canEnterWith(
+  owner: number,
+  provinceId: number,
+  world: World,
+  owners: Int16Array,
+  warCheck: (a: number, b: number) => boolean,
+): boolean {
+  if (!world.provinces[provinceId]?.isLand) return false;
+  const provOwner = owners[provinceId] ?? 0;
+  return provOwner === 0 || provOwner === owner || warCheck(owner, provOwner);
+}
+
+export function canArmyEnter(
+  owner: number,
+  provinceId: number,
+  world: World,
+  owners: Int16Array,
+  tribes: readonly Tribe[],
+): boolean {
+  return canEnterWith(owner, provinceId, world, owners, (a, b) => areAtWar(a, b, tribes));
+}
+
+/** True when the land border between `a` and `b` runs along a major river. */
+export function isRiverEdge(world: World, a: number, b: number): boolean {
+  const edges = world.edgesOf?.[a];
+  if (!edges || !world.adjacency) return false;
+  const lo = a < b ? a : b;
+  const hi = a < b ? b : a;
+  for (const idx of edges) {
+    const edge = world.adjacency[idx];
+    if (edge && edge.a === lo && edge.b === hi) return edge.river;
+  }
+  return false;
+}
+
+/** Days needed for an army to step from `from` into `to` (exact integers). */
+export function armyStepDays(world: World, from: number, to: number): number {
+  const province = world.provinces[to];
+  if (!province?.isLand) return Infinity;
+  const biome = world.biomes.find((entry) => entry.id === province.biome);
+  let days = BASE_STEP_DAYS;
+  if (province.biome === 'mountains' || biome?.tags?.includes('mountain')) {
+    days = 8;
+  } else if (province.biome === 'hills' || biome?.tags?.includes('hill')) {
+    days = 6;
+  } else if (
+    province.biome === 'forest'
+    || province.biome === 'jungle'
+    || province.biome === 'swamp'
+    || province.biome === 'mushroom_forest'
+    || province.biome === 'magic_forest'
+  ) {
+    days = 5;
+  }
+  return days + (isRiverEdge(world, from, to) ? RIVER_CROSSING_DAYS : 0);
+}
+
+/** Dijkstra shortest-days path over `neighbors` from `from` to the nearest province matching `goal`. */
+export function findArmyPath(
+  world: World,
+  from: number,
+  goal: number | ((id: number) => boolean),
+  canEnter: (id: number) => boolean,
+): number[] | null {
+  if (!world.provinces[from]?.isLand) return null;
+  const isGoal = typeof goal === 'number' ? (id: number) => id === goal : goal;
+  if (typeof goal === 'number' && !world.provinces[goal]?.isLand) return null;
+  if (isGoal(from)) return [];
+
+  ensureBuffers(world.provinces.length);
+  const stamp = stampCounter;
+  heap.size = 0;
+  stampBuf[from] = stamp;
+  distBuf[from] = 0;
+  heap.push(0, from);
+
+  while (heap.size > 0) {
+    const id = heap.pop();
+    const cost = heap.lastKey;
+    if (stampBuf[id] !== stamp || cost !== distBuf[id]) continue;
+    if (isGoal(id)) {
+      const path: number[] = [];
+      for (let step = id; step !== from; step = prevBuf[step]!) path.push(step);
+      return path.reverse();
+    }
+    const neighbors = world.provinces[id]?.neighbors;
+    if (!neighbors) continue;
+    for (const neighbor of neighbors) {
+      if (!canEnter(neighbor)) continue;
+      const stepCost = armyStepDays(world, id, neighbor);
+      if (!Number.isFinite(stepCost)) continue;
+      const candidate = cost + stepCost;
+      if (stampBuf[neighbor] === stamp && candidate >= distBuf[neighbor]!) continue;
+      stampBuf[neighbor] = stamp;
+      distBuf[neighbor] = candidate;
+      prevBuf[neighbor] = id;
+      heap.push(candidate, neighbor);
+    }
+  }
+  return null;
+}
+
+/** Total travel days along a path starting from `from`. */
+export function pathTravelDays(world: World, from: number, path: readonly number[]): number {
+  let prev = from;
+  let total = 0;
+  for (const step of path) {
+    const days = armyStepDays(world, prev, step);
+    if (!Number.isFinite(days)) return Infinity;
+    total += days;
+    prev = step;
+  }
+  return total;
+}
+
+/** Bounded BFS over land neighbors (steps `0..maxSteps`). */
+export function landStepsWithin(
+  world: World,
+  from: number,
+  maxSteps: number,
+  canEnter: (id: number) => boolean,
+  visit: (id: number, steps: number) => boolean | void,
+): void {
+  if (!world.provinces[from]?.isLand) return;
+  const seen = new Set<number>([from]);
+  const queue: number[] = [from];
+  if (visit(from, 0) === false) return;
+  let head = 0;
+  for (let depth = 1; depth <= maxSteps && head < queue.length; depth++) {
+    const tail = queue.length;
+    for (; head < tail; head++) {
+      const id = queue[head]!;
+      for (const neighbor of world.provinces[id]?.neighbors ?? []) {
+        if (seen.has(neighbor) || !world.provinces[neighbor]?.isLand || !canEnter(neighbor)) continue;
+        seen.add(neighbor);
+        queue.push(neighbor);
+        if (visit(neighbor, depth) === false) return;
+      }
+    }
+  }
+}
+
+export function routeHome(
+  province: number,
+  owner: number,
+  world: World,
+  ownSet: ReadonlySet<number>,
+  owners: Int16Array,
+  warCheck: (a: number, b: number) => boolean,
+): number[] | null {
+  if (ownSet.size === 0 || ownSet.has(province)) return [];
+  const enter = (id: number) => canEnterWith(owner, id, world, owners, warCheck);
+  return findArmyPath(world, province, (id) => ownSet.has(id), enter)
+    ?? findArmyPath(world, province, (id) => ownSet.has(id), (id) => world.provinces[id]?.isLand === true);
+}

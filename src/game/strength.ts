@@ -2,17 +2,26 @@ import type { Economy } from './economy';
 
 export type DangerWord = 'muchStronger' | 'stronger' | 'equal' | 'weaker' | 'muchWeaker';
 
-export function warriors(eco: Pick<Economy, 'provinces'>): number {
+/** Able fighters: army warriors (1.0×) plus 10% of settlement population (militia). */
+export function warriors(eco: Pick<Economy, 'provinces'>, armyWarriors = 0): number {
   const population = eco.provinces.reduce((sum, { pop }) => sum + pop, 0);
-  return Math.floor(population * 15 / 100);
+  return armyWarriors + Math.floor(population * 10 / 100);
 }
 
-export function strengthHundredths(eco: Pick<Economy, 'provinces'>): number {
-  return warriors(eco) * (100 + 5 * Math.min(eco.provinces.length, 10));
+export function strengthHundredths(eco: Pick<Economy, 'provinces'>, armyWarriors = 0): number {
+  return warriors(eco, armyWarriors) * (100 + 5 * Math.min(eco.provinces.length, 10));
 }
 
-export function strength(eco: Pick<Economy, 'provinces'>): number {
-  return strengthHundredths(eco) / 100;
+export function strength(eco: Pick<Economy, 'provinces'>, armyWarriors = 0): number {
+  return strengthHundredths(eco, armyWarriors) / 100;
+}
+
+export function armyWarriorsByOwner(armies: readonly { owner: number; warriors: number }[]): Map<number, number> {
+  const counts = new Map<number, number>();
+  for (const { owner, warriors: count } of armies) {
+    counts.set(owner, (counts.get(owner) ?? 0) + count);
+  }
+  return counts;
 }
 
 export function dangerWord(tribeStrength: number, playerStrength: number): DangerWord {

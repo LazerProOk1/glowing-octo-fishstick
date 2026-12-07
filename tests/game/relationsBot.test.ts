@@ -69,6 +69,7 @@ function play(world: World) {
   let state: ReturnType<typeof stepDay> = {
     eco: newEconomy(world, start), tribes: spawnTribes(world, start),
     scouts: newScouts(), settlers: [], vis: startVisibility(world, start),
+    armies: [], battles: [],
   };
   const summary = { aiAiWars: 0, playerWars: 0, playerRaids: 0, raidsOnPlayer: 0, tributeAgreements: 0, choices: 0 };
   const years: object[] = [];

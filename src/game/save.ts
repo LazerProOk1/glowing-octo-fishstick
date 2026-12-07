@@ -1,11 +1,16 @@
 import { WAY_NAMES } from '../content/biomes/types';
 import type { World } from '../sim/world/types';
+import type { Army } from './armies';
+import type { Battle } from './battles';
 import { BUILDINGS, slotCount } from './buildings';
 import { CHOICES, choiceDef, isNeighbourChoiceId, type PendingChoice } from './choices';
 import type { Clock } from './clock';
 import type { Economy } from './economy';
 import type { GameEvent } from './events';
 import { GOALS } from './goals';
+import {
+  ARMY_EVENT_KINDS, validArmiesForWorld, validArmyEvent, validArmyRecord, validBattleRecord, validFallenTribe,
+} from './occupation';
 import type { PeaceKind, RelationChoiceId, RelationEvent } from './relations';
 import type { Scouts } from './scouts';
 import { SETTLER_POP, settlerDays, type Settlers } from './settlers';
@@ -19,7 +24,8 @@ import { defaultWay } from './ways';
 // 6: Adds unrestMonths, pending contact queue, tribe origin and trade cooldown.
 // 7: Adds neighbour choices, grudge, per-tribe cooldowns and reservations.
 // 8: Adds war, treaties, tribute, AI relations and attitude memory.
-export const SAVE_VERSION = 8;
+// 9: Adds armies, active battles, capture memory, fallen tribes and army/battle events.
+export const SAVE_VERSION = 9;
 
 function relationDefaults(): Pick<Tribe, 'relation' | 'wars' | 'allies' | 'memory' | 'warEnds'> {
   return { relation: 'peace', wars: [], allies: [], memory: [], warEnds: {} };
@@ -37,6 +43,8 @@ export interface GameSave {
   settlers: Settlers[];
   /** Null only when parsed from a save made before tribes existed. */
   tribes: Tribe[] | null;
+  armies: Army[];
+  battles: Battle[];
 }
 
 /** What the session hands to serializeGame (the clock is reduced to tick and speed). */
@@ -48,6 +56,8 @@ export interface GameSnapshot {
   scouts: Scouts;
   settlers: Settlers[];
   tribes: Tribe[];
+  armies?: Army[];
+  battles?: Battle[];
 }
 
 const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
@@ -92,6 +102,8 @@ export function serializeGame(state: GameSnapshot): string {
   const save: GameSave = {
     ...state, version: SAVE_VERSION, eco: economyForSave(state.eco), vis: encodeBase64(state.vis),
     tribes: state.tribes.map(tribeForSave),
+    armies: state.armies ?? [],
+    battles: state.battles ?? [],
   };
   return JSON.stringify(save);
 }
@@ -153,6 +165,7 @@ function validRelationEvent(v: Obj): boolean {
 function validEvent(v: unknown): v is GameEvent {
   if (!isObj(v) || !isStr(v.kind) || !isInt(v.tick)) return false;
   if (RELATION_EVENT_KINDS.includes(v.kind)) return validRelationEvent(v);
+  if (ARMY_EVENT_KINDS.includes(v.kind)) return validArmyEvent(v);
   if (!Object.values(v).every((x) => isNum(x) || isStr(x))) return false;
   // Keep the legacy journal shape compatible, but do not accept a neighbour choice as a domestic one.
   if (v.kind !== 'neighbourChoice') return v.kind !== 'choiceMade' || (!isNeighbourChoiceId(v.choice) && !isRelationChoice(v.choice));
@@ -165,13 +178,8 @@ function validEvent(v: unknown): v is GameEvent {
   }
 }
 
-function validFlow(v: unknown): boolean {
-  return isObj(v) && ['food', 'wood', 'stone', 'authority', 'spoiled'].every((k) => isNum(v[k]));
-}
-
-function validDefectorCount(v: unknown): boolean {
-  return isInt(v) && v >= 8 && v <= 15;
-}
+const validFlow = (v: unknown): boolean => isObj(v) && ['food', 'wood', 'stone', 'authority', 'spoiled'].every((k) => isNum(v[k]));
+const validDefectorCount = (v: unknown): boolean => isInt(v) && v >= 8 && v <= 15;
 
 function validPending(v: unknown): boolean {
   if (v === null) return true;
@@ -198,9 +206,7 @@ function validPending(v: unknown): boolean {
   return oneOf(CHOICE_IDS, v.id) && v.tribe === undefined;
 }
 
-function validChoiceMonths(v: unknown): boolean {
-  return isObj(v) && Object.entries(v).every(([id, month]) => CHOICE_IDS.includes(id) && isInt(month));
-}
+const validChoiceMonths = (v: unknown): boolean => isObj(v) && Object.entries(v).every(([id, m]) => CHOICE_IDS.includes(id) && isInt(m));
 
 function validEconomy(v: unknown): v is Economy {
   return isObj(v)
@@ -211,7 +217,8 @@ function validEconomy(v: unknown): v is Economy {
     && isInt(v.famineStreak) && Array.isArray(v.events) && v.events.every(validEvent)
     && isIntList(v.knownFinds) && Array.isArray(v.goalsDone) && v.goalsDone.every((g) => oneOf(GOAL_IDS, g))
     && validPending(v.pending) && Array.isArray(v.pendingContacts) && v.pendingContacts.every(validTribeId)
-    && validChoiceMonths(v.lastChoiceMonth);
+    && validChoiceMonths(v.lastChoiceMonth)
+    && (v.fallenTribes === undefined || (Array.isArray(v.fallenTribes) && v.fallenTribes.every(validFallenTribe)));
 }
 
 function validScout(v: unknown): boolean {
@@ -323,10 +330,12 @@ function validSavedDispute(pending: PendingChoice, save: GameSave, world: World,
   return pending.settleWay === defaultWay(world, province) && pending.settleSlots === slotCount(site.cellCount, SETTLER_POP);
 }
 
-/** Verify the new diplomacy references against the regenerated world and restored tribes. */
+/** Verify the new diplomacy, army and battle references against the regenerated world and restored tribes. */
 export function validSaveNeighboursForWorld(save: GameSave, world: World): boolean {
   const tribes = save.tribes ?? [];
   const byId = new Map(tribes.map((tribe) => [tribe.id, tribe]));
+  const fallenIds = new Set((save.eco.fallenTribes ?? []).map(({ id }) => id));
+  const known = (id: number): boolean => byId.has(id) || fallenIds.has(id);
   const land = (id: number): boolean => world.provinces[id]?.isLand === true;
   const fits = ({ pending, events, provinces, monthsRun }: Economy): boolean => {
     if (pending && isRelationChoice(pending.id)) {
@@ -343,13 +352,22 @@ export function validSaveNeighboursForWorld(save: GameSave, world: World): boole
       if (pending.id === 'borderDispute' && !validSavedDispute(pending, save, world, tribe)) return false;
     }
     return events.every((event) => {
-      if (event.kind === 'neighbourChoice') return byId.has(event.tribe) && (event.province === undefined || land(event.province));
+      if (event.kind === 'neighbourChoice') return known(event.tribe) && (event.province === undefined || land(event.province));
+      if (ARMY_EVENT_KINDS.includes(event.kind)) {
+        if ('province' in event && !land(event.province)) return false;
+        if ('enemy' in event && event.enemy !== 1 && !known(event.enemy)) return false;
+        if ('from' in event && event.from !== 1 && !known(event.from)) return false;
+        if ('by' in event && typeof event.by === 'number' && event.by !== 1 && !known(event.by)) return false;
+        if ('tribe' in event && !known(event.tribe)) return false;
+        return true;
+      }
       if (!RELATION_EVENT_KINDS.includes(event.kind)) return true;
-      return 'tribe' in event && byId.has(event.tribe) && (!('other' in event) || (validTribeId(event.other) && byId.has(event.other)));
+      return 'tribe' in event && known(event.tribe) && (!('other' in event) || (validTribeId(event.other) && known(event.other)));
     });
   };
-  return fits(save.eco) && tribes.every(({ eco, wars, allies, warEnds }) =>
-    fits(eco) && [...(wars ?? []), ...(allies ?? []), ...Object.keys(warEnds ?? {}).map(Number)].every((id) => byId.has(id)));
+  return validArmiesForWorld(save.armies, save.battles, world, byId) && fits(save.eco)
+    && tribes.every(({ eco, wars, allies, warEnds }) =>
+      fits(eco) && [...(wars ?? []), ...(allies ?? []), ...Object.keys(warEnds ?? {}).map(Number)].every((id) => byId.has(id)));
 }
 
 function migrateV2(eco: unknown): unknown {
@@ -407,9 +425,19 @@ export function parseGame(text: string): GameSave | null {
     if (new Set(migratedTribes.map(({ id }) => id)).size !== migratedTribes.length) return null;
     tribes = migratedTribes;
   }
+  let armies: Army[] = [];
+  let battles: Battle[] = [];
+  if (version >= 9) {
+    if (!Array.isArray(raw.armies) || !raw.armies.every(validArmyRecord)) return null;
+    if (new Set(raw.armies.map(({ id }) => id)).size !== raw.armies.length) return null;
+    if (!Array.isArray(raw.battles) || !raw.battles.every(validBattleRecord)) return null;
+    if (new Set(raw.battles.map(({ id }) => id)).size !== raw.battles.length) return null;
+    armies = raw.armies;
+    battles = raw.battles;
+  }
   if (decodeBase64(vis) === null) return null;
   return {
     version: SAVE_VERSION, worldKey, clock: { tick: clock.tick, speed: clock.speed },
-    eco, vis, scouts, settlers, tribes,
+    eco, vis, scouts, settlers, tribes, armies, battles,
   };
 }

@@ -1,4 +1,5 @@
 import { dateOfTick } from '../game/calendar';
+import type { FallenTribe } from '../game/economy';
 import type { GameEvent } from '../game/events';
 import type { Tribe } from '../game/tribes';
 import { formatDate, type RuKey } from '../i18n/ru';
@@ -26,15 +27,17 @@ export function matchesFilter(kind: Kind, filter: LogFilter): boolean {
   }
 }
 
-function itemRow(item: LogItem, seed: string, tribes?: readonly Tribe[]): EventRow {
-  if (item.kind !== 'findDigest') return eventRow(item, seed, tribes);
+function itemRow(item: LogItem, seed: string, tribes?: readonly Tribe[], fallen?: readonly FallenTribe[]): EventRow {
+  if (item.kind !== 'findDigest') return eventRow(item, seed, tribes, fallen);
   return {
     date: formatDate(dateOfTick(item.tick)), text: digestText(item), tone: 'neutral', icon: `find-${item.finds[0]!.find}`,
   };
 }
 
 /** Log rows, newest first (events are stored oldest first); a month's finds share one row. */
-export function logEntries(events: readonly GameEvent[], seed: string, filter: LogFilter, tribes?: readonly Tribe[]): EventRow[] {
+export function logEntries(
+  events: readonly GameEvent[], seed: string, filter: LogFilter, tribes?: readonly Tribe[], fallen?: readonly FallenTribe[],
+): EventRow[] {
   const items = digestFinds(events.filter((event) => filter === 'key' ? isKeyEvent(event) : matchesFilter(event.kind, filter)));
-  return items.reverse().map((item) => itemRow(item, seed, tribes));
+  return items.reverse().map((item) => itemRow(item, seed, tribes, fallen));
 }

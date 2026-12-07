@@ -1,4 +1,5 @@
 import type { World } from '../sim/world/types';
+import type { Army } from './armies';
 import { dateOfTick, START_YEAR } from './calendar';
 import { choiceDef, isNeighbourChoiceId, type PendingChoice } from './choices';
 import { authorityCap, foodCap, materialCap, pushEvents, type Economy } from './economy';
@@ -18,6 +19,7 @@ export interface DiplomacyState {
   eco: Economy;
   tribes: Tribe[];
   tick?: number;
+  armies?: readonly Army[];
 }
 
 export const GIFT_FOOD = 5000;

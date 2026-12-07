@@ -1,3 +1,4 @@
+import type { BattleReport } from './battles';
 import type { BuildingId } from './buildings';
 import type { ChoiceId, NeighbourChoiceId } from './choices';
 import type { FindId } from './finds';
@@ -25,6 +26,11 @@ export type GameEvent =
   | { kind: 'seceded'; tick: number; tribe: number; province: number }
   | { kind: 'giftGiven'; tick: number; tribe: number; resource: 'food' | 'wood' }
   | { kind: 'tradeDone'; tick: number; tribe: number; give: 'food'; get: 'stone' | 'wood' }
+  | { kind: 'battleStarted'; tick: number; province: number; enemy: number }
+  | { kind: 'battleEnded'; tick: number; province: number; enemy: number; report: BattleReport }
+  | { kind: 'provinceCaptured'; tick: number; province: number; from: number }
+  | { kind: 'provinceLost'; tick: number; province: number; by: number }
+  | { kind: 'tribeDestroyed'; tick: number; tribe: number; by: number }
   | RelationEvent;
 
 export const MAX_EVENTS = 50;
