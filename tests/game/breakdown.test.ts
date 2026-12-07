@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { monthBreakdown, provinceBreakdown } from '../../src/game/breakdown';
 import { MONTH_DAYS } from '../../src/game/calendar';
-import { newEconomy, provinceReport, setWay, stepEconomy, totalPop, type Economy } from '../../src/game/economy';
+import {
+  AUTHORITY_CAP, materialCap, monthlyAuthority, newEconomy, provinceReport, setWay, stepEconomy, totalPop, type Economy,
+} from '../../src/game/economy';
 import { findsOf } from '../../src/game/finds';
 import { pickStartGroup } from '../../src/game/start';
 import { generateWorld } from '../../src/sim/world/generateWorld';
@@ -122,35 +124,76 @@ describe('monthBreakdown', () => {
     const eco = newEconomy(world, world.provinces.filter(({ isLand }) => isLand).slice(0, 8).map(({ id }) => id));
     eco.authority = 0;
     eco.provinces = eco.provinces.map((p, i) => ({
-      ...p, pop: 12, way: 'fields',
+      ...p, pop: i === 0 ? 8 : 9, way: 'fields',
       slots: i < 2 ? [{ building: 'shrine', monthsLeft: i }] : p.slots,
     }));
     const forecast = monthBreakdown(eco, world, 0);
     expect(forecast.authority.lines).toEqual(expect.arrayContaining([
-      expect.objectContaining({ key: 'shrines', amount: 50 }),
-      expect.objectContaining({ key: 'unrestAuthority', amount: 179 }),
+      expect.objectContaining({ key: 'people', amount: 106, detail: { people: 71 } }),
+      expect.objectContaining({ key: 'shrines', amount: 100 }),
+      expect.objectContaining({ key: 'unrestAuthority', amount: 69 }),
     ]));
     expect(forecast.authority.total).toBe(0);
     const next = stepEconomy(eco, world, MONTH_DAYS[2]);
     expect(next.unrest).toBe(true);
+    // The shortfall offset is positive so that the section still sums to the actual change.
+    const raw = monthlyAuthority(eco, world);
+    expect(forecast.authority.total).toBe(Math.max(0, Math.min(AUTHORITY_CAP, raw)) - eco.authority);
     for (const resource of ['food', 'wood', 'stone'] as const) {
-      expect(forecast[resource].lines.find(({ key }) => key === 'unrest')?.amount).toBeLessThan(0);
+      const line = forecast[resource].lines.find(({ key }) => key === 'unrest');
+      expect(line?.amount).toBeLessThan(0);
+      expect(line?.detail).toEqual({ percent: resource === 'food' ? 10 : 20 });
       expect(forecast[resource].total).toBe(next[resource] - eco[resource]);
     }
-    const recovered = monthBreakdown({ ...eco, authority: 179, unrest: true }, world, 0);
+    const recovered = monthBreakdown({ ...eco, authority: 69, unrest: true }, world, 0);
     expect(recovered.food.lines.some(({ key }) => key === 'unrest')).toBe(false);
-    expect(recovered.authority.total).toBe(-179);
+    expect(recovered.authority.total).toBe(-69);
   });
 
-  it('explains extra births when opening stores cover three months of food', () => {
+  it('separates ordinary growth from the bonus when opening stores cover two months of food', () => {
     const world = productiveWorld();
     const eco = newEconomy(world, pickStartGroup(world));
-    eco.provinces[0]!.pop = 120;
-    eco.food = totalPop(eco) * 300;
+    eco.provinces[0]!.pop = 145;
+    eco.food = totalPop(eco) * 200;
     const forecast = monthBreakdown(eco, world, 0).population;
+    expect(forecast.lines).toContainEqual({ key: 'growth', amount: 1 });
     expect(forecast.lines).toContainEqual({ key: 'plenty', amount: 1 });
-    expect(forecast.total).toBe(1);
-    expect(monthBreakdown({ ...eco, food: eco.food - 1 }, world, 0).population.total).toBe(0);
+    expect(forecast.total).toBe(2);
+    expect(monthBreakdown({ ...eco, food: eco.food - 1 }, world, 0).population.total).toBe(1);
+  });
+
+  it('explains growth in a young settlement and counts actual crowding losses', () => {
+    const world = productiveWorld();
+    const eco = newEconomy(world, pickStartGroup(world));
+    const [young, crowded, nearlyFull] = eco.provinces;
+    const cap = (id: number) => provinceReport(eco, world, id)!.cap;
+    young!.pop = 12;
+    young!.carry = cap(young!.id) * 700;
+    crowded!.pop = cap(crowded!.id) + 1;
+    nearlyFull!.pop = cap(nearlyFull!.id) - 1;
+    eco.food = totalPop(eco) * 200;
+    const lines = monthBreakdown(eco, world, 0).population.lines;
+    expect(lines).toContainEqual({ key: 'plenty', amount: 1 });
+    expect(lines).toContainEqual({ key: 'crowd', amount: -Math.ceil(crowded!.pop * 2 / 100), detail: { n: 1 } });
+  });
+
+  it('keeps unmet consumption separate from storage overflow and clamps existing materials', () => {
+    const world = productiveWorld();
+    const eco = newEconomy(world, pickStartGroup(world));
+    eco.provinces = eco.provinces.map((province) => ({ ...province, way: null }));
+    eco.food = 150;
+    eco.wood = materialCap(eco) + 1000;
+    eco.stone = materialCap(eco) + 1000;
+    const forecast = monthBreakdown(eco, world, 0);
+    expect(forecast.food.lines).toContainEqual({ key: 'unmet', amount: 15850, detail: { people: 159 } });
+    expect(forecast.food.lines.some(({ key }) => key === 'cap')).toBe(false);
+    expect(forecast.food.total).toBe(-150);
+    const next = stepEconomy(eco, world, MONTH_DAYS[2]);
+    for (const resource of ['wood', 'stone'] as const) {
+      expect(next[resource]).toBe(materialCap(next));
+      expect(forecast[resource].total).toBe(next.lastMonth[resource]);
+      expect(forecast[resource].total).toBeLessThan(-1000);
+    }
   });
 
   it('lists projected arrivals and departures without changing total tribe population', () => {
@@ -160,11 +203,31 @@ describe('monthBreakdown', () => {
     const forecast = monthBreakdown(eco, world, 0).population;
     expect(forecast.lines).toContainEqual({ key: 'movedIn', amount: 4 });
     expect(forecast.lines).toContainEqual({ key: 'movedOut', amount: -4 });
-    expect(forecast.total).toBe(0);
+    expect(forecast.total).toBe(1);
   });
 });
 
 describe('provinceBreakdown', () => {
+  it('separates the completed quarry’s flat output from worker output and unrest', () => {
+    const world = productiveWorld();
+    const eco = newEconomy(world, pickStartGroup(world));
+    const province = eco.provinces[0]!;
+    province.slots[0] = { building: 'quarry', monthsLeft: 1 };
+    const before = provinceBreakdown(eco, world, province.id)!.stone;
+    expect(before.lines.some(({ key }) => key === 'quarry')).toBe(false);
+    province.slots[0].monthsLeft = 0;
+    const calm = provinceBreakdown(eco, world, province.id)!.stone;
+    expect(calm.lines).toContainEqual({ key: 'quarry', amount: 300 });
+    expect(calm.total).toBe(before.total + 300);
+    const unrest = provinceBreakdown({ ...eco, unrest: true }, world, province.id)!.stone;
+    expect(unrest.total).toBe(Math.floor(calm.total * 80 / 100));
+    const noStone = {
+      ...world,
+      biomes: world.biomes.map((biome) => biome.economy ? { ...biome, economy: { ...biome.economy, stone: 0 } } : biome),
+    };
+    expect(provinceBreakdown(eco, noStone, province.id)!.stone).toEqual({ total: 0, lines: [] });
+  });
+
   it('matches the numbers of the province card', () => {
     const world = small('1');
     const eco = crowdedState(world);

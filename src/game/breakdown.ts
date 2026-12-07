@@ -1,8 +1,10 @@
 import type { World } from '../sim/world/types';
+import { buildingDef } from './buildings';
 import { dateOfTick } from './calendar';
 import {
   AUTHORITY_CAP, authorityUpkeep, builtFoodCap, diseaseChance, DISEASE_CHANCE, famineOf, foodCap, FOOD_PER_PERSON,
-  isWellFed, materialCap, monthlyAuthority, monthlyFood, monthlyPop, report, shrineAuthority, starvationLosses, totalPop,
+  isWellFed, materialCap, monthlyAuthority, monthlyFood, monthlyPop, populationAuthority, report, shrineAuthority,
+  starvationLosses, totalPop,
   type Economy, type ProvinceEco, type ProvinceReport,
 } from './economy';
 import { findAuthority, hasFlint, spoilagePercent } from './finds';
@@ -72,6 +74,10 @@ function provinceParts(
   const actual = unrest ? report(world, province, season, 0, flint, true) : calm;
   const full = report(world, plain, season, 0, flint);
   const noFlint = report(world, plain, season, 0, false);
+  const stoneYield = world.biomes.find(({ id }) => id === world.provinces[province.id]!.biome)?.economy?.stone ?? 0;
+  const quarryAmount = stoneYield > 0
+    ? province.slots.reduce((sum, slot) => sum + (slot?.monthsLeft === 0 ? buildingDef(slot.building).stoneFlat : 0), 0)
+    : 0;
   const settling = (province.settling ?? 0) > 0;
   const penalty = (amount: number): BreakdownLine => ({ key: settling ? 'settling' : 'retrain', amount, detail: { n: 1 } });
   const food: BreakdownLine[] = [];
@@ -81,10 +87,13 @@ function provinceParts(
       detail: { way: province.way, n: 1, percent: WAY_SEASON_PERCENT[province.way][season], season },
     });
   }
-  const unrestLine = (kind: keyof Parts): BreakdownLine => ({ key: 'unrest', amount: actual.produce[kind] - calm.produce[kind] });
+  const unrestLine = (kind: keyof Parts): BreakdownLine => ({
+    key: 'unrest', amount: actual.produce[kind] - calm.produce[kind], detail: { percent: kind === 'food' ? 10 : 20 },
+  });
   food.push(penalty(calm.produce.food - full.produce.food), unrestLine('food'));
   const material = (kind: 'wood' | 'stone'): BreakdownLine[] => [
-    { key: 'work', amount: noFlint.produce[kind], detail: { n: 1 } },
+    { key: 'work', amount: noFlint.produce[kind] - (kind === 'stone' ? quarryAmount : 0), detail: { n: 1 } },
+    ...(kind === 'stone' ? [{ key: 'quarry', amount: quarryAmount }] : []),
     { key: 'flint', amount: full.produce[kind] - noFlint.produce[kind], detail: { n: 1 } },
     { key: 'settling', amount: calm.produce[kind] - full.produce[kind], detail: { n: 1 } },
     unrestLine(kind),
@@ -132,7 +141,7 @@ export function monthBreakdown(eco: Economy, world: World, tick: number): MonthB
     growth += baseGrowth;
     plenty += month.growth - baseGrowth;
     crowd += month.crowd;
-    if (month.pop * 100 > cap * 90) crowded++;
+    if (month.crowd > 0) crowded++;
     if (diseaseChance(month.pop, cap, season) > DISEASE_CHANCE.base) risky++;
     return {
       ...province, pop: month.pop,
@@ -160,12 +169,12 @@ export function monthBreakdown(eco: Economy, world: World, tick: number): MonthB
     const lines = sumKind(kind);
     const gained = eco[kind] + lines.reduce((sum, { amount }) => sum + amount, 0);
     const cap = materialCap(after);
-    const kept = Math.max(Math.min(gained, cap), Math.min(eco[kind], gained));
+    const kept = Math.max(0, Math.min(gained, cap));
     return section([...lines, { key: 'cap', amount: kept - gained, detail: { cap: Math.floor(cap / 100) } }]);
   };
 
   const authorityLines: BreakdownLine[] = [
-    { key: 'people', amount: population, detail: { people: population } },
+    { key: 'people', amount: populationAuthority(population), detail: { people: population } },
     { key: 'finds', amount: findAuthority(eco, world) },
     { key: 'shrines', amount: shrineAuthority(eco) },
     { key: 'upkeep', amount: -authorityUpkeep(eco.provinces.length), detail: { provinces: eco.provinces.length } },

@@ -157,10 +157,10 @@ describe('settlement economy', () => {
       economy = stepEconomy(economy, world, tick);
       history.push([totalPop(economy), economy.provinces[0]!.carry]);
     }
-    // With ample food at half capacity, growth is 0.9 people/month; above half it tapers.
+    // With ample food at half capacity, growth starts at 1.4 people/month and tapers above half.
     expect(history).toEqual([
-      [100, 180_000], [101, 160_000], [102, 139_982], [103, 119_910],
-      [104, 99_748], [105, 79_460], [106, 59_010], [107, 38_362],
+      [101, 80_000], [102, 159_972], [104, 39_860], [105, 119_412],
+      [106, 198_712], [108, 77_704], [109, 155_912], [111, 33_644],
     ]);
   });
 
@@ -178,7 +178,7 @@ describe('settlement economy', () => {
 
   it('harvests a surplus in autumn and nothing in winter with the same field workers', () => {
     const world = tiny({ ...plains, ways: ['fields'] });
-    const start = newEconomy(world, [0]);
+    const start = { ...newEconomy(world, [0]), food: 17_000 }; // No well-fed birth before measuring workers.
     const november = stepEconomy(start, world, 245);
     const december = stepEconomy(start, world, 275);
     const autumn = provinceReport(november, world, 0)!;
@@ -228,7 +228,7 @@ describe('settlement economy', () => {
   it.each([{ pop: 59, tier: 2 }, { pop: 149, tier: 3 }])('announces the town tier at $pop + 1 people only once', ({ pop, tier }) => {
     const world = tiny();
     const start = newEconomy(world, [0]);
-    const provinces = [{ ...start.provinces[0]!, pop, carry: 219_999 }];
+    const provinces = [{ ...start.provinces[0]!, pop, carry: 120_000 }];
     const april = stepEconomy({ ...start, provinces }, world, 31);
     expect(totalPop(april)).toBe(pop + 1);
     expect(april.events).toEqual([{ kind: 'townGrew', tick: 31, province: 0, tier }]);
@@ -246,7 +246,7 @@ describe('settlement economy', () => {
     { draw: 85, seed: 'disease-285', cap: 90, tick: 275, deaths: 0 },
   ])('uses the disease cutoff at draw $draw (cap $cap, tick $tick)', ({ seed, cap, tick, deaths }) => {
     const world = tiny({ ...plains, capacity: cap }, [{}], seed);
-    const start = newEconomy(world, [0]);
+    const start = { ...newEconomy(world, [0]), food: 17_000 }; // Isolate disease deaths from births.
     const next = stepEconomy(start, world, tick);
     expect(next.events.filter(({ kind }) => kind === 'disease')).toEqual(deaths === 0
       ? [] : [{ kind: 'disease', tick, province: 0, deaths }]);

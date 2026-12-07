@@ -13,6 +13,8 @@ export interface BuildingDef {
   foodPercent: number;
   woodPercent: number;
   stonePercent: number;
+  /** Monthly stone in hundredths, before production penalties. */
+  stoneFlat: number;
   capacityPercent: number;
   /** Storage bonus in hundredths of food. */
   foodCap: number;
@@ -23,27 +25,27 @@ export interface BuildingDef {
 const buildingById: Record<BuildingId, BuildingDef> = {
   farm: {
     id: 'farm', wood: 40, stone: 0, months: 2, maxPerProvince: 2,
-    foodPercent: 25, woodPercent: 0, stonePercent: 0, capacityPercent: 0, foodCap: 0, authority: 0,
+    foodPercent: 25, woodPercent: 0, stonePercent: 0, stoneFlat: 0, capacityPercent: 0, foodCap: 0, authority: 0,
   },
   sawmill: {
     id: 'sawmill', wood: 30, stone: 0, months: 1, maxPerProvince: 1,
-    foodPercent: 0, woodPercent: 40, stonePercent: 0, capacityPercent: 0, foodCap: 0, authority: 0,
+    foodPercent: 0, woodPercent: 40, stonePercent: 0, stoneFlat: 0, capacityPercent: 0, foodCap: 0, authority: 0,
   },
   quarry: {
     id: 'quarry', wood: 40, stone: 0, months: 2, maxPerProvince: 1,
-    foodPercent: 0, woodPercent: 0, stonePercent: 50, capacityPercent: 0, foodCap: 0, authority: 0,
+    foodPercent: 0, woodPercent: 0, stonePercent: 0, stoneFlat: 300, capacityPercent: 0, foodCap: 0, authority: 0,
   },
   housing: {
     id: 'housing', wood: 50, stone: 0, months: 2, maxPerProvince: 2,
-    foodPercent: 0, woodPercent: 0, stonePercent: 0, capacityPercent: 25, foodCap: 0, authority: 0,
+    foodPercent: 0, woodPercent: 0, stonePercent: 0, stoneFlat: 0, capacityPercent: 25, foodCap: 0, authority: 0,
   },
   granary: {
     id: 'granary', wood: 50, stone: 0, months: 3, maxPerProvince: 1,
-    foodPercent: 0, woodPercent: 0, stonePercent: 0, capacityPercent: 0, foodCap: 20_000, authority: 0,
+    foodPercent: 0, woodPercent: 0, stonePercent: 0, stoneFlat: 0, capacityPercent: 0, foodCap: 20_000, authority: 0,
   },
   shrine: {
-    id: 'shrine', wood: 30, stone: 20, months: 3, maxPerProvince: 1,
-    foodPercent: 0, woodPercent: 0, stonePercent: 0, capacityPercent: 0, foodCap: 0, authority: 50,
+    id: 'shrine', wood: 40, stone: 10, months: 3, maxPerProvince: 1,
+    foodPercent: 0, woodPercent: 0, stonePercent: 0, stoneFlat: 0, capacityPercent: 0, foodCap: 0, authority: 100,
   },
 };
 

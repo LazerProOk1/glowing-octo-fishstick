@@ -53,7 +53,8 @@ describe('buildings', () => {
     { province: 0, slot: 4, building: 'farm', wood: 5_000, stone: 0, error: 'badSlot' },
     { province: 0, slot: 0, building: 'farm', wood: 3_999, stone: 0, error: 'noWood' },
     { province: 0, slot: 0, building: 'granary', wood: 4_999, stone: 0, error: 'noWood' },
-    { province: 0, slot: 0, building: 'shrine', wood: 3_000, stone: 1_999, error: 'noStone' },
+    { province: 0, slot: 0, building: 'shrine', wood: 3_999, stone: 1_000, error: 'noWood' },
+    { province: 0, slot: 0, building: 'shrine', wood: 4_000, stone: 999, error: 'noStone' },
   ] as const)('rejects a build with $error without changing stocks or slots', ({ province, slot, building, wood, stone, error }) => {
     const { world, eco } = setup();
     const current = { ...eco, wood, stone };
@@ -74,10 +75,26 @@ describe('buildings', () => {
     expect(canBuild(eco, withoutCatalog, 0, 0, 'quarry')).toBe('noStoneHere');
   });
 
-  it('pays for and completes a shrine, then earns 50 hundredths of authority per month', () => {
+  it.each([1, 90])('adds 300 stone with %i people, once the quarry is complete', (pop) => {
     const { world, eco } = setup();
-    const funded = { ...eco, wood: 3_000, stone: 2_000 };
-    expect(BUILDINGS.find(({ id }) => id === 'shrine')).toMatchObject({ authority: 50 });
+    const core = { ...eco.provinces[0]!, pop };
+    const start = { ...eco, provinces: [core, eco.provinces[1]!] };
+    const unfinished = startBuilding(start, world, 0, 0, 'quarry');
+    if (typeof unfinished === 'string') throw new Error(unfinished);
+    const baseStone = pop === 1 ? 0 : 150;
+    expect(provinceReport(start, world, 0)?.produce.stone).toBe(baseStone);
+    expect(provinceReport(unfinished, world, 0)?.produce.stone).toBe(baseStone);
+    const complete = stepEconomy(stepEconomy(unfinished, world, 31), world, 61);
+    expect(complete.events).toContainEqual({ kind: 'built', tick: 61, province: 0, building: 'quarry' });
+    const without = stepEconomy(stepEconomy(start, world, 31), world, 61);
+    expect(provinceReport(complete, world, 0)?.produce.stone)
+      .toBe(provinceReport(without, world, 0)!.produce.stone + 300);
+  });
+
+  it('pays for and completes a shrine, then earns 100 hundredths of authority per month', () => {
+    const { world, eco } = setup();
+    const funded = { ...eco, wood: 4_000, stone: 1_000 };
+    expect(BUILDINGS.find(({ id }) => id === 'shrine')).toMatchObject({ wood: 40, stone: 10, authority: 100 });
     const started = startBuilding(funded, world, 0, 0, 'shrine');
     if (typeof started === 'string') throw new Error(started);
     expect(started).toMatchObject({ wood: 0, stone: 0 });
@@ -88,8 +105,7 @@ describe('buildings', () => {
     for (const tick of [31, 61, 92, 122]) {
       withShrine = stepEconomy(withShrine, world, tick);
       without = stepEconomy(without, world, tick);
-      if (tick < 92) expect(withShrine.lastMonth.authority).toBe(without.lastMonth.authority);
-      if (tick === 122) expect(withShrine.lastMonth.authority - without.lastMonth.authority).toBe(50);
+      expect(withShrine.lastMonth.authority - without.lastMonth.authority).toBe(tick === 122 ? 100 : 0);
     }
     expect(withShrine.events).toContainEqual({ kind: 'built', tick: 92, province: 0, building: 'shrine' });
     expect(canBuild(withShrine, world, 0, 1, 'shrine')).toBe('maxReached');

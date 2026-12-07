@@ -60,7 +60,7 @@ describe('resourceBarModel', () => {
     const loss = resourceBarModel({ ...start, authority: 1049, lastMonth: { ...start.lastMonth, authority: -50 } }).at(-1);
 
     expect(gain).toMatchObject({ resource: 'authority', value: '11', cap: '', delta: '+1,3/мес.' });
-    expect(gain?.title).toBe('Власть вождя: за месяц +1,3. От людей: +1,5 за каждые 100 жителей · −0,3 за провинции.');
+    expect(gain?.title).toBe('Власть вождя: за месяц +1,3. От людей: +1,5 за каждые 100 жителей · −0,4 за провинции.');
     expect(loss).toMatchObject({ value: '10', delta: '−0,5/мес.' });
   });
 });

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { BiomeDef } from '../../src/content/biomes/types';
 import {
-  AUTHORITY_CAP, authorityUpkeep, foodForecast, growthTenths, isWellFed, monthlyAuthority, monthlyPop,
+  AUTHORITY_CAP, authorityUpkeep, foodForecast, growthTenths, isWellFed, materialCap, monthlyAuthority, monthlyPop,
   newEconomy, provinceReport, stepEconomy, totalPop, type Economy,
 } from '../../src/game/economy';
 import { GOALS } from '../../src/game/goals';
@@ -32,18 +32,18 @@ function startWith(world: World, entries: [id: number, pop: number][]): Economy 
 }
 
 describe('mid-game economy', () => {
-  it.each([[0, 0], [3, 0], [4, 45], [7, 240], [10, 525], [13, 900]])(
+  it.each([[0, 0], [3, 0], [4, 35], [7, 200], [10, 455], [13, 800]])(
     'charges %i owned provinces %i hundredths of authority per month', (count, cost) => {
       expect(authorityUpkeep(count)).toBe(cost);
     },
   );
 
   it.each([
-    { pops: [90], stock: 1_000, next: 1_090 },
-    { pops: [90, 40, 30], stock: 1_000, next: 1_160 },
-    { pops: [90, 40, 30, 15, 15], stock: 1_000, next: 1_090 },
+    { pops: [91], stock: 1_000, next: 1_136 },
+    { pops: [90, 40, 30], stock: 1_000, next: 1_240 },
+    { pops: [90, 40, 30, 15, 15], stock: 1_000, next: 1_205 },
     { pops: [90], stock: AUTHORITY_CAP - 20, next: AUTHORITY_CAP },
-    { pops: [10, 10, 10, 10], stock: 1_000, next: 995 },
+    { pops: [5, 5, 5, 6], stock: 1_000, next: 996 },
     { pops: [4, 4, 4, 4], stock: 5, next: 0 },
   ])('updates authority from populations $pops with stock $stock', ({ pops, stock, next }) => {
     const world = worldWith(pops.map(() => ({})));
@@ -57,9 +57,9 @@ describe('mid-game economy', () => {
     const world = worldWith([{}, {}, {}, {}, {}, {}, {}]);
     const start = {
       ...startWith(world, [[0, 30], [1, 10], [2, 10], [3, 10], [4, 10], [5, 10], [6, 10]]),
-      authority: 149,
+      authority: 64,
     };
-    const exact = { ...start, authority: 150 };
+    const exact = { ...start, authority: 65 };
     expect(monthlyAuthority(start, world)).toBe(-1);
     expect(monthlyAuthority(exact, world)).toBe(0);
     const atZero = stepEconomy(exact, world, 31);
@@ -72,11 +72,11 @@ describe('mid-game economy', () => {
 
     const full = provinceReport(start, world, 0)!;
     const reduced = provinceReport({ ...start, unrest: true }, world, 0)!;
-    expect(reduced).toEqual({ ...full, produce: { food: 2432, wood: 120, stone: 60 } });
-    expect(inUnrest.lastMonth.food + inUnrest.lastMonth.spoiled)
-      .toBeLessThan(atZero.lastMonth.food + atZero.lastMonth.spoiled);
-    expect(foodForecast({ ...start, food: 1_000 }, world, 0)).toBe(1);
-    expect(foodForecast({ ...exact, food: 1_000 }, world, 0)).toBeGreaterThan(1);
+    expect(reduced).toEqual({ ...full, produce: { food: 2736, wood: 120, stone: 60 } });
+    expect(atZero.lastMonth.food + atZero.lastMonth.spoiled).toBe(760);
+    expect(inUnrest.lastMonth.food + inUnrest.lastMonth.spoiled).toBe(-216);
+    expect(foodForecast({ ...start, food: 216 }, world, 0)).toBe(1);
+    expect(foodForecast({ ...exact, food: 216 }, world, 0)).toBeGreaterThan(1);
 
     const stillInUnrest = stepEconomy(inUnrest, world, 61);
     expect(stillInUnrest.events.filter(({ kind }) => kind === 'unrestStarts')).toHaveLength(1);
@@ -85,18 +85,47 @@ describe('mid-game economy', () => {
     expect(recovered.events).toContainEqual({ kind: 'unrestEnds', tick: 92 });
   });
 
-  it('uses opening food reserves and grants the bonus exactly at three months of food', () => {
+  it('uses opening food reserves and grants the bonus exactly at two months of food', () => {
     const world = worldWith([{}]);
     const start = startWith(world, [[0, 50]]);
-    const ordinary = { ...start, food: 14_999 };
-    const plenty = { ...start, food: 15_000 };
+    const ordinary = { ...start, food: 9_999 };
+    const plenty = { ...start, food: 10_000 };
     expect(isWellFed(ordinary)).toBe(false);
     expect(isWellFed(plenty)).toBe(true);
-    expect(stepEconomy(ordinary, world, 31).provinces[0]?.carry).toBe(25_000);
-    expect(stepEconomy(plenty, world, 31).provinces[0]?.carry).toBe(45_000);
+    expect(stepEconomy(ordinary, world, 31).provinces[0]?.carry).toBe(40_000);
+    expect(stepEconomy(plenty, world, 31).provinces[0]?.carry).toBe(70_000);
     expect(monthlyPop(50, 0, 100, false, true).growth).toBe(0);
-    expect(growthTenths(50, 100, false)).toBe(2);
-    expect(growthTenths(50, 100, true)).toBe(4);
+    expect(growthTenths(50, 100, false)).toBe(4);
+    expect(growthTenths(50, 100, true)).toBe(7);
+  });
+
+  it('grows a new settlement like a village of 26, without bypassing crowding', () => {
+    expect(monthlyPop(15, 0, 100, true)).toMatchObject({ pop: 15, carry: 20_000 });
+    expect(monthlyPop(15, 0, 100, true, true)).toMatchObject({ pop: 15, carry: 35_000 });
+    expect(growthTenths(15, 100)).toBe(2);
+    expect(growthTenths(15, 100, true)).toBe(3);
+    expect(monthlyPop(15, 0, 20, true, true)).toMatchObject({ pop: 15, carry: 3_500 });
+    expect(growthTenths(15, 20, true)).toBe(1);
+    expect(monthlyPop(20, 0, 20, true, true)).toMatchObject({ pop: 20, carry: 0 });
+  });
+
+  it('discards material production over the storage cap', () => {
+    const world = worldWith([{}]);
+    const start = { ...startWith(world, [[0, 50]]), wood: 39_999, stone: 39_998 };
+    const april = stepEconomy(start, world, 31);
+    expect(april).toMatchObject({ wood: 40_000, stone: 40_000, lastMonth: { wood: 1, stone: 2 } });
+  });
+
+  it('clamps both existing material stocks when famine lowers the storage cap', () => {
+    const place = worldWith([{}]);
+    const biome = place.biomes[0]!;
+    const world = { ...place, biomes: [{ ...biome, economy: { ...biome.economy!, food: 0 } }] };
+    const start = { ...startWith(world, [[0, 50]]), wood: 40_000, stone: 40_000, food: 0 };
+    expect(materialCap(start)).toBe(40_000);
+    const april = stepEconomy(start, world, 31);
+    expect(totalPop(april)).toBe(40);
+    expect(materialCap(april)).toBe(38_000);
+    expect(april).toMatchObject({ wood: 38_000, stone: 38_000, lastMonth: { wood: -2_000, stone: -2_000 } });
   });
 
   it('migrates after growth, picks the lowest ratio and breaks ties by lower id', () => {

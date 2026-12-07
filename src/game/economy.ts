@@ -84,7 +84,7 @@ export const AUTHORITY_CAP = 10_000;
 /** Monthly authority upkeep in hundredths for provinces beyond the third. */
 export function authorityUpkeep(provinces: number): number {
   const extra = Math.max(0, provinces - 3);
-  return 40 * extra + 5 * extra * extra;
+  return 30 * extra + 5 * extra * extra;
 }
 const TOWN_TIER_THRESHOLDS = [60, 150] as const;
 const START_POP = [90, 40, 30] as const;
@@ -92,8 +92,8 @@ const START_POP = [90, 40, 30] as const;
 const FOOD_TARGET_PERCENT = 100;
 export const DISEASE_CHANCE = { base: 5, crowded: 60, winter: 20 }; // Per thousand.
 const DISEASE_DEATHS_PERCENT = 8;
-const GROWTH_PER_MILLE = 5;
-const WELL_FED_GROWTH_PER_MILLE = 9;
+const GROWTH_PER_MILLE = 8;
+const WELL_FED_GROWTH_PER_MILLE = 14;
 
 export function currentSeason(tick: number): Season {
   return seasonOfMonth(dateOfTick(tick).month);
@@ -134,7 +134,7 @@ export function totalPop(eco: Economy): number {
 }
 
 export function isWellFed(eco: Economy): boolean {
-  return eco.food >= totalPop(eco) * FOOD_PER_PERSON * 3;
+  return eco.food >= totalPop(eco) * FOOD_PER_PERSON * 2;
 }
 
 export function shrineAuthority(eco: Economy): number {
@@ -147,9 +147,14 @@ export function shrineAuthority(eco: Economy): number {
   return income;
 }
 
+/** Monthly authority income from the tribe's population, in hundredths. */
+export function populationAuthority(population: number): number {
+  return Math.floor(population * 3 / 2);
+}
+
 /** Closing authority balance before storage bounds or rewards. */
 export function monthlyAuthority(eco: Economy, world: World): number {
-  return eco.authority + totalPop(eco) + findAuthority(eco, world) + shrineAuthority(eco)
+  return eco.authority + populationAuthority(totalPop(eco)) + findAuthority(eco, world) + shrineAuthority(eco)
     - authorityUpkeep(eco.provinces.length);
 }
 
@@ -199,6 +204,7 @@ export function report(
   let foodPercent = 100;
   let woodPercent = flint ? 100 + FLINT_PERCENT : 100;
   let stonePercent = woodPercent;
+  let stoneFlat = 0;
   let capacityPercent = 100;
   for (const slot of slots) {
     if (slot?.monthsLeft !== 0) continue;
@@ -206,6 +212,7 @@ export function report(
     foodPercent += def.foodPercent;
     woodPercent += def.woodPercent;
     stonePercent += def.stonePercent;
+    if (stoneYield > 0) stoneFlat += def.stoneFlat;
     capacityPercent += def.capacityPercent;
   }
   const productionDivisor = settling > elapsed ? 2 : 1;
@@ -213,10 +220,11 @@ export function report(
   const produce = {
     food: Math.floor(foodWorkers * foodYield * wayPercent * foodPercent / (10_000 * foodDivisor)),
     wood: Math.floor(woodWorkers * Math.floor(woodYield * woodPercent / 100) / productionDivisor),
-    stone: Math.floor((otherWorkers - woodWorkers) * Math.floor(stoneYield * stonePercent / 100) / productionDivisor),
+    stone: Math.floor(((otherWorkers - woodWorkers) * Math.floor(stoneYield * stonePercent / 100) + stoneFlat)
+      / productionDivisor),
   };
   if (unrest) {
-    produce.food = Math.floor(produce.food * 80 / 100);
+    produce.food = Math.floor(produce.food * 90 / 100);
     produce.wood = Math.floor(produce.wood * 80 / 100);
     produce.stone = Math.floor(produce.stone * 80 / 100);
   }
@@ -303,7 +311,7 @@ export function monthlyPop(
 
 function growthNumerator(pop: number, cap: number, wellFed: boolean): number {
   const rate = wellFed ? WELL_FED_GROWTH_PER_MILLE : GROWTH_PER_MILLE;
-  return pop * rate * Math.min(cap, 2 * (cap - pop));
+  return Math.max(pop, 25) * rate * Math.min(cap, 2 * (cap - pop));
 }
 
 /** Expected growth of a fed province this month in tenths of a person (for display only). */
@@ -418,11 +426,11 @@ export function stepEconomy(eco: Economy, world: World, tick: number): Economy {
     monthsRun: eco.monthsRun + 1,
     famineStreak: shortfall > 0 ? eco.famineStreak + 1 : 0,
   };
-  // Decline can lower storage capacity below the food kept earlier in the month.
+  // Decline can lower storage capacity below the stocks kept earlier in the month.
   next.food = Math.min(food, foodCap(next));
   const matCap = materialCap(next);
-  next.wood = Math.max(Math.min(wood, matCap), Math.min(eco.wood, wood));
-  next.stone = Math.max(Math.min(stone, matCap), Math.min(eco.stone, stone));
+  next.wood = Math.max(0, Math.min(wood, matCap));
+  next.stone = Math.max(0, Math.min(stone, matCap));
   next.lastMonth = {
     food: next.food - eco.food, wood: next.wood - eco.wood, stone: next.stone - eco.stone,
     authority: next.authority - eco.authority, spoiled,

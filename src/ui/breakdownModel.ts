@@ -48,12 +48,13 @@ export function lineLabel(line: BreakdownLine): string {
     case 'settling': return countText('bd.settling', line);
     case 'retrain': return countText('bd.retrain', line);
     case 'work': return countText('bd.work', line);
+    case 'quarry': return t('building.quarry');
     case 'crowd': return countText('bd.crowd', line);
     case 'eat': return countText('bd.eat', line);
     case 'spoil': return countText('bd.spoil', line);
     case 'unmet': return countText('bd.unmet', line);
     case 'flint': return t('bd.flint');
-    case 'unrest': return t('bd.unrest');
+    case 'unrest': return countText('bd.unrest', line);
     case 'people': return countText('bd.people', line);
     case 'finds': return t('bd.finds');
     case 'shrines': return t('bd.shrines');
@@ -78,7 +79,14 @@ function diseaseNote(line: BreakdownLine): string {
 export function sectionRows(section: BreakdownSection, hundredths = true): CardRow[] {
   return section.lines
     .filter(({ key }) => key !== 'disease')
-    .map((line) => ({ label: lineLabel(line), amount: signedAmount(line.amount, hundredths), tone: toneOf(line.amount, hundredths) }));
+    .map((line) => {
+      // Stock cannot fall below zero and authority cannot go below it: these positive offsets
+      // measure unmet demand, not income, so show a plain count without a plus sign.
+      if (line.key === 'unmet' || line.key === 'unrestAuthority') {
+        return { label: lineLabel(line), amount: number.format(Math.abs(line.amount) / (hundredths ? 100 : 1)), tone: 'neutral' };
+      }
+      return { label: lineLabel(line), amount: signedAmount(line.amount, hundredths), tone: toneOf(line.amount, hundredths) };
+    });
 }
 
 export function sectionCard(

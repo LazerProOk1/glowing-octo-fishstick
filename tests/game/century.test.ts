@@ -146,7 +146,8 @@ describe('living economy over a century', () => {
     expect(result.goals, context).toBeGreaterThan(0);
     expect(result.year20Provinces, context).toBeGreaterThanOrEqual(8);
     expect(result.year20, context).toBeGreaterThanOrEqual(450);
-    expect(result.year20, context).toBeLessThanOrEqual(1200);
+    // The bot now reaches about 2,930 people by year 20; allow roughly 20% headroom.
+    expect(result.year20, context).toBeLessThanOrEqual(3500);
     expect(result.year100, context).toBeGreaterThan(result.year20);
   }, 60_000);
 });
