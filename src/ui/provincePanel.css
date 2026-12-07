@@ -17,6 +17,10 @@
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
 }
 
+#app:has(> .scout-panel:not([hidden])) > .province-panel {
+  max-height: calc(100% - var(--province-top) - var(--scout-panel-height) - 20px);
+}
+
 .province-panel__name {
   margin: 0;
   padding-right: 32px;
@@ -50,6 +54,24 @@
 
 .province-panel__details {
   margin-top: 8px;
+}
+
+.province-panel__hire {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.province-panel__hire-button:disabled {
+  color: var(--text-faint);
+  background: transparent;
+  cursor: not-allowed;
+}
+
+.province-panel__hire-reason {
+  margin: 2px 0 0;
+  color: var(--warning);
+  font-size: 12px;
 }
 
 .province-panel__stats,

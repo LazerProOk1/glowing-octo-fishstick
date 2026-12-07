@@ -1,0 +1,60 @@
+import { SPEEDS, type Clock } from '../game/clock';
+import type { Economy } from '../game/economy';
+import { MAX_SCOUTS, SCOUT_FOOD, SCOUT_POP, findPath, travelDays, type HireError, type Scout, type Scouts } from '../game/scouts';
+import type { World } from '../sim/world/types';
+
+interface Point { x: number; y: number }
+
+export function dayFraction(clock: Clock): number {
+  const speed = SPEEDS[clock.speed] ?? SPEEDS[2];
+  return Math.min(1, clock.carryMs * speed / 1000);
+}
+
+export function provinceCenter(world: World, id: number): Point {
+  const { x, y } = world.provinces[id]!.center;
+  return { x: x + 0.5, y: y + 0.5 };
+}
+
+export function scoutPosition(world: World, scout: Scout, fraction: number): Point {
+  const from = provinceCenter(world, scout.province);
+  if (scout.next === null) return from;
+  const to = provinceCenter(world, scout.next);
+  const t = (scout.progress + fraction) / travelDays(world, scout.next);
+  return { x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t };
+}
+
+/** How far a token steps aside from towns: 1 in an own province, blended while walking in or out. */
+export function scoutLift(world: World, eco: Economy, scout: Scout, fraction: number): number {
+  const own = (id: number): number => (eco.provinces.some((p) => p.id === id) ? 1 : 0);
+  if (scout.next === null) return own(scout.province);
+  const t = Math.min(1, (scout.progress + fraction) / travelDays(world, scout.next));
+  return own(scout.province) * (1 - t) + own(scout.next) * t;
+}
+
+/** Matches the hire checks without allocating a scout, economy or event just to render a button. */
+export function scoutHireError(eco: Economy, scouts: Scouts, province: number): HireError | null {
+  const owned = eco.provinces.find(({ id }) => id === province);
+  if (!owned) return 'notOwn';
+  if (eco.food < SCOUT_FOOD) return 'noFood';
+  if (owned.pop - SCOUT_POP < 2) return 'noPeople';
+  if (scouts.list.length >= MAX_SCOUTS) return 'limit';
+  return null;
+}
+
+/** The line's origin moves each frame; the route changes only with the hovered or occupied province. */
+export class ScoutPreview {
+  private cached: { world: World; from: number; to: number; points: Point[] | null } | null = null;
+
+  route(world: World, from: number, to: number): Point[] | null {
+    const { cached } = this;
+    if (cached?.world === world && cached.from === from && cached.to === to) return cached.points;
+    const route = findPath(world, from, to);
+    const points = route?.map((id) => provinceCenter(world, id)) ?? null;
+    this.cached = { world, from, to, points };
+    return points;
+  }
+
+  clear(): void {
+    this.cached = null;
+  }
+}

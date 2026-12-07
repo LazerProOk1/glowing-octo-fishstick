@@ -1,0 +1,200 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { newEconomy } from '../../src/game/economy';
+import { provinceName } from '../../src/game/names';
+import type { HireError, Scout } from '../../src/game/scouts';
+import { t } from '../../src/i18n/ru';
+import { defaultParams } from '../../src/sim/world/params';
+import type { World } from '../../src/sim/world/types';
+import { eventLines } from '../../src/ui/eventFeed';
+import { ProvincePanel, provincePanelModel } from '../../src/ui/provincePanel';
+import { ScoutPanel, scoutStatus } from '../../src/ui/scoutPanel';
+
+const world: World = {
+  params: defaultParams('scout-panel'),
+  w: 3, h: 1,
+  height: new Float32Array(3), temperature: new Float32Array(3), moisture: new Float32Array(3),
+  arcana: new Float32Array(3), biome: new Uint8Array(3), riverMask: new Uint8Array(3), rivers: [],
+  provinceOf: Uint16Array.of(0, 1, 2), adjacency: [], edgesOf: [[], [], []],
+  provinces: [0, 1, 2].map((id) => ({
+    id, isLand: true, cellCount: 150, biome: 'plains', water: null, center: { x: id, y: 0 },
+    neighbors: [], coastal: false, lakeside: false,
+  })),
+  biomes: [],
+};
+const scout: Scout = { id: 1, province: 0, next: null, progress: 0, path: [], target: null, auto: false };
+const moving: Scout = { ...scout, next: 1, path: [2], target: 2, progress: 1 };
+const vis = Uint8Array.of(2, 2, 2);
+
+describe('scoutStatus', () => {
+  it('shows that an idle scout is waiting', () => {
+    expect(scoutStatus(world, { list: [scout], nextId: 2 }, scout)).toBe('Ждёт приказа');
+  });
+
+  it('shows the final destination and the days remaining on a manual route', () => {
+    expect(scoutStatus(world, { list: [moving], nextId: 2 }, moving))
+      .toBe(`Идёт в «${provinceName(world.params.seed, 2)}» · 5 дн.`);
+  });
+
+  it('shows automatic exploration instead of a destination even while moving', () => {
+    const exploring = { ...moving, auto: true };
+    expect(scoutStatus(world, { list: [exploring], nextId: 2 }, exploring)).toBe('Разведывает сам');
+  });
+});
+
+// Vitest runs in Node; track only the DOM operations these panels use.
+class TestElement {
+  children: TestElement[] = [];
+  parent: TestElement | null = null;
+  hidden = false;
+  disabled = false;
+  textContent = '';
+  title = '';
+  className = '';
+  style = { setProperty: () => {}, width: '' };
+  classList = { add: () => {} };
+  attributes = new Map<string, string>();
+  click?: () => void;
+
+  setAttribute(name: string, value: string): void { this.attributes.set(name, value); }
+  focus(): void { testDocument.activeElement = this; }
+  addEventListener(type: string, listener: () => void): void {
+    if (type === 'click') this.click = listener;
+  }
+
+  append(...children: TestElement[]): void {
+    for (const child of children) this.insertBefore(child, null);
+  }
+
+  replaceChildren(...children: TestElement[]): void {
+    for (const child of [...this.children]) child.remove();
+    this.append(...children);
+  }
+
+  insertBefore(child: TestElement, before: TestElement | null): void {
+    child.remove();
+    this.children.splice(before ? this.children.indexOf(before) : this.children.length, 0, child);
+    child.parent = this;
+  }
+
+  remove(): void {
+    if (!this.parent) return;
+    this.parent.children.splice(this.parent.children.indexOf(this), 1);
+    if (testDocument.activeElement === this) testDocument.activeElement = null;
+    this.parent = null;
+  }
+}
+
+const testDocument = { createElement: () => new TestElement(), activeElement: null as TestElement | null };
+
+function mount() {
+  testDocument.activeElement = null;
+  vi.stubGlobal('document', testDocument);
+  const root = new TestElement();
+  return { root, parent: root as unknown as HTMLElement };
+}
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe('ScoutPanel', () => {
+  it('updates status and controls in place, keeping focus and dispatching the scout ID', () => {
+    const { root, parent } = mount();
+    const leadScout = vi.fn();
+    const toggleAuto = vi.fn();
+    const panel = new ScoutPanel(parent, leadScout, toggleAuto);
+    const card = root.children[0]!;
+    expect(card.hidden).toBe(true);
+
+    panel.update(world, { list: [scout, { ...scout, id: 2 }], nextId: 3 }, null);
+    const [row, otherRow, hint] = card.children;
+    const [glyph, details, actions] = row!.children;
+    const [lead, auto] = actions!.children;
+    expect(card.hidden).toBe(false);
+    expect(glyph?.attributes.get('aria-hidden')).toBe('true');
+    expect(details!.children.map((child) => child.textContent)).toEqual(['Разведчик 1', 'Ждёт приказа']);
+    expect(otherRow!.attributes.get('aria-label')).toBe('Разведчик 2');
+    expect(hint?.hidden).toBe(true);
+
+    lead!.focus();
+    lead!.click?.();
+    expect(leadScout).toHaveBeenCalledWith(1);
+    panel.update(world, { list: [moving, { ...scout, id: 2, auto: true }], nextId: 3 }, 1);
+    expect(card.children[0]).toBe(row);
+    expect(testDocument.activeElement).toBe(lead);
+    expect(details!.children[1]!.textContent).toBe(`Идёт в «${provinceName(world.params.seed, 2)}» · 5 дн.`);
+    expect(lead!.attributes.get('aria-pressed')).toBe('true');
+    expect(hint?.hidden).toBe(false);
+    expect(otherRow!.children[1]!.children[1]!.textContent).toBe(t('scout.exploring'));
+    const otherAuto = otherRow!.children[2]!.children[1]!;
+    expect(otherAuto.attributes.get('aria-pressed')).toBe('true');
+    otherAuto.click?.();
+    expect(toggleAuto).toHaveBeenCalledWith(2);
+    expect(auto!.attributes.get('aria-pressed')).toBe('false');
+
+    panel.clear();
+    expect(card.hidden).toBe(true);
+    expect(card.children).toEqual([hint]);
+    panel.update(world, { list: [scout], nextId: 2 }, null);
+    expect(card.children[0]).not.toBe(row);
+    panel.update(world, { list: [], nextId: 2 }, null);
+    expect(card.hidden).toBe(true);
+  });
+});
+
+describe('scout hiring', () => {
+  const economy = newEconomy(world, [0]);
+
+  it('shows food and one person as the cost only in an owned province', () => {
+    expect(provincePanelModel(world, economy, vis, 0)).toMatchObject({ hire: { cost: '30 еды · 1 чел.', reason: null } });
+    expect(provincePanelModel(world, economy, vis, 1)).not.toHaveProperty('hire');
+  });
+
+  it.each<HireError>(['notOwn', 'noFood', 'noPeople', 'limit'])('localizes %s', (error) => {
+    expect(provincePanelModel(world, economy, vis, 0, error))
+      .toHaveProperty('hire.reason', t(`scout.${error}`).replace('{n}', '2'));
+  });
+
+  it('calls hire for the selected province and keeps cost and disabled reason visible', () => {
+    const { root, parent } = mount();
+    const onHire = vi.fn();
+    const panel = new ProvincePanel(parent, vi.fn(), vi.fn(), onHire);
+    panel.update(provincePanelModel(world, economy, vis, 0));
+    const hire = root.children[0]!.children.at(-1)!;
+    const [button, cost, reason] = hire.children;
+    expect(hire.hidden).toBe(false);
+    expect(button!.textContent).toBe(t('scout.hire'));
+    expect(cost!.textContent).toBe('30 еды · 1 чел.');
+    button!.focus();
+    button!.click?.();
+    expect(onHire).toHaveBeenCalledExactlyOnceWith(0);
+
+    panel.update(provincePanelModel(world, economy, vis, 0));
+    expect(testDocument.activeElement).toBe(button);
+    panel.update(provincePanelModel(world, economy, vis, 0, 'noFood'));
+    expect(button!.disabled).toBe(true);
+    expect(button!.title).toBe(t('scout.noFood'));
+    expect(reason!.hidden).toBe(false);
+    expect(reason!.textContent).toBe(t('scout.noFood'));
+    expect(testDocument.activeElement).toBe(reason);
+    button!.click?.();
+    expect(onHire).toHaveBeenCalledTimes(1);
+    panel.update(provincePanelModel(world, economy, vis, 0));
+    expect(reason!.hidden).toBe(true);
+    expect(testDocument.activeElement).toBe(button);
+    panel.update(provincePanelModel(world, economy, vis, 1));
+    expect(hire.hidden).toBe(true);
+  });
+});
+
+it('uses binoculars for all three scouting events', () => {
+  const seed = world.params.seed;
+  const name = provinceName(seed, 0);
+  const rows = eventLines([
+    { kind: 'scoutHired', province: 0, tick: 1 },
+    { kind: 'scoutArrived', province: 0, tick: 2 },
+    { kind: 'mapExplored', tick: 3 },
+  ], seed);
+  expect(rows.map(({ icon }) => icon)).toEqual(['explore', 'explore', 'explore']);
+  expect(rows.map(({ text }) => text)).toEqual([
+    t('event.scoutHired').replace('{name}', name), t('event.scoutArrived').replace('{name}', name), t('event.mapExplored'),
+  ]);
+});

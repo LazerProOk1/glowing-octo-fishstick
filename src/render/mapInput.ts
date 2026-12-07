@@ -1,4 +1,4 @@
-import { wheelNotches, zoomAt, type Camera, type MapSize } from './camera';
+import { screenToWorld, wheelNotches, zoomAt, type Camera, type MapSize } from './camera';
 
 /** Zoom multiplier per wheel notch (deltaY = 100 px). */
 const ZOOM_STEP = 1.12;
@@ -10,15 +10,16 @@ export interface MapInputHost {
   camera(): Camera;
   setCamera(cam: Camera): void;
   cancelFlight(): void;
-  provinceAt(local: { x: number; y: number }): number | null;
+  provinceAt(world: { x: number; y: number }): number | null;
   setHoveredProvince(id: number | null): void;
-  onClick(id: number | null): void;
+  onClick(world: { x: number; y: number }): void;
 }
 
 /** Pointer and wheel input on the map canvas (drag pan, wheel zoom, hover, click). */
 export class MapInput {
   private drag: { id: number; x: number; y: number; startX: number; startY: number; moved: boolean } | null = null;
   private attached = false;
+  private ordering = false;
 
   constructor(private readonly host: MapInputHost) {
     this.attach();
@@ -53,6 +54,16 @@ export class MapInput {
 
   destroy(): void {
     this.detach();
+    this.host.canvas.style.cursor = '';
+  }
+
+  setOrdering(on: boolean): void {
+    this.ordering = on;
+    this.syncCursor();
+  }
+
+  private syncCursor(): void {
+    this.host.canvas.style.cursor = this.drag ? 'grabbing' : this.ordering ? 'crosshair' : '';
   }
 
   /** Pointer coordinates in CSS pixels of the Pixi screen. */
@@ -65,12 +76,17 @@ export class MapInput {
     };
   }
 
+  private world({ x, y }: { x: number; y: number }): { x: number; y: number } {
+    const { width, height } = this.host.screen();
+    return screenToWorld(this.host.camera(), x, y, width, height);
+  }
+
   private readonly onPointerDown = (e: PointerEvent): void => {
     if (e.button !== 0 || !e.isPrimary || this.drag) return;
     this.host.cancelFlight();
     this.drag = { id: e.pointerId, x: e.clientX, y: e.clientY, startX: e.clientX, startY: e.clientY, moved: false };
     this.host.canvas.setPointerCapture(e.pointerId);
-    this.host.canvas.style.cursor = 'grabbing';
+    this.syncCursor();
   };
 
   private readonly onPointerMove = (e: PointerEvent): void => {
@@ -85,7 +101,7 @@ export class MapInput {
       drag.x = e.clientX;
       drag.y = e.clientY;
     }
-    this.host.setHoveredProvince(this.host.provinceAt(this.local(e)));
+    this.host.setHoveredProvince(this.host.provinceAt(this.world(this.local(e))));
   };
 
   private readonly onPointerUp = (e: PointerEvent): void => {
@@ -93,9 +109,9 @@ export class MapInput {
     const drag = this.drag;
     this.drag = null;
     if (this.host.canvas.hasPointerCapture(e.pointerId)) this.host.canvas.releasePointerCapture(e.pointerId);
-    this.host.canvas.style.cursor = '';
+    this.syncCursor();
     if (e.type !== 'pointerup' || e.button !== 0 || drag.moved || Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) >= 4) return;
-    this.host.onClick(this.host.provinceAt(this.local(e)));
+    this.host.onClick(this.world(this.local(e)));
   };
 
   private readonly onPointerLeave = (): void => {
@@ -109,6 +125,6 @@ export class MapInput {
     const { x, y } = this.local(e);
     const { width, height } = this.host.screen();
     this.host.setCamera(zoomAt(this.host.camera(), x, y, ZOOM_STEP ** notches, width, height, this.host.mapSize()));
-    this.host.setHoveredProvince(this.host.provinceAt({ x, y }));
+    this.host.setHoveredProvince(this.host.provinceAt(this.world({ x, y })));
   };
 }

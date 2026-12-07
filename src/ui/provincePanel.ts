@@ -1,6 +1,7 @@
 import type { BuildingId } from '../game/buildings';
 import { provinceReport, type Economy } from '../game/economy';
 import { provinceName } from '../game/names';
+import { MAX_SCOUTS, SCOUT_FOOD, SCOUT_POP, type HireError } from '../game/scouts';
 import { isVisible } from '../game/visibility';
 import { t, translate } from '../i18n/ru';
 import type { World } from '../sim/world/types';
@@ -14,7 +15,9 @@ function signedWhole(hundredths: number): string {
 }
 
 /** Only visible land provinces have a panel; only owned ones show economic details. */
-export function provincePanelModel(world: World, eco: Economy, vis: Uint8Array, id: number | null) {
+export function provincePanelModel(
+  world: World, eco: Economy, vis: Uint8Array, id: number | null, hireError: HireError | null = null,
+) {
   if (id === null || !isVisible(vis, id)) return null;
   const province = world.provinces[id];
   if (!province?.isLand) return null;
@@ -37,6 +40,10 @@ export function provincePanelModel(world: World, eco: Economy, vis: Uint8Array, 
   }
   return {
     ...location,
+    hire: {
+      cost: t('scout.cost').replace('{food}', String(SCOUT_FOOD / 100)).replace('{people}', String(SCOUT_POP)),
+      reason: hireError === null ? null : t(`scout.${hireError}`).replace('{n}', String(MAX_SCOUTS)),
+    },
     construction: {
       province: id,
       slots: owned.slots.map((entry, slot) => ({
@@ -80,6 +87,10 @@ export class ProvincePanel {
   private readonly biome = el('p', 'province-panel__secondary');
   private readonly details = el('div', 'province-panel__details');
   private readonly menu = el('div', 'build-menu');
+  private readonly hire = el('div', 'province-panel__hire');
+  private readonly hireButton = el('button', 'ui-button province-panel__hire-button', t('scout.hire'));
+  private readonly hireCost = el('p', 'province-panel__secondary');
+  private readonly hireReason = el('p', 'province-panel__hire-reason');
   private construction: Construction | null = null;
   private triggers: (HTMLButtonElement | null)[] = [];
   private openSlot: number | null = null;
@@ -88,6 +99,7 @@ export class ProvincePanel {
     parent: HTMLElement,
     onClose: () => void,
     private readonly onBuild: (province: number, slot: number, building: BuildingId) => void,
+    onHire: (province: number) => void,
   ) {
     const close = el('button', 'ui-button province-panel__close', '×');
     close.type = 'button';
@@ -98,8 +110,15 @@ export class ProvincePanel {
     this.root.hidden = true;
     this.menu.hidden = true;
     this.menu.setAttribute('role', 'group');
-    this.menu.addEventListener('keydown', this.keepSpaceOnButton);
-    this.root.append(this.name, close, this.biome, this.details, this.menu);
+    this.hire.hidden = true;
+    this.hireButton.type = 'button';
+    this.hireButton.addEventListener('click', () => {
+      if (this.construction && !this.hireButton.disabled) onHire(this.construction.province);
+    });
+    this.hireReason.tabIndex = -1;
+    this.hire.append(this.hireButton, this.hireCost, this.hireReason);
+    this.root.addEventListener('keydown', this.keepSpaceOnButton);
+    this.root.append(this.name, close, this.biome, this.details, this.menu, this.hire);
     parent.append(this.root);
   }
 
@@ -118,8 +137,19 @@ export class ProvincePanel {
     this.root.setAttribute('aria-label', model.name);
     this.name.textContent = model.name;
     this.biome.textContent = model.biome;
+    this.hire.hidden = !('hire' in model);
     if ('construction' in model) {
       this.showOwned(model.owned, model.construction.slots);
+      const { cost, reason } = model.hire;
+      const hireFocused = document.activeElement === this.hireButton;
+      const reasonFocused = document.activeElement === this.hireReason;
+      this.hireButton.disabled = reason !== null;
+      this.hireButton.title = reason ?? '';
+      this.hireCost.textContent = cost;
+      this.hireReason.textContent = reason ?? '';
+      this.hireReason.hidden = reason === null;
+      if (sameProvince && hireFocused && reason !== null) this.hireReason.focus({ preventScroll: true });
+      if (sameProvince && reasonFocused && reason === null) this.hireButton.focus({ preventScroll: true });
       if (sameProvince) this.triggers[focusedTrigger]?.focus({ preventScroll: true });
       if (this.openSlot !== null) this.showMenu(this.openSlot);
     } else {
@@ -158,7 +188,6 @@ export class ProvincePanel {
           if (this.openSlot === index) this.dismissMenu(true);
           else this.showMenu(index, true);
         });
-        button.addEventListener('keydown', this.keepSpaceOnButton);
         this.triggers.push(button);
         boxes.append(button);
       } else {

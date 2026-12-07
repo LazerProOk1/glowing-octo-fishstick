@@ -1,57 +1,55 @@
-/** Duration of the fog reveal, ms. */
-export const FOG_FADE_MS = 1500;
+import { EXPLORED, VISIBLE } from '../game/visibility';
 
-const ease = (t: number): number => t * t * (3 - 2 * t);
+/** Duration of a fog fade across the full range, ms. */
+export const FOG_FADE_MS = 1500;
+export const EXPLORED_LEVEL = 150;
 
 /**
- * Render-only smooth fog: current level (0..255) per province eases toward the target visibility.
- * Nothing here is game state; `step` reports only the provinces that actually changed.
+ * Render-only smooth fog: each province moves toward its target at a constant rate.
+ * Levels stay fractional internally; `step` reports only changes to the rounded bytes.
  */
 export class FogFade {
-  private readonly from: Uint8Array;
   private readonly to: Uint8Array;
-  private readonly cur: Uint8Array;
-  private active: number[] = [];
-  private t = 1;
+  private readonly cur: Float64Array;
+  private readonly active: number[] = [];
 
   constructor(
     readonly count: number,
     private readonly durationMs = FOG_FADE_MS,
   ) {
-    this.from = new Uint8Array(count);
     this.to = new Uint8Array(count);
-    this.cur = new Uint8Array(count);
+    this.cur = new Float64Array(count);
   }
 
-  /** Eases from the current levels to vis (0 → 0, otherwise 255); restarts the timer. */
+  /** Updates the targets without resetting the current levels. */
   setTarget(vis: Uint8Array): void {
     if (vis.length !== this.count) throw new Error(`visibility length ${vis.length} != ${this.count} provinces`);
-    this.active = [];
+    this.active.length = 0;
     for (let id = 0; id < this.count; id++) {
-      const target = vis[id] ? 255 : 0;
-      this.from[id] = this.cur[id]!;
+      const target = vis[id] === VISIBLE ? 255 : vis[id] === EXPLORED ? EXPLORED_LEVEL : 0;
       this.to[id] = target;
       if (this.cur[id] !== target) this.active.push(id);
     }
-    this.t = 0;
   }
 
   /** Advances time; calls write(id, level) for changed provinces. Returns whether anything changed. */
   step(dtMs: number, write: (id: number, level: number) => void): boolean {
     if (this.active.length === 0) return false;
-    this.t = Math.min(1, this.t + Math.max(0, dtMs) / this.durationMs);
-    const k = ease(this.t);
+    const distance = Math.max(0, dtMs) * 255 / this.durationMs;
+    let remaining = 0;
     let changed = false;
     for (const id of this.active) {
-      const from = this.from[id]!;
-      const to = this.to[id]!;
-      const level = this.t >= 1 ? to : Math.round(from + (to - from) * k);
-      if (level === this.cur[id]) continue;
-      this.cur[id] = level;
+      const current = this.cur[id]!;
+      const target = this.to[id]!;
+      const next = current < target ? Math.min(target, current + distance) : Math.max(target, current - distance);
+      this.cur[id] = next;
+      if (next !== target) this.active[remaining++] = id;
+      const level = Math.round(next);
+      if (level === Math.round(current)) continue;
       write(id, level);
       changed = true;
     }
-    if (this.t >= 1) this.active = [];
+    this.active.length = remaining;
     return changed;
   }
 

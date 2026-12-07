@@ -33,6 +33,21 @@ export const ru = {
   'province.buildingsHint': 'Строить можно будет в следующем обновлении',
   'province.close': 'Закрыть',
 
+  'scout.panel': 'Разведчики',
+  'scout.name': 'Разведчик {n}',
+  'scout.waiting': 'Ждёт приказа',
+  'scout.walking': 'Идёт в «{name}» · {n} дн.',
+  'scout.exploring': 'Разведывает сам',
+  'scout.lead': 'Вести',
+  'scout.auto': 'Сам',
+  'scout.orderHint': 'Куда идти? Щёлкните провинцию · Esc — отмена',
+  'scout.hire': 'Нанять разведчика',
+  'scout.cost': '{food} еды · {people} чел.',
+  'scout.notOwn': 'Нанять можно только в своей провинции',
+  'scout.noFood': 'Не хватает еды',
+  'scout.noPeople': 'В провинции должно остаться хотя бы 2 человека',
+  'scout.limit': 'Достигнут предел разведчиков: {n}',
+
   'building.farm': 'Ферма',
   'building.sawmill': 'Лесопилка',
   'building.quarry': 'Каменоломня',
@@ -63,7 +78,7 @@ export const ru = {
   'event.village': '{name} стал деревней',
   'event.city': '{name} стал городом',
   'event.scoutHired': '«{name}»: нанят разведчик',
-  'event.scoutArrived': 'Разведчик прибыл в провинцию «{name}»',
+  'event.scoutArrived': 'Разведчик дошёл до «{name}»',
   'event.mapExplored': 'Разведчик исследовал всю доступную сушу',
 
   'tip.province': 'Провинция',
@@ -138,7 +153,7 @@ export const ru = {
   'error.webgl2': 'Браузер не поддерживает WebGL 2. Обновите браузер или включите аппаратное ускорение.',
   'error.generation': 'Не удалось сгенерировать мир.',
   'error.province_cleanup_no_converge': 'Не удалось собрать провинции из-за сложного рельефа. Попробуйте другой сид.',
-  // Коды ошибок генерации (CodedError, src/content/errors.ts): error.<код>, {имя} — данные из ошибки.
+  // Generation error codes (CodedError, src/content/errors.ts): error.<code>, {name} is error data.
   'error.too_many_provinces': 'Слишком много провинций: {n} (максимум {max}).',
   'error.gen_version_mismatch': 'Мир создан другой версией генератора ({world}), а текущая — {current}.',
   'error.unknown_world_size': 'Неизвестный размер мира: {size}.',
@@ -153,8 +168,8 @@ export const ru = {
 
   'seed.words': 'Альфа,Бета,Гамма,Дельта,Эпсилон,Дзета,Эта,Тета,Йота,Каппа,Лямбда,Сигма,Омега',
 
-  // Контент: в данных паков названия — ключи (`nameKey`), перевод — здесь. Другой язык —
-  // файл с теми же ключами (будущий en.ts); переводы внешних паков подмешиваются к этой таблице.
+  // Pack data stores name keys (`nameKey`); translations live here. Other languages use the same
+  // keys in their own file (future en.ts); external pack translations are merged into this table.
   'pack.base': 'Базовый',
 
   'biome.ocean': 'океан',
@@ -184,8 +199,8 @@ export function t(key: RuKey): string {
 }
 
 /**
- * Перевод ключа, известного только во время выполнения (названия контента из паков).
- * Нет перевода — возвращается сам ключ: видно, чего не хватает, и интерфейс не падает.
+ * Translates a runtime key (content names from packs). Missing translations return the key
+ * so the interface stays functional and shows what is missing.
  */
 export function translate(key: string): string {
   return Object.hasOwn(ru, key) ? ru[key as RuKey] : key;

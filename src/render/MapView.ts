@@ -18,7 +18,7 @@ import type { FrameStats } from './frameBench';
 import { benchmarkFrames } from './gpuBench';
 import { CameraFlight } from './cameraFlight';
 import { startView } from './startView';
-import { clampCamera, minZoom, screenToWorld, type Camera, type MapSize } from './camera';
+import { clampCamera, minZoom, type Camera, type MapSize } from './camera';
 import { MapInput } from './mapInput';
 import { bakeWorld, type WorldBake } from './bakeWorld';
 import type { Rect } from './derived';
@@ -27,6 +27,7 @@ import { MAP_FRAGMENT, MAP_VERTEX } from './mapShader';
 import { PROVINCE_FLAGS, ProvinceData, WEBGL2_MIN_TEXTURE_SIZE } from './provinceData';
 import { FogLayer } from './fogLayer';
 import { RiverLayer } from './riverLayer';
+import { ScoutLayer, type ScoutPath, type ScoutToken } from './scoutLayer';
 import { TownLayer } from './townLayer';
 import { coastAt, pickProvince, type ProvinceMaps } from './softProvince';
 import {
@@ -38,10 +39,7 @@ import {
   type WorldTextures,
 } from './textures';
 
-/**
- * Map: a full-screen terrain/biomes/borders shader with river and town layers on top.
- * Owns the camera; pointer and wheel input live in MapInput.
- */
+/** Map shader and overlays. Owns the camera; pointer and wheel input live in MapInput. */
 export class MapView {
   private readonly app: Application;
   private readonly root = new Container();
@@ -50,6 +48,7 @@ export class MapView {
   private readonly mesh: Mesh<MeshGeometry, Shader>;
   private readonly rivers = new RiverLayer();
   private readonly towns = new TownLayer();
+  private readonly scouts = new ScoutLayer();
   private readonly uniforms: UniformGroup;
   private readonly camU = new Float32Array(4);
   private readonly viewU = new Float32Array(2);
@@ -74,6 +73,7 @@ export class MapView {
   private hovered: number | null = null;
   private readonly hoverListeners = new Set<(id: number | null) => void>();
   private readonly clickListeners = new Set<(id: number | null) => void>();
+  private readonly scoutClickListeners = new Set<(id: number) => void>();
   private readonly flight = new CameraFlight();
   private readonly input: MapInput;
   private destroyed = false;
@@ -100,7 +100,7 @@ export class MapView {
     this.mesh = new Mesh<MeshGeometry, Shader>({ geometry: this.geometry, shader: this.shader });
     this.fog = new FogLayer(this.shader, this.uniforms, this.rivers.container, this.maxTextureSize, app.renderer);
     this.mesh.visible = false;
-    this.root.addChild(this.mesh, this.rivers.container, this.towns.container);
+    this.root.addChild(this.mesh, this.rivers.container, this.towns.container, this.scouts.container);
     app.stage.addChild(this.root);
 
     this.input = new MapInput({
@@ -115,7 +115,13 @@ export class MapView {
       cancelFlight: () => this.flight.cancel(),
       provinceAt: (p) => this.provinceAt(p),
       setHoveredProvince: (id) => this.setHoveredProvince(id),
-      onClick: (id) => {
+      onClick: (p) => {
+        const scout = this.scouts.hit(p.x, p.y, this.cam.zoom);
+        if (scout !== null) {
+          for (const cb of this.scoutClickListeners) cb(scout);
+          return;
+        }
+        const id = this.provinceAt(p);
         for (const cb of this.clickListeners) cb(id);
       },
     });
@@ -173,6 +179,8 @@ export class MapView {
     }
     this.textures = next;
     this.towns.setTowns(null, []);
+    this.scouts.clear();
+    this.setOrdering(false);
     this.world = world;
     this.owners = { w: world.w, h: world.h, land: bake.provinceRG, sea: bake.provinceSeaRG, surface: bake.surface };
     this.worldU[0] = world.w;
@@ -196,6 +204,16 @@ export class MapView {
 
   setTowns(towns: readonly { province: number; pop: number }[]): void {
     this.towns.setTowns(this.world, towns);
+  }
+
+  setScouts(tokens: readonly ScoutToken[]): void {
+    this.scouts.setScouts(tokens);
+  }
+  setScoutPaths(paths: readonly ScoutPath[]): void {
+    this.scouts.setPaths(paths);
+  }
+  setOrdering(on: boolean): void {
+    this.input.setOrdering(on);
   }
 
   /**
@@ -297,6 +315,11 @@ export class MapView {
     return () => this.clickListeners.delete(cb);
   }
 
+  onScoutClick(cb: (id: number) => void): () => void {
+    this.scoutClickListeners.add(cb);
+    return () => this.scoutClickListeners.delete(cb);
+  }
+
   /** Honest frame benchmark (see benchmarkFrames). */
   benchmark(frames = 120): FrameStats | null {
     return benchmarkFrames(this.app, frames);
@@ -307,12 +330,14 @@ export class MapView {
     this.destroyed = true;
     this.hoverListeners.clear();
     this.clickListeners.clear();
+    this.scoutClickListeners.clear();
     this.input.destroy();
     this.app.renderer.off('resize', this.onResize);
     this.app.ticker.remove(this.flushProvinceData);
     this.root.removeFromParent();
     this.rivers.destroy();
     this.towns.destroy();
+    this.scouts.destroy();
     this.mesh.destroy();
     this.geometry.destroy();
     this.fog.destroy();
@@ -375,25 +400,19 @@ export class MapView {
     this.viewU[0] = width;
     this.viewU[1] = height;
     this.uniforms.update();
-    for (const layer of [this.rivers, this.towns]) {
+    for (const layer of [this.rivers, this.towns, this.scouts]) {
       layer.container.scale.set(zoom);
       layer.container.position.set(width / 2 - x * zoom, height / 2 - y * zoom);
       layer.update(zoom);
     }
   }
 
-  /**
-   * Hover over CPU copies of the same maps the shader uses, without reading from the GPU: land or water
-   * at the point comes from the blurred height, then the province with the largest share nearby from the
-   * map of that side (pickProvince mirrors the shader's softSide, so the picked province is the highlighted one).
-   */
-  private provinceAt({ x: sx, y: sy }: { x: number; y: number }): number | null {
+  /** CPU pick mirrors the shader's softSide, so the picked province is the highlighted one. */
+  private provinceAt({ x, y }: { x: number; y: number }): number | null {
     const world = this.world;
     const owners = this.owners;
     if (!world || !owners) return null;
-    const { width, height } = this.app.screen;
-    const p = screenToWorld(this.cam, sx, sy, width, height);
-    const id = pickProvince(owners, p.x, p.y);
+    const id = pickProvince(owners, x, y);
     return id !== null && world.provinces[id] ? id : null;
   }
 

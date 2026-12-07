@@ -59,10 +59,10 @@ function eventMessage(event: GameEvent, seed: string): Pick<EventRow, 'text' | '
       return {
         text: t(`event.${event.kind}`).replace('{name}', provinceName(seed, event.province)),
         tone: 'neutral',
-        icon: 'population',
+        icon: 'explore',
       };
     case 'mapExplored':
-      return { text: t('event.mapExplored'), tone: 'neutral', icon: 'population' };
+      return { text: t('event.mapExplored'), tone: 'neutral', icon: 'explore' };
   }
 }
 

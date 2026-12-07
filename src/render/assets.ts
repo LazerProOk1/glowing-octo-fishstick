@@ -10,6 +10,8 @@ export const TOWN_URLS = {
   3: new URL('../../assets/sprites/town-3.svg', import.meta.url).href,
 } as const;
 
+export const SCOUT_URL = new URL('../../assets/icons/scout.svg', import.meta.url).href;
+
 export const DetailSlot = {
   GRASS: 0,
   FOREST: 1,
@@ -23,4 +25,3 @@ export type DetailSlot = (typeof DetailSlot)[keyof typeof DetailSlot];
 
 /** Atlas slot by the name from the biome data (BiomeDef.detail): index in DETAIL_SLOT_NAMES = slot. */
 export const DETAIL_SLOT_OF = Object.fromEntries(DETAIL_SLOT_NAMES.map((n, k) => [n, k])) as Record<DetailSlotName, DetailSlot>;
-
