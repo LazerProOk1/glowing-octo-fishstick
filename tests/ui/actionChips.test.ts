@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Economy } from '../../src/game/economy';
-import { scoutBlocker, scoutChips, settleBlocker, settleChips } from '../../src/ui/actionChips';
+import { pactChips, scoutBlocker, scoutChips, settleBlocker, settleChips, warChips } from '../../src/ui/actionChips';
 
 const eco = (pop: number, food: number, wood: number, authority: number): Economy => ({
   provinces: [{ id: 0, pop, way: null, carry: 0, slots: [] }], food, wood, stone: 0, authority,
@@ -37,5 +37,14 @@ describe('blockers', () => {
     expect(settleBlocker('busy')).toBe('Группа уже в пути');
     expect(settleBlocker('noPeople')).toBe('Нужно не меньше 30 жителей');
     expect(settleBlocker('noWood')).toBeNull();
+  });
+});
+
+describe('relation chips', () => {
+  it('prices pact and war in authority and marks shortfalls', () => {
+    expect(pactChips(eco(40, 0, 0, 1500))).toEqual([{ text: '15 власти', short: false, card: null }]);
+    expect(warChips(eco(40, 0, 0, 1000))).toEqual([{ text: '10 власти', short: false, card: null }]);
+    expect(pactChips(eco(40, 0, 0, 900))[0]).toMatchObject({ short: true, card: { value: 'есть 9 из 15' } });
+    expect(warChips(eco(40, 0, 0, 900))[0]).toMatchObject({ short: true, card: { value: 'есть 9 из 10' } });
   });
 });

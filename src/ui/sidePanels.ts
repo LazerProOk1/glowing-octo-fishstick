@@ -27,6 +27,7 @@ export interface SidePanelHandlers {
   onGift(tribeId: number, kind: GiftKind): void;
   onTrade(tribeId: number, get: TradeGet): void;
   onShowTribe?(ids: readonly number[]): void;
+  onOpenTribe?(tribeId: number): void;
   /** A panel is about to open: the province card must give the slot up. */
   onOpen(): void;
 }
@@ -71,6 +72,7 @@ export class SidePanels {
       onGift: handlers.onGift,
       onTrade: handlers.onTrade,
       onShow: handlers.onShowTribe,
+      onOpenTribe: handlers.onOpenTribe,
     });
     this.section('provinces').append(this.list.element);
     this.section('neighbours').append(this.neighbours.element);

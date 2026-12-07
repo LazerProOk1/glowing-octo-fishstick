@@ -15,7 +15,7 @@ export const JOURNAL_FILTERS: readonly { id: JournalFilter; label: RuKey }[] = [
 
 const NEIGHBOUR_KINDS: ReadonlySet<string> = new Set(['metTribe', 'seceded', 'giftGiven', 'tradeDone']);
 const NEIGHBOUR_CHOICES: ReadonlySet<string> = new Set([
-  'firstContact', 'famineRequest', 'borderDispute', 'defectors', 'marriage',
+  'firstContact', 'famineRequest', 'borderDispute', 'defectors', 'marriage', 'peaceOffer', 'tributeDemand',
 ]);
 
 export function isNeighbourEvent(event: GameEvent): boolean {

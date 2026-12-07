@@ -197,6 +197,26 @@ describe('distance and sorting in neighboursListModel', () => {
     expect(neighboursListModel(eco, tribes, world, 'nearest').map((c) => c.id)).toEqual([2, 3, 4]);
     expect(neighboursListModel(eco, tribes, world, 'attitude').map((c) => c.id)).toEqual([4, 3, 2]);
     expect(neighboursListModel(eco, tribes, world, 'strength').map((c) => c.id)).toEqual([3, 4, 2]);
+    expect(neighboursListModel(eco, tribes, world, 'danger').map((c) => c.id)).toEqual([3, 4, 2]);
+  });
+
+  it('adds relation status, pact flag and danger word to tribe cards', () => {
+    const eco = makeEco({ monthsRun: 10, provinces: [{ id: 0, pop: 100, carry: 0, way: null, slots: [] }] });
+    const warTribe = makeTribe({
+      id: 2,
+      relation: 'war',
+      warSince: 6,
+      pactUntil: 20,
+      eco: makeEco({ provinces: [{ id: 1, pop: 200, carry: 0, way: null, slots: [] }] }),
+    });
+    const card = tribeCardModel(eco, warTribe);
+    expect(card).toMatchObject({
+      relation: 'war',
+      warMonths: 4,
+      hasPact: true,
+      dangerWord: 'muchStronger',
+      dangerLabel: 'намного сильнее',
+    });
   });
 });
 

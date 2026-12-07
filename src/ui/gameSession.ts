@@ -2,7 +2,6 @@ import type { Way } from '../content/biomes/types';
 import type { BuildingId } from '../game/buildings';
 import { winterness } from '../game/calendar';
 import { advanceClock, faster, newClock, setSpeed, slower, SPEEDS, togglePause, type Clock } from '../game/clock';
-import type { GiftKind, TradeGet } from '../game/diplomacy';
 import { newEconomy, setWay, startBuilding, type Economy } from '../game/economy';
 import { holdFeast } from '../game/feast';
 import { discoverFinds } from '../game/finds';
@@ -29,8 +28,9 @@ import { SidePanels } from './sidePanels';
 import { SettleMode, SettlePreview, settleHint } from './settlerControl';
 import { TopBar } from './topBar';
 import type { ProvinceTooltip } from './tooltip';
-import { sameProvinceIds, syncTribeView } from './tribeRender';
-import { performChoice, performGift, performTrade, restoreTribes } from './tribeSession';
+import { sameProvinceIds, syncTribeView, warOwnerIds } from './tribeRender';
+import { performChoice, restoreTribes, tribeDiplomacyHandlers } from './tribeSession';
+import { TribeWindow } from './tribeWindow';
 
 // Author 2026-11-21: no flight to the start, the camera is there at once (0 = jump on the first frame).
 const FLIGHT_MS = 0;
@@ -47,6 +47,7 @@ export class GameSession {
   private readonly panel: ProvincePanel;
   private readonly side: SidePanels;
   private readonly choiceModal: ChoiceModal;
+  private readonly tribeWindow: TribeWindow;
   private readonly preview = new ScoutPreview();
   private readonly settlePreview = new SettlePreview();
   private readonly settleHint = el('div', 'settle-hint ui-panel');
@@ -75,13 +76,22 @@ export class GameSession {
     this.bar = new TopBar(parent, {
       setSpeed: (i) => this.setSpeed(i),
       togglePause: () => this.togglePause(),
+      openTribe: this.openTribe,
+      openNeighbours: () => this.side.show('neighbours'),
     });
     this.settleHint.hidden = true;
     this.settleHint.setAttribute('role', 'status');
     this.bar.element.append(this.settleHint);
     this.hud = new Hud(parent, () => this.side.show('chronicle'));
     this.choiceModal = new ChoiceModal(parent, this.pick);
-    const diplomacy = { onGift: this.gift, onTrade: this.tradeWith };
+    const diplomacy = tribeDiplomacyHandlers(
+      (run) => {
+        const result = this.eco && this.world && this.clock ? run(this.eco, this.tribes, this.world, this.clock.tick) : null;
+        if (result) this.commitDiplomacy(result);
+      },
+      this.openTribe,
+    );
+    this.tribeWindow = new TribeWindow(parent, diplomacy);
     this.panel = new ProvincePanel(parent, () => {
       if (this.order?.kind === 'settlers') this.setOrder(null);
       this.selectProvince(null);
@@ -93,15 +103,8 @@ export class GameSession {
     onPageLeave(this.autosave);
     this.view.onProvinceClick(this.onProvinceClick);
     this.view.onScoutClick(this.lead);
-    this.view.onHover((id) => {
-      this.hovered = id;
-      if (this.order !== null) this.drawUnits();
-    });
-    parent.addEventListener('contextmenu', (event) => {
-      if (this.order === null) return;
-      event.preventDefault();
-      this.setOrder(null);
-    });
+    this.view.onHover((id) => { this.hovered = id; if (this.order !== null) this.drawUnits(); });
+    parent.addEventListener('contextmenu', (e) => { if (this.order !== null) { e.preventDefault(); this.setOrder(null); } });
   }
 
   /** After view.setWorld, returns the restored tick or null for a fresh start. Starts paused. */
@@ -166,10 +169,7 @@ export class GameSession {
     this.refreshEconomy(eco);
   }
 
-  private autosave = (): void => {
-    const snapshot = this.snapshot();
-    if (snapshot) persistSnapshot(snapshot);
-  };
+  private autosave = (): void => { const s = this.snapshot(); if (s) persistSnapshot(s); };
 
   /** A new world is being built: the old game is gone. */
   reset(): void {
@@ -180,9 +180,11 @@ export class GameSession {
     this.view.setTowns([]);
     this.hud.reset();
     this.choiceModal.clear();
+    this.tribeWindow.close();
     this.shownFinds = null;
     this.view.setFinds([]);
     this.view.setTribeLabels([]);
+    this.view.setWarOwners([]);
     this.tooltip.setFinds(new Map());
     this.tooltip.setTribes([]);
     this.vis = null;
@@ -221,6 +223,8 @@ export class GameSession {
     if (updated !== eco) this.refreshEconomy(updated);
     else if (tribesChanged) {
       this.side.updateTribes(this.tribes);
+      this.bar.updateWars(this.tribes, updated.monthsRun, world.params.seed);
+      this.tribeWindow.update(updated, this.tribes, world);
       if (this.selection !== null) this.selectProvince(this.selection);
     }
     const scoutsChanged = this.scouts.list.some((scout, index) => scout !== before.list[index]);
@@ -228,9 +232,7 @@ export class GameSession {
       && (this.settlers.length > 0 || this.scouts.list.some((scout) => scout.next !== null));
     if (scoutsChanged) this.refreshScoutPanel();
     const previewChanged = (visibilityChanged || tribesChanged) && this.order?.kind === 'settlers' && updated === eco;
-    if (scoutsChanged || this.settlers !== beforeSettlers || moving || previewChanged) {
-      this.drawUnits();
-    }
+    if (scoutsChanged || this.settlers !== beforeSettlers || moving || previewChanged) this.drawUnits();
     if (updated.monthsRun !== eco.monthsRun) {
       this.hud.watchScouts(this.scouts, next.clock.tick);
       this.autosave();
@@ -240,33 +242,24 @@ export class GameSession {
   private build = (province: number, slot: number, building: BuildingId): void => {
     if (this.world && this.eco) this.applyEco(startBuilding(this.eco, this.world, province, slot, building));
   };
-  private feast = (): void => {
-    if (this.eco) this.applyEco(holdFeast(this.eco));
-  };
+  private feast = (): void => { if (this.eco) this.applyEco(holdFeast(this.eco)); };
   private changeWay = (province: number, way: Way): void => {
     if (this.world && this.eco) this.applyEco(setWay(this.eco, this.world, province, way));
   };
-  private applyEco(result: Economy | string): void {
-    if (typeof result !== 'string') this.refreshEconomy(result);
-  }
-  private readonly gift = (tribeId: number, kind: GiftKind): void => {
-    const result = this.eco && this.clock ? performGift(this.eco, this.tribes, this.clock.tick, tribeId, kind) : null;
-    if (result) this.commitDiplomacy(result);
-  };
-  private readonly tradeWith = (tribeId: number, get: TradeGet): void => {
-    const result = this.eco && this.clock ? performTrade(this.eco, this.tribes, this.clock.tick, tribeId, get) : null;
-    if (result) this.commitDiplomacy(result);
-  };
+  private applyEco(result: Economy | string): void { if (typeof result !== 'string') this.refreshEconomy(result); }
   private commitDiplomacy(result: { eco: Economy; tribes: Tribe[] }): void {
     this.tribes = result.tribes;
     this.tooltip.setTribes(this.tribes);
+    this.view.setWarOwners(warOwnerIds(this.tribes));
     this.refreshEconomy(result.eco);
     this.autosave();
   }
+  private readonly openTribe = (id: number): void => { if (this.eco && this.world) this.tribeWindow.open(id, this.eco, this.tribes, this.world); };
 
   /** Escape first cancels a pending order, leaving the province panel unchanged. */
   closePanel = (): void => {
     if (this.order !== null) this.setOrder(null);
+    else if (this.tribeWindow.close()) return;
     else if (!this.side.close()) this.selectProvince(null);
   };
   toggleMenu = (id: MenuId): void => this.side.toggle(id);
@@ -284,17 +277,21 @@ export class GameSession {
     this.onFogOff(off);
   }
 
-  toggleFog(): void {
-    this.setFogOff(!this.fogOff);
-  }
+  toggleFog(): void { this.setFogOff(!this.fogOff); }
 
   private refreshEconomy(eco: Economy): void {
     if (!this.world) return;
     this.eco = eco;
     this.view.setTowns(eco.provinces.map(({ id, pop }) => ({ province: id, pop })));
     this.hud.update(eco, this.world, this.clock?.tick ?? 0, this.tribes);
+    this.bar.updateWars(this.tribes, eco.monthsRun, this.world.params.seed);
     this.side.updateEconomy(eco, this.world, this.settlers, this.tribes);
-    this.syncFinds(eco, this.world);
+    this.tribeWindow.update(eco, this.tribes, this.world);
+    if (eco.knownFinds !== this.shownFinds) {
+      this.shownFinds = eco.knownFinds;
+      this.view.setFinds(findMarkers(this.world, eco));
+      this.tooltip.setFinds(knownFindNames(this.world, eco));
+    }
     this.choiceModal.update(eco, this.world, this.clock?.tick ?? 0, this.tribes);
     if (eco.pending !== null && this.clock && !this.clock.paused) {
       this.clock = { ...this.clock, paused: true };
@@ -302,13 +299,6 @@ export class GameSession {
     }
     if (this.selection !== null) this.selectProvince(this.selection);
     if (this.order?.kind === 'settlers') this.drawUnits();
-  }
-
-  private syncFinds(eco: Economy, world: World): void {
-    if (eco.knownFinds === this.shownFinds) return;
-    this.shownFinds = eco.knownFinds;
-    this.view.setFinds(findMarkers(world, eco));
-    this.tooltip.setFinds(knownFindNames(world, eco));
   }
 
   private readonly pick = (index: number): void => {

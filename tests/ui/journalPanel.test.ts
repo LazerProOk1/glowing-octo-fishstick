@@ -18,15 +18,24 @@ describe('journal neighbours filter', () => {
       { kind: 'tradeDone', tick: 50, tribe: 2, give: 'food', get: 'stone' },
       { kind: 'neighbourChoice', tick: 60, choice: 'famineRequest', option: 0, tribe: 2 },
       { kind: 'seceded', tick: 70, tribe: 3, province: 4 },
+      { kind: 'warDeclared', tick: 80, tribe: 2, by: 'tribe' },
+      { kind: 'raid', tick: 90, tribe: 2, by: 'player', raids: 1, people: 2, food: 100 },
+      { kind: 'peaceMade', tick: 100, tribe: 2, peaceKind: 'white' },
+      { kind: 'pactSigned', tick: 110, tribe: 2, until: 130 },
+      { kind: 'tributeStarts', tick: 120, tribe: 2, payer: 'tribe', food: 300, until: 140 },
+      { kind: 'tributeEnds', tick: 130, tribe: 2, payer: 'tribe' },
+      { kind: 'allianceFormed', tick: 140, tribe: 2, other: 3 },
+      { kind: 'tribeWar', tick: 150, tribe: 2, other: 3, atWar: true },
     ];
 
     expect(events.filter(isNeighbourEvent).map(({ kind }) => kind)).toEqual([
       'metTribe', 'choiceMade', 'giftGiven', 'tradeDone', 'neighbourChoice', 'seceded',
+      'warDeclared', 'raid', 'peaceMade', 'pactSigned', 'tributeStarts', 'tributeEnds', 'allianceFormed', 'tribeWar',
     ]);
 
     const rows = journalEntries(events, 'seed', 'neighbours');
-    expect(rows).toHaveLength(6);
-    expect(rows[0]?.text).toContain('Отделились родичи');
-    expect(rows[5]?.text).toContain('Встречено племя');
+    expect(rows).toHaveLength(14);
+    expect(rows[0]?.text).toContain('объявило войну');
+    expect(rows[13]?.text).toContain('Встречено племя');
   });
 });

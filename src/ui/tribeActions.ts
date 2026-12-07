@@ -3,7 +3,7 @@ import { renderChips } from './actionChips';
 import { el } from './dom';
 import type { DiplomacyHandlers, TribeCardModel } from './neighboursModel';
 
-function actionButton(
+export function actionButton(
   label: string,
   actionKey: string,
   disabled: boolean,
@@ -22,7 +22,9 @@ function actionButton(
   return button;
 }
 
-export function renderTribeTitle(card: Pick<TribeCardModel, 'name' | 'colour' | 'kin'>): HTMLElement {
+export function renderTribeTitle(
+  card: Pick<TribeCardModel, 'name' | 'colour' | 'kin'> & Partial<Pick<TribeCardModel, 'relation' | 'hasPact'>>,
+): HTMLElement {
   const row = el('div', 'tribe-identity');
   const swatch = el('span', 'tribe-swatch');
   swatch.setAttribute('aria-hidden', 'true');
@@ -30,6 +32,9 @@ export function renderTribeTitle(card: Pick<TribeCardModel, 'name' | 'colour' | 
   const name = el('span', 'tribe-identity__name', card.name);
   row.append(swatch, name);
   if (card.kin) row.append(el('span', 'tribe-badge', t('neighbours.kin')));
+  if (card.relation === 'war') row.append(el('span', 'tribe-badge tribe-badge--war', t('relation.war')));
+  else if (card.relation === 'truce') row.append(el('span', 'tribe-badge tribe-badge--truce', t('relation.truce')));
+  if (card.hasPact) row.append(el('span', 'tribe-badge tribe-badge--pact', t('relation.pact')));
   return row;
 }
 

@@ -15,6 +15,7 @@ const SORT_OPTIONS: readonly { id: NeighboursSort; label: RuKey }[] = [
   { id: 'nearest', label: 'neighbours.sortNearest' },
   { id: 'attitude', label: 'neighbours.sortAttitude' },
   { id: 'strength', label: 'neighbours.sortStrength' },
+  { id: 'danger', label: 'neighbours.sortDanger' },
 ];
 
 /** «Соседи» side panel: met tribes, sorting, distance, attitude, locate button, gifts and trade. */
@@ -77,6 +78,17 @@ export class NeighboursPanel {
       const item = el('li', 'neighbours__item');
       const head = el('div', 'neighbours__head');
       head.append(renderTribeTitle(card));
+      const headActions = el('div', 'neighbours__head-actions');
+      if (this.handlers.onOpenTribe) {
+        const openBtn = el('button', 'ui-button neighbours__show', t('neighbours.open'));
+        openBtn.type = 'button';
+        openBtn.dataset.tribeAction = `${card.id}:open`;
+        openBtn.addEventListener('click', () => this.handlers.onOpenTribe?.(card.id));
+        openBtn.addEventListener('keydown', (event) => {
+          if (event.code === 'Space') event.stopPropagation();
+        });
+        headActions.append(openBtn);
+      }
       if (this.handlers.onShow && card.provinceIds.length > 0) {
         const showBtn = el('button', 'ui-button neighbours__show', t('neighbours.show'));
         showBtn.type = 'button';
@@ -85,10 +97,12 @@ export class NeighboursPanel {
         showBtn.addEventListener('keydown', (event) => {
           if (event.code === 'Space') event.stopPropagation();
         });
-        head.append(showBtn);
+        headActions.append(showBtn);
       }
+      if (headActions.childElementCount > 0) head.append(headActions);
       const metaParts = [card.provincesText, card.peopleText, ...(card.distanceText ? [card.distanceText] : [])];
-      const meta = el('p', 'neighbours__meta ui-num', metaParts.join(' · '));
+      const meta = el('p', 'neighbours__meta ui-num', `${metaParts.join(' · ')} · `);
+      meta.append(el('span', `neighbours__danger neighbours__danger--${card.dangerWord}`, card.dangerLabel));
       if (card.distanceTitle) meta.title = card.distanceTitle;
       item.append(
         head,

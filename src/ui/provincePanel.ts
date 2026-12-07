@@ -162,14 +162,23 @@ export class ProvincePanel {
       this.tierEl.tabIndex = -1;
       this.tierCard = null;
       this.tierTip.refresh();
-      this.tribeHead.replaceChildren(renderTribeTitle(model.foreign), renderAttitudeMeter(model.foreign));
+      const tribeTop = el('div', 'neighbours__head');
+      tribeTop.append(renderTribeTitle(model.foreign));
+      if (this.diplomacy.onOpenTribe) {
+        const openBtn = el('button', 'ui-button neighbours__show', t('neighbours.open'));
+        openBtn.type = 'button';
+        openBtn.dataset.tribeAction = `${model.foreign.id}:open`;
+        openBtn.addEventListener('click', () => this.diplomacy.onOpenTribe?.(model.foreign.id));
+        tribeTop.append(openBtn);
+      }
+      this.tribeHead.replaceChildren(tribeTop, renderAttitudeMeter(model.foreign));
       this.tribeHead.hidden = false;
       this.details.replaceChildren(
         renderTribeActions(model.foreign, this.diplomacy),
         ...(model.find === null ? [] : [el('p', 'province-panel__find', model.find)]),
       );
       if (focusedTribeAction) {
-        const target = this.details.querySelector<HTMLButtonElement>(`button[data-tribe-action="${focusedTribeAction}"]`);
+        const target = this.root.querySelector<HTMLButtonElement>(`button[data-tribe-action="${focusedTribeAction}"]`);
         if (target && !target.disabled) target.focus({ preventScroll: true });
       }
     } else {

@@ -2,6 +2,7 @@ import './actionChips.css';
 import type { Economy } from '../game/economy';
 import { GIFT_FOOD, GIFT_WOOD, TRADE_GIVE_FOOD } from '../game/diplomacy';
 import { FEAST_FOOD, FEAST_WOOD, feastWait } from '../game/feast';
+import { PACT_COST, WAR_COST } from '../game/relations';
 import { SCOUT_FOOD, SCOUT_POP, MAX_SCOUTS, type HireError } from '../game/scouts';
 import {
   SETTLER_AUTHORITY, SETTLER_FOOD, SETTLER_POP, SETTLER_WOOD, type SettleError,
@@ -73,6 +74,14 @@ export function giftWoodChips(eco: Economy): Chip[] {
 
 export function tradeChips(eco: Economy): Chip[] {
   return [chip('food', whole(TRADE_GIVE_FOOD), whole(eco.food))];
+}
+
+export function pactChips(eco: Economy): Chip[] {
+  return [chip('authority', whole(PACT_COST), whole(eco.authority))];
+}
+
+export function warChips(eco: Economy): Chip[] {
+  return [chip('authority', whole(WAR_COST), whole(eco.authority))];
 }
 
 /** The cooldown is the only blocker of a feast that is not its price. */

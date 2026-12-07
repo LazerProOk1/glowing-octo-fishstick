@@ -1,10 +1,13 @@
 import { dateOfTick, MONTH_DAYS } from '../game/calendar';
+import { fillText } from '../game/choices';
 import { SPEEDS, type Clock } from '../game/clock';
 import { currentSeason } from '../game/economy';
 import type { Season } from '../game/seasons';
-import { formatDayMonth, formatYear, t } from '../i18n/ru';
+import type { Tribe } from '../game/tribes';
+import { formatDayMonth, formatInt, formatYear, t } from '../i18n/ru';
 import { el } from './dom';
 import { icon } from './icons';
+import { tribeDisplayName } from './tribeSession';
 
 /** The calendar and clock values shown by the panel. */
 export function topBarState(c: Clock): {
@@ -30,6 +33,36 @@ export function topBarState(c: Clock): {
 export interface TopBarActions {
   setSpeed(index: number): void;
   togglePause(): void;
+  openTribe?(tribeId: number): void;
+  openNeighbours?(): void;
+}
+
+export interface WarPill {
+  tribeId: number;
+  text: string;
+}
+
+export interface WarPillsModel {
+  pills: WarPill[];
+  moreCount: number;
+  moreTribeId: number | null;
+}
+
+const MAX_WAR_PILLS = 2;
+
+export function warPillsModel(tribes: readonly Tribe[], month: number, seed: string): WarPillsModel {
+  const warring = tribes
+    .filter((tribe) => tribe.relation === 'war')
+    .sort((a, b) => a.id - b.id);
+  const pills = warring.slice(0, MAX_WAR_PILLS).map((tribe) => ({
+    tribeId: tribe.id,
+    text: fillText(t('topbar.warPill'), {
+      tribe: tribeDisplayName(tribe, seed),
+      n: formatInt(Math.max(0, month - (tribe.warSince ?? month))),
+    }),
+  }));
+  const moreCount = Math.max(0, warring.length - MAX_WAR_PILLS);
+  return { pills, moreCount, moreTribeId: warring[MAX_WAR_PILLS]?.id ?? null };
 }
 
 /** Time panel: pause/play | season | calendar | speed. */
@@ -40,15 +73,18 @@ export class TopBar {
   private readonly year = el('div', 'topbar__year');
   private readonly progress = el('div', 'topbar__progress');
   private readonly mult = el('span', 'topbar__mult');
+  private readonly wars = el('div', 'topbar__wars');
   private readonly pauseBtn: HTMLButtonElement;
   private readonly pips: HTMLButtonElement[] = [];
   private seasonIcon: HTMLElement | null = null;
   private lastSeason: Season | null = null;
   private last = '';
+  private lastWars = '';
 
-  constructor(parent: HTMLElement, actions: TopBarActions) {
+  constructor(parent: HTMLElement, private readonly actions: TopBarActions) {
     this.root = el('section', 'topbar');
     this.root.hidden = true;
+    this.wars.hidden = true;
     const pauseCell = el('div', 'topbar__pause-cell');
     this.pauseBtn = this.button(`${t('bar.pause')} (${t('key.space')})`, actions.togglePause);
     this.pauseBtn.classList.add('topbar__pause');
@@ -71,7 +107,7 @@ export class TopBar {
       pips.append(b);
     });
     speed.append(pips, this.mult);
-    this.root.append(pauseCell, this.seasonCell, date, speed, this.progress);
+    this.root.append(pauseCell, this.seasonCell, date, speed, this.progress, this.wars);
     parent.append(this.root);
   }
 
@@ -83,11 +119,50 @@ export class TopBar {
     this.root.hidden = !on;
     if (!on) {
       this.last = '';
+      this.lastWars = '';
       this.lastSeason = null;
       this.seasonIcon = null;
       this.seasonCell.replaceChildren();
+      this.wars.hidden = true;
+      this.wars.replaceChildren();
       this.previewSpeed(-1);
     }
+  }
+
+  updateWars(tribes: readonly Tribe[], month: number, seed: string): void {
+    const model = warPillsModel(tribes, month, seed);
+    const key = `${model.pills.map((p) => `${p.tribeId}:${p.text}`).join('|')}+${model.moreCount}`;
+    if (key === this.lastWars) return;
+    this.lastWars = key;
+    if (model.pills.length === 0) {
+      this.wars.hidden = true;
+      this.wars.replaceChildren();
+      return;
+    }
+    const items: HTMLButtonElement[] = model.pills.map(({ tribeId, text }) => {
+      const b = el('button', 'ui-button topbar__war-pill ui-num', text);
+      b.type = 'button';
+      b.addEventListener('click', () => {
+        this.actions.openTribe?.(tribeId);
+        b.blur();
+      });
+      return b;
+    });
+    if (model.moreCount > 0) {
+      const more = el('button', 'ui-button topbar__war-pill topbar__war-more ui-num',
+        t('topbar.warMore').replace('{n}', String(model.moreCount)));
+      more.type = 'button';
+      more.title = t('topbar.warMoreTitle').replace('{n}', String(model.moreCount));
+      more.setAttribute('aria-label', more.title);
+      more.addEventListener('click', () => {
+        if (this.actions.openNeighbours) this.actions.openNeighbours();
+        else if (model.moreTribeId !== null) this.actions.openTribe?.(model.moreTribeId);
+        more.blur();
+      });
+      items.push(more);
+    }
+    this.wars.replaceChildren(...items);
+    this.wars.hidden = false;
   }
 
   /** Touches the DOM only when the date, speed or pause changed. */

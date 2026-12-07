@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { newClock, togglePause } from '../../src/game/clock';
-import { topBarState } from '../../src/ui/topBar';
+import type { Tribe } from '../../src/game/tribes';
+import { topBarState, warPillsModel } from '../../src/ui/topBar';
 
 describe('topBarState', () => {
   it('start: paused, speed 3, 1 March 3000 BC', () => {
@@ -35,5 +36,29 @@ describe('topBarState', () => {
     });
     expect(topBarState({ ...newClock(), tick: 92 }).season).toBe('summer');
     expect(topBarState({ ...newClock(), tick: 184 }).season).toBe('autumn');
+  });
+});
+
+describe('warPillsModel', () => {
+  it('shows at most 2 war pills with months and +N overflow count', () => {
+    const tribe = (id: number, name: string, relation: Tribe['relation'], warSince?: number): Tribe => ({
+      id, name, colour: 0, eco: {} as Tribe['eco'], settlers: [], kin: false, parent: null,
+      attitude: 0, met: true, lastGiftMonth: -99, relation, warSince,
+    });
+    const tribes = [
+      tribe(5, 'Пятые', 'peace'),
+      tribe(4, 'Четвёртые', 'war', 7),
+      tribe(2, 'Вторые', 'war', 10),
+      tribe(3, 'Третьи', 'war', 2),
+    ];
+    expect(warPillsModel([tribe(5, 'Пятые', 'peace')], 10, 's')).toEqual({ pills: [], moreCount: 0, moreTribeId: null });
+    expect(warPillsModel(tribes, 10, 's')).toEqual({
+      pills: [
+        { tribeId: 2, text: 'Война: Вторые · 0 мес.' },
+        { tribeId: 3, text: 'Война: Третьи · 8 мес.' },
+      ],
+      moreCount: 1,
+      moreTribeId: 4,
+    });
   });
 });

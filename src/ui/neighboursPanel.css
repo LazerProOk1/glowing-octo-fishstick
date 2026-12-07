@@ -36,9 +36,21 @@
 
 .neighbours__head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--sp-2);
+  gap: var(--sp-1) var(--sp-2);
+}
+
+.neighbours__head-actions {
+  display: flex;
+  flex: none;
+  gap: var(--sp-1);
+}
+
+.neighbours__danger--muchStronger,
+.neighbours__danger--stronger {
+  color: var(--warning);
 }
 
 .neighbours__show {
@@ -86,6 +98,20 @@
   color: var(--accent);
   font-size: var(--fs-xs);
   line-height: 1.4;
+}
+
+.tribe-badge--war {
+  color: var(--warning);
+  border-color: var(--warning);
+}
+
+.tribe-badge--truce {
+  color: var(--text-dim);
+}
+
+.tribe-badge--pact {
+  color: var(--positive);
+  border-color: var(--positive);
 }
 
 .tribe-attitude {

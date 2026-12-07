@@ -12,6 +12,7 @@ export interface TribeRenderTarget {
   setProvinceOwners(owners: ArrayLike<number>): void;
   setTribeLabels(labels: readonly TribeLabel[]): void;
   setTribeTowns?(towns: readonly TribeTown[]): void;
+  setWarOwners?(ownerIds: readonly number[]): void;
 }
 
 export interface TribeTooltipTarget {
@@ -81,6 +82,10 @@ export function sameProvinceIds(
   return true;
 }
 
+export function warOwnerIds(tribes: readonly Pick<Tribe, 'id' | 'relation'>[]): number[] {
+  return tribes.filter((tribe) => tribe.relation === 'war').map(({ id }) => id);
+}
+
 export function syncTribeView(
   view: TribeRenderTarget,
   eco: Territory,
@@ -95,6 +100,7 @@ export function syncTribeView(
   view.setProvinceOwners(owners);
   view.setTribeLabels(metTribeLabels(tribes, vis, seed));
   view.setTribeTowns?.(tribes.flatMap((t) => t.eco.provinces.filter(({ id }) => isVisible(vis, id)).map(({ id, pop }) => ({ province: id, pop, colour: tribeColour(t.colour) }))));
+  view.setWarOwners?.(warOwnerIds(tribes));
   tooltip?.setTribes(tribes);
   return owners;
 }

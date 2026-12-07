@@ -116,6 +116,12 @@ describe('newToasts', () => {
     const many = Array.from({ length: 5 }, (_, tick): GameEvent => ({ kind: 'famine', tick, deaths: 1 }));
     expect(newToasts([], many)).toEqual(many.slice(-3));
   });
+
+  it('toasts only raids on the player, leaving player raids for the journal', () => {
+    const onPlayer: GameEvent = { kind: 'raid', tick: 1, tribe: 2, by: 'tribe', raids: 1, people: 3, food: 200 };
+    const byPlayer: GameEvent = { kind: 'raid', tick: 2, tribe: 2, by: 'player', raids: 2, people: 5, food: 400 };
+    expect(newToasts([], [onPlayer, byPlayer])).toEqual([onPlayer]);
+  });
 });
 
 describe('EventFeed', () => {

@@ -64,10 +64,11 @@ describe('tribeRender helpers', () => {
       setOwnerColours: vi.fn(),
       setProvinceOwners: vi.fn(),
       setTribeLabels: vi.fn(),
+      setWarOwners: vi.fn(),
     };
     const tooltip = { setTribes: vi.fn() };
     const eco = { provinces: [{ id: 0 }] } as unknown as Economy;
-    const tribes = [tribe(2, 0, [1, 2], true)];
+    const tribes = [{ ...tribe(2, 0, [1, 2], true), relation: 'war' as const }];
     const vis = Uint8Array.of(VISIBLE, VISIBLE, UNKNOWN);
 
     const owners = syncTribeView(view, eco, tribes, vis, 'seed', false, tooltip);
@@ -75,6 +76,7 @@ describe('tribeRender helpers', () => {
     expect(view.setOwnerColours).not.toHaveBeenCalled();
     expect(view.setProvinceOwners).toHaveBeenCalledWith(owners);
     expect(view.setTribeLabels).toHaveBeenCalledWith([{ name: 'Племя 2', provinces: [1], colour: TRIBE_COLOURS[0] }]);
+    expect(view.setWarOwners).toHaveBeenCalledWith([2]);
     expect(tooltip.setTribes).toHaveBeenCalledWith(tribes);
 
     syncTribeView(view, eco, tribes, vis, 'seed', true);

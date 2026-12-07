@@ -11,18 +11,21 @@ import {
   type TradeGet,
 } from '../game/diplomacy';
 import { totalPop, type Economy } from '../game/economy';
-import type { Tribe } from '../game/tribes';
+import { relationOf } from '../game/relations';
+import { dangerWord, strength, strengthHundredths, type DangerWord } from '../game/strength';
+import type { Relation, Tribe } from '../game/tribes';
 import { formatInt, t } from '../i18n/ru';
 import type { World } from '../sim/world/types';
 import { giftFoodChips, giftWoodChips, tradeChips, type Chip } from './actionChips';
 import { tribeColourHex } from './tribeRender';
 import { tribeDisplayName } from './tribeSession';
 
-export type NeighboursSort = 'nearest' | 'attitude' | 'strength';
+export type NeighboursSort = 'nearest' | 'attitude' | 'strength' | 'danger';
 
 export interface DiplomacyHandlers {
   onGift(tribeId: number, kind: GiftKind): void;
   onTrade(tribeId: number, get: TradeGet): void;
+  onOpenTribe?(tribeId: number): void;
 }
 
 export interface NeighboursHandlers extends DiplomacyHandlers {
@@ -46,6 +49,12 @@ export interface TribeCardModel {
   name: string;
   colour: string;
   kin: boolean;
+  relation: Relation;
+  warMonths: number | null;
+  hasPact: boolean;
+  tribeStrength: number;
+  dangerWord: DangerWord;
+  dangerLabel: string;
   attitude: number;
   attitudeWord: AttitudeWord;
   attitudeLabel: string;
@@ -144,12 +153,24 @@ export function tribeCardModel(
     : world && capital !== undefined ? capitalDistances(world, capital) : null;
   const distanceSteps = nearestSteps(tribe, distMap);
   const stepText = distanceSteps !== null ? stepWord(distanceSteps) : null;
+  const relation = relationOf(tribe, eco.monthsRun);
+  const warMonths = relation === 'war' ? Math.max(0, eco.monthsRun - (tribe.warSince ?? eco.monthsRun)) : null;
+  const hasPact = (tribe.pactUntil ?? 0) > eco.monthsRun;
+  const ownStrength = strength(eco);
+  const tribeStr = strength(tribe.eco);
+  const danger = dangerWord(tribeStr, ownStrength);
 
   return {
     id: tribe.id,
     name: tribeDisplayName(tribe, eco.seed),
     colour: tribeColourHex(tribe.colour),
     kin: tribe.kin,
+    relation,
+    warMonths,
+    hasPact,
+    tribeStrength: Math.round(tribeStr),
+    dangerWord: danger,
+    dangerLabel: t(`danger.${danger}`),
     attitude,
     attitudeWord: word,
     attitudeLabel: t(`attitude.${word}`),
@@ -201,10 +222,15 @@ export function neighboursListModel(
   const distances = world && capital !== undefined ? capitalDistances(world, capital) : null;
   return tribes
     .filter((tribe) => tribe.met)
-    .map((tribe) => ({ pop: totalPop(tribe.eco), card: tribeCardModel(eco, tribe, world, distances) }))
+    .map((tribe) => ({
+      pop: totalPop(tribe.eco),
+      strength: strengthHundredths(tribe.eco),
+      card: tribeCardModel(eco, tribe, world, distances),
+    }))
     .sort((a, b) => {
       if (sort === 'attitude') return b.card.attitude - a.card.attitude || a.card.id - b.card.id;
       if (sort === 'strength') return b.pop - a.pop || b.card.provincesCount - a.card.provincesCount || a.card.id - b.card.id;
+      if (sort === 'danger') return b.strength - a.strength || a.card.id - b.card.id;
       const da = a.card.distanceSteps ?? Number.MAX_SAFE_INTEGER;
       const db = b.card.distanceSteps ?? Number.MAX_SAFE_INTEGER;
       return da - db || a.card.id - b.card.id;
