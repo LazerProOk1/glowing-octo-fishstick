@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BiomeDef } from '../../src/content/biomes/types';
+import { slotCount } from '../../src/game/buildings';
 import { MONTH_DAYS } from '../../src/game/calendar';
 import {
   foodCap, newEconomy, provinceReport, stepEconomy, totalPop,
@@ -32,7 +33,7 @@ function tiny(economy: BiomeDef['economy'] = plains, sites: Site[] = [{}]): Worl
     biome: biome.id, cellCount: 100, coastal: false, lakeside: false, ...site,
   }));
   // These are the only World fields an economy reads.
-  return { biomes: [biome], provinces } as World;
+  return { params: defaultParams('1'), biomes: [biome], provinces } as World;
 }
 
 function* monthStarts(years: number): Generator<number> {
@@ -49,10 +50,14 @@ describe('settlement economy', () => {
     const group = pickStartGroup(world);
     expect(group).toHaveLength(3);
     const economy = newEconomy(world, group);
-    expect(economy).toEqual({
-      provinces: [120, 50, 50].map((pop, i) => ({ id: group[i], pop, carry: 0 })),
+    expect(economy).toMatchObject({
+      provinces: group.map((id, i) => ({
+        id, pop: i === 0 ? 120 : 50, carry: 0,
+        slots: Array<null>(slotCount(world.provinces[id]!.cellCount)).fill(null),
+      })),
       food: 30_000, wood: 5_000, stone: 0,
       lastMonth: { food: 0, wood: 0, stone: 0 }, monthsRun: 0,
+      seed: '1', events: [], famineStreak: 0,
     });
     expect(totalPop(economy)).toBe(220);
     expect(foodCap(economy)).toBe(182_000);
@@ -73,10 +78,10 @@ describe('settlement economy', () => {
   });
 
   it.each([
-    { shore: {}, foodWorkers: 40, produce: { food: 5_600, wood: 120, stone: 40 } },
-    { shore: { coastal: true }, foodWorkers: 35, produce: { food: 5_600, wood: 200, stone: 50 } },
-    { shore: { lakeside: true }, foodWorkers: 35, produce: { food: 5_600, wood: 200, stone: 50 } },
-    { shore: { coastal: true, lakeside: true }, foodWorkers: 35, produce: { food: 5_600, wood: 200, stone: 50 } },
+    { shore: {}, foodWorkers: 36, produce: { food: 5_040, wood: 180, stone: 50 } },
+    { shore: { coastal: true }, foodWorkers: 32, produce: { food: 5_120, wood: 240, stone: 60 } },
+    { shore: { lakeside: true }, foodWorkers: 32, produce: { food: 5_120, wood: 240, stone: 60 } },
+    { shore: { coastal: true, lakeside: true }, foodWorkers: 32, produce: { food: 5_120, wood: 240, stone: 60 } },
   ])('allocates workers and applies the fish bonus once: $shore', ({ shore, foodWorkers, produce }) => {
     const world = tiny({ food: 140, wood: 20, stone: 10, capacity: 15 }, [
       {}, { cellCount: 23, ...shore }, {},
@@ -84,6 +89,7 @@ describe('settlement economy', () => {
     const economy = newEconomy(world, [0, 1]);
     expect(provinceReport(economy, world, 1)).toEqual({
       id: 1, pop: 50, cap: 34, foodWorkers, otherWorkers: 50 - foodWorkers, produce, eat: 5_000,
+      season: 'spring',
     });
     expect(provinceReport(economy, world, 2)).toBeNull();
   });
@@ -93,14 +99,14 @@ describe('settlement economy', () => {
     const economy = newEconomy(world, [0]);
     expect(provinceReport(economy, world, 0)).toEqual({
       id: 0, pop: 120, cap: 0, foodWorkers: 120, otherWorkers: 0,
-      produce: { food: 0, wood: 0, stone: 0 }, eat: 12_000,
+      produce: { food: 0, wood: 0, stone: 0 }, eat: 12_000, season: 'spring',
     });
   });
 
   it('carries fractional growth between months, even across a birth', () => {
     const world = tiny({ ...plains, capacity: 20 });
     let economy = newEconomy(world, [0]);
-    economy = { ...economy, provinces: [{ id: 0, pop: 100, carry: 0 }] };
+    economy = { ...economy, provinces: economy.provinces.map((province) => ({ ...province, pop: 100 })) };
     const populations: number[] = [];
     for (const tick of [31, 61, 92, 122]) {
       economy = stepEconomy(economy, world, tick);
@@ -120,6 +126,20 @@ describe('settlement economy', () => {
     }
     expect(economy.monthsRun).toBe(12);
     expect(totalPop(economy)).toBeGreaterThan(startPop);
+  });
+
+  it('produces less food in winter than in autumn at the same population', () => {
+    const world = tiny({ ...plains, capacity: 12 });
+    const start = newEconomy(world, [0]);
+    const november = stepEconomy(start, world, 245);
+    const december = stepEconomy(start, world, 275);
+    const autumn = provinceReport(november, world, 0)!;
+    const winter = provinceReport(december, world, 0)!;
+    expect(autumn).toMatchObject({ season: 'autumn', pop: 120, foodWorkers: 86 });
+    expect(winter).toMatchObject({ season: 'winter', pop: 120, foodWorkers: 86 });
+    expect(winter.produce.food).toBeLessThan(autumn.produce.food);
+    expect(november.lastMonth.food).toBe(3_652);
+    expect(december.lastMonth.food).toBe(-7_184);
   });
 
   it('starves with zero food and keeps all workers on food when yield is zero', () => {
@@ -164,11 +184,11 @@ describe('settlement economy', () => {
     const world = tiny({ ...plains, stone: 10 });
     const start = newEconomy(world, [0]);
     const april = stepEconomy({ ...start, food: 121_999 }, world, 31);
-    // 95 food workers, 25 split into 16 wood and 9 stone workers; 1,300 net food.
+    // 86 food workers, 34 split into 22 wood and 12 stone workers; 40 net food.
     expect(april.food).toBe(122_000);
-    expect(april.wood).toBe(5_320);
-    expect(april.stone).toBe(90);
-    expect(april.lastMonth).toEqual({ food: 1, wood: 320, stone: 90 });
+    expect(april.wood).toBe(5_440);
+    expect(april.stone).toBe(120);
+    expect(april.lastMonth).toEqual({ food: 1, wood: 440, stone: 120 });
     expect(totalPop(april)).toBe(121);
     expect(foodCap(april)).toBe(122_600);
   });
@@ -176,19 +196,22 @@ describe('settlement economy', () => {
   it.each(['1', 'worldbox', 'Бета-7', 'a', 'b'])('seed %s: 100 years are bounded and reproducible', (seed) => {
     const world = small(seed);
     const group = pickStartGroup(world);
-    function run(check: boolean): Economy {
+    function run(check: boolean): { economy: Economy; hadDisease: boolean } {
       let economy = newEconomy(world, group);
+      let hadDisease = false;
       for (const tick of monthStarts(100)) {
         economy = stepEconomy(economy, world, tick);
+        hadDisease ||= economy.events.some((event) => event.kind === 'disease');
         if (!check) continue;
         const { provinces, food, wood, stone, monthsRun, lastMonth } = economy;
         const inBounds = [food, wood, stone, monthsRun, ...provinces.flatMap(({ id, pop, carry }) => [id, pop, carry])]
           .every((value) => Number.isSafeInteger(value) && value >= 0);
         expect(inBounds && Object.values(lastMonth).every(Number.isSafeInteger), `tick ${tick}`).toBe(true);
       }
-      return economy;
+      return { economy, hadDisease };
     }
-    const end = run(true);
+    const first = run(true);
+    const { economy: end } = first;
     expect(end.monthsRun).toBe(1_200);
     expect(end.food).toBeLessThanOrEqual(foodCap(end));
     for (const { id, pop } of end.provinces) {
@@ -196,6 +219,13 @@ describe('settlement economy', () => {
       expect(report).not.toBeNull();
       expect(pop).toBeLessThanOrEqual(report!.cap * 1.05 + 1);
     }
-    expect(run(false)).toEqual(end);
+    expect(run(false)).toEqual(first);
+    if (seed === '1') expect(first.hadDisease).toBe(true);
+    if (seed === '1' || seed === 'worldbox') {
+      const finalPopulations = end.provinces.map(({ pop }) => pop);
+      const message = `Seed ${seed}: final populations after 100 years: [${finalPopulations.join(', ')}]`;
+      expect(finalPopulations, message).toHaveLength(3);
+      expect(finalPopulations.every((pop) => pop > 0), message).toBe(true);
+    }
   });
 });

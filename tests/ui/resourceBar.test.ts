@@ -3,12 +3,16 @@ import type { Economy } from '../../src/game/economy';
 import { resourceBarModel } from '../../src/ui/resourceBar';
 
 const start: Economy = {
-  provinces: [{ id: 1, pop: 120, carry: 0 }, { id: 2, pop: 50, carry: 0 }, { id: 3, pop: 50, carry: 0 }],
+  provinces: [{ id: 1, pop: 120, carry: 0, slots: [] }, { id: 2, pop: 50, carry: 0, slots: [] }, { id: 3, pop: 50, carry: 0, slots: [] }],
   food: 30000,
   wood: 5000,
   stone: 0,
   lastMonth: { food: 0, wood: 0, stone: 0 },
   monthsRun: 0,
+  seed: 't',
+  season: 'spring',
+  famineStreak: 0,
+  events: [],
 };
 
 describe('resourceBarModel', () => {

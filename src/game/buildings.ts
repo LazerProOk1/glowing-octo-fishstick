@@ -1,0 +1,93 @@
+import type { World } from '../sim/world/types';
+import type { Economy } from './economy';
+
+export type BuildingId = 'farm' | 'sawmill' | 'quarry' | 'housing' | 'granary';
+
+export interface BuildingDef {
+  id: BuildingId;
+  /** Costs are in whole units; stocks are in hundredths. */
+  wood: number;
+  stone: number;
+  months: number;
+  maxPerProvince: number;
+  foodPercent: number;
+  woodPercent: number;
+  stonePercent: number;
+  capacityPercent: number;
+  /** Storage bonus in hundredths of food. */
+  foodCap: number;
+}
+
+const buildingById: Record<BuildingId, BuildingDef> = {
+  farm: {
+    id: 'farm', wood: 40, stone: 0, months: 2, maxPerProvince: 2,
+    foodPercent: 25, woodPercent: 0, stonePercent: 0, capacityPercent: 0, foodCap: 0,
+  },
+  sawmill: {
+    id: 'sawmill', wood: 30, stone: 0, months: 1, maxPerProvince: 1,
+    foodPercent: 0, woodPercent: 40, stonePercent: 0, capacityPercent: 0, foodCap: 0,
+  },
+  quarry: {
+    id: 'quarry', wood: 40, stone: 0, months: 2, maxPerProvince: 1,
+    foodPercent: 0, woodPercent: 0, stonePercent: 50, capacityPercent: 0, foodCap: 0,
+  },
+  housing: {
+    id: 'housing', wood: 50, stone: 0, months: 2, maxPerProvince: 2,
+    foodPercent: 0, woodPercent: 0, stonePercent: 0, capacityPercent: 25, foodCap: 0,
+  },
+  granary: {
+    id: 'granary', wood: 40, stone: 20, months: 3, maxPerProvince: 1,
+    foodPercent: 0, woodPercent: 0, stonePercent: 0, capacityPercent: 0, foodCap: 20_000,
+  },
+};
+
+export const BUILDINGS: readonly BuildingDef[] = Object.values(buildingById);
+
+export function buildingDef(id: BuildingId): BuildingDef {
+  return buildingById[id];
+}
+
+export function slotCount(cellCount: number): number {
+  return Math.min(4, 1 + Math.floor(cellCount / 150));
+}
+
+export type BuildError = 'notOwn' | 'badSlot' | 'slotBusy' | 'maxReached' | 'noWood' | 'noStone' | 'busy';
+
+const STOCK_PER_UNIT = 100;
+
+export function canBuild(
+  eco: Economy, world: World, province: number, slot: number, building: BuildingId,
+): BuildError | null {
+  const owned = eco.provinces.find(({ id }) => id === province);
+  if (!owned || !world.provinces[province]) return 'notOwn';
+  if (!Number.isInteger(slot) || slot < 0 || slot >= owned.slots.length) return 'badSlot';
+  if (owned.slots[slot] !== null) return 'slotBusy';
+  if (owned.slots.some((entry) => entry !== null && entry.monthsLeft > 0)) return 'busy';
+
+  const def = buildingDef(building);
+  if (owned.slots.filter((entry) => entry?.building === building).length >= def.maxPerProvince) return 'maxReached';
+  if (eco.wood < def.wood * STOCK_PER_UNIT) return 'noWood';
+  if (eco.stone < def.stone * STOCK_PER_UNIT) return 'noStone';
+  return null;
+}
+
+/** Pay upfront and start building without mutating the original economy. */
+export function startBuilding(
+  eco: Economy, world: World, province: number, slot: number, building: BuildingId,
+): Economy | BuildError {
+  const error = canBuild(eco, world, province, slot, building);
+  if (error !== null) return error;
+
+  const def = buildingDef(building);
+  return {
+    ...eco,
+    wood: eco.wood - def.wood * STOCK_PER_UNIT,
+    stone: eco.stone - def.stone * STOCK_PER_UNIT,
+    provinces: eco.provinces.map((owned) => {
+      if (owned.id !== province) return owned;
+      const slots = owned.slots.slice();
+      slots[slot] = { building, monthsLeft: def.months };
+      return { ...owned, slots };
+    }),
+  };
+}

@@ -1,0 +1,150 @@
+import { describe, expect, it } from 'vitest';
+import type { BiomeDef } from '../../src/content/biomes/types';
+import { BUILDINGS, slotCount } from '../../src/game/buildings';
+import {
+  canBuild, foodCap, newEconomy, provinceReport, startBuilding, stepEconomy, type ProvinceEco,
+} from '../../src/game/economy';
+import { defaultParams } from '../../src/sim/world/params';
+import type { Province, World } from '../../src/sim/world/types';
+
+function setup(cellCount = 450) {
+  const biome: BiomeDef = {
+    id: 'test_land', nameKey: 'biome.test_land', kind: 'land', fantasy: false,
+    color: [100, 100, 100], detail: 'grass', priority: 0, when: {},
+    economy: { food: 140, wood: 20, stone: 10, capacity: 30 },
+  };
+  const provinces: Province[] = [0, 1, 2].map((id) => ({
+    id, isLand: true, water: null, center: { x: id, y: 0 }, neighbors: [],
+    biome: biome.id, cellCount, coastal: false, lakeside: false,
+  }));
+  // Only the world fields read by the economy are needed here.
+  const world = { params: defaultParams('1'), biomes: [biome], provinces } as World;
+  const eco = newEconomy(world, [0, 1]);
+  return { world, eco };
+}
+
+describe('buildings', () => {
+  it.each([[0, 1], [149, 1], [150, 2], [299, 2], [300, 3], [449, 3], [450, 4], [900, 4]])(
+    'allocates %i cells to %i slots', (cells, slots) => {
+      const { eco } = setup(cells);
+      expect(slotCount(cells)).toBe(slots);
+      expect(eco.provinces[0]?.slots).toEqual(Array<null>(slots).fill(null));
+    },
+  );
+
+  it('lists prices in whole units but pays the exact stock cost upfront without mutating the input', () => {
+    const { world, eco } = setup();
+    expect(BUILDINGS.find(({ id }) => id === 'granary')).toMatchObject({ wood: 40, stone: 20 });
+    const funded = { ...eco, wood: 4_000, stone: 2_000 };
+    const before = structuredClone(funded);
+    expect(canBuild(funded, world, 0, 2, 'granary')).toBeNull();
+    const started = startBuilding(funded, world, 0, 2, 'granary');
+    if (typeof started === 'string') throw new Error(started);
+    expect(started).not.toBe(funded);
+    expect(started).toMatchObject({ wood: 0, stone: 0, food: funded.food, events: [] });
+    expect(started.provinces[0]?.slots).toEqual([null, null, { building: 'granary', monthsLeft: 3 }, null]);
+    expect(started.provinces[1]).toEqual(before.provinces[1]);
+    expect(funded).toEqual(before);
+  });
+
+  it.each([
+    { province: 2, slot: 0, building: 'farm', wood: 5_000, stone: 0, error: 'notOwn' },
+    { province: 0, slot: -1, building: 'farm', wood: 5_000, stone: 0, error: 'badSlot' },
+    { province: 0, slot: 4, building: 'farm', wood: 5_000, stone: 0, error: 'badSlot' },
+    { province: 0, slot: 0, building: 'farm', wood: 3_999, stone: 0, error: 'noWood' },
+    { province: 0, slot: 0, building: 'granary', wood: 4_000, stone: 1_999, error: 'noStone' },
+  ] as const)('rejects a build with $error without changing stocks or slots', ({ province, slot, building, wood, stone, error }) => {
+    const { world, eco } = setup();
+    const current = { ...eco, wood, stone };
+    const before = structuredClone(current);
+    expect(canBuild(current, world, province, slot, building)).toBe(error);
+    expect(startBuilding(current, world, province, slot, building)).toBe(error);
+    expect(current).toEqual(before);
+  });
+
+  it('rejects a busy province, an occupied slot and a duplicate sawmill, but allows a different province', () => {
+    const { world, eco } = setup();
+    const started = startBuilding({ ...eco, wood: 20_000 }, world, 0, 0, 'sawmill');
+    if (typeof started === 'string') throw new Error(started);
+    expect(canBuild(started, world, 0, 1, 'farm')).toBe('busy');
+    expect(startBuilding(started, world, 0, 1, 'farm')).toBe('busy');
+    expect(canBuild(started, world, 1, 0, 'farm')).toBeNull();
+
+    const april = stepEconomy(started, world, 31);
+    expect(canBuild(april, world, 0, 0, 'farm')).toBe('slotBusy');
+    expect(startBuilding(april, world, 0, 0, 'farm')).toBe('slotBusy');
+    expect(canBuild(april, world, 0, 1, 'sawmill')).toBe('maxReached');
+    expect(startBuilding(april, world, 0, 1, 'sawmill')).toBe('maxReached');
+  });
+
+  it('finishes a farm after two month starts and increases food yield only once built', () => {
+    const { world, eco } = setup();
+    const started = startBuilding(eco, world, 0, 0, 'farm');
+    if (typeof started === 'string') throw new Error(started);
+    const before = structuredClone(started);
+    expect(stepEconomy(started, world, 30)).toBe(started);
+
+    const april = stepEconomy(started, world, 31);
+    expect(april.provinces[0]?.slots[0]).toEqual({ building: 'farm', monthsLeft: 1 });
+    expect(april.events.filter(({ kind }) => kind === 'built')).toEqual([]);
+    const aprilReport = provinceReport(april, world, 0)!;
+    expect(aprilReport.produce.food).toBe(aprilReport.foodWorkers * 140);
+
+    const may = stepEconomy(april, world, 61);
+    expect(may.provinces[0]?.slots[0]).toEqual({ building: 'farm', monthsLeft: 0 });
+    expect(may.events.filter(({ kind }) => kind === 'built')).toEqual([
+      { kind: 'built', tick: 61, province: 0, building: 'farm' },
+    ]);
+    const mayReport = provinceReport(may, world, 0)!;
+    expect(mayReport.produce.food).toBe(mayReport.foodWorkers * 175);
+    expect(mayReport.produce.food).toBeGreaterThan(aprilReport.produce.food);
+    expect(april.provinces[0]?.slots[0]?.monthsLeft).toBe(1);
+    expect(started).toEqual(before);
+  });
+
+  it('adds both farm bonuses to the seasonal percentage rather than multiplying them', () => {
+    const { world, eco } = setup();
+    const farms = {
+      ...eco,
+      provinces: eco.provinces.map<ProvinceEco>((province) => province.id === 0 ? {
+        ...province,
+        slots: [{ building: 'farm', monthsLeft: 0 }, { building: 'farm', monthsLeft: 0 }, null, null],
+      } : province),
+    };
+    const core = provinceReport(farms, world, 0)!;
+    const neighbor = provinceReport(farms, world, 1)!;
+    expect(core.produce.food).toBe(core.foodWorkers * 210);
+    const june = stepEconomy(farms, world, 92);
+    // Summer yields: 140 × (120 + 25 + 25)% for the core; 140 × 120% elsewhere.
+    expect(june.lastMonth.food).toBe(core.foodWorkers * 238 + neighbor.foodWorkers * 168 - core.eat - neighbor.eat);
+  });
+
+  it('adds completed housing bonuses to population capacity, ignoring unfinished housing', () => {
+    const { world, eco } = setup();
+    const one = startBuilding({ ...eco, wood: 20_000 }, world, 0, 0, 'housing');
+    if (typeof one === 'string') throw new Error(one);
+    expect(provinceReport(one, world, 0)?.cap).toBe(1_350);
+    const may = stepEconomy(stepEconomy(one, world, 31), world, 61);
+    expect(provinceReport(may, world, 0)?.cap).toBe(1_687);
+
+    const two = startBuilding(may, world, 0, 1, 'housing');
+    if (typeof two === 'string') throw new Error(two);
+    const july = stepEconomy(stepEconomy(two, world, 92), world, 122);
+    expect(provinceReport(july, world, 0)?.cap).toBe(2_025);
+    expect(provinceReport(july, world, 1)?.cap).toBe(1_350);
+  });
+
+  it('adds 20,000 hundredths to food storage only once a granary is built', () => {
+    const { world, eco } = setup();
+    const funded = { ...eco, stone: 2_000 };
+    const started = startBuilding(funded, world, 0, 0, 'granary');
+    if (typeof started === 'string') throw new Error(started);
+    let without = funded;
+    let withGranary = started;
+    for (const tick of [31, 61, 92]) {
+      without = stepEconomy(without, world, tick);
+      withGranary = stepEconomy(withGranary, world, tick);
+      expect(foodCap(withGranary) - foodCap(without)).toBe(tick === 92 ? 20_000 : 0);
+    }
+  });
+});

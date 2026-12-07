@@ -1,11 +1,25 @@
+import { createRng } from '../sim/rng';
 import type { World } from '../sim/world/types';
+import { buildingDef, slotCount, type BuildingId } from './buildings';
 import { dateOfTick } from './calendar';
+import { MAX_EVENTS, type GameEvent } from './events';
+import { SEASON_FOOD_PERCENT, seasonOfMonth, type Season } from './seasons';
+
+export { canBuild, startBuilding, type BuildError } from './buildings';
+
+export interface Slot {
+  building: BuildingId;
+  /** Zero means construction is complete. */
+  monthsLeft: number;
+}
 
 export interface ProvinceEco {
   id: number;
   pop: number;
   /** Growth remainder in units of 1 / (1000 * capacity). */
   carry: number;
+  slots: (Slot | null)[];
+  shortMonths?: never;
 }
 
 /** Resource changes in hundredths per month. */
@@ -22,6 +36,10 @@ export interface Economy {
   stone: number;
   lastMonth: Flow;
   monthsRun: number;
+  seed: string;
+  season: Season;
+  famineStreak: number;
+  events: GameEvent[];
 }
 
 export interface ProvinceReport {
@@ -32,18 +50,39 @@ export interface ProvinceReport {
   otherWorkers: number;
   produce: Flow;
   eat: number;
+  season: Season;
 }
 
 const FOOD_PER_PERSON = 100;
+const TOWN_TIER_THRESHOLDS = [150, 400] as const;
+/**
+ * Food workers are sized to feed everyone at the base (spring) yield: summer and autumn give a
+ * surplus, winter a deficit, the year is slightly short (seasons average 97.5%) — farms and
+ * granaries are the answer, not an automatic stockpile. Was 110 in 1.2 (no winter then).
+ */
+const FOOD_TARGET_PERCENT = 100;
+const DISEASE_CHANCE = { base: 10, crowded: 80, winter: 30 }; // Per thousand.
+const DISEASE_DEATHS_PERCENT = 8;
 
-export function newEconomy(_world: World, group: readonly number[]): Economy {
+export function currentSeason(tick: number): Season {
+  return seasonOfMonth(dateOfTick(tick).month);
+}
+
+export function newEconomy(world: World, group: readonly number[]): Economy {
   return {
-    provinces: group.map((id, i) => ({ id, pop: i === 0 ? 120 : 50, carry: 0 })),
+    provinces: group.map((id, i) => ({
+      id, pop: i === 0 ? 120 : 50, carry: 0,
+      slots: Array.from({ length: slotCount(world.provinces[id]!.cellCount) }, () => null),
+    })),
     food: 30000,
     wood: 5000,
     stone: 0,
     lastMonth: { food: 0, wood: 0, stone: 0 },
     monthsRun: 0,
+    seed: world.params.seed,
+    season: currentSeason(0),
+    famineStreak: 0,
+    events: [],
   };
 }
 
@@ -52,38 +91,57 @@ export function totalPop(eco: Economy): number {
 }
 
 export function foodCap(eco: Economy): number {
-  return 50000 + 600 * totalPop(eco);
+  let cap = 50000 + 600 * totalPop(eco);
+  for (const { slots } of eco.provinces) {
+    for (const slot of slots) {
+      if (slot?.monthsLeft === 0) cap += buildingDef(slot.building).foodCap;
+    }
+  }
+  return cap;
 }
 
-function report(world: World, { id, pop }: ProvinceEco): ProvinceReport {
+function report(world: World, { id, pop, slots }: ProvinceEco, season: Season): ProvinceReport {
   const province = world.provinces[id]!;
   const economy = world.biomes.find((biome) => biome.id === province.biome)?.economy;
-  const cap = Math.floor(province.cellCount * (economy?.capacity ?? 0) / 10);
+  const baseCap = Math.floor(province.cellCount * (economy?.capacity ?? 0) / 10);
   const foodYield = (economy?.food ?? 0) + (province.coastal || province.lakeside ? 20 : 0);
-  const foodWorkers = foodYield === 0 ? pop : Math.min(pop, Math.ceil(pop * 110 / foodYield));
+  const foodWorkers = foodYield === 0 ? pop : Math.min(pop, Math.ceil(pop * FOOD_TARGET_PERCENT / foodYield));
   const otherWorkers = pop - foodWorkers;
   const woodYield = economy?.wood ?? 0;
   const stoneYield = economy?.stone ?? 0;
   const otherYield = woodYield + stoneYield;
   const woodWorkers = otherYield === 0 ? 0 : Math.floor(otherWorkers * woodYield / otherYield);
+  let foodPercent = SEASON_FOOD_PERCENT[season];
+  let woodPercent = 100;
+  let stonePercent = 100;
+  let capacityPercent = 100;
+  for (const slot of slots) {
+    if (slot?.monthsLeft !== 0) continue;
+    const def = buildingDef(slot.building);
+    foodPercent += def.foodPercent;
+    woodPercent += def.woodPercent;
+    stonePercent += def.stonePercent;
+    capacityPercent += def.capacityPercent;
+  }
   return {
     id,
     pop,
-    cap,
+    cap: Math.floor(baseCap * capacityPercent / 100),
     foodWorkers,
     otherWorkers,
     produce: {
-      food: foodWorkers * foodYield,
-      wood: woodWorkers * woodYield,
-      stone: (otherWorkers - woodWorkers) * stoneYield,
+      food: foodWorkers * Math.floor(foodYield * foodPercent / 100),
+      wood: woodWorkers * Math.floor(woodYield * woodPercent / 100),
+      stone: (otherWorkers - woodWorkers) * Math.floor(stoneYield * stonePercent / 100),
     },
     eat: pop * FOOD_PER_PERSON,
+    season,
   };
 }
 
 export function provinceReport(eco: Economy, world: World, id: number): ProvinceReport | null {
   const province = eco.provinces.find((p) => p.id === id);
-  return province ? report(world, province) : null;
+  return province ? report(world, province, eco.season) : null;
 }
 
 function starvationLosses(provinces: readonly ProvinceEco[], deaths: number, population: number): number[] {
@@ -101,11 +159,19 @@ function starvationLosses(provinces: readonly ProvinceEco[], deaths: number, pop
   return losses;
 }
 
-/** Runs one month on day 1 after tick 0, leaving the input untouched. */
-export function stepEconomy(eco: Economy, world: World, tick: number): Economy {
-  if (tick <= 0 || dateOfTick(tick).day !== 1) return eco;
+function townTier(pop: number): 1 | 2 | 3 {
+  return pop >= TOWN_TIER_THRESHOLDS[1] ? 3 : pop >= TOWN_TIER_THRESHOLDS[0] ? 2 : 1;
+}
 
-  const reports = eco.provinces.map((province) => report(world, province));
+/** Runs on day 1 after tick 0, using the season of the month that just started. */
+export function stepEconomy(eco: Economy, world: World, tick: number): Economy {
+  if (tick <= 0) return eco;
+  const { day, month } = dateOfTick(tick);
+  if (day !== 1) return eco;
+
+  const season = seasonOfMonth(month);
+  const reports = eco.provinces.map((province) => report(world, province, season));
+  const events = [...eco.events];
   let { food, wood, stone } = eco;
   for (const { produce, eat } of reports) {
     food += produce.food - eat;
@@ -118,9 +184,10 @@ export function stepEconomy(eco: Economy, world: World, tick: number): Economy {
   const shortfall = food < 0 ? Math.ceil(-food / FOOD_PER_PERSON) : 0;
   const deaths = Math.min(population, Math.ceil(shortfall * 20 / 100));
   const losses = starvationLosses(eco.provinces, deaths, population);
+  if (deaths > 0 && eco.famineStreak === 0) events.push({ kind: 'famine', tick, deaths });
   food = Math.max(0, food);
 
-  const provinces = eco.provinces.map(({ id, pop, carry }, i) => {
+  const provinces = eco.provinces.map(({ id, pop, carry, slots }, i) => {
     const { cap } = reports[i]!;
     pop -= losses[i]!;
     if (food > 0 && pop < cap) {
@@ -130,10 +197,43 @@ export function stepEconomy(eco: Economy, world: World, tick: number): Economy {
       carry = growth % divisor;
     }
     if (pop > cap) pop -= Math.ceil(pop * 2 / 100);
-    return { id, pop, carry };
+
+    const chance = DISEASE_CHANCE.base
+      + (pop * 100 > cap * 90 ? DISEASE_CHANCE.crowded : 0)
+      + (season === 'winter' ? DISEASE_CHANCE.winter : 0);
+    const draw = createRng(`${eco.seed}#d#${eco.monthsRun}#${id}`).int(0, 1000);
+    if (draw < chance && pop > 0) {
+      const deaths = Math.ceil(pop * DISEASE_DEATHS_PERCENT / 100);
+      pop -= deaths;
+      events.push({ kind: 'disease', tick, province: id, deaths });
+    }
+    return { id, pop, carry, slots };
   });
 
-  const next: Economy = { provinces, food, wood, stone, lastMonth: eco.lastMonth, monthsRun: eco.monthsRun + 1 };
+  for (const province of provinces) {
+    if (!province.slots.some((slot) => slot && slot.monthsLeft > 0)) continue;
+    province.slots = province.slots.map((slot) => {
+      if (!slot || slot.monthsLeft === 0) return slot;
+      const monthsLeft = slot.monthsLeft - 1;
+      if (monthsLeft === 0) events.push({ kind: 'built', tick, province: province.id, building: slot.building });
+      return { ...slot, monthsLeft };
+    });
+  }
+  for (const [i, { id, pop }] of provinces.entries()) {
+    const tier = townTier(pop);
+    if (tier !== 1 && tier > townTier(eco.provinces[i]!.pop)) {
+      events.push({ kind: 'townGrew', tick, province: id, tier });
+    }
+  }
+  if (month === 12) events.push({ kind: 'winterStarts', tick });
+  if (month === 3) events.push({ kind: 'springStarts', tick });
+
+  const next: Economy = {
+    ...eco, provinces, food, wood, stone, season,
+    monthsRun: eco.monthsRun + 1,
+    famineStreak: shortfall > 0 ? eco.famineStreak + 1 : 0,
+    events: events.slice(-MAX_EVENTS),
+  };
   // Decline can lower storage capacity below the food kept earlier in the month.
   next.food = Math.min(food, foodCap(next));
   next.lastMonth = { food: next.food - eco.food, wood: wood - eco.wood, stone: stone - eco.stone };

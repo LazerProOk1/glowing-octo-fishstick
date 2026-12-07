@@ -53,8 +53,8 @@ describe('provincePanelModel', () => {
 
     expect(provincePanelModel(world, newEconomy(world, [0]), Uint8Array.of(1, 1), 0)?.owned).toEqual({
       pop: 120, cap: 360, population: '120 из 360', fill: 120 / 360,
-      foodWorkers: 95, otherWorkers: 25,
-      flow: { food: '+13', wood: '+4', stone: '0' }, slots: 2,
+      foodWorkers: 86, otherWorkers: 34,
+      flow: { food: '0', wood: '+6', stone: '0' }, slots: 2,
     });
   });
 
