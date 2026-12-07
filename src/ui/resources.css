@@ -76,12 +76,6 @@
   color: var(--warning);
 }
 
-@media (max-width: 1100px) {
-  .topbar {
-    top: 66px;
-  }
-}
-
 @media (max-width: 400px) {
   .resourcebar__cell {
     padding-inline: 4px;

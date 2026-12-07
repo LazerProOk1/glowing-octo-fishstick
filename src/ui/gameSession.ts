@@ -10,6 +10,7 @@ import { EventFeed } from './eventFeed';
 import { ProvincePanel, provincePanelModel } from './provincePanel';
 import { ResourceBar } from './resourceBar';
 import { TopBar } from './topBar';
+import { stackBarsWhenCrowded } from './barLayout';
 import type { ProvinceTooltip } from './tooltip';
 
 // Author 2026-11-21: no flight to the start, the camera is there at once (0 = jump on the first frame).
@@ -42,6 +43,7 @@ export class GameSession {
       togglePause: () => this.togglePause(),
     });
     this.resources = new ResourceBar(parent);
+    stackBarsWhenCrowded(this.bar.element, [this.resources.element]);
     this.events = new EventFeed(parent);
     this.panel = new ProvincePanel(parent, this.closePanel, this.build);
     this.view.onProvinceClick((id) => this.selectProvince(id));

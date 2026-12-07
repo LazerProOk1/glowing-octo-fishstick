@@ -75,6 +75,10 @@ export class TopBar {
     parent.append(this.root);
   }
 
+  get element(): HTMLElement {
+    return this.root;
+  }
+
   setVisible(on: boolean): void {
     this.root.hidden = !on;
     if (!on) {

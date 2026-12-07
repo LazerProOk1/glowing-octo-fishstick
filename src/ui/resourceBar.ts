@@ -70,6 +70,10 @@ export class ResourceBar {
     }));
   }
 
+  get element(): HTMLElement {
+    return this.root;
+  }
+
   setVisible(on: boolean): void {
     this.root.hidden = !on;
   }

@@ -19,6 +19,10 @@
   transform: translateX(-50%);
 }
 
+.topbar--stacked {
+  top: 66px;
+}
+
 .topbar[hidden] {
   display: none;
 }
@@ -228,6 +232,22 @@
 
 .topbar--paused .topbar__speed {
   opacity: 0.55;
+}
+
+@media (max-width: 420px) {
+  .topbar {
+    max-width: calc(100% - 20px);
+  }
+
+  .topbar__date {
+    min-width: 0;
+    flex: 1 1 auto;
+    padding: 0 10px;
+  }
+
+  .topbar__speed {
+    padding: 0 10px;
+  }
 }
 
 @media (max-width: 344px) {
