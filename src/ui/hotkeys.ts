@@ -15,8 +15,8 @@ export interface Hotkey {
 
 /** What the handler is attached to (window; a fake in tests). */
 export interface KeyTarget {
-  addEventListener(type: 'keydown', listener: (e: KeyboardEvent) => void): void;
-  removeEventListener(type: 'keydown', listener: (e: KeyboardEvent) => void): void;
+  addEventListener(type: 'keydown' | 'keyup', listener: (e: KeyboardEvent) => void): void;
+  removeEventListener(type: 'keydown' | 'keyup', listener: (e: KeyboardEvent) => void): void;
 }
 
 /** Actions the app keys are bound to. */
@@ -93,8 +93,18 @@ export function registerHotkeys(list: readonly Hotkey[], target: KeyTarget = win
     if (!h) return;
     if (isEditable(e.target) && !h.allowInInput) return;
     e.preventDefault();
+    // A focused button would also activate on Space/Enter keyup (e.g. after clicking it); drop the focus.
+    const focused = e.target as { blur?: unknown } | null;
+    if (focused && typeof focused.blur === 'function') (focused.blur as () => void).call(focused);
     if (!e.repeat) h.action();
   };
+  const onKeyUp = (e: KeyboardEvent): void => {
+    if (byCode.has(e.code) && !isEditable(e.target)) e.preventDefault();
+  };
   target.addEventListener('keydown', onKey);
-  return () => target.removeEventListener('keydown', onKey);
+  target.addEventListener('keyup', onKeyUp);
+  return () => {
+    target.removeEventListener('keydown', onKey);
+    target.removeEventListener('keyup', onKeyUp);
+  };
 }

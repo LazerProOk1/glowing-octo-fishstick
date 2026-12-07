@@ -89,7 +89,7 @@ describe('hotkeys', () => {
     const { list, calls } = counter();
     const target = fakeTarget();
     const off = registerHotkeys(list, target);
-    expect(target.listeners.size).toBe(1);
+    expect(target.listeners.size).toBe(2);
     const e = target.press({ code: 'F3' });
     expect(calls.debug).toBe(1);
     expect(e.defaultPrevented).toBe(true);
@@ -156,5 +156,27 @@ describe('hotkeys', () => {
     expect(keyLabel('Equal')).toBe('+');
     expect(keyLabel('Space')).toBe('Пробел');
     expect(keyLabel('NumpadAdd')).toBe('Цифр. +');
+  });
+});
+
+describe('hotkeys and focused buttons', () => {
+  it('drops focus from a clicked button so Space does not press it again', () => {
+    let blurred = 0;
+    const listeners = new Map<string, (e: KeyboardEvent) => void>();
+    const target = {
+      addEventListener: (type: string, fn: (e: KeyboardEvent) => void) => listeners.set(type, fn),
+      removeEventListener: (type: string) => listeners.delete(type),
+    };
+    let paused = 0;
+    registerHotkeys([{ id: 'pause', code: 'Space', nameKey: 'key.pause', action: () => paused++ }] as never, target as never);
+    const button = { tagName: 'BUTTON', blur: () => blurred++ };
+    let prevented = false;
+    const event = { code: 'Space', target: button, repeat: false, preventDefault: () => { prevented = true; } };
+    listeners.get('keydown')!(event as never);
+    expect(paused).toBe(1);
+    expect(blurred).toBe(1);
+    prevented = false;
+    listeners.get('keyup')!(event as never);
+    expect(prevented).toBe(true);
   });
 });
