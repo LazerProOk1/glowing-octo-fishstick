@@ -22,7 +22,7 @@ describe('buildMenuModel', () => {
     });
     expect(menu?.find(({ id }) => id === 'granary')?.cost).toBe(t('build.wood').replace('{n}', '50'));
     expect(menu?.find(({ id }) => id === 'shrine')?.cost).toBe(
-      `${t('build.wood').replace('{n}', '30')} · ${t('build.stone').replace('{n}', '20')}`,
+      `${t('build.wood').replace('{n}', '40')} · ${t('build.stone').replace('{n}', '10')}`,
     );
   });
 
@@ -33,7 +33,7 @@ describe('buildMenuModel', () => {
     economy.wood = 4000;
     const menu = buildMenuModel(economy, world, 0, 1);
     expect(menu?.map(({ reason }) => reason)).toEqual([
-      null, t('build.maxReached'), t('build.noStoneHere'), 'Нужно ещё 10 дерева', 'Нужно ещё 10 дерева', 'Нужно ещё 20 камня',
+      null, t('build.maxReached'), t('build.noStoneHere'), 'Нужно ещё 10 дерева', 'Нужно ещё 10 дерева', 'Нужно ещё 10 камня',
     ]);
   });
 

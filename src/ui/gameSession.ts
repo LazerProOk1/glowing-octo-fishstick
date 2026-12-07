@@ -217,7 +217,10 @@ export class GameSession {
     if (scoutsChanged || this.settlers !== beforeSettlers || moving || previewChanged) {
       this.drawUnits();
     }
-    if (updated.monthsRun !== eco.monthsRun) this.autosave();
+    if (updated.monthsRun !== eco.monthsRun) {
+      this.hud.watchScouts(this.scouts, next.clock.tick);
+      this.autosave();
+    }
   }
 
   private build = (province: number, slot: number, building: BuildingId): void => {
@@ -312,8 +315,8 @@ export class GameSession {
     if (!world?.provinces[id]) return;
     this.setOrder(null);
     this.selectProvince(id);
-    const destination = this.view.startView([id]);
-    if (destination) this.view.flyTo(provinceCenter(world, id), destination.zoom, PROVINCE_FLIGHT_MS);
+    // Author playtest: never zoom on selection; pan only when the province is off screen or under the card.
+    this.view.reveal(provinceCenter(world, id), PROVINCE_FLIGHT_MS, this.panel.coverRight());
   };
 
   private readonly hire = (province: number): void => {
@@ -321,7 +324,8 @@ export class GameSession {
     if (!clock || !eco) return;
     const result = hireScout(eco, this.scouts, province, clock.tick);
     if (typeof result === 'string') return;
-    this.scouts = result.scouts;
+    // Author playtest: a new scout explores on its own at once; the player can take the lead in the scout panel.
+    this.scouts = setScoutAuto(result.scouts, result.scouts.nextId - 1, true);
     this.refreshEconomy(result.eco);
     this.refreshScoutPanel();
     this.drawUnits();

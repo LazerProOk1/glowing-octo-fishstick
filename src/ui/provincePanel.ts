@@ -8,7 +8,7 @@ import { buildChoiceButton } from './buildMenu';
 import { el } from './dom';
 import { icon } from './icons';
 import { provincePanelModel, type PanelModel } from './provincePanelModel';
-import { attachRichTooltip, type TooltipCard } from './richTooltip';
+import { attachRichTooltip, type CardRow, type TooltipCard } from './richTooltip';
 import { WayPicker } from './wayPicker';
 
 export { provincePanelModel };
@@ -24,6 +24,17 @@ function row(label: string, value: string, signed = false, card: TooltipCard | n
   if (signed && value.startsWith('−')) amount.classList.add('province-panel__negative');
   item.append(el('dt', undefined, label), amount);
   return item;
+}
+
+/** «Если заселить» rows of an unowned province, the same facts as the settler target card. */
+function landFacts(rows: readonly CardRow[]): HTMLElement {
+  const list = el('dl', 'province-panel__stats');
+  for (const { label, amount, tone } of rows) {
+    const item = row(label, amount);
+    if (tone !== 'neutral') item.lastElementChild?.classList.add(`province-panel__${tone}`);
+    list.append(item);
+  }
+  return list;
 }
 
 /** Section title with a muted hint next to it. */
@@ -113,10 +124,17 @@ export class ProvincePanel {
     } else {
       this.details.replaceChildren(
         el('p', 'province-panel__secondary', model.status),
-        el('p', 'province-panel__secondary', model.size),
+        heading(t('province.landTitle')),
+        landFacts(model.settle.rows),
+        ...(model.settle.note ? [el('p', 'province-panel__warning', model.settle.note)] : []),
         ...(model.find === null ? [] : [el('p', 'province-panel__find', model.find)]),
       );
     }
+  }
+
+  /** Right edge (CSS px) of the card on screen, 0 when hidden: the map left of it is covered. */
+  coverRight(): number {
+    return this.root.hidden ? 0 : this.root.getBoundingClientRect().right;
   }
 
   setSettlerAction(home: number | null, error: SettleError | null): void {

@@ -39,13 +39,17 @@ describe('provincePanelModel', () => {
     expect(provincePanelModel(world, newEconomy(world, [0]), Uint8Array.of(1, 1), 1)).toBeNull();
   });
 
-  it('shows only location and size for a visible neutral province', () => {
+  it('shows location and what settling would give for a visible neutral province', () => {
     const world = tiny();
+    const model = provincePanelModel(world, newEconomy(world, [0]), Uint8Array.of(1, 1), 1);
 
-    expect(provincePanelModel(world, newEconomy(world, [0]), Uint8Array.of(1, 1), 1)).toEqual({
+    expect(model).toMatchObject({
       name: provinceName(world.params.seed, 1), biome: 'Равнины', place: 'Равнины',
-      size: 'Размер: 150 клеток', status: 'Ничейная земля', find: null, owned: null,
+      status: 'Ничейная земля', find: null, owned: null,
     });
+    expect(model && 'settle' in model ? model.settle.rows.map(({ label }) => label) : [])
+      .toEqual(expect.arrayContaining(['Прокормит людей', 'Камень', 'Содержание власти']));
+    expect(model).not.toHaveProperty('size');
   });
 
   it('shows population and floors fractional positive net flows for an owned province', () => {
@@ -53,7 +57,7 @@ describe('provincePanelModel', () => {
 
     expect(provincePanelModel(world, newEconomy(world, [0]), Uint8Array.of(1, 1), 0)?.owned).toEqual({
       pop: 90, cap: 220, population: '90 из 220', fill: 90 / 220,
-      growth: '+0,8 в мес.', // well fed: the start store covers three months of eating
+      growth: '+1,2 в мес.', // well fed: the start store covers at least two months of eating
       populationCard: expect.objectContaining({ value: '90 из 220', total: expect.objectContaining({ amount: '220' }) }),
       foodWorkers: 64, otherWorkers: 26,
       workCards: expect.objectContaining({ food: expect.objectContaining({ value: '64' }) }),

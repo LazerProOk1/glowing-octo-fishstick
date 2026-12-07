@@ -9,6 +9,7 @@ import type { World } from '../sim/world/types';
 import { scoutBlocker, scoutChips, settleChips } from './actionChips';
 import { sectionCard } from './breakdownModel';
 import { buildingSlotModel, buildMenuModel } from './buildMenu';
+import { settleFacts } from './settlerControl';
 import { findLine } from './findModel';
 import type { TooltipCard } from './richTooltip';
 import { waySection } from './wayModel';
@@ -87,7 +88,7 @@ export function provincePanelModel(
       ...location,
       owned: null,
       status: t('province.neutral'),
-      size: t('province.size').replace('{n}', String(province.cellCount)),
+      settle: settleFacts(world, eco, id),
     };
   }
   const fed = eco.food > 0;

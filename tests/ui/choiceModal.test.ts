@@ -33,9 +33,9 @@ describe('effectLine', () => {
 
 describe('unaffordableReason', () => {
   it('names what is missing, or is null when affordable', () => {
-    expect(unaffordableReason(eco(), 0, { wood: -30 })).toBe('Не хватает дерева');
+    expect(unaffordableReason(eco(), 0, { wood: -30 })).toBe('Не хватает дерева: нужно 30, есть 25');
     expect(unaffordableReason(eco(), 0, { wood: -25 })).toBeNull();
-    expect(unaffordableReason(eco({ authority: 200 }), 0, { authority: -5 })).toBe('Не хватает власти');
+    expect(unaffordableReason(eco({ authority: 200 }), 0, { authority: -5 })).toBe('Не хватает власти: нужно 5, есть 2');
     expect(unaffordableReason(eco(), 0, { pop: -30 })).toBe('Слишком мало людей в селении');
   });
 });
@@ -50,7 +50,7 @@ describe('choiceModel', () => {
     expect(model.text).toContain(`У селения «${name}»`);
     expect(model.options).toHaveLength(2);
     expect(model.options[0]).toMatchObject({ effect: '−3 чел. · +2 власти', enabled: true, reason: null });
-    expect(model.options[1]).toMatchObject({ effect: '−30 дерева', enabled: false, reason: 'Не хватает дерева' });
+    expect(model.options[1]).toMatchObject({ effect: '−30 дерева', enabled: false, reason: 'Не хватает дерева: нужно 30, есть 25' });
   });
 
   it('fills live numbers and both names into texts and option labels', () => {

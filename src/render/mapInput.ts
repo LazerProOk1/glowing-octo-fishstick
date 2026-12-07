@@ -66,8 +66,13 @@ export class MapInput {
     this.host.canvas.style.cursor = this.drag ? 'grabbing' : this.ordering ? 'crosshair' : '';
   }
 
+  /** World cell under a client (CSS) point. */
+  toWorld(clientX: number, clientY: number): { x: number; y: number } {
+    return this.world(this.local({ clientX, clientY }));
+  }
+
   /** Pointer coordinates in CSS pixels of the Pixi screen. */
-  private local(e: PointerEvent | WheelEvent): { x: number; y: number } {
+  private local(e: { clientX: number; clientY: number }): { x: number; y: number } {
     const rect = this.host.canvas.getBoundingClientRect();
     const { width, height } = this.host.screen();
     return {

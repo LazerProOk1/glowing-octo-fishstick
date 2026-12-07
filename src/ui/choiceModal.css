@@ -118,3 +118,8 @@
 .choice-modal__option:disabled .choice-modal__fx {
   opacity: 0.6;
 }
+
+.choice-modal__reason {
+  font-size: var(--fs-s);
+  color: var(--warning);
+}

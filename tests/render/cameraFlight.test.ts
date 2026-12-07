@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CameraFlight, lerpCamera } from '../../src/render/cameraFlight';
+import { CameraFlight, lerpCamera, revealCamera } from '../../src/render/cameraFlight';
 
 describe('camera flight', () => {
   const a = { x: 0, y: 0, zoom: 1 };
@@ -23,5 +23,18 @@ describe('camera flight', () => {
     fl.start(a, b, 1000);
     fl.cancel();
     expect(fl.step(16)).toBeNull();
+  });
+});
+
+describe('revealCamera', () => {
+  const view = { width: 1000, height: 800 };
+  const cam = { x: 500, y: 400, zoom: 2 };
+  it('leaves the camera alone when the point is on screen and not under the panel', () => {
+    expect(revealCamera(cam, { x: 550, y: 400 }, view, 300)).toBeNull();
+  });
+  it('pans at the same zoom when the point is under the panel or off screen', () => {
+    const under = revealCamera(cam, { x: 300, y: 400 }, view, 300);
+    expect(under).toEqual({ x: 300 - 75, y: 400, zoom: 2 });
+    expect(revealCamera(cam, { x: 2000, y: 400 }, view)?.zoom).toBe(2);
   });
 });

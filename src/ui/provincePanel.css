@@ -369,3 +369,9 @@
   line-height: 1.35;
   color: var(--accent);
 }
+
+.province-panel__warning {
+  margin: var(--sp-1) 0 0;
+  font-size: var(--fs-s);
+  color: var(--warning);
+}

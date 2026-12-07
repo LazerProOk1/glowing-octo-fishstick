@@ -7,6 +7,9 @@ import { EventFeed } from './eventFeed';
 import { GoalTracker } from './goalTracker';
 import { ResourceBar } from './resourceBar';
 
+/** Game days between reminders about scouts standing without orders (about three months). */
+export const IDLE_REMIND_DAYS = 91;
+
 /** True for a province of the tribe or one bordering it: finds there are worth a toast. */
 export function nearOwnLand(eco: Economy, world: World): (province: number) => boolean {
   const own = new Set(eco.provinces.map(({ id }) => id));
@@ -22,12 +25,21 @@ export function newIdleScouts(scouts: Scouts, announced: Set<number>): number[] 
   return fresh;
 }
 
+/** Whether to toast about idle scouts now, and the next reminder tick (null while none is idle). */
+export function idleReminder(anyIdle: boolean, tick: number, remindAt: number | null): { show: boolean; remindAt: number | null } {
+  if (!anyIdle) return { show: false, remindAt: null };
+  if (remindAt !== null && tick < remindAt) return { show: false, remindAt };
+  return { show: true, remindAt: tick + IDLE_REMIND_DAYS };
+}
+
 /** The always-on top-left of the screen: stocks, the goals strip and the toasts. */
 export class Hud {
   private readonly resources: ResourceBar;
   private readonly tracker: GoalTracker;
   private readonly feed: EventFeed;
   private readonly idle = new Set<number>();
+  /** Tick before which no idle-scout toast is shown again; null while no scout is idle. */
+  private remindAt: number | null = null;
 
   constructor(parent: HTMLElement, onGoals: () => void) {
     this.resources = new ResourceBar(parent);
@@ -51,14 +63,18 @@ export class Hud {
     this.feed.update(eco.events, eco.seed, nearOwnLand(eco, world));
   }
 
-  /** One toast per scout each time it is left standing without orders. */
+  /** A toast when a scout is left without orders, repeated every ~3 months while any stays idle. */
   watchScouts(scouts: Scouts, tick: number): void {
-    if (newIdleScouts(scouts, this.idle).length === 0) return;
+    newIdleScouts(scouts, this.idle);
+    const { show, remindAt } = idleReminder(this.idle.size > 0, tick, this.remindAt);
+    this.remindAt = remindAt;
+    if (!show) return;
     this.feed.notify({ date: formatDate(dateOfTick(tick)), text: t('scout.idle'), tone: 'neutral', icon: 'explore' });
   }
 
   reset(): void {
     this.feed.update([], '');
     this.idle.clear();
+    this.remindAt = null;
   }
 }

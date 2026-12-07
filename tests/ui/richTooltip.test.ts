@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BreakdownSection } from '../../src/game/breakdown';
-import { lineLabel, provincesWord, sectionCard, signedAmount } from '../../src/ui/breakdownModel';
+import { lineLabel, provincesWord, sectionCard, sectionRows, signedAmount } from '../../src/ui/breakdownModel';
 import { placeCard } from '../../src/ui/richTooltip';
 
 describe('placeCard', () => {
@@ -17,6 +17,14 @@ describe('placeCard', () => {
 
   it('never leaves through the left edge', () => {
     expect(placeCard({ left: -30, right: 20, top: 10, bottom: 56 }, { width: 2000, height: 100 }, viewport).left).toBe(4);
+  });
+
+  it('goes right of an open left panel', () => {
+    expect(placeCard({ left: 70, right: 300, top: 200, bottom: 230 }, card, viewport, { beside: 400 })).toEqual({ left: 406, top: 200 });
+  });
+
+  it('opens under the goals strip instead of over it', () => {
+    expect(placeCard({ left: 50, right: 150, top: 10, bottom: 56 }, card, viewport, { below: 90 }).top).toBe(96);
   });
 
   it('flips above the element when there is no room below', () => {
@@ -45,6 +53,18 @@ describe('breakdown card model', () => {
     expect(lineLabel({ key: 'spoil', amount: -1, detail: { percent: 4, protected: 200 } }))
       .toBe('Портится 4 % сверх амбаров (защищено 200)');
     expect(lineLabel({ key: 'upkeep', amount: -1, detail: { provinces: 6 } })).toBe('Содержание провинций сверх трёх (6)');
+    expect(lineLabel({ key: 'unrest', amount: -1, detail: { percent: 10 } })).toBe('Смута −10 %');
+  });
+
+  it('shows unmet food and authority as plain amounts, not gains', () => {
+    const lines = [
+      { key: 'unmet', amount: 610, detail: { people: 7 } },
+      { key: 'unrestAuthority', amount: 300 },
+    ];
+    expect(sectionRows({ total: 910, lines })).toEqual([
+      { label: 'Запас пуст: не хватило на 7 чел.', amount: '6,1', tone: 'neutral' },
+      { label: 'Смута: не хватило власти', amount: '3', tone: 'neutral' },
+    ]);
   });
 
   it('builds rows with tones, a total, and puts disease risk in the footnote', () => {

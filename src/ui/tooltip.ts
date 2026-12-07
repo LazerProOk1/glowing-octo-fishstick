@@ -42,6 +42,8 @@ export class ProvinceTooltip {
   private pressed = false;
   /** False until the pointer has moved once (no card at 0,0) and while it is over an interface element. */
   private overMap = false;
+  /** Province under a client point, read on every move so the card never lags behind the pointer. */
+  private resolve: ((clientX: number, clientY: number) => number | null) | null = null;
 
   constructor(parent: HTMLElement) {
     this.root = el('div', 'tooltip ui-panel');
@@ -55,7 +57,11 @@ export class ProvinceTooltip {
     this.findEl.hidden = true;
     this.root.append(this.titleEl, this.infoEl, this.findEl, this.orderEl);
     parent.append(this.root);
-    window.addEventListener('pointermove', this.onMove);
+    window.addEventListener('pointermove', this.onMove, true);
+  }
+
+  setResolver(resolve: ((clientX: number, clientY: number) => number | null) | null): void {
+    this.resolve = resolve;
   }
 
   setWorld(world: World | null): void {
@@ -117,7 +123,7 @@ export class ProvinceTooltip {
   }
 
   destroy(): void {
-    window.removeEventListener('pointermove', this.onMove);
+    window.removeEventListener('pointermove', this.onMove, true);
     this.root.remove();
   }
 
@@ -126,7 +132,9 @@ export class ProvinceTooltip {
     this.y = e.clientY;
     this.pressed = e.buttons !== 0;
     this.overMap = e.target instanceof HTMLCanvasElement;
-    this.update();
+    const id = this.overMap && this.resolve ? this.resolve(e.clientX, e.clientY) : this.id;
+    if (id !== this.id) this.setProvince(id);
+    else this.update();
   };
 
   /** Places the tooltip at the cursor without letting it leave the window edge. */

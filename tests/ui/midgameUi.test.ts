@@ -11,7 +11,7 @@ import { feastBlocker, feastChips } from '../../src/ui/actionChips';
 import { chronicleLines } from '../../src/ui/chronicleModel';
 import { newToasts } from '../../src/ui/eventFeed';
 import { digestFinds } from '../../src/ui/findDigest';
-import { nearOwnLand, newIdleScouts } from '../../src/ui/hud';
+import { IDLE_REMIND_DAYS, idleReminder, nearOwnLand, newIdleScouts } from '../../src/ui/hud';
 import { logEntries } from '../../src/ui/logModel';
 import { provincePanelModel } from '../../src/ui/provincePanel';
 import { resourceBarModel } from '../../src/ui/resourceBar';
@@ -88,16 +88,24 @@ describe('idle scouts', () => {
     expect(newIdleScouts(scouts, announced)).toEqual([1]);
     expect(newIdleScouts({ ...scouts, list: [{ ...scout, auto: true }] }, new Set())).toEqual([]);
   });
+
+  it('reminds at most once per three months while a scout stays idle', () => {
+    const first = idleReminder(true, 10, null);
+    expect(first).toEqual({ show: true, remindAt: 10 + IDLE_REMIND_DAYS });
+    expect(idleReminder(true, 50, first.remindAt).show).toBe(false);
+    expect(idleReminder(true, 10 + IDLE_REMIND_DAYS, first.remindAt).show).toBe(true);
+    expect(idleReminder(false, 60, first.remindAt)).toEqual({ show: false, remindAt: null });
+  });
 });
 
 describe('feast', () => {
   it('prices the feast and names the wait after one', () => {
     const eco = newEconomy(world, [0]);
-    expect(feastChips(eco).map(({ text, short }) => [text, short])).toEqual([['100 еды', false], ['20 дерева', false]]);
+    expect(feastChips(eco).map(({ text, short }) => [text, short])).toEqual([['100 еды', false], ['30 дерева', false]]);
     expect(feastBlocker(eco)).toBeNull();
     const fed = holdFeast(eco);
     if (typeof fed === 'string') throw new Error(fed);
-    expect(feastBlocker(fed)).toBe('Следующий пир — через 12 мес.');
+    expect(feastBlocker(fed)).toBe('Следующий пир — через 6 мес.');
     expect(feastChips({ ...eco, wood: 0 })[1]?.short).toBe(true);
   });
 });

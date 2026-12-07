@@ -50,17 +50,17 @@ export function effectLine(effect: ChoiceEffect): string {
   return effectParts(effect).map(({ text }) => text).join(' · ');
 }
 
-/** The first thing that is missing for the effect, or null when it can be afforded. */
+/** The first thing that is missing for the effect with how much is needed, or null when it can be afforded. */
 export function unaffordableReason(eco: Economy, province: number | null, effect: ChoiceEffect): string | null {
   if (canAfford(eco, province, effect)) return null;
-  const { food = 0, wood = 0, stone = 0, authority = 0 } = effect;
-  const short: RuKey =
-    eco.food + food * 100 < 0 ? 'choice.need.food'
-      : eco.wood + wood * 100 < 0 ? 'choice.need.wood'
-        : eco.stone + stone * 100 < 0 ? 'choice.need.stone'
-          : eco.authority + authority * 100 < 0 ? 'choice.need.authority'
-            : 'choice.need.pop';
-  return t(short);
+  const stocks = [['food', eco.food], ['wood', eco.wood], ['stone', eco.stone], ['authority', eco.authority]] as const;
+  for (const [key, stock] of stocks) {
+    const change = effect[key] ?? 0;
+    if (stock + change * 100 >= 0) continue;
+    return t('choice.needAmount').replace('{what}', t(`choice.need.${key}`))
+      .replace('{need}', String(-change)).replace('{have}', String(Math.floor(stock / 100)));
+  }
+  return t('choice.need.pop');
 }
 
 /** Everything the modal shows, with the province name and live numbers filled in. */
@@ -124,13 +124,13 @@ export class ChoiceModal {
       const button = el('button', 'ui-button choice-modal__option');
       button.type = 'button';
       button.disabled = !option.enabled;
-      button.title = option.reason ?? '';
       const effects = el('span', 'choice-modal__effect');
       option.effects.forEach(({ text, tone }, i) => {
         if (i > 0) effects.append(el('span', 'choice-modal__sep', ' · '));
         effects.append(el('span', `choice-modal__fx choice-modal__fx--${tone}`, text));
       });
       button.append(el('span', 'choice-modal__name', option.name), effects);
+      if (option.reason) button.append(el('span', 'choice-modal__reason', option.reason));
       button.addEventListener('click', () => {
         if (!button.disabled) this.onPick(index);
       });

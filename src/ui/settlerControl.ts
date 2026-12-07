@@ -8,7 +8,7 @@ import type { MapView } from '../render/MapView';
 import { MARK_DIM, MARK_VALID } from '../render/provinceState';
 import type { ScoutPath, ScoutToken } from '../render/scoutLayer';
 import type { World } from '../sim/world/types';
-import { renderCard, type TooltipCard } from './richTooltip';
+import { renderCard, type CardRow, type TooltipCard } from './richTooltip';
 import { yearlyPercent } from './wayModel';
 import { provinceCenter, scoutLift, scoutPosition } from './scoutControl';
 
@@ -73,8 +73,8 @@ export function settleMarks(world: World, eco: Economy, vis: Uint8Array): Uint8A
   return marks;
 }
 
-/** Hover card of a valid target: capacity, best way, stone, authority upkeep change, unrest warning. */
-export function settleCard(world: World, eco: Economy, to: number, days: number): TooltipCard {
+/** What settling a province would give: capacity, best way, stone, authority upkeep change, unrest warning. */
+export function settleFacts(world: World, eco: Economy, to: number): { rows: CardRow[]; note?: string } {
   const province = world.provinces[to];
   const economy = world.biomes.find(({ id }) => id === province?.biome)?.economy;
   const cap = report(world, { id: to, pop: 0, carry: 0, way: null, slots: [] }, eco.season).cap;
@@ -89,8 +89,6 @@ export function settleCard(world: World, eco: Economy, to: number, days: number)
     : net < 0 ? t('settleCard.drain') : undefined;
   const stone = (economy?.stone ?? 0) > 0;
   return {
-    title: t('settleCard.title'),
-    value: t('settleCard.days').replace('{n}', String(days)),
     rows: [
       { label: t('settleCard.capacity'), amount: String(cap), tone: 'neutral' },
       ...(best ? [{
@@ -107,6 +105,11 @@ export function settleCard(world: World, eco: Economy, to: number, days: number)
     ],
     ...(note ? { note } : {}),
   };
+}
+
+/** Hover card of a valid target: travel days plus `settleFacts`. */
+export function settleCard(world: World, eco: Economy, to: number, days: number): TooltipCard {
+  return { title: t('settleCard.title'), value: t('settleCard.days').replace('{n}', String(days)), ...settleFacts(world, eco, to) };
 }
 
 /** Settler mode on the map: target marks, the hover card body, the reason of a refused click. */

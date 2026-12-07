@@ -37,3 +37,21 @@ export class CameraFlight {
     return cam;
   }
 }
+
+/** Screen margin (CSS px) a revealed point must keep from the free area's edges. */
+const REVEAL_MARGIN = 80;
+
+/**
+ * Camera that brings `cell` into view at the same zoom, or null when it is already on screen right of
+ * `coverLeft` px (a panel on the left) and below `coverTop` px. The point lands in the middle of the free area.
+ */
+export function revealCamera(
+  cam: Camera, cell: { x: number; y: number }, view: { width: number; height: number }, coverLeft = 0, coverTop = 0,
+): Camera | null {
+  const sx = (cell.x - cam.x) * cam.zoom + view.width / 2;
+  const sy = (cell.y - cam.y) * cam.zoom + view.height / 2;
+  const margin = Math.min(REVEAL_MARGIN, (view.width - coverLeft) / 4, (view.height - coverTop) / 4);
+  const inside = sx >= coverLeft + margin && sx <= view.width - margin && sy >= coverTop + margin && sy <= view.height - margin;
+  if (inside) return null;
+  return { x: cell.x - coverLeft / 2 / cam.zoom, y: cell.y - coverTop / 2 / cam.zoom, zoom: cam.zoom };
+}

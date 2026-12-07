@@ -1,12 +1,14 @@
 import { ruProvince } from './ruProvince';
 import { ruMidgame } from './ruMidgame';
 import { ruSettle } from './ruSettle';
+import { ruRound2 } from './ruRound2';
 
 /** All UI strings. No Cyrillic in literals in src/ui/*.ts — only t(key). */
 export const ru = {
   ...ruProvince,
   ...ruSettle,
   ...ruMidgame,
+  ...ruRound2,
   'app.title': 'Стратегия поселения',
 
   'loading.title': 'Генерация мира',
@@ -82,10 +84,10 @@ export const ru = {
   'building.shrine': 'Святилище',
   'effect.farm': '+25% еды',
   'effect.sawmill': '+40% дерева',
-  'effect.quarry': '+50% камня',
+  'effect.quarry': '+3 камня в мес.',
   'effect.housing': '+25% места для людей',
   'effect.granary': '+200 к запасу еды',
-  'effect.shrine': '+0,5 власти в мес.',
+  'effect.shrine': '+1 власти в мес.',
   'build.noWood': 'Не хватает дерева',
   'build.noStone': 'Не хватает камня',
   'build.noStoneHere': 'В этой провинции не добывают камень',
@@ -272,7 +274,7 @@ export const ru = {
   'resource.wood': 'Дерево',
   'resource.stone': 'Камень',
   'resource.authority': 'Власть вождя',
-  'resource.authorityTitle': 'Власть вождя: за месяц {delta}. Сейчас: {income} от людей · {upkeep} за провинции.',
+  'resource.authorityTitle': 'Власть вождя: за месяц {delta}. От людей: +1,5 за каждые 100 жителей · {upkeep} за провинции.',
   'resource.authorityDelta': '{delta}/мес.',
   'resource.monthlyTitle': '{label}: прирост за месяц {delta}.',
   'resource.foodTitle': 'Еда: прирост за месяц {delta}. Люди едят по 1 в месяц.',
@@ -396,16 +398,11 @@ export const ru = {
   'bd.retrain': 'Переучиваются, еды вдвое меньше · {n} {provinces}',
   'bd.work': 'Работа · {n} {provinces}',
   'bd.flint': 'Кремневые орудия (+20 %)',
-  'bd.unrest': 'Смута −20 %',
   'bd.people': 'От людей ({people} чел.)',
   'bd.finds': 'Находки',
   'bd.shrines': 'Святилища',
   'bd.upkeep': 'Содержание провинций сверх трёх ({provinces})',
   'bd.bound': 'Предел власти',
-  'bd.unrestAuthority': 'Смута: не хватило власти',
-  'bd.growth': 'Рождаются дети',
-  'bd.plenty': 'Больше рождений благодаря запасам еды',
-  'bd.crowd': 'Теснота: уходят · {n} {provinces}',
   'bd.starve': 'Умирают от голода',
   'bd.movedIn': 'Прибудут в другие селения племени',
   'bd.movedOut': 'Уедут из своих селений',

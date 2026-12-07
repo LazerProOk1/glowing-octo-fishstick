@@ -17,16 +17,50 @@ export const SHOW_DELAY_MS = 150;
 const GAP = 6;
 const MARGIN = 4;
 
+/** Screen areas a card keeps clear of: open left panels (right edge) and the goals strip (bottom edge). */
+export interface CardAvoid {
+  /** Right edge of the open left panel the anchor sits in or next to: the card goes right of it. */
+  beside?: number;
+  /** Bottom edge of the goals strip: a card opening below the anchor starts under it. */
+  below?: number;
+}
+
 /** Top-left corner of a card under `anchor`, kept inside the viewport (flips above when it would not fit). */
 export function placeCard(
   anchor: { left: number; right: number; top: number; bottom: number },
   card: { width: number; height: number },
   viewport: { width: number; height: number },
+  avoid: CardAvoid = {},
 ): { left: number; top: number } {
+  const { beside = 0, below: under = 0 } = avoid;
+  if (beside > 0 && beside + GAP + card.width <= viewport.width - MARGIN) {
+    const from = under > 0 ? Math.max(anchor.top, under + GAP) : anchor.top;
+    return { left: beside + GAP, top: Math.max(MARGIN, Math.min(from, viewport.height - card.height - MARGIN)) };
+  }
   const left = Math.max(MARGIN, Math.min(anchor.left, viewport.width - card.width - MARGIN));
-  const below = anchor.bottom + GAP;
+  const below = Math.max(anchor.bottom, under) + GAP;
   const top = below + card.height <= viewport.height - MARGIN ? below : Math.max(MARGIN, anchor.top - GAP - card.height);
   return { left, top };
+}
+
+/** Left-column panels a card must not cover; cards of the menu column and the stocks bar go right of them. */
+const LEFT_PANELS = '.province-panel, .side-panel';
+const TOP_BARS = '.resourcebar';
+const TRACKER = '.goal-tracker';
+
+/** What the card of `target` keeps clear of, read from the open panels on screen. */
+function avoidFor(target: HTMLElement): CardAvoid {
+  const avoid: CardAvoid = {};
+  if (target.closest(`${LEFT_PANELS}, .side-menu, ${TOP_BARS}`)) {
+    for (const panel of document.querySelectorAll<HTMLElement>(LEFT_PANELS)) {
+      const rect = panel.getBoundingClientRect();
+      if (!panel.hidden && rect.width > 0) avoid.beside = Math.max(avoid.beside ?? 0, rect.right);
+    }
+  }
+  const tracker = document.querySelector<HTMLElement>(TRACKER);
+  const rect = tracker?.getBoundingClientRect();
+  if (target.closest(TOP_BARS) && tracker && !tracker.hidden && rect && rect.height > 0) avoid.below = rect.bottom;
+  return avoid;
 }
 
 export function renderCard(card: TooltipCard): HTMLElement[] {
@@ -91,7 +125,7 @@ export function attachRichTooltip(target: HTMLElement, card: () => TooltipCard |
     shownFor = target;
     const anchor = target.getBoundingClientRect();
     const { left, top } = placeCard(anchor, { width: tip.offsetWidth, height: tip.offsetHeight },
-      { width: window.innerWidth, height: window.innerHeight });
+      { width: window.innerWidth, height: window.innerHeight }, avoidFor(target));
     tip.style.transform = `translate(${left}px, ${top}px)`;
     document.addEventListener('pointermove', watchTarget, true);
   };

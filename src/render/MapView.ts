@@ -16,7 +16,7 @@ import type { World } from '../sim/world/types';
 import { createMapShader } from './mapShaderSetup';
 import type { FrameStats } from './frameBench';
 import { benchmarkFrames } from './gpuBench';
-import { CameraFlight } from './cameraFlight';
+import { CameraFlight, revealCamera } from './cameraFlight';
 import { startView } from './startView';
 import { clampCamera, minZoom, type Camera, type MapSize } from './camera';
 import { MapInput } from './mapInput';
@@ -261,6 +261,17 @@ export class MapView {
     const { width, height } = this.app.screen;
     const to = clampCamera({ x: cell.x, y: cell.y, zoom }, width, height, this.map);
     this.flight.start(clampCamera(this.cam, width, height, this.map), to, ms);
+  }
+
+  /** Pans (same zoom) so the cell is on screen and right of `coverLeft` px; no move when it already is. */
+  reveal(cell: { x: number; y: number }, ms: number, coverLeft = 0, coverTop = 0): void {
+    const to = revealCamera(this.cam, cell, this.app.screen, coverLeft, coverTop);
+    if (to) this.flyTo(to, to.zoom, ms);
+  }
+
+  /** Province under a client (CSS) point on the canvas, null off the map. */
+  provinceAtClient(clientX: number, clientY: number): number | null {
+    return this.provinceAt(this.input.toWorld(clientX, clientY));
   }
 
   /** Cell and zoom putting the start group and its neighbours in the middle third of the screen. */
