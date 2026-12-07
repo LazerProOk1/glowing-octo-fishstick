@@ -111,7 +111,7 @@ describe('feast', () => {
 });
 
 describe('province card moves', () => {
-  it('adds last month\'s moves to the growth line', () => {
+  it('adds net and migration parts to the growth line', () => {
     const eco = newEconomy(world, [0, 1]);
     const vis = new Uint8Array(5).fill(2);
     eco.provinces[0]!.moved = -3;
@@ -120,7 +120,7 @@ describe('province card moves', () => {
       const model = provincePanelModel(world, eco, vis, id);
       return model && model.owned ? model.owned.growth : null;
     };
-    expect(growth(0)).toMatch(/ · ушло 3$/);
-    expect(growth(1)).toMatch(/ · прибыло 3$/);
+    expect(growth(0)).toBe('−1,8 в мес. (+1,2 рождается · −3 ушло к соседям)');
+    expect(growth(1)).toBe('+3,5 в мес. (+0,5 рождается · +3 пришло от соседей)');
   });
 });

@@ -99,7 +99,9 @@ export function settleFacts(world: World, eco: Economy, to: number): { rows: Car
       { label: t('settleCard.stone'), amount: t(stone ? 'settleCard.yes' : 'settleCard.no'), tone: stone ? 'positive' : 'neutral' },
       {
         label: t('settleCard.upkeep'),
-        amount: t('settleCard.upkeepValue').replace('{n}', authorityNumber.format(upkeep / 100)),
+        amount: upkeep === 0
+          ? t('resource.authorityDelta').replace('{delta}', '0')
+          : t('settleCard.upkeepValue').replace('{n}', authorityNumber.format(upkeep / 100)),
         tone: note ? 'negative' : 'neutral',
       },
     ],

@@ -1,7 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { BreakdownSection } from '../../src/game/breakdown';
 import { lineLabel, provincesWord, sectionCard, sectionRows, signedAmount } from '../../src/ui/breakdownModel';
-import { placeCard } from '../../src/ui/richTooltip';
+import {
+  attachRichTooltip, hideDetachedRichTooltip, hideRichTooltip, placeCard, SHOW_DELAY_MS,
+} from '../../src/ui/richTooltip';
 
 describe('placeCard', () => {
   const viewport = { width: 1000, height: 700 };
@@ -81,5 +83,127 @@ describe('breakdown card model', () => {
     expect(card.total).toMatchObject({ amount: '−3', tone: 'negative' });
     expect(card.note).toContain('Запас: 4 мес.');
     expect(card.note).toContain('8 %');
+  });
+});
+
+class FakeTipElement {
+  hidden = false;
+  tabIndex = -1;
+  isConnected = true;
+  textContent: string | null = '';
+  className = '';
+  style: Record<string, string> = {};
+  offsetWidth = 240;
+  offsetHeight = 80;
+  children: FakeTipElement[] = [];
+  private listeners = new Map<string, Set<(e: unknown) => void>>();
+  append(...nodes: FakeTipElement[]): void { this.children.push(...nodes); }
+  replaceChildren(...nodes: FakeTipElement[]): void { this.children = [...nodes]; }
+  setAttribute(): void {}
+  closest(): null { return null; }
+  matches(): boolean { return true; }
+  getBoundingClientRect() { return { left: 10, right: 50, top: 10, bottom: 50, width: 40, height: 40 }; }
+  getClientRects() { return this.isConnected ? [this.getBoundingClientRect()] : []; }
+  addEventListener(type: string, fn: (e: unknown) => void): void {
+    if (!this.listeners.has(type)) this.listeners.set(type, new Set());
+    this.listeners.get(type)!.add(fn);
+  }
+  removeEventListener(type: string, fn: (e: unknown) => void): void {
+    this.listeners.get(type)?.delete(fn);
+  }
+  emit(type: string, event: Record<string, unknown> = {}): void {
+    for (const fn of this.listeners.get(type) ?? []) fn(event);
+  }
+}
+
+describe('attachRichTooltip sticky guards', () => {
+  afterEach(() => {
+    hideRichTooltip();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it('hides on pointerleave, pointerdown, wheel, and when the anchor detaches', () => {
+    vi.useFakeTimers();
+    const docListeners = new Map<string, Set<(e: unknown) => void>>();
+    const winListeners = new Map<string, Set<(e: unknown) => void>>();
+    const body = new FakeTipElement();
+    const fakeDocument = {
+      body,
+      activeElement: null,
+      createElement: () => new FakeTipElement(),
+      querySelectorAll: () => [],
+      querySelector: () => null,
+      addEventListener(type: string, fn: (e: unknown) => void) {
+        if (!docListeners.has(type)) docListeners.set(type, new Set());
+        docListeners.get(type)!.add(fn);
+      },
+      removeEventListener(type: string, fn: (e: unknown) => void) {
+        docListeners.get(type)?.delete(fn);
+      },
+    };
+    const fakeWindow = {
+      innerWidth: 1000,
+      innerHeight: 700,
+      addEventListener(type: string, fn: (e: unknown) => void) {
+        if (!winListeners.has(type)) winListeners.set(type, new Set());
+        winListeners.get(type)!.add(fn);
+      },
+      removeEventListener(type: string, fn: (e: unknown) => void) {
+        winListeners.get(type)?.delete(fn);
+      },
+    };
+    vi.stubGlobal('document', fakeDocument);
+    vi.stubGlobal('window', fakeWindow);
+
+    const anchor = new FakeTipElement();
+    const handle = attachRichTooltip(anchor as unknown as HTMLElement, () => ({
+      title: 'Каменоломня', value: 'ещё 2 мес.', rows: [], note: '+3 камня в мес.',
+    }));
+
+    // Detaching before delay finishes must not pop up a sticky tooltip at (4, 6).
+    anchor.emit('pointerenter');
+    anchor.isConnected = false;
+    vi.advanceTimersByTime(SHOW_DELAY_MS);
+    expect(body.children[0]?.hidden ?? true).toBe(true);
+
+    // Reattach, hover, and verify pointerdown and wheel hide it immediately.
+    anchor.isConnected = true;
+    anchor.emit('pointerenter');
+    vi.advanceTimersByTime(SHOW_DELAY_MS);
+    const tip = body.children[0]!;
+    expect(tip.hidden).toBe(false);
+
+    anchor.emit('pointerleave');
+    expect(tip.hidden).toBe(true);
+
+    // A click during the hover delay must cancel the pending card as well.
+    anchor.emit('pointerenter');
+    for (const fn of docListeners.get('pointerdown') ?? []) fn({});
+    vi.advanceTimersByTime(SHOW_DELAY_MS);
+    expect(tip.hidden).toBe(true);
+
+    anchor.emit('pointerenter');
+    vi.advanceTimersByTime(SHOW_DELAY_MS);
+    expect(tip.hidden).toBe(false);
+    for (const fn of docListeners.get('pointerdown') ?? []) fn({});
+    expect(tip.hidden).toBe(true);
+
+    anchor.emit('pointerenter');
+    vi.advanceTimersByTime(SHOW_DELAY_MS);
+    expect(tip.hidden).toBe(false);
+
+    for (const fn of winListeners.get('wheel') ?? []) fn({});
+    expect(tip.hidden).toBe(true);
+
+    // If anchor detaches while open, hideDetachedRichTooltip clears it.
+    anchor.emit('pointerenter');
+    vi.advanceTimersByTime(SHOW_DELAY_MS);
+    expect(tip.hidden).toBe(false);
+    anchor.isConnected = false;
+    hideDetachedRichTooltip();
+    expect(tip.hidden).toBe(true);
+
+    handle.destroy();
   });
 });

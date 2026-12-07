@@ -21,6 +21,7 @@ import { loadSave, onPageLeave, persistSnapshot, saveVisibility } from './saveCo
 import { ProvincePanel, provincePanelModel } from './provincePanel';
 import { Hud } from './hud';
 import type { MenuId } from './menuModel';
+import { hideRichTooltip } from './richTooltip';
 import { dayFraction, provinceCenter, ScoutPreview, scoutHireError, scoutTokens } from './scoutControl';
 import { stepDay, type DayState } from './sessionStep';
 import { SidePanels } from './sidePanels';
@@ -271,7 +272,7 @@ export class GameSession {
     this.eco = eco;
     this.view.setTowns(eco.provinces.map(({ id, pop }) => ({ province: id, pop })));
     this.hud.update(eco, this.world, this.clock?.tick ?? 0);
-    this.side.updateEconomy(eco, this.world);
+    this.side.updateEconomy(eco, this.world, this.settlers);
     this.syncFinds(eco, this.world);
     this.choiceModal.update(eco, this.world, this.clock?.tick ?? 0);
     if (eco.pending !== null && this.clock && !this.clock.paused) {
@@ -316,6 +317,8 @@ export class GameSession {
     this.setOrder(null);
     this.selectProvince(id);
     // Author playtest: never zoom on selection; pan only when the province is off screen or under the card.
+    this.tooltip.hide();
+    hideRichTooltip();
     this.view.reveal(provinceCenter(world, id), PROVINCE_FLIGHT_MS, this.panel.coverRight());
   };
 

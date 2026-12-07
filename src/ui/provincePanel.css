@@ -6,7 +6,7 @@
   z-index: 15;
   box-sizing: border-box;
   width: var(--panel-w);
-  max-width: calc(100% - 20px);
+  max-width: calc(100% - 68px);
   max-height: calc(100dvh - var(--province-top) - 16px);
   padding: 0 var(--sp-4) var(--sp-4);
   overflow: auto;
@@ -70,6 +70,18 @@
   margin: var(--sp-1) 0 0;
   color: var(--text-dim);
   font-size: var(--fs-s);
+}
+
+.province-panel__tier {
+  border-bottom: 1px dotted var(--line-btn);
+  cursor: help;
+}
+
+.province-panel__tier:hover,
+.province-panel__tier:focus-visible {
+  color: var(--text);
+  border-bottom-color: var(--accent);
+  outline: none;
 }
 
 .province-panel__secondary {

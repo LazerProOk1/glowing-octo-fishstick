@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BiomeDef } from '../../src/content/biomes/types';
-import type { Economy } from '../../src/game/economy';
+import { authorityCap, type Economy } from '../../src/game/economy';
 import { provinceName } from '../../src/game/names';
 import { formatInt } from '../../src/i18n/ru';
 import { defaultParams } from '../../src/sim/world/params';
@@ -33,7 +33,7 @@ describe('resourceBarModel', () => {
       ['Еда', '600', ' / 1\u202f460', ''],
       ['Дерево', '50', ' / 620', ''],
       ['Камень', '0', ' / 620', ''],
-      ['Власть вождя', '10', '', ''],
+      ['Власть вождя', '10', ' / 80', ''],
     ]);
   });
 
@@ -54,14 +54,35 @@ describe('resourceBarModel', () => {
     expect(stone).toMatchObject({ value: '0', delta: '', title: 'Камень: прирост за месяц 0.' });
   });
 
-  it('shows fractional monthly authority gains and losses without a capacity', () => {
+  it('shows fractional monthly authority gains and losses with cap, and «предел» when full', () => {
     const provinces: Economy['provinces'] = [...start.provinces, { id: 4, pop: 20, way: 'fields', carry: 0, slots: [] }];
     const gain = resourceBarModel({ ...start, provinces, authority: 1050, lastMonth: { ...start.lastMonth, authority: 130 } }).at(-1);
     const loss = resourceBarModel({ ...start, authority: 1049, lastMonth: { ...start.lastMonth, authority: -50 } }).at(-1);
 
-    expect(gain).toMatchObject({ resource: 'authority', value: '11', cap: '', delta: '+1,3/мес.' });
+    expect(gain).toMatchObject({ resource: 'authority', value: '11', cap: ' / 90', delta: '+1,3/мес.' });
     expect(gain?.title).toBe('Власть вождя: за месяц +1,3. От людей: +1,5 за каждые 100 жителей · −0,4 за провинции.');
-    expect(loss).toMatchObject({ value: '10', delta: '−0,5/мес.' });
+    expect(loss).toMatchObject({ value: '10', cap: ' / 80', delta: '−0,5/мес.' });
+
+    const cappedEco: Economy = { ...start, authority: authorityCap(start) };
+    const atCap = resourceBarModel(cappedEco, world, 0).at(-1);
+    expect(atCap).toMatchObject({ value: '80', cap: ' / 80', delta: 'предел' });
+    expect(atCap?.card?.note).toContain('теряется');
+
+    const nineProvinces: Province[] = Array.from({ length: 9 }, (_, id) => ({
+      id, isLand: true, water: null, center: { x: id, y: 0 }, neighbors: [],
+      biome: 'plains', cellCount: 150, coastal: false, lakeside: false,
+    }));
+    const droppingEco: Economy = {
+      ...start,
+      authority: authorityCap({ provinces: nineProvinces.map(({ id }) => ({ id, pop: 10, way: 'herds' as const, carry: 0, slots: [] })) }),
+      provinces: nineProvinces.map(({ id }) => ({ id, pop: 10, way: 'herds' as const, carry: 0, slots: [] })),
+    };
+    const dropping = resourceBarModel(droppingEco, {
+      ...world,
+      provinces: nineProvinces,
+    }, 0).at(-1);
+    expect(dropping?.delta).toBe('предел');
+    expect(dropping?.card?.total?.amount).toMatch(/^−/);
   });
 });
 
@@ -99,6 +120,26 @@ describe('provinceListModel', () => {
     expect(provinceListModel(world, eco)[0]).toMatchObject({ food: '−50', statuses: [] });
     expect(provinceListModel(world, { ...eco, food: 0, famineStreak: 1 }).map(({ statuses }) => statuses)).toEqual([['hungry'], []]);
   });
+
+  it('sorts provinces by people (default), monthly food, or ability to send settlers', () => {
+    const eco: Economy = {
+      ...start,
+      food: 10_000,
+      wood: 10_000,
+      authority: 5_000,
+      provinces: [
+        { id: 0, pop: 20, way: 'herds', carry: 0, slots: [{ building: 'farm', monthsLeft: 0 }] },
+        { id: 1, pop: 120, way: 'fields', carry: 0, slots: [] },
+        { id: 2, pop: 60, way: 'herds', carry: 0, slots: [] },
+      ],
+    };
+    expect(provinceListModel(world, eco).map(({ id }) => id)).toEqual([1, 2, 0]);
+    expect(provinceListModel(world, eco, 'food').map(({ id }) => id)).toEqual([0, 2, 1]);
+    const busy = [{ home: 1, province: 1, next: 2, progress: 0, path: [], target: 2 }];
+    expect(provinceListModel(world, eco, 'settlers', busy).map(({ id, canSettle }) => [id, canSettle])).toEqual([
+      [2, true], [1, false], [0, false],
+    ]);
+  });
 });
 
 describe('formatInt', () => {
@@ -117,8 +158,16 @@ describe('resourceBarModel hover cards', () => {
     const cells = resourceBarModel(eco, world, 0);
     expect(cells.every(({ card }) => card !== null)).toBe(true);
     const food = cells[1]!.card!;
-    expect(food.title).toBe('Еда');
+    expect(food.title).toBe('Прогноз на апрель');
     expect(food.rows.map(({ label }) => label)).toContain('Едят 160 чел.');
     expect(food.total?.label).toBe('Итого за месяц');
+
+    // November tick (250 days after 1 March) -> next month is December (winter): food forecast header & wood burn.
+    const winterCells = resourceBarModel(eco, world, 250);
+    expect(winterCells[1]!.card!.title).toBe('Прогноз на декабрь');
+    const wood = winterCells[2]!;
+    expect(wood.delta).toBe('−16');
+    expect(wood.card!.rows.map(({ label }) => label)).toContain('Дрова на зиму');
+    expect(wood.card!.total?.amount).toBe('−16');
   });
 });

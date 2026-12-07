@@ -9,7 +9,7 @@ export const ruSettle = {
   'settleCard.yes': 'есть',
   'settleCard.no': 'нет',
   'settleCard.upkeep': 'Содержание власти',
-  'settleCard.upkeepValue': '+{n}/мес.',
+  'settleCard.upkeepValue': '−{n}/мес.',
   'settleCard.unrest': 'Власти не хватит — начнётся смута',
   'settleCard.drain': 'Власть начнёт убывать каждый месяц',
 } as const satisfies Record<string, string>;

@@ -43,7 +43,7 @@
 .resourcebar__cell--food { min-width: 124px; }
 .resourcebar__cell--wood,
 .resourcebar__cell--stone { min-width: 100px; }
-.resourcebar__cell--authority { min-width: 80px; }
+.resourcebar__cell--authority { min-width: 112px; }
 
 .resourcebar__cell + .resourcebar__cell::before {
   content: '';
@@ -108,6 +108,34 @@
   color: var(--text-faint);
 }
 
+.province-list__filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1);
+  margin-bottom: var(--sp-1);
+}
+
+.province-list__filters .province-list__chip {
+  padding: 2px var(--sp-2);
+  color: var(--text-dim);
+  font-size: var(--fs-s);
+}
+
+.province-list__filters[hidden] {
+  display: none;
+}
+
+.province-list__filters .province-list__chip[aria-pressed='true'] {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.province-list__caption {
+  margin: 0 0 var(--sp-2);
+  color: var(--text-faint);
+  font-size: var(--fs-xs);
+}
+
 .province-list {
   margin: 0;
   padding: 0;
@@ -165,6 +193,13 @@
 .province-list__status--hungry { color: var(--warning); }
 
 @media (max-width: 400px) {
+  .province-list .province-list__row {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+  }
+
+  .province-list__statuses { grid-column: 1 / -1; }
+  .province-list__statuses:empty { display: none; }
+
   .resourcebar__cell {
     gap: var(--sp-1);
     padding-inline: var(--sp-1);

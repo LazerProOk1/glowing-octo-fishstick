@@ -1,6 +1,7 @@
 import type { Economy } from '../game/economy';
 import type { GameEvent } from '../game/events';
 import type { Scouts } from '../game/scouts';
+import type { Settlers } from '../game/settlers';
 import { t } from '../i18n/ru';
 import type { World } from '../sim/world/types';
 import { ChroniclePanel } from './chroniclePanel';
@@ -36,7 +37,7 @@ export class SidePanels {
   private readonly chronicle: ChroniclePanel;
   private readonly journal = new JournalPanel();
   private opened: MenuId | null = null;
-  private data: { eco: Economy; world: World } | null = null;
+  private data: { eco: Economy; world: World; settlers: readonly Settlers[] } | null = null;
   private scoutCount = 0;
   /** Last event the player has seen in the journal; undefined until the first update of a game. */
   private seen: GameEvent | null | undefined;
@@ -100,8 +101,8 @@ export class SidePanels {
     return true;
   }
 
-  updateEconomy(eco: Economy, world: World): void {
-    this.data = { eco, world };
+  updateEconomy(eco: Economy, world: World, settlers: readonly Settlers[] = []): void {
+    this.data = { eco, world, settlers };
     this.render();
   }
 
@@ -128,10 +129,10 @@ export class SidePanels {
   private render(): void {
     const { data, opened } = this;
     if (!data) return;
-    const { eco, world } = data;
+    const { eco, world, settlers } = data;
     if (this.seen === undefined || opened === 'journal') this.seen = eco.events[eco.events.length - 1] ?? null;
     this.refreshBadges();
-    if (opened === 'provinces') this.list.update(world, eco);
+    if (opened === 'provinces') this.list.update(world, eco, settlers);
     else if (opened === 'chronicle') this.chronicle.update(eco, world);
     else if (opened === 'journal') this.journal.update(eco.events, eco.seed);
   }

@@ -1,6 +1,8 @@
 import { monthBreakdown } from '../game/breakdown';
-import { authorityUpkeep, foodCap, materialCap, totalPop, type Economy } from '../game/economy';
+import { dateOfTick } from '../game/calendar';
+import { authorityCap, authorityUpkeep, foodCap, materialCap, totalPop, type Economy } from '../game/economy';
 import { formatInt, t } from '../i18n/ru';
+import { MONTHS_NOMINATIVE } from '../i18n/ruRound2';
 import type { World } from '../sim/world/types';
 import { sectionCard } from './breakdownModel';
 import { el } from './dom';
@@ -37,22 +39,29 @@ function signedAuthority(hundredths: number): string {
   return `${sign}${authorityNumber.format(Math.abs(hundredths) / 100)}`;
 }
 
-function authorityCell(eco: Economy, population: number, change: number, card: TooltipCard | null): ResourceCell {
+function authorityCell(eco: Economy, population: number, breakdown: ReturnType<typeof monthBreakdown>['authority'] | null): ResourceCell {
+  const capVal = authorityCap(eco);
+  const cap = ` / ${formatInt(capVal / 100)}`;
+  const value = formatInt(Math.round(eco.authority / 100));
+  const change = breakdown?.total ?? eco.lastMonth.authority;
+  const atCap = eco.authority >= capVal;
   const delta = signedAuthority(change);
   const upkeep = authorityUpkeep(eco.provinces.length);
   const unrest = eco.unrest ?? false;
+  const note = [atCap && t('authority.capNote'), unrest && t('unrest.note')].filter(Boolean).join('\n');
+  const titleBase = t('resource.authorityTitle')
+    .replace('{delta}', delta)
+    .replace('{income}', signedAuthority(population))
+    .replace('{upkeep}', signedAuthority(-upkeep));
   return {
     resource: 'authority',
     label: t('resource.authority'),
-    value: formatInt(Math.round(eco.authority / 100)),
-    cap: '',
-    delta: change === 0 ? '' : t('resource.authorityDelta').replace('{delta}', delta),
-    title: t('resource.authorityTitle')
-      .replace('{delta}', delta)
-      .replace('{income}', signedAuthority(population))
-      .replace('{upkeep}', signedAuthority(-upkeep)),
+    value,
+    cap,
+    delta: atCap ? t('authority.atCap') : change === 0 ? '' : t('resource.authorityDelta').replace('{delta}', delta),
+    title: atCap ? `${titleBase}\n${t('authority.capNote')}` : titleBase,
     ...(unrest ? { note: t('unrest.badge'), warning: true } : {}),
-    card: card && unrest ? { ...card, note: [card.note, t('unrest.note')].filter(Boolean).join('\n') } : card,
+    card: breakdown ? sectionCard(t('resource.authority'), `${value}${cap}`, breakdown, note ? { note } : {}) : null,
   };
 }
 
@@ -65,6 +74,7 @@ export function resourceBarModel(eco: Economy, world?: World, tick = 0): Resourc
   const population = totalPop(eco);
   const value = formatInt(population);
   const breakdown = world ? monthBreakdown(eco, world, tick) : null;
+  const nextMonth = dateOfTick(tick).month % 12;
   return [
     {
       resource: 'population', label, value, cap: '', delta: '', title: `${label}: ${value}`,
@@ -82,6 +92,9 @@ export function resourceBarModel(eco: Economy, world?: World, tick = 0): Resourc
       const forecast = food && world ? foodForecastModel(eco, world, tick) : null;
       const amount = formatInt(Math.floor(eco[resource] / 100));
       const cap = ` / ${formatInt(Math.floor((food ? foodCap(eco) : materialCap(eco)) / 100))}`;
+      const cardTitle = food
+        ? t('food.forecastTitle').replace('{month}', MONTHS_NOMINATIVE[nextMonth] ?? '')
+        : label;
       return {
         resource,
         label,
@@ -90,13 +103,10 @@ export function resourceBarModel(eco: Economy, world?: World, tick = 0): Resourc
         delta,
         title: forecast ? [title, ...forecast.lines].join('\n') : title,
         ...(forecast?.note ? { note: forecast.note } : {}),
-        card: breakdown ? sectionCard(label, `${amount}${cap}`, breakdown[resource], forecast ? { note: forecast.lines.join('\n') } : {}) : null,
+        card: breakdown ? sectionCard(cardTitle, `${amount}${cap}`, breakdown[resource], forecast ? { note: forecast.lines.join('\n') } : {}) : null,
       };
     }),
-    authorityCell(
-      eco, population, breakdown ? breakdown.authority.total : eco.lastMonth.authority,
-      breakdown ? sectionCard(t('resource.authority'), formatInt(Math.round(eco.authority / 100)), breakdown.authority) : null,
-    ),
+    authorityCell(eco, population, breakdown?.authority ?? null),
   ];
 }
 

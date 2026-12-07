@@ -50,18 +50,46 @@ function populationCard(world: World, id: number, pop: number, cap: number, biom
   };
 }
 
-function growthLine(pop: number, cap: number, fed: boolean, wellFed: boolean): string {
-  const tenths = fed ? growthTenths(pop, cap, wellFed) : 0;
-  if (tenths > 0) return t('province.growth').replace('{n}', (tenths / 10).toLocaleString('ru-RU'));
-  if (pop >= cap) return t('province.crowded');
-  return t(fed ? 'province.growthSlow' : 'province.growthStopped');
+function signedTenths(tenths: number): string {
+  if (tenths === 0) return '0';
+  const sign = tenths > 0 ? '+' : '−';
+  return `${sign}${(Math.abs(tenths) / 10).toLocaleString('ru-RU')}`;
 }
 
-/** «+0,8 в мес. · прибыло 3»: growth plus last month's moves inside the tribe. */
-function growthWithMoves(growth: string, moved: number): string {
-  if (moved === 0) return growth;
-  const move = t(moved > 0 ? 'province.movedIn' : 'province.movedOut').replace('{n}', String(Math.abs(moved)));
-  return `${growth} · ${move}`;
+function growthLine(pop: number, cap: number, fed: boolean, wellFed: boolean, moved: number): string {
+  const tenths = fed ? growthTenths(pop, cap, wellFed) : 0;
+  if (moved === 0) {
+    if (tenths > 0) return t('province.growth').replace('{n}', (tenths / 10).toLocaleString('ru-RU'));
+    if (pop >= cap) return t('province.crowded');
+    return t(fed ? 'province.growthSlow' : 'province.growthStopped');
+  }
+  const netText = t('province.growthNet').replace('{n}', signedTenths(tenths + moved * 10));
+  const movePart = t(moved > 0 ? 'province.movedNeighborsIn' : 'province.movedNeighborsOut')
+    .replace('{n}', String(Math.abs(moved)));
+  const birthPart = tenths > 0
+    ? t('province.growthBorn').replace('{n}', (tenths / 10).toLocaleString('ru-RU'))
+    : pop >= cap ? t('province.crowded') : fed ? null : t('province.growthStopped');
+  const parts = birthPart ? `${birthPart} · ${movePart}` : movePart;
+  return `${netText} (${parts})`;
+}
+
+function townTierInfo(pop: number): { label: string; card: TooltipCard } {
+  if (pop >= 150) {
+    return {
+      label: t('tier.city'),
+      card: { title: t('tier.cityTitle'), value: t('tier.cityBonus'), rows: [], note: t('tier.cityNote') },
+    };
+  }
+  if (pop >= 60) {
+    return {
+      label: t('tier.village'),
+      card: { title: t('tier.villageTitle'), value: t('tier.villageBonus'), rows: [], note: t('tier.villageNote') },
+    };
+  }
+  return {
+    label: t('tier.camp'),
+    card: { title: t('tier.campTitle'), value: '', rows: [], note: t('tier.campNote') },
+  };
 }
 
 /** Only visible land provinces have a panel; only owned ones show economic details. */
@@ -110,7 +138,8 @@ export function provincePanelModel(
       cap: report.cap,
       population: t('province.population').replace('{pop}', String(report.pop)).replace('{cap}', String(report.cap)),
       fill: report.cap > 0 ? Math.min(1, report.pop / report.cap) : Number(report.pop > 0),
-      growth: growthWithMoves(growthLine(report.pop, report.cap, fed, isWellFed(eco)), owned.moved ?? 0),
+      growth: growthLine(report.pop, report.cap, fed, isWellFed(eco), owned.moved ?? 0),
+      tier: townTierInfo(report.pop),
       populationCard: populationCard(world, id, report.pop, report.cap, biomeName),
       foodWorkers: report.foodWorkers,
       otherWorkers: report.otherWorkers,

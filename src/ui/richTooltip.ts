@@ -82,6 +82,8 @@ export function renderCard(card: TooltipCard): HTMLElement[] {
 
 let shared: HTMLElement | null = null;
 let shownFor: HTMLElement | null = null;
+let cancelPending: (() => void) | null = null;
+let globalAttached = false;
 
 function root(): HTMLElement {
   if (!shared) {
@@ -93,15 +95,45 @@ function root(): HTMLElement {
   return shared;
 }
 
+function attachGlobal(): void {
+  if (globalAttached) return;
+  globalAttached = true;
+  document.addEventListener('pointermove', watchTarget, true);
+  document.addEventListener('pointerdown', hideRichTooltip, true);
+  window.addEventListener('wheel', hideRichTooltip, { capture: true, passive: true });
+  document.addEventListener('scroll', hideRichTooltip, true);
+  window.addEventListener('blur', hideRichTooltip);
+  document.addEventListener('pointerleave', hideRichTooltip);
+}
+
+function detachGlobal(): void {
+  if (!globalAttached) return;
+  globalAttached = false;
+  document.removeEventListener('pointermove', watchTarget, true);
+  document.removeEventListener('pointerdown', hideRichTooltip, true);
+  window.removeEventListener('wheel', hideRichTooltip, true);
+  document.removeEventListener('scroll', hideRichTooltip, true);
+  window.removeEventListener('blur', hideRichTooltip);
+  document.removeEventListener('pointerleave', hideRichTooltip);
+}
+
 export function hideRichTooltip(): void {
+  const cancel = cancelPending;
+  cancelPending = null;
+  cancel?.();
   shownFor = null;
   if (shared) shared.hidden = true;
-  document.removeEventListener('pointermove', watchTarget, true);
+  detachGlobal();
+}
+
+export function hideDetachedRichTooltip(): void {
+  if (shownFor && (!shownFor.isConnected || shownFor.getClientRects().length === 0)) hideRichTooltip();
 }
 
 /** The target may be rebuilt under a card that is open; close it once the pointer has gone. */
 function watchTarget(): void {
-  if (shownFor && (!shownFor.isConnected || !(shownFor.matches(':hover') || shownFor === document.activeElement))) {
+  if (shownFor && (!shownFor.isConnected || shownFor.getClientRects().length === 0
+      || !(shownFor.matches(':hover') || shownFor === document.activeElement))) {
     hideRichTooltip();
   }
 }
@@ -116,7 +148,19 @@ export function attachRichTooltip(target: HTMLElement, card: () => TooltipCard |
   let timer: ReturnType<typeof setTimeout> | undefined;
   if (target.tabIndex < 0) target.tabIndex = 0; // Divs are not focusable by default.
 
+  const cancelTimer = (): void => {
+    if (timer !== undefined) {
+      clearTimeout(timer);
+      timer = undefined;
+    }
+    if (cancelPending === cancelTimer) cancelPending = null;
+  };
   const show = (): void => {
+    cancelTimer();
+    if (!target.isConnected || target.getClientRects().length === 0) {
+      hideRichTooltip();
+      return;
+    }
     const data = card();
     if (!data) return hideRichTooltip();
     const tip = root();
@@ -127,23 +171,29 @@ export function attachRichTooltip(target: HTMLElement, card: () => TooltipCard |
     const { left, top } = placeCard(anchor, { width: tip.offsetWidth, height: tip.offsetHeight },
       { width: window.innerWidth, height: window.innerHeight }, avoidFor(target));
     tip.style.transform = `translate(${left}px, ${top}px)`;
-    document.addEventListener('pointermove', watchTarget, true);
+    attachGlobal();
   };
   const later = (): void => {
-    clearTimeout(timer);
+    cancelPending?.();
     timer = setTimeout(show, SHOW_DELAY_MS);
+    cancelPending = cancelTimer;
+    attachGlobal();
   };
   const hide = (): void => {
-    clearTimeout(timer);
+    cancelTimer();
     if (shownFor === target) hideRichTooltip();
+    else if (!shownFor && !cancelPending) detachGlobal();
+  };
+  const onKeyDown = (event: KeyboardEvent): void => {
+    if (event.key === 'Escape') hide();
   };
   target.addEventListener('pointerenter', later);
   target.addEventListener('pointerleave', hide);
+  target.addEventListener('pointercancel', hide);
+  target.addEventListener('pointerdown', hide);
   target.addEventListener('focus', show);
   target.addEventListener('blur', hide);
-  target.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape') hide();
-  });
+  target.addEventListener('keydown', onKeyDown);
   return {
     refresh: () => {
       if (shownFor === target) show();
@@ -152,8 +202,11 @@ export function attachRichTooltip(target: HTMLElement, card: () => TooltipCard |
       hide();
       target.removeEventListener('pointerenter', later);
       target.removeEventListener('pointerleave', hide);
+      target.removeEventListener('pointercancel', hide);
+      target.removeEventListener('pointerdown', hide);
       target.removeEventListener('focus', show);
       target.removeEventListener('blur', hide);
+      target.removeEventListener('keydown', onKeyDown);
     },
   };
 }

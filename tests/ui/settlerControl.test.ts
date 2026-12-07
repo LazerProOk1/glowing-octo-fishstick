@@ -6,7 +6,7 @@ import { UNKNOWN, startVisibility } from '../../src/game/visibility';
 import { t } from '../../src/i18n/ru';
 import { defaultParams } from '../../src/sim/world/params';
 import type { Province, World } from '../../src/sim/world/types';
-import { SettlePreview, settleHint, settleTooltip, settlerMarker } from '../../src/ui/settlerControl';
+import { SettlePreview, settleCard, settleFacts, settleHint, settleTooltip, settlerMarker } from '../../src/ui/settlerControl';
 
 const provinces: Province[] = [[1], [0, 2, 3], [1], [1]].map((neighbors, id) => ({
   id, neighbors, center: { x: id * 10, y: 0 }, biome: id === 2 ? 'forest' : id === 3 ? 'coast' : 'plains',
@@ -55,5 +55,14 @@ describe('settler guidance', () => {
       token: { id: -1, kind: 'settlers', x: 15.5, y: 0.5, lift: 0.5, selected: false },
       path: { points: [{ x: 15.5, y: 0.5 }, { x: 20.5, y: 0.5 }], preview: false },
     });
+  });
+
+  it('shows authority upkeep change as a negative cost once above the free limit', () => {
+    const two = newEconomy(world, [0, 1]);
+    expect(settleFacts(world, two, 2).rows.find((row) => row.label === 'Содержание власти')?.amount).toBe('0/мес.');
+
+    const three = newEconomy(world, [0, 1, 2]);
+    const upkeepRow = settleCard(world, three, 3, 10).rows.find((row) => row.label === 'Содержание власти');
+    expect(upkeepRow?.amount).toBe('−0,4/мес.');
   });
 });

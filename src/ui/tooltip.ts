@@ -40,6 +40,7 @@ export class ProvinceTooltip {
   private x = 0;
   private y = 0;
   private pressed = false;
+  private suppressed = false;
   /** False until the pointer has moved once (no card at 0,0) and while it is over an interface element. */
   private overMap = false;
   /** Province under a client point, read on every move so the card never lags behind the pointer. */
@@ -58,14 +59,27 @@ export class ProvinceTooltip {
     this.root.append(this.titleEl, this.infoEl, this.findEl, this.orderEl);
     parent.append(this.root);
     window.addEventListener('pointermove', this.onMove, true);
+    window.addEventListener('pointerdown', this.onDown, true);
+    window.addEventListener('pointerup', this.onUp, true);
+    window.addEventListener('pointercancel', this.onLeave, true);
+    window.addEventListener('wheel', this.onWheel, { capture: true, passive: true });
+    window.addEventListener('pointerleave', this.onAnchorLeave, true);
+    window.addEventListener('blur', this.onLeave);
   }
 
   setResolver(resolve: ((clientX: number, clientY: number) => number | null) | null): void {
     this.resolve = resolve;
   }
 
+  /** Keep the old hover card hidden until the pointer moves again. */
+  hide(): void {
+    this.suppressed = true;
+    this.root.hidden = true;
+  }
+
   setWorld(world: World | null): void {
     this.world = world;
+    this.hide();
     this.setProvince(null);
     this.setOrderInfo(null, null);
   }
@@ -124,6 +138,12 @@ export class ProvinceTooltip {
 
   destroy(): void {
     window.removeEventListener('pointermove', this.onMove, true);
+    window.removeEventListener('pointerdown', this.onDown, true);
+    window.removeEventListener('pointerup', this.onUp, true);
+    window.removeEventListener('pointercancel', this.onLeave, true);
+    window.removeEventListener('wheel', this.onWheel, true);
+    window.removeEventListener('pointerleave', this.onAnchorLeave, true);
+    window.removeEventListener('blur', this.onLeave);
     this.root.remove();
   }
 
@@ -131,15 +151,38 @@ export class ProvinceTooltip {
     this.x = e.clientX;
     this.y = e.clientY;
     this.pressed = e.buttons !== 0;
+    if (!this.pressed) this.suppressed = false;
     this.overMap = e.target instanceof HTMLCanvasElement;
     const id = this.overMap && this.resolve ? this.resolve(e.clientX, e.clientY) : this.id;
     if (id !== this.id) this.setProvince(id);
     else this.update();
   };
 
+  private readonly onDown = (): void => {
+    this.pressed = true;
+    this.hide();
+  };
+
+  private readonly onUp = (): void => {
+    this.pressed = false;
+    this.update();
+  };
+
+  private readonly onWheel = (): void => this.hide();
+
+  private readonly onAnchorLeave = (e: PointerEvent): void => {
+    if (e.target instanceof HTMLCanvasElement) this.onLeave();
+  };
+
+  private readonly onLeave = (): void => {
+    this.overMap = false;
+    this.pressed = false;
+    this.update();
+  };
+
   /** Places the tooltip at the cursor without letting it leave the window edge. */
   private update(): void {
-    const visible = this.id !== null && !this.pressed && this.overMap && this.world !== null;
+    const visible = this.id !== null && !this.pressed && !this.suppressed && this.overMap && this.world !== null;
     this.root.hidden = !visible;
     if (!visible) return;
     const w = this.root.offsetWidth;

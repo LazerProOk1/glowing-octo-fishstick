@@ -58,6 +58,15 @@ describe('provincePanelModel', () => {
     expect(provincePanelModel(world, newEconomy(world, [0]), Uint8Array.of(1, 1), 0)?.owned).toEqual({
       pop: 90, cap: 220, population: '90 из 220', fill: 90 / 220,
       growth: '+1,2 в мес.', // well fed: the start store covers at least two months of eating
+      tier: {
+        label: 'деревня',
+        card: {
+          title: 'Деревня',
+          value: '+1 место под постройку',
+          rows: [],
+          note: 'От 150 жителей станет городом (+2 места).',
+        },
+      },
       populationCard: expect.objectContaining({ value: '90 из 220', total: expect.objectContaining({ amount: '220' }) }),
       foodWorkers: 64, otherWorkers: 26,
       workCards: expect.objectContaining({ food: expect.objectContaining({ value: '64' }) }),
@@ -102,5 +111,32 @@ describe('provincePanelModel', () => {
     const cards = provincePanelModel(world, newEconomy(world, [0]), Uint8Array.of(1, 1), 0)?.owned?.cards;
     expect(cards?.food.rows.map(({ label }) => label)).toEqual(['Стада · 1 провинция · весна ×100 %', 'Едят 90 чел.']);
     expect(cards?.wood.rows.map(({ label }) => label)).toEqual(['Работа · 1 провинция']);
+  });
+
+  it('shows town tier on owned provinces with slot bonus tooltip', () => {
+    const world = tiny();
+    const eco = newEconomy(world, [0]);
+    const tierOf = (pop: number) => {
+      eco.provinces[0]!.pop = pop;
+      return provincePanelModel(world, eco, Uint8Array.of(1, 1), 0)?.owned?.tier;
+    };
+    expect(tierOf(59)).toMatchObject({ label: 'стоянка', card: { title: 'Стоянка' } });
+    expect(tierOf(60)).toMatchObject({ label: 'деревня', card: { value: '+1 место под постройку' } });
+    expect(tierOf(149)).toMatchObject({ label: 'деревня', card: { value: '+1 место под постройку' } });
+    expect(tierOf(150)).toMatchObject({ label: 'город', card: { value: '+2 места под постройку' } });
+  });
+
+  it('shows net growth and migration parts when people moved this month', () => {
+    const world = tiny();
+    const eco = newEconomy(world, [0]);
+    eco.provinces[0]!.pop = 25;
+    eco.provinces[0]!.moved = -1;
+    // cap=220, pop=25, wellFed -> growthTenths = floor(10 * 25 * 14 * 220 / (1000 * 220)) = 3
+    expect(provincePanelModel(world, eco, Uint8Array.of(1, 1), 0)?.owned?.growth)
+      .toBe('−0,7 в мес. (+0,3 рождается · −1 ушло к соседям)');
+
+    eco.provinces[0]!.moved = 1;
+    expect(provincePanelModel(world, eco, Uint8Array.of(1, 1), 0)?.owned?.growth)
+      .toBe('+1,3 в мес. (+0,3 рождается · +1 пришло от соседей)');
   });
 });

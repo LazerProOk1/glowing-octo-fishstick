@@ -8,7 +8,7 @@ import { buildChoiceButton } from './buildMenu';
 import { el } from './dom';
 import { icon } from './icons';
 import { provincePanelModel, type PanelModel } from './provincePanelModel';
-import { attachRichTooltip, type CardRow, type TooltipCard } from './richTooltip';
+import { attachRichTooltip, hideDetachedRichTooltip, hideRichTooltip, type CardRow, type TooltipCard, type TooltipHandle } from './richTooltip';
 import { WayPicker } from './wayPicker';
 
 export { provincePanelModel };
@@ -49,6 +49,10 @@ export class ProvincePanel {
   private readonly root = el('section', 'province-panel');
   private readonly name = el('h2', 'province-panel__name');
   private readonly place = el('p', 'province-panel__place');
+  private readonly placeText = el('span');
+  private readonly tierEl = el('span', 'province-panel__tier');
+  private readonly tierTip: TooltipHandle;
+  private tierCard: TooltipCard | null = null;
   /** Name, place and close button: stays on top while the card scrolls. */
   private readonly head = el('header', 'province-panel__head');
   private readonly details = el('div', 'province-panel__details');
@@ -89,6 +93,10 @@ export class ProvincePanel {
       if (this.construction) onWay(this.construction.province, way);
     });
     this.root.addEventListener('keydown', this.keepSpaceOnButton);
+    this.tierEl.hidden = true;
+    this.tierTip = attachRichTooltip(this.tierEl, () => this.tierCard);
+    this.tierEl.tabIndex = -1;
+    this.place.append(this.placeText, this.tierEl);
     this.head.append(this.name, close, this.place);
     this.root.append(this.head, this.details, this.menu, this.hire.root, this.settle.root);
     parent.append(this.root);
@@ -108,20 +116,36 @@ export class ProvincePanel {
     this.construction = construction;
     this.triggers = [];
     this.root.hidden = model === null;
-    if (!model) return;
+    if (!model) {
+      this.tierCard = null;
+      this.tierTip.refresh();
+      hideRichTooltip();
+      return;
+    }
 
     this.root.setAttribute('aria-label', model.name);
     this.name.textContent = model.name;
-    this.place.textContent = model.place;
     this.hire.root.hidden = !('hire' in model);
     this.root.className = 'construction' in model ? 'province-panel province-panel--own' : 'province-panel';
     if ('construction' in model) {
+      this.placeText.textContent = `${model.place} · `;
+      this.tierEl.textContent = model.owned.tier.label;
+      this.tierEl.hidden = false;
+      this.tierEl.tabIndex = 0;
+      this.tierCard = model.owned.tier.card;
+      this.tierTip.refresh();
       this.showOwned(model.owned, model.construction.slots, model.find);
       const { chips, blocker, disabled } = model.hire;
       this.hire.update(chips, blocker, disabled);
       if (sameProvince) this.triggers[focusedTrigger]?.focus({ preventScroll: true });
       if (this.openSlot !== null) this.showMenu(this.openSlot);
     } else {
+      this.placeText.textContent = model.place;
+      this.tierEl.textContent = '';
+      this.tierEl.hidden = true;
+      this.tierEl.tabIndex = -1;
+      this.tierCard = null;
+      this.tierTip.refresh();
       this.details.replaceChildren(
         el('p', 'province-panel__secondary', model.status),
         heading(t('province.landTitle')),
@@ -130,6 +154,7 @@ export class ProvincePanel {
         ...(model.find === null ? [] : [el('p', 'province-panel__find', model.find)]),
       );
     }
+    hideDetachedRichTooltip();
   }
 
   /** Right edge (CSS px) of the card on screen, 0 when hidden: the map left of it is covered. */
@@ -258,6 +283,7 @@ export class ProvincePanel {
     this.openSlot = null;
     this.menu.hidden = true;
     this.menu.replaceChildren();
+    hideDetachedRichTooltip();
     trigger?.setAttribute('aria-expanded', 'false');
     if (restoreFocus) trigger?.focus();
     window.removeEventListener('keydown', this.onEscape, true);
