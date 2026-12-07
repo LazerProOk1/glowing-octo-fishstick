@@ -1,3 +1,5 @@
+import { giveGift, trade, type GiftKind, type TradeGet } from '../game/diplomacy';
+import type { Economy } from '../game/economy';
 import { provinceName } from '../game/names';
 import { validTribesForWorld, type GameSave } from '../game/save';
 import { spawnTribes, tribeName, type Tribe } from '../game/tribes';
@@ -26,4 +28,18 @@ export function tribeDisplayName(tribe: Pick<Tribe, 'id' | 'name' | 'origin'>, s
 export function tribeNameById(tribes: readonly Tribe[] | undefined, id: number, seed: string): string {
   const found = tribes?.find((tribe) => tribe.id === id);
   return found ? tribeDisplayName(found, seed) : tribeName(seed, id - 2);
+}
+
+export function performGift(
+  eco: Economy, tribes: Tribe[], tick: number, tribeId: number, kind: GiftKind,
+): { eco: Economy; tribes: Tribe[] } | null {
+  const result = giveGift({ eco, tribes, tick }, tribeId, kind);
+  return typeof result === 'string' ? null : result;
+}
+
+export function performTrade(
+  eco: Economy, tribes: Tribe[], tick: number, tribeId: number, get: TradeGet,
+): { eco: Economy; tribes: Tribe[] } | null {
+  const result = trade({ eco, tribes, tick }, tribeId, 'food', get);
+  return typeof result === 'string' ? null : result;
 }

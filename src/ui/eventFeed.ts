@@ -178,7 +178,7 @@ export class EventFeed {
     parent.append(this.root);
   }
 
-  update(events: readonly GameEvent[], seed: string, near?: (province: number) => boolean): void {
+  update(events: readonly GameEvent[], seed: string, near?: (province: number) => boolean, tribes?: readonly Tribe[]): void {
     if (events === this.events && seed === this.seed) return;
     const previous = this.events;
     const sameWorld = seed === this.seed && previous !== undefined;
@@ -189,7 +189,7 @@ export class EventFeed {
       for (const toast of this.toasts) this.drop(toast);
       return;
     }
-    for (const event of newToasts(previous, events, near)) this.push(createRow(eventRow(event, seed)));
+    for (const event of newToasts(previous, events, near)) this.push(createRow(eventRow(event, seed, tribes)));
   }
 
   /** A toast that is not a stored event (e.g. a scout waiting for orders). */

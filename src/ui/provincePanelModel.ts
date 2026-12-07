@@ -3,6 +3,7 @@ import { growthTenths, isWellFed, provinceReport, WATER_CAPACITY, type Economy }
 import { findsOf } from '../game/finds';
 import { provinceName } from '../game/names';
 import type { HireError } from '../game/scouts';
+import type { Tribe } from '../game/tribes';
 import { isVisible } from '../game/visibility';
 import { t, translate } from '../i18n/ru';
 import type { World } from '../sim/world/types';
@@ -11,6 +12,7 @@ import { sectionCard } from './breakdownModel';
 import { buildingSlotModel, buildMenuModel } from './buildMenu';
 import { settleFacts } from './settlerControl';
 import { findLine } from './findModel';
+import { tribeCardModel } from './neighboursModel';
 import type { TooltipCard } from './richTooltip';
 import { waySection } from './wayModel';
 
@@ -95,6 +97,7 @@ function townTierInfo(pop: number): { label: string; card: TooltipCard } {
 /** Only visible land provinces have a panel; only owned ones show economic details. */
 export function provincePanelModel(
   world: World, eco: Economy, vis: Uint8Array, id: number | null, hireError: HireError | null = null, tick = 0,
+  tribes: readonly Tribe[] = [],
 ) {
   if (id === null || !isVisible(vis, id)) return null;
   const province = world.provinces[id];
@@ -112,6 +115,14 @@ export function provincePanelModel(
   const report = provinceReport(eco, world, id);
   const owned = eco.provinces.find((entry) => entry.id === id);
   if (!report || !owned) {
+    const tribe = tribes.find((entry) => entry.met && entry.eco.provinces.some((prov) => prov.id === id));
+    if (tribe) {
+      return {
+        ...location,
+        owned: null,
+        foreign: tribeCardModel(eco, tribe),
+      };
+    }
     return {
       ...location,
       owned: null,

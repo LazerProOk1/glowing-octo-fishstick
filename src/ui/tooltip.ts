@@ -1,9 +1,12 @@
+import { attitudeWord } from '../game/diplomacy';
 import { provinceName } from '../game/names';
+import type { Tribe } from '../game/tribes';
 import { t, translate } from '../i18n/ru';
 import type { BiomeDef } from '../content/biomes/types';
 import { isVisible } from '../game/visibility';
 import type { Province, World } from '../sim/world/types';
 import { el } from './dom';
+import { tribeDisplayName } from './tribeSession';
 
 const OFFSET = 14;
 
@@ -28,10 +31,12 @@ export function fogInfo(p: Province, biomes: readonly BiomeDef[]): { title: stri
 export class ProvinceTooltip {
   private readonly root: HTMLElement;
   private readonly titleEl: HTMLElement;
+  private readonly tribeEl: HTMLElement;
   private readonly infoEl: HTMLElement;
   private readonly orderEl: HTMLElement;
   private readonly findEl: HTMLElement;
   private finds: ReadonlyMap<number, string> = new Map();
+  private tribes: readonly Tribe[] = [];
   private world: World | null = null;
   private id: number | null = null;
   private orderId: number | null = null;
@@ -51,12 +56,14 @@ export class ProvinceTooltip {
     this.root.hidden = true;
     this.root.setAttribute('role', 'tooltip');
     this.titleEl = el('div', 'tooltip__title');
+    this.tribeEl = el('div', 'tooltip__info');
+    this.tribeEl.hidden = true;
     this.infoEl = el('div', 'tooltip__info');
     this.orderEl = el('div', 'tooltip__info');
     this.orderEl.hidden = true;
     this.findEl = el('div', 'tooltip__info');
     this.findEl.hidden = true;
-    this.root.append(this.titleEl, this.infoEl, this.findEl, this.orderEl);
+    this.root.append(this.titleEl, this.tribeEl, this.infoEl, this.findEl, this.orderEl);
     parent.append(this.root);
     window.addEventListener('pointermove', this.onMove, true);
     window.addEventListener('pointerdown', this.onDown, true);
@@ -79,9 +86,16 @@ export class ProvinceTooltip {
 
   setWorld(world: World | null): void {
     this.world = world;
+    this.tribes = [];
     this.hide();
     this.setProvince(null);
     this.setOrderInfo(null, null);
+  }
+
+  /** Met tribes for province hover labels. */
+  setTribes(tribes: readonly Tribe[]): void {
+    this.tribes = tribes;
+    if (this.id !== null) this.setProvince(this.id);
   }
 
   /** Visibility for the fog variant; null shows full info everywhere. */
@@ -108,11 +122,25 @@ export class ProvinceTooltip {
     if (this.vis && !isVisible(this.vis, p.id)) {
       const f = fogInfo(p, biomes);
       this.titleEl.textContent = f.title;
+      this.tribeEl.textContent = '';
+      this.tribeEl.hidden = true;
       this.infoEl.textContent = f.info;
       this.findEl.hidden = true;
     } else {
       // Land gets its generated name; water is just «Море» / «Озеро» (an id means nothing to a player).
       this.titleEl.textContent = p.isLand && this.world ? provinceName(this.world.params.seed, p.id) : t(p.water === 'lake' ? 'tip.lakeTitle' : 'tip.seaTitle');
+      const tribe = p.isLand && this.world
+        ? this.tribes.find((entry) => entry.met && entry.eco.provinces.some((prov) => prov.id === p.id))
+        : undefined;
+      if (tribe && this.world) {
+        this.tribeEl.textContent = t('tooltip.tribe')
+          .replace('{tribe}', tribeDisplayName(tribe, this.world.params.seed))
+          .replace('{attitude}', t(`attitude.${attitudeWord(tribe.attitude)}`));
+        this.tribeEl.hidden = false;
+      } else {
+        this.tribeEl.textContent = '';
+        this.tribeEl.hidden = true;
+      }
       this.infoEl.textContent = provinceInfo(p, biomes);
       const find = this.finds.get(p.id);
       this.findEl.textContent = find ?? '';

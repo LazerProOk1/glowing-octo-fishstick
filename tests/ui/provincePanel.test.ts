@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { BiomeDef } from '../../src/content/biomes/types';
 import { newEconomy } from '../../src/game/economy';
 import { provinceName } from '../../src/game/names';
+import type { Tribe } from '../../src/game/tribes';
 import { defaultParams } from '../../src/sim/world/params';
 import type { Province, World } from '../../src/sim/world/types';
 import { provincePanelModel } from '../../src/ui/provincePanel';
@@ -138,5 +139,38 @@ describe('provincePanelModel', () => {
     eco.provinces[0]!.moved = 1;
     expect(provincePanelModel(world, eco, Uint8Array.of(1, 1), 0)?.owned?.growth)
       .toBe('+1,3 в мес. (+0,3 рождается · +1 пришло от соседей)');
+  });
+
+  it('opens a visible met tribe province in foreign mode with tribe info and diplomacy actions', () => {
+    const world = tiny();
+    const eco = newEconomy(world, [0]);
+    const tribeEco = newEconomy(world, [1]);
+    const tribe: Tribe = {
+      id: 2, name: 'Велгоры', colour: 2, eco: tribeEco, settlers: [], kin: false, parent: null,
+      attitude: 25, met: true, lastGiftMonth: -99, lastTradeMonth: -99,
+    };
+
+    const model = provincePanelModel(world, eco, Uint8Array.of(1, 1), 1, null, 0, [tribe]);
+    expect(model).toMatchObject({
+      name: provinceName(world.params.seed, 1),
+      owned: null,
+      foreign: {
+        id: 2,
+        name: 'Велгоры',
+        attitudeLabel: 'спокойны',
+        giftFood: { label: 'Дар еды', disabled: false },
+        giftWood: { label: 'Дар дерева', disabled: false },
+        tradeStone: { label: 'Обмен: 60 еды → 30 камня' },
+        tradeWood: { label: 'Обмен: 60 еды → 30 дерева' },
+      },
+    });
+    expect(model).not.toHaveProperty('construction');
+    expect(model).not.toHaveProperty('hire');
+    expect(model).not.toHaveProperty('settle');
+
+    const unmet = { ...tribe, met: false };
+    const neutral = provincePanelModel(world, eco, Uint8Array.of(1, 1), 1, null, 0, [unmet]);
+    expect(neutral).toMatchObject({ status: 'Ничейная земля', owned: null });
+    expect(neutral).not.toHaveProperty('foreign');
   });
 });

@@ -1,6 +1,7 @@
 import { dateOfTick } from '../game/calendar';
 import type { Economy } from '../game/economy';
 import type { Scouts } from '../game/scouts';
+import type { Tribe } from '../game/tribes';
 import { formatDate, t } from '../i18n/ru';
 import type { World } from '../sim/world/types';
 import { EventFeed } from './eventFeed';
@@ -57,10 +58,10 @@ export class Hud {
     this.tracker.setVisible(on);
   }
 
-  update(eco: Economy, world: World, tick: number): void {
+  update(eco: Economy, world: World, tick: number, tribes?: readonly Tribe[]): void {
     this.resources.update(eco, world, tick);
     this.tracker.update(eco, world);
-    this.feed.update(eco.events, eco.seed, nearOwnLand(eco, world));
+    this.feed.update(eco.events, eco.seed, nearOwnLand(eco, world), tribes);
   }
 
   /** A toast when a scout is left without orders, repeated every ~3 months while any stays idle. */

@@ -3,19 +3,17 @@ import type { BuildingId } from '../game/buildings';
 import { winterness } from '../game/calendar';
 import { advanceClock, faster, newClock, setSpeed, slower, SPEEDS, togglePause, type Clock } from '../game/clock';
 import { resolveChoice } from '../game/choices';
-import { applyContactChoice } from '../game/diplomacy';
+import { applyContactChoice, type GiftKind, type TradeGet } from '../game/diplomacy';
 import { newEconomy, setWay, startBuilding, type Economy } from '../game/economy';
 import { holdFeast } from '../game/feast';
 import { discoverFinds } from '../game/finds';
-import { ownersArray } from '../game/owners';
 import { hireScout, newScouts, orderScout, setScoutAuto } from '../game/scouts';
-import { canSendSettlers, sendSettlers, type Settlers } from '../game/settlers';
+import { canSendSettlers, type Settlers } from '../game/settlers';
 import type { GameSave, GameSnapshot } from '../game/save';
 import { pickStartGroup } from '../game/start';
 import { spawnTribes, type Tribe } from '../game/tribes';
-import { isVisible, sameVisibility, startVisibility } from '../game/visibility';
+import { sameVisibility, startVisibility } from '../game/visibility';
 import type { MapView } from '../render/MapView';
-import type { ScoutPath } from '../render/scoutLayer';
 import type { World } from '../sim/world/types';
 import { ChoiceModal } from './choiceModal';
 import { el } from './dom';
@@ -25,18 +23,19 @@ import { ProvincePanel, provincePanelModel } from './provincePanel';
 import { Hud } from './hud';
 import type { MenuId } from './menuModel';
 import { hideRichTooltip } from './richTooltip';
-import { dayFraction, provinceCenter, ScoutPreview, scoutHireError, scoutTokens } from './scoutControl';
-import { stepDay } from './sessionStep';
+import { dayFraction, provinceCenter, ScoutPreview, scoutHireError } from './scoutControl';
+import { stepDays } from './sessionStep';
+import { drawSessionUnits, resetUnitOverlays, trySendSettlers, type Order } from './sessionUnits';
 import { SidePanels } from './sidePanels';
-import { SettleMode, SettlePreview, settleHint, settlerMarker } from './settlerControl';
+import { SettleMode, SettlePreview, settleHint } from './settlerControl';
 import { TopBar } from './topBar';
 import type { ProvinceTooltip } from './tooltip';
-import { isKnownTribeLand, restoreTribes } from './tribeSession';
+import { sameProvinceIds, syncTribeView } from './tribeRender';
+import { performGift, performTrade, restoreTribes } from './tribeSession';
 
 // Author 2026-11-21: no flight to the start, the camera is there at once (0 = jump on the first frame).
 const FLIGHT_MS = 0;
 const PROVINCE_FLIGHT_MS = 600;
-type Order = { kind: 'scout'; id: number } | { kind: 'settlers'; home: number };
 
 /** Per-world game state on the main thread; reset drops it before a new world. */
 export class GameSession {
@@ -59,6 +58,7 @@ export class GameSession {
   private scouts = newScouts();
   private settlers: Settlers[] = [];
   private tribes: Tribe[] = [];
+  private mapOwners: Int16Array | null = null;
   private order: Order | null = null;
   private hovered: number | null = null;
   private shownFinds: readonly number[] | null = null;
@@ -78,16 +78,14 @@ export class GameSession {
     this.bar.element.append(this.settleHint);
     this.hud = new Hud(parent, () => this.side.show('chronicle'));
     this.choiceModal = new ChoiceModal(parent, this.pick);
+    const diplomacy = { onGift: this.gift, onTrade: this.tradeWith };
     this.panel = new ProvincePanel(parent, () => {
       if (this.order?.kind === 'settlers') this.setOrder(null);
       this.selectProvince(null);
-    }, this.build, this.hire, this.beginSettling, this.changeWay);
+    }, this.build, this.hire, this.beginSettling, this.changeWay, diplomacy);
     this.side = new SidePanels(parent, this.hud.bars, {
-      onProvince: this.flyToProvince,
-      onLead: this.lead,
-      onAuto: this.toggleScoutAuto,
-      onFeast: this.feast,
-      onOpen: () => this.selectProvince(null),
+      onProvince: this.flyToProvince, onLead: this.lead, onAuto: this.toggleScoutAuto,
+      onFeast: this.feast, ...diplomacy, onOpen: () => this.selectProvince(null),
     });
     onPageLeave(this.autosave);
     this.view.onProvinceClick(this.onProvinceClick);
@@ -117,16 +115,10 @@ export class GameSession {
     if (save && this.restore(save)) return save.clock.tick;
     const group = pickStartGroup(world);
     this.tribes = spawnTribes(world, group);
-    this.vis = startVisibility(world, group);
-    this.view.setOwnProvinces(group);
-    this.view.setVisibility(this.vis);
-    this.setFogOff(false);
-    const to = this.view.startView(group);
-    if (to) this.view.flyTo(to.cell, to.zoom, FLIGHT_MS);
+    const vis = startVisibility(world, group);
     this.clock = newClock();
-    this.view.setWinter(winterness(0));
-    this.bar.update(this.clock);
-    this.refreshEconomy(discoverFinds(newEconomy(world, group), world, this.vis, 0));
+    const eco = discoverFinds(newEconomy(world, group), world, vis, 0);
+    this.mountWorld(group, vis, eco, 0, group);
     return null;
   }
 
@@ -145,23 +137,30 @@ export class GameSession {
     const ids = save.eco.provinces.map(({ id }) => id);
     const tribes = restoreTribes(save, world, ids);
     if (tribes === null) return false;
-    this.vis = vis;
     this.scouts = save.scouts;
     this.settlers = save.settlers;
     this.tribes = tribes;
-    this.view.setOwnProvinces(ids);
-    this.view.setVisibility(vis);
-    this.setFogOff(false);
-    const to = this.view.startView(ids.slice(0, 1));
-    if (to) this.view.flyTo(to.cell, to.zoom, FLIGHT_MS);
     const speed = Math.min(Math.max(save.clock.speed, 0), SPEEDS.length - 1);
     this.clock = { ...newClock(), tick: save.clock.tick, speed };
-    this.view.setWinter(winterness(save.clock.tick));
-    this.bar.update(this.clock);
-    this.refreshEconomy(save.eco);
+    this.mountWorld(ids, vis, save.eco, save.clock.tick, ids.slice(0, 1));
     this.refreshScoutPanel();
     this.drawUnits();
     return true;
+  }
+
+  private mountWorld(ids: readonly number[], vis: Uint8Array, eco: Economy, tick: number, focus: readonly number[]): void {
+    this.vis = vis;
+    this.view.setOwnProvinces(ids);
+    this.view.setVisibility(vis);
+    this.setFogOff(false);
+    const to = this.view.startView(focus);
+    if (to) this.view.flyTo(to.cell, to.zoom, FLIGHT_MS);
+    this.view.setWinter(winterness(tick));
+    if (this.clock) this.bar.update(this.clock);
+    if (this.world) {
+      this.mapOwners = syncTribeView(this.view, eco, this.tribes, vis, this.world.params.seed, true, this.tooltip);
+    }
+    this.refreshEconomy(eco);
   }
 
   private autosave = (): void => {
@@ -180,7 +179,9 @@ export class GameSession {
     this.choiceModal.clear();
     this.shownFinds = null;
     this.view.setFinds([]);
+    this.view.setTribeLabels([]);
     this.tooltip.setFinds(new Map());
+    this.tooltip.setTribes([]);
     this.vis = null;
     this.clearUnits();
     this.bar.setVisible(false);
@@ -197,27 +198,33 @@ export class GameSession {
     this.bar.update(next.clock);
     this.view.setWinter(winterness(next.clock.tick));
 
-    let day = { eco, vis, scouts: before, settlers: beforeSettlers, tribes };
-    for (let i = 1; i <= next.ticks; i++) day = stepDay(day, world, clock.tick + i);
+    const day = stepDays({ eco, vis, scouts: before, settlers: beforeSettlers, tribes }, world, clock.tick, next.ticks);
     const { eco: updated, vis: visibility } = day;
     this.scouts = day.scouts;
     this.settlers = day.settlers;
     this.tribes = day.tribes;
-    if (updated.provinces.length !== eco.provinces.length) {
-      this.view.setOwnProvinces(updated.provinces.map(({ id }) => id));
-    }
+    const ownChanged = !sameProvinceIds(eco.provinces, updated.provinces);
+    if (ownChanged) this.view.setOwnProvinces(updated.provinces.map(({ id }) => id));
     const visibilityChanged = !sameVisibility(vis, visibility);
     if (visibilityChanged) {
       this.vis = visibility;
       this.view.setVisibility(visibility);
       if (!this.fogOff) this.tooltip.setVisibility(visibility);
     }
+    const tribesChanged = this.tribes !== tribes;
+    if (ownChanged || visibilityChanged || tribesChanged) {
+      this.mapOwners = syncTribeView(this.view, updated, this.tribes, visibility, world.params.seed, this.tribes.length !== tribes.length, this.tooltip);
+    }
     if (updated !== eco) this.refreshEconomy(updated);
+    else if (tribesChanged) {
+      this.side.updateTribes(this.tribes);
+      if (this.selection !== null) this.selectProvince(this.selection);
+    }
     const scoutsChanged = this.scouts.list.some((scout, index) => scout !== before.list[index]);
     const moving = next.clock.carryMs !== clock.carryMs
       && (this.settlers.length > 0 || this.scouts.list.some((scout) => scout.next !== null));
     if (scoutsChanged) this.refreshScoutPanel();
-    const previewChanged = (visibilityChanged || tribes !== day.tribes) && this.order?.kind === 'settlers' && updated === eco;
+    const previewChanged = (visibilityChanged || tribesChanged) && this.order?.kind === 'settlers' && updated === eco;
     if (scoutsChanged || this.settlers !== beforeSettlers || moving || previewChanged) {
       this.drawUnits();
     }
@@ -228,23 +235,31 @@ export class GameSession {
   }
 
   private build = (province: number, slot: number, building: BuildingId): void => {
-    const { world, eco } = this;
-    if (!world || !eco) return;
-    const updated = startBuilding(eco, world, province, slot, building);
-    if (typeof updated !== 'string') this.refreshEconomy(updated);
+    if (this.world && this.eco) this.applyEco(startBuilding(this.eco, this.world, province, slot, building));
   };
-
   private feast = (): void => {
-    const updated = this.eco ? holdFeast(this.eco) : null;
-    if (updated !== null && typeof updated !== 'string') this.refreshEconomy(updated);
+    if (this.eco) this.applyEco(holdFeast(this.eco));
   };
-
   private changeWay = (province: number, way: Way): void => {
-    const { world, eco } = this;
-    if (!world || !eco) return;
-    const updated = setWay(eco, world, province, way);
-    if (typeof updated !== 'string') this.refreshEconomy(updated);
+    if (this.world && this.eco) this.applyEco(setWay(this.eco, this.world, province, way));
   };
+  private applyEco(result: Economy | string): void {
+    if (typeof result !== 'string') this.refreshEconomy(result);
+  }
+  private readonly gift = (tribeId: number, kind: GiftKind): void => {
+    const result = this.eco && this.clock ? performGift(this.eco, this.tribes, this.clock.tick, tribeId, kind) : null;
+    if (result) this.commitDiplomacy(result);
+  };
+  private readonly tradeWith = (tribeId: number, get: TradeGet): void => {
+    const result = this.eco && this.clock ? performTrade(this.eco, this.tribes, this.clock.tick, tribeId, get) : null;
+    if (result) this.commitDiplomacy(result);
+  };
+  private commitDiplomacy(result: { eco: Economy; tribes: Tribe[] }): void {
+    this.tribes = result.tribes;
+    this.tooltip.setTribes(this.tribes);
+    this.refreshEconomy(result.eco);
+    this.autosave();
+  }
 
   /** Escape first cancels a pending order, leaving the province panel unchanged. */
   closePanel = (): void => {
@@ -274,8 +289,8 @@ export class GameSession {
     if (!this.world) return;
     this.eco = eco;
     this.view.setTowns(eco.provinces.map(({ id, pop }) => ({ province: id, pop })));
-    this.hud.update(eco, this.world, this.clock?.tick ?? 0);
-    this.side.updateEconomy(eco, this.world, this.settlers);
+    this.hud.update(eco, this.world, this.clock?.tick ?? 0, this.tribes);
+    this.side.updateEconomy(eco, this.world, this.settlers, this.tribes);
     this.syncFinds(eco, this.world);
     this.choiceModal.update(eco, this.world, this.clock?.tick ?? 0, this.tribes);
     if (eco.pending !== null && this.clock && !this.clock.paused) {
@@ -299,7 +314,10 @@ export class GameSession {
     const pending = eco.pending;
     const result = resolveChoice(eco, world, index, clock.tick);
     if (typeof result === 'string') return;
-    if (pending) this.tribes = applyContactChoice(this.tribes, pending, index);
+    if (pending) {
+      this.tribes = applyContactChoice(this.tribes, pending, index);
+      this.tooltip.setTribes(this.tribes);
+    }
     this.refreshEconomy(result);
     this.autosave();
   };
@@ -308,7 +326,7 @@ export class GameSession {
     if (id !== null) this.side.close(); // the panels and the card share the left column
     const { world, eco, vis } = this;
     const model = id !== null && world && eco && vis
-      ? provincePanelModel(world, eco, vis, id, scoutHireError(eco, this.scouts, id), this.clock?.tick ?? 0)
+      ? provincePanelModel(world, eco, vis, id, scoutHireError(eco, this.scouts, id), this.clock?.tick ?? 0, this.tribes)
       : null;
     this.selection = model === null ? null : id;
     this.panel.update(model);
@@ -367,12 +385,8 @@ export class GameSession {
     if (!world || id === null) return;
     if (order.kind === 'settlers') {
       if (!eco || !vis || !clock) return;
-      const result = sendSettlers(eco, world, vis, this.settlers, order.home, id, clock.tick, ownersArray({ eco, tribes, vis }));
-      if (typeof result === 'string') {
-        if (result === 'taken' && isVisible(vis, id)) this.settleHint.textContent = settleHint(order.home);
-        else this.settleMode.reject(result === 'taken' ? 'unknown' : result);
-        return;
-      }
+      const result = trySendSettlers(eco, world, vis, this.settlers, tribes, order.home, id, clock.tick, this.settleMode);
+      if (!result) return;
       this.settlers = result.groups;
       this.setOrder(null);
       this.refreshEconomy(result.eco);
@@ -407,39 +421,20 @@ export class GameSession {
     this.scouts = newScouts();
     this.settlers = [];
     this.tribes = [];
+    this.mapOwners = null;
     this.order = null;
     this.hovered = null;
-    this.preview.clear();
-    this.settlePreview.clear();
-    this.settleHint.textContent = '';
-    this.settleHint.hidden = true;
-    this.tooltip.setOrderInfo(null, null);
-    this.view.setOrdering(false);
-    this.view.setScouts([]);
-    this.view.setScoutPaths([]);
+    resetUnitOverlays(this.settleHint, this.preview, this.settlePreview, this.view, this.tooltip);
   }
 
   private drawUnits(): void {
     const { clock, world, order, hovered, eco, vis, settlers } = this;
     if (!clock || !world) return;
-    const fraction = dayFraction(clock);
-    const paths: ScoutPath[] = [];
-    const selected = order?.kind === 'scout' ? order.id : null;
-    const tokens = scoutTokens(world, eco, this.scouts, { fraction, selected, hovered }, this.preview, paths);
-    if (eco) {
-      for (const group of settlers) {
-        const { token, path } = settlerMarker(world, eco, group, fraction);
-        tokens.push(token);
-        if (path) paths.push(path);
-      }
-    }
-    const target = order?.kind === 'settlers' && eco && vis && hovered !== null && !isKnownTribeLand(this.tribes, vis, hovered)
-      ? this.settlePreview.target(world, eco, vis, settlers, order.home, hovered) : null;
-    if (target && 'points' in target) paths.push({ points: target.points, preview: true });
-    const home = order?.kind === 'settlers' ? order.home : null;
-    this.tooltip.setOrderInfo(target ? hovered : null, this.settleMode.update(this.view, world, eco, vis, home, hovered, target));
-    this.view.setScouts(tokens);
-    this.view.setScoutPaths(paths);
+    drawSessionUnits({
+      clock, world, eco, vis, scouts: this.scouts, settlers, tribes: this.tribes,
+      order, hovered, owners: this.mapOwners, preview: this.preview,
+      settlePreview: this.settlePreview, settleMode: this.settleMode, view: this.view, tooltip: this.tooltip,
+    });
   }
 
   private change(f: (c: Clock) => Clock): void {

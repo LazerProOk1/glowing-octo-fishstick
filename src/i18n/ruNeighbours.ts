@@ -2,10 +2,34 @@
 export const ruNeighbours = {
   'tribe.kinName': 'Родичи из {name}',
 
+  'menu.neighbours': 'Соседи',
+  'menu.neighbours.key': 'С',
+  'menu.neighbours.hint': 'Встреченные племена: отношение, дары и обмен.',
+  'key.menuNeighbours': 'Соседи',
+
   'attitude.hostile': 'враждебны',
   'attitude.wary': 'насторожены',
   'attitude.calm': 'спокойны',
   'attitude.friendly': 'дружны',
+
+  'neighbours.empty': 'Пока никого не встретили — разведчики найдут соседей',
+  'neighbours.kin': 'родичи',
+  'neighbours.provinces': '{n} {word}',
+  'neighbours.people': '~{n} чел.',
+  'neighbours.attitude': 'Отношение',
+  'neighbours.attitudeTitle': 'Отношение: {value}',
+  'neighbours.giftFood': 'Дар еды',
+  'neighbours.giftWood': 'Дар дерева',
+  'neighbours.giftCooldown': 'Следующий дар — через {n} мес.',
+  'neighbours.tradeStone': 'Обмен: 60 еды → 30 камня',
+  'neighbours.tradeWood': 'Обмен: 60 еды → 30 дерева',
+  'neighbours.tradeNotFriendly': 'Для обмена нужны отношения от +20',
+  'neighbours.tradeCooldown': 'Следующий обмен — через {n} мес.',
+  'neighbours.tradeNoStone': 'У племени не хватает камня',
+  'neighbours.tradeNoWood': 'У племени не хватает дерева',
+
+  'tooltip.tribe': '{tribe} · {attitude}',
+  'settle.taken': 'Занято: {tribe}',
 
   'event.metTribe': 'Встречено племя «{tribe}»',
   'event.unrestWarning': 'Дальние деревни ропщут',

@@ -7,11 +7,15 @@ import { settleBlocker } from './actionChips';
 import { buildChoiceButton } from './buildMenu';
 import { el } from './dom';
 import { icon } from './icons';
+import type { DiplomacyHandlers } from './neighboursModel';
 import { provincePanelModel, type PanelModel } from './provincePanelModel';
 import { attachRichTooltip, hideDetachedRichTooltip, hideRichTooltip, type CardRow, type TooltipCard, type TooltipHandle } from './richTooltip';
+import { renderAttitudeMeter, renderTribeActions, renderTribeTitle } from './tribeActions';
 import { WayPicker } from './wayPicker';
 
 export { provincePanelModel };
+
+const NOOP_DIPLOMACY: DiplomacyHandlers = { onGift() {}, onTrade() {} };
 
 type OwnedProvince = NonNullable<NonNullable<PanelModel>['owned']>;
 type Construction = Extract<PanelModel, { construction: object }>['construction'];
@@ -55,6 +59,7 @@ export class ProvincePanel {
   private tierCard: TooltipCard | null = null;
   /** Name, place and close button: stays on top while the card scrolls. */
   private readonly head = el('header', 'province-panel__head');
+  private readonly tribeHead = el('div', 'province-panel__tribe');
   private readonly details = el('div', 'province-panel__details');
   private readonly menu = el('div', 'build-menu');
   private readonly hire: ActionBlock;
@@ -71,6 +76,7 @@ export class ProvincePanel {
     onHire: (province: number) => void,
     onSettle: (province: number) => void,
     onWay: (province: number, way: Way) => void = () => {},
+    private readonly diplomacy: DiplomacyHandlers = NOOP_DIPLOMACY,
   ) {
     const close = el('button', 'ui-button province-panel__close', '×');
     close.type = 'button';
@@ -96,8 +102,9 @@ export class ProvincePanel {
     this.tierEl.hidden = true;
     this.tierTip = attachRichTooltip(this.tierEl, () => this.tierCard);
     this.tierEl.tabIndex = -1;
+    this.tribeHead.hidden = true;
     this.place.append(this.placeText, this.tierEl);
-    this.head.append(this.name, close, this.place);
+    this.head.append(this.name, close, this.place, this.tribeHead);
     this.root.append(this.head, this.details, this.menu, this.hire.root, this.settle.root);
     parent.append(this.root);
   }
@@ -113,10 +120,13 @@ export class ProvincePanel {
       this.dismissMenu();
     }
     const focusedTrigger = this.triggers.findIndex((button) => button === document.activeElement);
+    const focusedTribeAction = (document.activeElement as { dataset?: { tribeAction?: string } } | null)?.dataset?.tribeAction;
     this.construction = construction;
     this.triggers = [];
     this.root.hidden = model === null;
     if (!model) {
+      this.tribeHead.hidden = true;
+      this.tribeHead.replaceChildren();
       this.tierCard = null;
       this.tierTip.refresh();
       hideRichTooltip();
@@ -126,8 +136,14 @@ export class ProvincePanel {
     this.root.setAttribute('aria-label', model.name);
     this.name.textContent = model.name;
     this.hire.root.hidden = !('hire' in model);
-    this.root.className = 'construction' in model ? 'province-panel province-panel--own' : 'province-panel';
+    this.root.className = 'construction' in model
+      ? 'province-panel province-panel--own'
+      : 'foreign' in model
+        ? 'province-panel province-panel--foreign'
+        : 'province-panel';
     if ('construction' in model) {
+      this.tribeHead.hidden = true;
+      this.tribeHead.replaceChildren();
       this.placeText.textContent = `${model.place} · `;
       this.tierEl.textContent = model.owned.tier.label;
       this.tierEl.hidden = false;
@@ -139,7 +155,26 @@ export class ProvincePanel {
       this.hire.update(chips, blocker, disabled);
       if (sameProvince) this.triggers[focusedTrigger]?.focus({ preventScroll: true });
       if (this.openSlot !== null) this.showMenu(this.openSlot);
+    } else if ('foreign' in model) {
+      this.placeText.textContent = model.place;
+      this.tierEl.textContent = '';
+      this.tierEl.hidden = true;
+      this.tierEl.tabIndex = -1;
+      this.tierCard = null;
+      this.tierTip.refresh();
+      this.tribeHead.replaceChildren(renderTribeTitle(model.foreign), renderAttitudeMeter(model.foreign));
+      this.tribeHead.hidden = false;
+      this.details.replaceChildren(
+        renderTribeActions(model.foreign, this.diplomacy),
+        ...(model.find === null ? [] : [el('p', 'province-panel__find', model.find)]),
+      );
+      if (focusedTribeAction) {
+        const target = this.details.querySelector<HTMLButtonElement>(`button[data-tribe-action="${focusedTribeAction}"]`);
+        if (target && !target.disabled) target.focus({ preventScroll: true });
+      }
     } else {
+      this.tribeHead.hidden = true;
+      this.tribeHead.replaceChildren();
       this.placeText.textContent = model.place;
       this.tierEl.textContent = '';
       this.tierEl.hidden = true;

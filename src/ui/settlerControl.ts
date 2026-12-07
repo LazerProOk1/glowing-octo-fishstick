@@ -63,12 +63,12 @@ export function settlerMarker(world: World, eco: Economy, group: Settlers, fract
 }
 
 /** Map marks for settler mode: valid targets, other foreign land dimmed, own land untouched. */
-export function settleMarks(world: World, eco: Economy, vis: Uint8Array): Uint8Array {
+export function settleMarks(world: World, eco: Economy, vis: Uint8Array, owners?: Int16Array): Uint8Array {
   const own = new Set(eco.provinces.map(({ id }) => id));
   const marks = new Uint8Array(world.provinces.length);
   for (const province of world.provinces) {
     if (!province.isLand || own.has(province.id)) continue;
-    marks[province.id] = settleTargetError(eco, world, vis, province.id) === null ? MARK_VALID : MARK_DIM;
+    marks[province.id] = settleTargetError(eco, world, vis, province.id, owners) === null ? MARK_VALID : MARK_DIM;
   }
   return marks;
 }
@@ -116,7 +116,7 @@ export function settleCard(world: World, eco: Economy, to: number, days: number)
 
 /** Settler mode on the map: target marks, the hover card body, the reason of a refused click. */
 export class SettleMode {
-  private marked: { world: World; eco: Economy; vis: Uint8Array } | null = null;
+  private marked: { world: World; eco: Economy; vis: Uint8Array; owners?: Int16Array } | null = null;
   private timer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(private readonly hint: HTMLElement) {}
@@ -124,7 +124,7 @@ export class SettleMode {
   /** Syncs the marks with the order (home null — no settler order); returns the tooltip order content. */
   update(
     view: MapView, world: World, eco: Economy | null, vis: Uint8Array | null, home: number | null,
-    hovered: number | null, target: SettleTarget | null,
+    hovered: number | null, target: SettleTarget | null, owners?: Int16Array,
   ): string | HTMLElement[] | null {
     if (home === null || !eco || !vis) {
       if (this.marked) view.setSettleMarks(null);
@@ -132,9 +132,9 @@ export class SettleMode {
       return null;
     }
     const { marked } = this;
-    if (marked?.world !== world || marked.eco !== eco || marked.vis !== vis) {
-      this.marked = { world, eco, vis };
-      view.setSettleMarks(settleMarks(world, eco, vis));
+    if (marked?.world !== world || marked.eco !== eco || marked.vis !== vis || marked.owners !== owners) {
+      this.marked = { world, eco, vis, owners };
+      view.setSettleMarks(settleMarks(world, eco, vis, owners));
     }
     if (target === null || hovered === null) return null;
     return 'error' in target ? settleTooltip(target) : renderCard(settleCard(world, eco, hovered, target.days));
@@ -142,7 +142,11 @@ export class SettleMode {
 
   /** A refused click: the reason replaces the hint for a moment. */
   reject(error: SettleError): void {
-    this.hint.textContent = t(`settle.${error}`);
+    this.rejectText(t(`settle.${error}`));
+  }
+
+  rejectText(text: string): void {
+    this.hint.textContent = text;
     clearTimeout(this.timer);
     this.timer = setTimeout(() => {
       if (!this.hint.hidden) this.hint.textContent = t('settle.hint');

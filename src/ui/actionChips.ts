@@ -1,5 +1,6 @@
 import './actionChips.css';
 import type { Economy } from '../game/economy';
+import { GIFT_FOOD, GIFT_WOOD, TRADE_GIVE_FOOD } from '../game/diplomacy';
 import { FEAST_FOOD, FEAST_WOOD, feastWait } from '../game/feast';
 import { SCOUT_FOOD, SCOUT_POP, MAX_SCOUTS, type HireError } from '../game/scouts';
 import {
@@ -60,6 +61,18 @@ export function settleChips(eco: Economy, province: number): Chip[] {
 /** Price of a feast; a short part shows in the warning colour. */
 export function feastChips(eco: Economy): Chip[] {
   return [chip('food', whole(FEAST_FOOD), whole(eco.food)), chip('wood', whole(FEAST_WOOD), whole(eco.wood))];
+}
+
+export function giftFoodChips(eco: Economy): Chip[] {
+  return [chip('food', whole(GIFT_FOOD), whole(eco.food))];
+}
+
+export function giftWoodChips(eco: Economy): Chip[] {
+  return [chip('wood', whole(GIFT_WOOD), whole(eco.wood))];
+}
+
+export function tradeChips(eco: Economy): Chip[] {
+  return [chip('food', whole(TRADE_GIVE_FOOD), whole(eco.food))];
 }
 
 /** The cooldown is the only blocker of a feast that is not its price. */

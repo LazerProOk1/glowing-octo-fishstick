@@ -69,3 +69,11 @@ export function stepDay(state: DayState, world: World, tick: number): DayState &
   }
   return { eco, vis, scouts, settlers, tribes };
 }
+
+export function stepDays(
+  state: DayState, world: World, startTick: number, ticks: number,
+): DayState & { tribes: Tribe[] } {
+  let day = { ...state, tribes: state.tribes ?? [] };
+  for (let i = 1; i <= ticks; i++) day = stepDay(day, world, startTick + i);
+  return day;
+}

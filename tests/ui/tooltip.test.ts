@@ -1,5 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { resolveBiomes } from '../../src/content/registry';
+import type { Economy } from '../../src/game/economy';
+import { provinceName } from '../../src/game/names';
+import type { Tribe } from '../../src/game/tribes';
 import { defaultParams } from '../../src/sim/world/params';
 import type { Province, World } from '../../src/sim/world/types';
 import { fogInfo, provinceInfo, ProvinceTooltip } from '../../src/ui/tooltip';
@@ -116,5 +119,46 @@ describe('ProvinceTooltip hiding', () => {
 
     tooltip.destroy();
     expect([...listeners.values()].every((set) => set.size === 0)).toBe(true);
+  });
+
+  it('shows tribe name and attitude word on a met tribe province', () => {
+    const listeners = new Map<string, Set<(e: unknown) => void>>();
+    const fakeWindow = {
+      innerWidth: 1000,
+      innerHeight: 700,
+      addEventListener: (type: string, fn: (e: unknown) => void) => {
+        if (!listeners.has(type)) listeners.set(type, new Set());
+        listeners.get(type)!.add(fn);
+      },
+      removeEventListener: (type: string, fn: (e: unknown) => void) => listeners.get(type)?.delete(fn),
+    };
+    vi.stubGlobal('window', fakeWindow);
+    vi.stubGlobal('document', { createElement: () => new FakeNode() });
+    vi.stubGlobal('HTMLCanvasElement', FakeCanvas);
+
+    const parent = new FakeNode();
+    const tooltip = new ProvinceTooltip(parent as unknown as HTMLElement);
+    const root = parent.children[0]!;
+    const world = {
+      params: defaultParams('tip-tribe'),
+      provinces: [province({ id: 0 }), province({ id: 1 })],
+      biomes: resolveBiomes({}),
+    } as World;
+    const tribe: Tribe = {
+      id: 2, name: 'Велгоры', colour: 0,
+      eco: { provinces: [{ id: 1 }] } as unknown as Economy,
+      settlers: [], kin: false, parent: null, attitude: 35, met: true, lastGiftMonth: -99,
+    };
+    tooltip.setWorld(world);
+    tooltip.setTribes([tribe]);
+
+    tooltip.setProvince(1);
+    expect(root.children[0]?.textContent).toBe(provinceName(world.params.seed, 1));
+    expect(root.children[1]?.hidden).toBe(false);
+    expect(root.children[1]?.textContent).toBe('Велгоры · дружны');
+
+    tooltip.setProvince(0);
+    expect(root.children[1]?.hidden).toBe(true);
+    tooltip.destroy();
   });
 });

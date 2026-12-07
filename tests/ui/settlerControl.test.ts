@@ -1,12 +1,15 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BASE_BIOMES } from '../../src/content/packs/base/biomes';
 import { newEconomy } from '../../src/game/economy';
 import type { SettleError } from '../../src/game/settlers';
 import { UNKNOWN, startVisibility } from '../../src/game/visibility';
 import { t } from '../../src/i18n/ru';
+import { MARK_DIM, MARK_VALID } from '../../src/render/provinceState';
 import { defaultParams } from '../../src/sim/world/params';
 import type { Province, World } from '../../src/sim/world/types';
-import { SettlePreview, settleCard, settleFacts, settleHint, settleTooltip, settlerMarker } from '../../src/ui/settlerControl';
+import {
+  SettleMode, SettlePreview, settleCard, settleFacts, settleHint, settleMarks, settleTooltip, settlerMarker,
+} from '../../src/ui/settlerControl';
 
 const provinces: Province[] = [[1], [0, 2, 3], [1], [1]].map((neighbors, id) => ({
   id, neighbors, center: { x: id * 10, y: 0 }, biome: id === 2 ? 'forest' : id === 3 ? 'coast' : 'plains',
@@ -65,4 +68,25 @@ describe('settler guidance', () => {
     const upkeepRow = settleCard(world, three, 3, 10).rows.find((row) => row.label === 'Содержание власти');
     expect(upkeepRow?.amount).toBe('−0,4/мес.');
   });
+
+  it('dims tribe-occupied provinces in settleMarks and shows custom rejectText temporarily', () => {
+    vi.useFakeTimers();
+    const eco = newEconomy(world, [0]);
+    const vis = startVisibility(world, [0]);
+    const owners = Int16Array.of(1, 2, 0, 0);
+    const marks = settleMarks(world, eco, vis, owners);
+    expect(marks[1]).toBe(MARK_DIM);
+    expect(marks[2]).toBe(MARK_DIM);
+    // When unowned, province 1 is valid:
+    expect(settleMarks(world, eco, vis)[1]).toBe(MARK_VALID);
+
+    const hint = { textContent: t('settle.hint'), hidden: false } as unknown as HTMLElement;
+    const mode = new SettleMode(hint);
+    mode.rejectText('Занято: Велгоры');
+    expect(hint.textContent).toBe('Занято: Велгоры');
+    vi.advanceTimersByTime(4000);
+    expect(hint.textContent).toBe(t('settle.hint'));
+  });
 });
+
+afterEach(() => vi.useRealTimers());

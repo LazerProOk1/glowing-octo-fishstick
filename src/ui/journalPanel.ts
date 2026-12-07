@@ -1,4 +1,5 @@
 import type { GameEvent } from '../game/events';
+import type { Tribe } from '../game/tribes';
 import { t } from '../i18n/ru';
 import { el } from './dom';
 import { icon } from './icons';
@@ -10,7 +11,7 @@ export class JournalPanel {
   private readonly chips = new Map<LogFilter, HTMLButtonElement>();
   private readonly list = el('ol', 'journal__list');
   private filter: LogFilter = 'all';
-  private last: { events: readonly GameEvent[]; seed: string } = { events: [], seed: '' };
+  private last: { events: readonly GameEvent[]; seed: string; tribes?: readonly Tribe[] } = { events: [], seed: '' };
 
   constructor() {
     const bar = el('div', 'journal__filters');
@@ -21,7 +22,7 @@ export class JournalPanel {
       chip.type = 'button';
       chip.addEventListener('click', () => {
         this.filter = id;
-        this.update(this.last.events, this.last.seed);
+        this.update(this.last.events, this.last.seed, this.last.tribes);
       });
       chip.addEventListener('keydown', (event) => {
         if (event.code === 'Space') event.stopPropagation();
@@ -32,10 +33,10 @@ export class JournalPanel {
     this.element.append(bar, this.list);
   }
 
-  update(events: readonly GameEvent[], seed: string): void {
-    this.last = { events, seed };
+  update(events: readonly GameEvent[], seed: string, tribes?: readonly Tribe[]): void {
+    this.last = { events, seed, tribes };
     for (const [id, chip] of this.chips) chip.setAttribute('aria-pressed', String(id === this.filter));
-    const rows = logEntries(events, seed, this.filter).map(({ date, text, tone, icon: name }) => {
+    const rows = logEntries(events, seed, this.filter, tribes).map(({ date, text, tone, icon: name }) => {
       const row = el('li', `journal__row journal__row--${tone}`);
       const body = el('div', 'journal__body');
       body.append(el('div', 'journal__date', date), el('div', 'journal__text', text));
