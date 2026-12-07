@@ -1,5 +1,5 @@
 import type { World } from '../sim/world/types';
-import type { Economy } from './economy';
+import type { Economy, Slot } from './economy';
 
 export type BuildingId = 'farm' | 'sawmill' | 'quarry' | 'housing' | 'granary' | 'shrine';
 
@@ -55,8 +55,17 @@ export function buildingDef(id: BuildingId): BuildingDef {
   return buildingById[id];
 }
 
-export function slotCount(cellCount: number): number {
-  return Math.min(4, 1 + Math.floor(cellCount / 150));
+export function slotCount(cellCount: number, pop = 0): number {
+  const base = Math.min(4, 1 + Math.floor(cellCount / 150));
+  const bonus = pop >= 150 ? 2 : pop >= 60 ? 1 : 0;
+  return Math.min(6, base + bonus);
+}
+
+/** Grows `slots` with empty entries when a province reaches a higher town tier; never shrinks. */
+export function expandSlots(slots: readonly (Slot | null)[], cellCount: number, pop: number): (Slot | null)[] {
+  const target = slotCount(cellCount, pop);
+  if (slots.length >= target) return slots as (Slot | null)[];
+  return [...slots, ...Array.from({ length: target - slots.length }, () => null)];
 }
 
 export type BuildError = 'notOwn' | 'badSlot' | 'slotBusy' | 'maxReached' | 'noWood' | 'noStone' | 'noStoneHere' | 'busy';

@@ -20,19 +20,20 @@ import type { World } from '../../src/sim/world/types';
 const YEAR_DAYS = MONTH_DAYS.reduce((sum, days) => sum + days, 0);
 const BUILD_ORDER = ['farm', 'granary'] as const satisfies readonly BuildingId[];
 
-function sendNextSettlers(eco: Economy, world: World, vis: Uint8Array, tick: number) {
-  const count = eco.provinces.length;
+function sendNextSettlers(eco: Economy, world: World, vis: Uint8Array, groups: readonly Settlers[], tick: number) {
+  const count = eco.provinces.length + groups.length;
   const addedUpkeep = authorityUpkeep(count + 1) - authorityUpkeep(count);
   // Account for both the new upkeep and the authority production lost while settlers travel.
   const nextBalance = monthlyAuthority(eco, world) - SETTLER_AUTHORITY - SETTLER_POP - addedUpkeep;
   if (nextBalance < 0) return null;
 
-  const homes = eco.provinces.filter(({ id }) => canSendSettlers(eco, null, id) === null);
+  const homes = eco.provinces.filter(({ id }) => canSendSettlers(eco, groups, id) === null);
   if (homes.length === 0) return null;
 
+  const claimed = new Set(groups.map(({ target }) => target));
   // Prefer room to grow over whichever province happens to come first in the map data.
   const frontier = [...new Set(eco.provinces.flatMap(({ id }) => world.provinces[id]!.neighbors))]
-    .filter((target) => settleTargetError(eco, world, vis, target) === null)
+    .filter((target) => !claimed.has(target) && settleTargetError(eco, world, vis, target) === null)
     .map((target) => {
       const province = world.provinces[target]!;
       const economy = world.biomes.find(({ id }) => id === province.biome)?.economy;
@@ -45,7 +46,7 @@ function sendNextSettlers(eco: Economy, world: World, vis: Uint8Array, tick: num
     const ordered = [...homes.filter(({ id }) => neighbors.includes(id)),
       ...homes.filter(({ id }) => !neighbors.includes(id))];
     for (const { id: home } of ordered) {
-      const order = sendSettlers(eco, world, vis, null, home, target, tick);
+      const order = sendSettlers(eco, world, vis, groups, home, target, tick);
       if (typeof order !== 'string') return order;
     }
   }
@@ -58,7 +59,7 @@ function playCentury(world: World) {
   let vis = startVisibility(world, start);
   eco = discoverFinds(eco, world, vis, 0);
   let choices = 0;
-  let group: Settlers | null = null;
+  let groups: Settlers[] = [];
   let year20 = 0;
   let year20Provinces = 0;
   let min = totalPop(eco);
@@ -79,11 +80,11 @@ function playCentury(world: World) {
       eco = resolved;
       choices++;
     }
-    if (group !== null) {
+    if (groups.length > 0) {
       const count = eco.provinces.length;
-      ({ eco, group } = stepSettlers(eco, world, vis, group, tick));
+      ({ eco, groups } = stepSettlers(eco, world, vis, groups, tick));
       if (eco.provinces.length > count) {
-        settled++;
+        settled += eco.provinces.length - count;
         vis = updateVisibility(world, vis, eco.provinces.map(({ id }) => id), []);
         eco = discoverFinds(eco, world, vis, tick);
       }
@@ -116,14 +117,13 @@ function playCentury(world: World) {
 
     if (
       tick < 100 * YEAR_DAYS
-      && group === null
       && eco.wood >= SETTLER_WOOD + reservedWood
       // Leave three months of food behind so a new village does not interrupt bonus growth.
       && eco.food >= SETTLER_FOOD + population * FOOD_PER_PERSON * 3
       && foodForecast(eco, world, tick) >= 9
     ) {
-      const order = sendNextSettlers(eco, world, vis, tick);
-      if (order) ({ eco, group } = order);
+      const order = sendNextSettlers(eco, world, vis, groups, tick);
+      if (order) ({ eco, groups } = order);
     }
     min = Math.min(min, totalPop(eco));
   }

@@ -30,11 +30,11 @@ describe('holdFeast', () => {
   it('blocks a repeat before six months and respects the authority cap', () => {
     const first = holdFeast(start());
     if (typeof first === 'string') throw new Error(first);
-    const stocked = { ...first, food: 10_000, wood: 3_000, authority: 9_900 };
+    const stocked = { ...first, food: 10_000, wood: 3_000, authority: 4_900 };
     expect(holdFeast(stocked)).toBe('tooSoon');
     expect(holdFeast({ ...stocked, monthsRun: 5 })).toBe('tooSoon');
     expect(holdFeast({ ...stocked, monthsRun: 6 })).toMatchObject({
-      food: 0, wood: 0, authority: 10_000, lastFeastMonth: 6,
+      food: 0, wood: 0, authority: 5_000, lastFeastMonth: 6,
     });
   });
 });

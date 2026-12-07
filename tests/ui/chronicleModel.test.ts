@@ -24,8 +24,8 @@ describe('goalViews', () => {
 
   it('moves on when goals are done and counts them', () => {
     const done = eco({ goalsDone: ['firstWinter', 'pop250'] });
-    expect(goalViews(done, world).map(({ id }) => id)).toEqual(['granary', 'secondVillage', 'firstFind']);
-    expect(goalsSummary(done)).toEqual({ done: 2, total: 10 });
+    expect(goalViews(done, world).map(({ id }) => id)).toEqual(['granary', 'feastDone', 'secondVillage']);
+    expect(goalsSummary(done)).toEqual({ done: 2, total: 15 });
   });
 });
 

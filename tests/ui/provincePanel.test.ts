@@ -61,7 +61,7 @@ describe('provincePanelModel', () => {
       populationCard: expect.objectContaining({ value: '90 из 220', total: expect.objectContaining({ amount: '220' }) }),
       foodWorkers: 64, otherWorkers: 26,
       workCards: expect.objectContaining({ food: expect.objectContaining({ value: '64' }) }),
-      flow: { food: '0', wood: '+5', stone: '0' }, slots: 2,
+      flow: { food: '0', wood: '+5', stone: '0' }, slots: 3,
       cards: expect.objectContaining({ food: expect.objectContaining({ title: 'Еда' }) }),
       way: expect.objectContaining({ current: expect.objectContaining({ way: 'herds' }), retrain: null }),
     });
@@ -86,11 +86,11 @@ describe('provincePanelModel', () => {
     const world = tiny(10, { ...plains, economy: { food: 82, wood: 0, stone: 0, capacity: 8, travelDays: 3, ways: ['herds'] } });
 
     expect(provincePanelModel(world, newEconomy(world, [0]), Uint8Array.of(1, 1), 0)?.owned).toMatchObject({
-      pop: 90, cap: 8, population: '90 из 8', fill: 1, flow: { food: '−17', wood: '0', stone: '0' }, slots: 1,
+      pop: 90, cap: 8, population: '90 из 8', fill: 1, flow: { food: '−17', wood: '0', stone: '0' }, slots: 2,
     });
   });
 
-  it.each([[149, 1], [150, 2], [300, 3], [450, 4], [600, 4]])(
+  it.each([[149, 2], [150, 3], [300, 4], [450, 5], [600, 5]])(
     'shows %i cells with %i building slots', (cells, slots) => {
       const world = tiny(cells);
       expect(provincePanelModel(world, newEconomy(world, [0]), Uint8Array.of(1), 0)?.owned?.slots).toBe(slots);

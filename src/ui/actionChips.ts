@@ -10,7 +10,7 @@ import { el } from './dom';
 import { attachRichTooltip, type TooltipCard } from './richTooltip';
 
 /** The province keeps at least this many people after scouts or settlers leave (see canSendSettlers). */
-const SETTLERS_LEFT_BEHIND = 20;
+const SETTLERS_LEFT_BEHIND = 15;
 const SCOUT_LEFT_BEHIND = 2;
 
 export interface Chip {

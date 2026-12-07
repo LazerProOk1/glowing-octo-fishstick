@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { monthBreakdown, provinceBreakdown } from '../../src/game/breakdown';
 import { MONTH_DAYS } from '../../src/game/calendar';
 import {
-  AUTHORITY_CAP, materialCap, monthlyAuthority, newEconomy, provinceReport, setWay, stepEconomy, totalPop, type Economy,
+  authorityCap, materialCap, monthlyAuthority, newEconomy, provinceReport, setWay, stepEconomy, totalPop, type Economy,
 } from '../../src/game/economy';
 import { findsOf } from '../../src/game/finds';
 import { pickStartGroup } from '../../src/game/start';
@@ -138,7 +138,7 @@ describe('monthBreakdown', () => {
     expect(next.unrest).toBe(true);
     // The shortfall offset is positive so that the section still sums to the actual change.
     const raw = monthlyAuthority(eco, world);
-    expect(forecast.authority.total).toBe(Math.max(0, Math.min(AUTHORITY_CAP, raw)) - eco.authority);
+    expect(forecast.authority.total).toBe(Math.max(0, Math.min(authorityCap(eco), raw)) - eco.authority);
     for (const resource of ['food', 'wood', 'stone'] as const) {
       const line = forecast[resource].lines.find(({ key }) => key === 'unrest');
       expect(line?.amount).toBeLessThan(0);
@@ -204,6 +204,35 @@ describe('monthBreakdown', () => {
     expect(forecast.lines).toContainEqual({ key: 'movedIn', amount: 4 });
     expect(forecast.lines).toContainEqual({ key: 'movedOut', amount: -4 });
     expect(forecast.total).toBe(1);
+  });
+
+  it('explains winter firewood, cold disease risk when wood runs out, and diminishing shrines', () => {
+    const world = productiveWorld();
+    const base = newEconomy(world, pickStartGroup(world));
+    // November tick = 245 (next month is December, winter).
+    const warmWinter = monthBreakdown({ ...base, wood: 5_000 }, world, 245);
+    expect(warmWinter.wood.lines).toContainEqual({ key: 'firewood', amount: -totalPop(base) * 10 });
+    expect(warmWinter.population.lines.some(({ key }) => key === 'cold')).toBe(false);
+
+    const noWoodWorld = {
+      ...world,
+      biomes: world.biomes.map((b) => b.economy ? { ...b, economy: { ...b.economy, wood: 0 } } : b),
+    };
+    const coldWinter = monthBreakdown({ ...base, wood: 500 }, noWoodWorld, 245);
+    expect(coldWinter.wood.lines).toContainEqual({ key: 'firewood', amount: -500 });
+    expect(coldWinter.wood.total).toBe(-500);
+    expect(coldWinter.population.lines).toContainEqual({ key: 'cold', amount: 0 });
+    expect(coldWinter.population.lines.at(-1)).toMatchObject({ key: 'disease', amount: 0, detail: { percent: 4 } });
+
+    const shrines = {
+      ...base,
+      provinces: base.provinces.map((p, i) => ({
+        ...p,
+        slots: i < 2 ? [{ building: 'shrine' as const, monthsLeft: 0 }, ...p.slots.slice(1)] : p.slots,
+      })),
+    };
+    expect(monthBreakdown(shrines, world, 0).authority.lines)
+      .toContainEqual({ key: 'shrines', amount: 150, detail: { n: 2 } });
   });
 });
 

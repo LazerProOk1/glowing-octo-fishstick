@@ -2,9 +2,9 @@ import type { World } from '../sim/world/types';
 import { buildingDef } from './buildings';
 import { dateOfTick } from './calendar';
 import {
-  AUTHORITY_CAP, authorityUpkeep, builtFoodCap, diseaseChance, DISEASE_CHANCE, famineOf, foodCap, FOOD_PER_PERSON,
+  authorityCap, authorityUpkeep, builtFoodCap, diseaseChance, DISEASE_CHANCE, famineOf, foodCap, FOOD_PER_PERSON,
   isWellFed, materialCap, monthlyAuthority, monthlyFood, monthlyPop, populationAuthority, report, shrineAuthority,
-  starvationLosses, totalPop,
+  starvationLosses, totalPop, winterFirewood,
   type Economy, type ProvinceEco, type ProvinceReport,
 } from './economy';
 import { findAuthority, hasFlint, spoilagePercent } from './finds';
@@ -61,7 +61,7 @@ function merge(lines: readonly BreakdownLine[]): BreakdownLine[] {
 }
 
 function section(lines: readonly BreakdownLine[]): BreakdownSection {
-  const kept = merge(lines).filter(({ key, amount }) => amount !== 0 || key === 'way' || key === 'disease');
+  const kept = merge(lines).filter(({ key, amount }) => amount !== 0 || key === 'way' || key === 'disease' || key === 'cold');
   return { total: kept.reduce((sum, { amount }) => sum + amount, 0), lines: kept };
 }
 
@@ -128,6 +128,12 @@ export function monthBreakdown(eco: Economy, world: World, tick: number): MonthB
   const losses = starvationLosses(eco.provinces, deaths, population);
   const fed = stored > 0;
   const wellFed = isWellFed(eco);
+  const sumKind = (kind: 'food' | 'wood' | 'stone'): BreakdownLine[] => parts.flatMap((entry) => entry[kind]);
+  const woodBase = sumKind('wood');
+  const availableWood = eco.wood + woodBase.reduce((sum, { amount }) => sum + amount, 0);
+  const firewood = winterFirewood(season, population);
+  const cold = firewood > availableWood;
+  const burnedWood = Math.min(availableWood, firewood);
   let growth = 0;
   let plenty = 0;
   let crowd = 0;
@@ -142,18 +148,17 @@ export function monthBreakdown(eco: Economy, world: World, tick: number): MonthB
     plenty += month.growth - baseGrowth;
     crowd += month.crowd;
     if (month.crowd > 0) crowded++;
-    if (diseaseChance(month.pop, cap, season) > DISEASE_CHANCE.base) risky++;
+    if (diseaseChance(month.pop, cap, season, cold) > DISEASE_CHANCE.base) risky++;
     return {
       ...province, pop: month.pop,
       slots: province.slots.map((slot) => slot && slot.monthsLeft > 0 ? { ...slot, monthsLeft: slot.monthsLeft - 1 } : slot),
     };
   });
-  const risk = Math.floor(Math.max(0, ...next.map(({ pop }, i) => diseaseChance(pop, reports[i]!.cap, season))) / 10);
+  const risk = Math.floor(Math.max(0, ...next.map(({ pop }, i) => diseaseChance(pop, reports[i]!.cap, season, cold))) / 10);
   // Disease is a risk note, not part of this projection; project migration after ordinary growth.
   applyMigration(world, next, reports);
   const after: Economy = { ...eco, provinces: next };
 
-  const sumKind = (kind: 'food' | 'wood' | 'stone'): BreakdownLine[] => parts.flatMap((entry) => entry[kind]);
   const foodBase = sumKind('food');
   const foodLines: BreakdownLine[] = [
     ...foodBase,
@@ -166,20 +171,24 @@ export function monthBreakdown(eco: Economy, world: World, tick: number): MonthB
   foodLines.push({ key: 'cap', amount: foodTotal - foodBefore });
 
   const materials = (kind: 'wood' | 'stone'): BreakdownSection => {
-    const lines = sumKind(kind);
+    const lines = kind === 'wood'
+      ? [...woodBase, ...(burnedWood > 0 ? [{ key: 'firewood', amount: -burnedWood }] : [])]
+      : sumKind(kind);
     const gained = eco[kind] + lines.reduce((sum, { amount }) => sum + amount, 0);
     const cap = materialCap(after);
     const kept = Math.max(0, Math.min(gained, cap));
     return section([...lines, { key: 'cap', amount: kept - gained, detail: { cap: Math.floor(cap / 100) } }]);
   };
 
+  const shrineCount = eco.provinces.reduce((n, { slots }) =>
+    n + slots.filter((slot) => slot?.monthsLeft === 0 && buildingDef(slot.building).authority > 0).length, 0);
   const authorityLines: BreakdownLine[] = [
     { key: 'people', amount: populationAuthority(population), detail: { people: population } },
     { key: 'finds', amount: findAuthority(eco, world) },
-    { key: 'shrines', amount: shrineAuthority(eco) },
+    { key: 'shrines', amount: shrineAuthority(eco), detail: { n: shrineCount } },
     { key: 'upkeep', amount: -authorityUpkeep(eco.provinces.length), detail: { provinces: eco.provinces.length } },
     { key: 'unrestAuthority', amount: Math.max(0, -rawAuthority) },
-    { key: 'bound', amount: Math.min(0, AUTHORITY_CAP - rawAuthority) },
+    { key: 'bound', amount: Math.min(0, authorityCap(eco) - rawAuthority) },
   ];
 
   // Internal moves cancel out for the tribe.
@@ -198,6 +207,7 @@ export function monthBreakdown(eco: Economy, world: World, tick: number): MonthB
       { key: 'starve', amount: -deaths },
       { key: 'movedIn', amount: movedIn },
       { key: 'movedOut', amount: movedOut },
+      ...(cold ? [{ key: 'cold', amount: 0 }] : []),
       { key: 'disease', amount: 0, detail: { percent: risk, n: risky } },
     ]),
   };

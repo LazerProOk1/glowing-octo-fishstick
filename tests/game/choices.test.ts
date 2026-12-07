@@ -120,6 +120,16 @@ describe('choice events', () => {
     expect(ids({ ...eco, lastChoiceMonth: { drought: 41 } })).not.toContain('drought');
     expect(ids({ ...eco, lastChoiceMonth: { drought: 40 } })).toContain('drought');
   });
+
+  it('triggers about one in ten eligible months when not in cooldown', () => {
+    let hits = 0;
+    for (let month = 10; month < 1010; month++) {
+      const next = rollChoice(tribe({ monthsRun: month }), ctx({ tick: month }));
+      if (next.pending !== null) hits++;
+    }
+    expect(hits).toBeGreaterThan(75);
+    expect(hits).toBeLessThan(125);
+  });
 });
 
 describe('new events', () => {

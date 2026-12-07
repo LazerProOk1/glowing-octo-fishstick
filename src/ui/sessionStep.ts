@@ -10,7 +10,7 @@ export interface DayState {
   eco: Economy;
   vis: Uint8Array;
   scouts: Scouts;
-  settlers: Settlers | null;
+  settlers: Settlers[];
 }
 
 /** One game day: economy, settlers, scouts, fog and finds, then a choice at a new month. */
@@ -19,10 +19,10 @@ export function stepDay(state: DayState, world: World, tick: number): DayState {
   const month = eco.monthsRun;
   eco = stepEconomy(eco, world, tick);
   const count = eco.provinces.length;
-  if (settlers !== null) {
+  if (settlers.length > 0) {
     const settled = stepSettlers(eco, world, vis, settlers, tick);
     eco = settled.eco;
-    settlers = settled.group;
+    settlers = settled.groups;
   }
   if (scouts.list.length > 0) {
     const stepped = stepScouts(scouts, world, vis, tick);

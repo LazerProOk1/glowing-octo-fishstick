@@ -25,8 +25,8 @@ export function saveVisibility(save: GameSave, world: World): Uint8Array | null 
   if (eco.pending && !ok(eco.pending.province)) return null;
   const route = (ids: readonly number[]): boolean => ids.every(ok);
   if (!scouts.list.every((s) => ok(s.province) && ok(s.next) && ok(s.target) && route(s.path))) return null;
-  if (settlers && !(ok(settlers.home) && ok(settlers.province) && ok(settlers.next) && ok(settlers.target)
-    && route(settlers.path))) return null;
+  if (!settlers.every((s) => ok(s.home) && ok(s.province) && ok(s.next) && ok(s.target)
+    && route(s.path))) return null;
   return vis;
 }
 

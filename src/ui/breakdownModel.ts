@@ -57,7 +57,9 @@ export function lineLabel(line: BreakdownLine): string {
     case 'unrest': return countText('bd.unrest', line);
     case 'people': return countText('bd.people', line);
     case 'finds': return t('bd.finds');
-    case 'shrines': return t('bd.shrines');
+    case 'shrines': return countText('bd.shrines', line);
+    case 'firewood': return t('bd.firewood');
+    case 'cold': return t('bd.cold');
     case 'upkeep': return countText('bd.upkeep', line);
     case 'unrestAuthority': return t('bd.unrestAuthority');
     case 'bound': return t('bd.bound');
@@ -78,7 +80,7 @@ function diseaseNote(line: BreakdownLine): string {
 /** Rows for a section; the disease line has no amount and goes to the footnote instead. */
 export function sectionRows(section: BreakdownSection, hundredths = true): CardRow[] {
   return section.lines
-    .filter(({ key }) => key !== 'disease')
+    .filter(({ key }) => key !== 'disease' && key !== 'cold')
     .map((line) => {
       // Stock cannot fall below zero and authority cannot go below it: these positive offsets
       // measure unmet demand, not income, so show a plain count without a plus sign.
@@ -93,8 +95,10 @@ export function sectionCard(
   title: string, value: string, section: BreakdownSection, options: { hundredths?: boolean; note?: string } = {},
 ): TooltipCard {
   const hundredths = options.hundredths ?? true;
+  const cold = section.lines.some(({ key }) => key === 'cold');
   const disease = section.lines.find(({ key }) => key === 'disease');
-  const note = [options.note, disease ? diseaseNote(disease) : undefined].filter(Boolean).join('\n');
+  const note = [options.note, cold ? t('bd.cold') : undefined, disease ? diseaseNote(disease) : undefined]
+    .filter(Boolean).join('\n');
   return {
     title, value,
     rows: sectionRows(section, hundredths),

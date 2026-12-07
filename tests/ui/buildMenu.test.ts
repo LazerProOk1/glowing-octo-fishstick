@@ -50,7 +50,7 @@ describe('buildMenuModel', () => {
     economy.provinces[0]!.slots[0] = { building: 'sawmill', monthsLeft: 0 };
     expect(buildMenuModel(economy, world, 0, 0)).toBeNull();
     expect(buildMenuModel(economy, world, 0, -1)).toBeNull();
-    expect(buildMenuModel(economy, world, 0, 3)).toBeNull();
+    expect(buildMenuModel(economy, world, 0, 4)).toBeNull();
     expect(buildMenuModel(economy, world, 1, 0)).toBeNull();
   });
 });

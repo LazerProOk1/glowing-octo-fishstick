@@ -1,6 +1,6 @@
 import { createRng } from '../sim/rng';
 import type { World } from '../sim/world/types';
-import { AUTHORITY_CAP, foodCap, foodForecast, materialCap, type Economy, type ProvinceEco } from './economy';
+import { authorityCap, foodCap, foodForecast, materialCap, type Economy, type ProvinceEco } from './economy';
 import { MAX_EVENTS, type GameEvent } from './events';
 import { ownedFinds } from './finds';
 import { provinceName } from './names';
@@ -44,7 +44,7 @@ interface ChoiceDef {
 }
 
 const MIN_GAP_MONTHS = 8;
-const ROLL_ODDS = 16;
+const ROLL_ODDS = 10;
 /** The same event never comes back sooner than ten years after it was decided. */
 export const REPEAT_MONTHS = 120;
 /** The first choice comes no earlier than MIN_GAP_MONTHS into the game: the start is for settling in. */
@@ -178,7 +178,7 @@ export function eligibleChoices(eco: Economy, ctx: ChoiceContext): PendingChoice
   return eligible;
 }
 
-/** Monthly roll, after the economy step: one chance in sixteen, at least eight months apart. */
+/** Monthly roll, after the economy step: one chance in ten, at least eight months apart. */
 export function rollChoice(eco: Economy, ctx: ChoiceContext): Economy {
   if (eco.pending !== null || eco.monthsRun - lastChoice(eco) < MIN_GAP_MONTHS) return eco;
   const rng = createRng(`${eco.seed}#c#${eco.monthsRun}`);
@@ -229,7 +229,7 @@ function applyEffect(eco: Economy, province: number | null, effect: ChoiceEffect
   const matCap = materialCap(next);
   next.wood = gain(eco.wood, wood * 100, matCap);
   next.stone = gain(eco.stone, stone * 100, matCap);
-  next.authority = gain(eco.authority, authority * 100, AUTHORITY_CAP);
+  next.authority = gain(eco.authority, authority * 100, authorityCap(next));
   return next;
 }
 

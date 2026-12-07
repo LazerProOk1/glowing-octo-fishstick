@@ -25,10 +25,13 @@ function setup(cellCount = 450) {
 
 describe('buildings', () => {
   it.each([[0, 1], [149, 1], [150, 2], [299, 2], [300, 3], [449, 3], [450, 4], [900, 4]])(
-    'allocates %i cells to %i slots', (cells, slots) => {
+    'allocates %i cells to %i base slots and adds +1 for a village at 90 pop', (cells, slots) => {
       const { eco } = setup(cells);
       expect(slotCount(cells)).toBe(slots);
-      expect(eco.provinces[0]?.slots).toEqual(Array<null>(slots).fill(null));
+      expect(slotCount(cells, 60)).toBe(Math.min(6, slots + 1));
+      expect(slotCount(cells, 150)).toBe(Math.min(6, slots + 2));
+      expect(eco.provinces[0]?.slots).toEqual(Array<null>(Math.min(6, slots + 1)).fill(null));
+      expect(eco.provinces[1]?.slots).toEqual(Array<null>(slots).fill(null));
     },
   );
 
@@ -42,7 +45,7 @@ describe('buildings', () => {
     if (typeof started === 'string') throw new Error(started);
     expect(started).not.toBe(funded);
     expect(started).toMatchObject({ wood: 0, stone: 0, food: funded.food, events: [] });
-    expect(started.provinces[0]?.slots).toEqual([null, null, { building: 'granary', monthsLeft: 3 }, null]);
+    expect(started.provinces[0]?.slots).toEqual([null, null, { building: 'granary', monthsLeft: 3 }, null, null]);
     expect(started.provinces[1]).toEqual(before.provinces[1]);
     expect(funded).toEqual(before);
   });
@@ -50,7 +53,7 @@ describe('buildings', () => {
   it.each([
     { province: 2, slot: 0, building: 'farm', wood: 5_000, stone: 0, error: 'notOwn' },
     { province: 0, slot: -1, building: 'farm', wood: 5_000, stone: 0, error: 'badSlot' },
-    { province: 0, slot: 4, building: 'farm', wood: 5_000, stone: 0, error: 'badSlot' },
+    { province: 0, slot: 5, building: 'farm', wood: 5_000, stone: 0, error: 'badSlot' },
     { province: 0, slot: 0, building: 'farm', wood: 3_999, stone: 0, error: 'noWood' },
     { province: 0, slot: 0, building: 'granary', wood: 4_999, stone: 0, error: 'noWood' },
     { province: 0, slot: 0, building: 'shrine', wood: 3_999, stone: 1_000, error: 'noWood' },

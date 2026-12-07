@@ -28,41 +28,43 @@ function freezeEconomy(eco: Economy): void {
   Object.freeze(eco);
 }
 
-function sent(eco: Economy, world: World, vis: Uint8Array, home: number, target: number) {
-  const result = sendSettlers(eco, world, vis, null, home, target, 0);
+function sent(eco: Economy, world: World, vis: Uint8Array, home: number, target: number, groups: readonly Settlers[] = []) {
+  const result = sendSettlers(eco, world, vis, groups, home, target, 0);
   if (typeof result === 'string') throw new Error(`Could not send settlers: ${result}`);
   return result;
 }
 
 describe('settler orders', () => {
-  it('requires an owned home, enough people and resources, and no other group', () => {
+  it('requires an owned home, enough people and resources, and no other group from the same source', () => {
     const world = tiny([[[1]], [[0, 2]], [[1]]]);
     const eco = newEconomy(world, [0, 1]);
     const vis = startVisibility(world, [0, 1]);
-    const { group } = sent(eco, world, vis, 1, 2);
+    const { groups } = sent(eco, world, vis, 1, 2);
     const cases = [
-      [eco, null, 2, 'notOwn'],
-      [{ ...eco, provinces: eco.provinces.map((p) => ({ ...p, pop: 34 })) }, null, 1, 'noPeople'],
-      [{ ...eco, food: 5999 }, null, 1, 'noFood'],
-      [{ ...eco, wood: 2999 }, null, 1, 'noWood'],
-      [{ ...eco, authority: 999 }, null, 1, 'noAuthority'],
-      [eco, group, 0, 'busy'],
+      [eco, [], 2, 'notOwn'],
+      [{ ...eco, provinces: eco.provinces.map((p) => ({ ...p, pop: 29 })) }, [], 1, 'noPeople'],
+      [{ ...eco, food: 5999 }, [], 1, 'noFood'],
+      [{ ...eco, wood: 2999 }, [], 1, 'noWood'],
+      [{ ...eco, authority: 999 }, [], 1, 'noAuthority'],
+      [eco, groups, 1, 'busy'],
     ] as const;
     for (const [economy, active, home, error] of cases) {
       expect(canSendSettlers(economy, active, home)).toBe(error);
       expect(sendSettlers(economy, world, vis, active, home, 2, 0)).toBe(error);
     }
+    // Another source province is NOT busy when province 1 already has a group en route.
+    expect(canSendSettlers(eco, groups, 0)).toBeNull();
 
     const exact = {
       ...eco, food: 6000, wood: 3000, authority: 1000,
-      provinces: eco.provinces.map((p) => p.id === 1 ? { ...p, pop: 35 } : p),
+      provinces: eco.provinces.map((p) => p.id === 1 ? { ...p, pop: 30 } : p),
     };
     freezeEconomy(exact);
     expect([SETTLER_POP, SETTLER_FOOD, SETTLER_WOOD, SETTLER_AUTHORITY]).toEqual([15, 6000, 3000, 1000]);
-    expect(canSendSettlers(exact, null, 1)).toBeNull();
+    expect(canSendSettlers(exact, [], 1)).toBeNull();
     const result = sent(exact, world, vis, 1, 2);
     expect(result.eco).toMatchObject({ food: 0, wood: 0, authority: 0, stone: exact.stone, events: [] });
-    expect(result.eco.provinces.map(({ pop }) => pop)).toEqual([90, 20]);
+    expect(result.eco.provinces.map(({ pop }) => pop)).toEqual([90, 15]);
     expect(result).toEqual(sent(exact, world, vis, 1, 2));
   });
 
@@ -72,14 +74,14 @@ describe('settler orders', () => {
     const vis = startVisibility(world, [0]);
     const unrest = { ...calm, unrest: true };
     freezeEconomy(unrest);
-    expect(canSendSettlers(unrest, null, 0)).toBe('unrest');
-    expect(sendSettlers(unrest, world, vis, null, 0, 1, 0)).toBe('unrest');
+    expect(canSendSettlers(unrest, [], 0)).toBe('unrest');
+    expect(sendSettlers(unrest, world, vis, [], 0, 1, 0)).toBe('unrest');
 
-    const { eco, group } = sent(calm, world, vis, 0, 1);
-    const arrived = stepSettlers({ ...eco, unrest: true }, world, vis, {
-      ...group, progress: settlerDays(world, 1) - 1,
-    }, 6);
-    expect(arrived.group).toBeNull();
+    const { eco, groups } = sent(calm, world, vis, 0, 1);
+    const arrived = stepSettlers({ ...eco, unrest: true }, world, vis, [{
+      ...groups[0]!, progress: settlerDays(world, 1) - 1,
+    }], 6);
+    expect(arrived.groups).toEqual([]);
     expect(arrived.eco.events).toContainEqual({ kind: 'settled', province: 1, tick: 6 });
   });
 
@@ -98,11 +100,11 @@ describe('settler orders', () => {
       [6, 'notAdjacent']] as const;
     for (const [target, error] of cases) {
       expect(settleTargetError(eco, world, vis, target)).toBe(error);
-      expect(sendSettlers(eco, world, vis, null, 0, target, 0)).toBe(error);
+      expect(sendSettlers(eco, world, vis, [], 0, target, 0)).toBe(error);
     }
     expect(settleTargetError(eco, world, vis, 5)).toBeNull();
-    expect(sendSettlers(eco, world, vis, null, 0, 5, 0)).toBe('unreachable');
-    expect(sent(eco, world, vis, 2, 5).group.next).toBe(5);
+    expect(sendSettlers(eco, world, vis, [], 0, 5, 0)).toBe('unreachable');
+    expect(sent(eco, world, vis, 2, 5).groups[0]!.next).toBe(5);
     expect(vis).toEqual(before);
   });
 });
@@ -114,35 +116,35 @@ describe('settler journey', () => {
     const before = vis.slice();
     const start = newEconomy(world, [0, 1]);
     freezeEconomy(start);
-    let state: { eco: Economy; group: Settlers | null } = sent(start, world, vis, 0, 2);
-    expect(state.group).toEqual({ home: 0, province: 0, next: 1, progress: 0, path: [2], target: 2 });
+    let state: { eco: Economy; groups: Settlers[] } = sent(start, world, vis, 0, 2);
+    expect(state.groups).toEqual([{ home: 0, province: 0, next: 1, progress: 0, path: [2], target: 2 }]);
     expect([settlerDays(world, 1), settlerDays(world, 2)]).toEqual([6, 10]);
-    expect(settlersDaysLeft(world, state.group!)).toBe(16);
+    expect(settlersDaysLeft(world, state.groups[0]!)).toBe(16);
     expect(vis[3]).toBe(UNKNOWN);
 
     for (let tick = 1; tick <= 16; tick++) {
       freezeEconomy(state.eco);
-      Object.freeze(state.group!.path);
-      Object.freeze(state.group);
-      const result = stepSettlers(state.eco, world, vis, state.group, tick);
-      expect(stepSettlers(state.eco, world, vis, state.group, tick)).toEqual(result);
+      Object.freeze(state.groups[0]!.path);
+      Object.freeze(state.groups[0]);
+      const result = stepSettlers(state.eco, world, vis, state.groups, tick);
+      expect(stepSettlers(state.eco, world, vis, state.groups, tick)).toEqual(result);
       expect(vis).toEqual(before);
       if (tick < 16) {
         expect(result.eco).toBe(state.eco);
-        expect(result.group).toMatchObject(tick < 6
+        expect(result.groups[0]).toMatchObject(tick < 6
           ? { province: 0, next: 1, progress: tick, path: [2] }
           : { province: 1, next: 2, progress: tick - 6, path: [] });
-        expect(settlersDaysLeft(world, result.group!)).toBe(16 - tick);
+        expect(settlersDaysLeft(world, result.groups[0]!)).toBe(16 - tick);
       }
       state = result;
     }
 
-    expect(state.group).toBeNull();
+    expect(state.groups).toEqual([]);
     expect(state.eco.provinces[2]).toEqual({
       id: 2, pop: 15, carry: 0, slots: [null, null, null], settling: 6, way: 'forage',
     });
     expect(state.eco.events).toEqual([{ kind: 'settled', province: 2, tick: 16 }]);
-    expect(stepSettlers(state.eco, world, vis, null, 17).eco).toBe(state.eco);
+    expect(stepSettlers(state.eco, world, vis, [], 17).eco).toBe(state.eco);
     expect(updateVisibility(world, vis, state.eco.provinces.map(({ id }) => id), [])[3]).toBe(VISIBLE);
   });
 
@@ -150,19 +152,19 @@ describe('settler journey', () => {
     const world = tiny([[[1]], [[0], 'forest']]);
     world.provinces[1]!.coastal = true;
     const vis = startVisibility(world, [0]);
-    let state: { eco: Economy; group: Settlers | null } = sent(newEconomy(world, [0]), world, vis, 0, 1);
+    let state: { eco: Economy; groups: Settlers[] } = sent(newEconomy(world, [0]), world, vis, 0, 1);
     for (let tick = 1; tick <= settlerDays(world, 1); tick++) {
-      state = stepSettlers(state.eco, world, vis, state.group, tick);
+      state = stepSettlers(state.eco, world, vis, state.groups, tick);
     }
-    expect(state.group).toBeNull();
+    expect(state.groups).toEqual([]);
     expect(state.eco.provinces[1]?.way).toBe('fish');
   });
 
   it('starts at half production and returns to normal after six monthly updates', () => {
     const world = tiny([[[1]], [[0]]]);
     const vis = startVisibility(world, [0]);
-    let state: { eco: Economy; group: Settlers | null } = sent(newEconomy(world, [0]), world, vis, 0, 1);
-    for (let tick = 1; tick <= 6; tick++) state = stepSettlers(state.eco, world, vis, state.group, tick);
+    let state: { eco: Economy; groups: Settlers[] } = sent(newEconomy(world, [0]), world, vis, 0, 1);
+    for (let tick = 1; tick <= 6; tick++) state = stepSettlers(state.eco, world, vis, state.groups, tick);
 
     let { eco } = state;
     const normalProduction = () => provinceReport({
@@ -183,22 +185,51 @@ describe('settler journey', () => {
     const world = tiny([[[1]], [[0]]]);
     const vis = startVisibility(world, [0]);
     const start = newEconomy(world, [0]);
-    let state: { eco: Economy; group: Settlers | null } = sent(start, world, vis, 0, 1);
+    let state: { eco: Economy; groups: Settlers[] } = sent(start, world, vis, 0, 1);
     const lostTarget = { ...state.eco, provinces: [...state.eco.provinces, newEconomy(world, [1]).provinces[0]!] };
     freezeEconomy(lostTarget);
     state.eco = lostTarget;
-    for (let tick = 1; tick < 6; tick++) state = stepSettlers(state.eco, world, vis, state.group, tick);
-    expect(state.group).not.toBeNull();
+    for (let tick = 1; tick < 6; tick++) state = stepSettlers(state.eco, world, vis, state.groups, tick);
+    expect(state.groups).toHaveLength(1);
     expect(state.eco).toBe(lostTarget);
-    Object.freeze(state.group!.path);
-    Object.freeze(state.group);
-    const failed = stepSettlers(state.eco, world, vis, state.group, 6);
-    expect(failed.group).toBeNull();
+    Object.freeze(state.groups[0]!.path);
+    Object.freeze(state.groups[0]);
+    const failed = stepSettlers(state.eco, world, vis, state.groups, 6);
+    expect(failed.groups).toEqual([]);
     expect(failed.eco.provinces).toEqual([start.provinces[0], lostTarget.provinces[1]]);
     expect(failed.eco).toMatchObject({
       food: lostTarget.food, wood: lostTarget.wood, authority: lostTarget.authority,
       events: [{ kind: 'settleFailed', province: 1, tick: 6 }],
     });
-    expect(stepSettlers(state.eco, world, vis, state.group, 6)).toEqual(failed);
+    expect(stepSettlers(state.eco, world, vis, state.groups, 6)).toEqual(failed);
+  });
+
+  it('flies multiple groups from distinct sources simultaneously and resolves racing arrivals cleanly', () => {
+    const world = tiny([[[2]], [[2]], [[0, 1]]]);
+    const vis = startVisibility(world, [0, 1]);
+    const started = newEconomy(world, [0, 1]);
+    const base = {
+      ...started,
+      provinces: started.provinces.map((p) => p.id === 1 ? { ...p, pop: 50 } : p),
+      food: 20_000, wood: 10_000, authority: 3_000,
+    };
+    const first = sent(base, world, vis, 0, 2);
+    const second = sent(first.eco, world, vis, 1, 2, first.groups);
+    expect(second.groups).toHaveLength(2);
+    expect(canSendSettlers(second.eco, second.groups, 0)).toBe('busy');
+    expect(canSendSettlers(second.eco, second.groups, 1)).toBe('busy');
+
+    let state = second;
+    for (let tick = 1; tick <= settlerDays(world, 2); tick++) {
+      state = stepSettlers(state.eco, world, vis, state.groups, tick);
+    }
+    expect(state.groups).toEqual([]);
+    expect(state.eco.provinces.map(({ id }) => id)).toEqual([0, 1, 2]);
+    // Group 0 founded province 2; group 1 returned its 15 people to home 1.
+    expect(state.eco.provinces[1]?.pop).toBe(50);
+    expect(state.eco.events).toEqual([
+      { kind: 'settled', province: 2, tick: 6 },
+      { kind: 'settleFailed', province: 2, tick: 6 },
+    ]);
   });
 });

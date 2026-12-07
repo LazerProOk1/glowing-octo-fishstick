@@ -35,7 +35,7 @@ describe('blockers', () => {
     expect(scoutBlocker('noFood')).toBeNull();
     expect(scoutBlocker(null)).toBeNull();
     expect(settleBlocker('busy')).toBe('Группа уже в пути');
-    expect(settleBlocker('noPeople')).toBe('Нужно не меньше 35 жителей');
+    expect(settleBlocker('noPeople')).toBe('Нужно не меньше 30 жителей');
     expect(settleBlocker('noWood')).toBeNull();
   });
 });

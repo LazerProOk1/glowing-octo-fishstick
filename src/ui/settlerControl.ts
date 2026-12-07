@@ -31,8 +31,8 @@ export function settleTooltip(target: SettleTarget | null): string | null {
 export class SettlePreview {
   private cached: { world: World; home: number; to: number; route: SettleTarget } | null = null;
 
-  target(world: World, eco: Economy, vis: Uint8Array, group: Settlers | null, home: number, to: number): SettleTarget {
-    const error = canSendSettlers(eco, group, home) ?? settleTargetError(eco, world, vis, to);
+  target(world: World, eco: Economy, vis: Uint8Array, groups: readonly Settlers[], home: number, to: number): SettleTarget {
+    const error = canSendSettlers(eco, groups, home) ?? settleTargetError(eco, world, vis, to);
     if (error !== null) return { error };
     const { cached } = this;
     if (cached?.world === world && cached.home === home && cached.to === to) return cached.route;
@@ -55,7 +55,7 @@ export function settlerMarker(world: World, eco: Economy, group: Settlers, fract
 } {
   const position = scoutPosition(world, group, fraction, settlerDays);
   return {
-    token: { id: -1, kind: 'settlers', ...position, lift: scoutLift(world, eco, group, fraction, settlerDays), selected: false },
+    token: { id: -1 - group.home, kind: 'settlers', ...position, lift: scoutLift(world, eco, group, fraction, settlerDays), selected: false },
     path: group.next === null ? null : {
       points: [position, ...[group.next, ...group.path].map((id) => provinceCenter(world, id))], preview: false,
     },

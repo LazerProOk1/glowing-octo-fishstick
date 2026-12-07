@@ -4,8 +4,8 @@ import { resolveBiomes } from '../../src/content/registry';
 import { slotCount } from '../../src/game/buildings';
 import { MONTH_DAYS } from '../../src/game/calendar';
 import {
-  AUTHORITY_CAP, allowedWays, defaultWay, foodCap, foodForecast, newEconomy, provinceReport, setWay, stepEconomy,
-  totalPop, type Economy, type Way,
+  allowedWays, authorityCap, defaultWay, diseaseChance, foodCap, foodForecast, newEconomy, provinceReport, setWay,
+  shrineAuthority, stepEconomy, totalPop, winterFirewood, type Economy, type Way,
 } from '../../src/game/economy';
 import { SETTLER_POP, canSendSettlers, sendSettlers, stepSettlers } from '../../src/game/settlers';
 import { pickStartGroup } from '../../src/game/start';
@@ -56,7 +56,7 @@ describe('settlement economy', () => {
     expect(economy).toMatchObject({
       provinces: group.map((id, i) => ({
         id, pop: [90, 40, 30][i], carry: 0, way: defaultWay(world, id),
-        slots: Array<null>(slotCount(world.provinces[id]!.cellCount)).fill(null),
+        slots: Array<null>(slotCount(world.provinces[id]!.cellCount, [90, 40, 30][i])).fill(null),
       })),
       food: 60_000, wood: 5_000, stone: 0, authority: 1_000,
       lastMonth: { food: 0, wood: 0, stone: 0, authority: 0, spoiled: 0 }, monthsRun: 0,
@@ -229,7 +229,7 @@ describe('settlement economy', () => {
     const world = tiny();
     const start = newEconomy(world, [0]);
     const provinces = [{ ...start.provinces[0]!, pop, carry: 120_000 }];
-    const april = stepEconomy({ ...start, provinces }, world, 31);
+    const april = stepEconomy({ ...start, provinces, goalsDone: ['bigVillage'] }, world, 31);
     expect(totalPop(april)).toBe(pop + 1);
     expect(april.events).toEqual([{ kind: 'townGrew', tick: 31, province: 0, tier }]);
     expect(stepEconomy(april, world, 61).events).toEqual(april.events);
@@ -253,22 +253,22 @@ describe('settlement economy', () => {
     expect(totalPop(next)).toBe(90 - deaths);
   });
 
-  it('sends 15 settlers only if at least 20 people stay, and founds with the local default way', () => {
+  it('sends 15 settlers only if at least 15 people stay, and founds with the local default way', () => {
     const world = tiny({ ...plains, ways: ['forage'] }, [
       { neighbors: [1] }, { neighbors: [0], lakeside: true },
     ]);
     const base = newEconomy(world, [0]);
     const withPop = (pop: number) => ({ ...base, provinces: [{ ...base.provinces[0]!, pop }] });
     expect(SETTLER_POP).toBe(15);
-    expect(canSendSettlers(withPop(34), null, 0)).toBe('noPeople');
-    expect(canSendSettlers(withPop(35), null, 0)).toBeNull();
+    expect(canSendSettlers(withPop(29), [], 0)).toBe('noPeople');
+    expect(canSendSettlers(withPop(30), [], 0)).toBeNull();
     const vis = startVisibility(world, [0]);
-    const sent = sendSettlers(withPop(35), world, vis, null, 0, 1, 0);
+    const sent = sendSettlers(withPop(30), world, vis, [], 0, 1, 0);
     if (typeof sent === 'string') throw new Error(`Could not send settlers: ${sent}`);
-    expect(totalPop(sent.eco)).toBe(20);
+    expect(totalPop(sent.eco)).toBe(15);
     let state: ReturnType<typeof stepSettlers> = sent;
-    for (let tick = 1; tick <= 6; tick++) state = stepSettlers(state.eco, world, vis, state.group, tick);
-    expect(state.group).toBeNull();
+    for (let tick = 1; tick <= 6; tick++) state = stepSettlers(state.eco, world, vis, state.groups, tick);
+    expect(state.groups).toEqual([]);
     expect(state.eco.provinces[1]).toMatchObject({ id: 1, pop: 15, way: 'fish', settling: 6 });
   });
 
@@ -426,7 +426,7 @@ describe('settlement economy', () => {
         const inBounds = [food, wood, stone, authority, monthsRun, ...provinces.flatMap(({ id, pop, carry }) => [id, pop, carry])]
           .every((value) => Number.isSafeInteger(value) && value >= 0);
         expect(inBounds && Object.values(lastMonth).every(Number.isSafeInteger), `tick ${tick}`).toBe(true);
-        expect(authority).toBeLessThanOrEqual(AUTHORITY_CAP);
+        expect(authority).toBeLessThanOrEqual(authorityCap(economy));
       }
       return economy;
     }
@@ -439,5 +439,77 @@ describe('settlement economy', () => {
       expect(pop).toBeLessThanOrEqual(report!.cap * 1.05 + 1);
     }
     expect(run(false)).toEqual(end);
+  });
+
+  it('scales the authority cap by owned province count', () => {
+    const world = tiny(plains, Array.from({ length: 10 }, () => ({})));
+    expect(authorityCap(newEconomy(world, [0, 1, 2]))).toBe(8_000);
+    expect(authorityCap(newEconomy(world, Array.from({ length: 10 }, (_, i) => i)))).toBe(15_000);
+  });
+
+  it('burns winter firewood before clamping and raises disease risk when wood runs out', () => {
+    const world = tiny({ ...plains, wood: 0 });
+    const base = newEconomy(world, [0]);
+    expect(winterFirewood('spring', 90)).toBe(0);
+    expect(winterFirewood('winter', 90)).toBe(900);
+
+    const warm = stepEconomy({ ...base, wood: 1_500 }, world, 275);
+    expect(warm.wood).toBe(600);
+    expect(warm.lastMonth.wood).toBe(-900);
+
+    // Cold winter: 90 people need 900 wood, only 500 available -> wood goes to 0 and disease chance gets +20 per mille.
+    expect(diseaseChance(90, 220, 'winter', false)).toBe(25);
+    expect(diseaseChance(90, 220, 'winter', true)).toBe(45);
+    const coldWorld = tiny({ ...plains, wood: 0 }, [{}], 'disease-273'); // draw 24: safe without cold (24 >= 25? no 24 < 25).
+    const coldCheckWorld = tiny({ ...plains, wood: 0 }, [{}], 'disease-111'); // draw 25: safe at 25, hits with cold (+20 => 45)!
+    const safeWinter = stepEconomy({ ...newEconomy(coldCheckWorld, [0]), food: 17_000, wood: 900 }, coldCheckWorld, 275);
+    const coldWinter = stepEconomy({ ...newEconomy(coldCheckWorld, [0]), food: 17_000, wood: 899 }, coldCheckWorld, 275);
+    expect(safeWinter.events.filter(({ kind }) => kind === 'disease')).toEqual([]);
+    expect(coldWinter.wood).toBe(0);
+    expect(coldWinter.events.filter(({ kind }) => kind === 'disease')).toEqual([{ kind: 'disease', tick: 275, province: 0, deaths: 8 }]);
+    void coldWorld;
+  });
+
+  it('applies diminishing authority returns to completed shrines: floor(100/k)', () => {
+    const world = tiny(plains, [{}, {}, {}, {}]);
+    const base = newEconomy(world, [0, 1, 2, 3]);
+    const withShrines = (count: number): Economy => ({
+      ...base,
+      provinces: base.provinces.map((p, i) => ({
+        ...p,
+        slots: i < count ? [{ building: 'shrine', monthsLeft: 0 }] : p.slots,
+      })),
+    });
+    expect([0, 1, 2, 3, 4].map((n) => shrineAuthority(withShrines(n)))).toEqual([0, 100, 150, 183, 208]);
+  });
+
+  it('grows building slots when town tier rises and never shrinks existing slots', () => {
+    const world = tiny(plains, [{ cellCount: 150 }]);
+    const base = newEconomy(world, [0]);
+    const start: Economy = {
+      ...base,
+      provinces: [{ ...base.provinces[0]!, pop: 59, carry: 120_000, slots: [{ building: 'farm', monthsLeft: 0 }, null] }],
+    };
+    const village = stepEconomy(start, world, 31);
+    expect(village.provinces[0]!.pop).toBe(60);
+    expect(village.provinces[0]!.slots).toEqual([{ building: 'farm', monthsLeft: 0 }, null, null]);
+
+    const nearTown: Economy = {
+      ...village,
+      provinces: [{ ...village.provinces[0]!, pop: 149, carry: 220_000 }],
+    };
+    const town = stepEconomy(nearTown, world, 61);
+    expect(town.provinces[0]!.pop).toBe(151);
+    expect(town.provinces[0]!.slots).toHaveLength(4);
+
+    // Shrinking population below 60 keeps existing slots intact.
+    const shrunk = stepEconomy({
+      ...town,
+      food: 0,
+      provinces: [{ ...town.provinces[0]!, pop: 40, carry: 0 }],
+    }, world, 92);
+    expect(shrunk.provinces[0]!.pop).toBeLessThan(60);
+    expect(shrunk.provinces[0]!.slots).toHaveLength(4);
+    expect(shrunk.provinces[0]!.slots[0]).toEqual({ building: 'farm', monthsLeft: 0 });
   });
 });

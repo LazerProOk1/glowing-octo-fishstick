@@ -1,10 +1,11 @@
 import type { World } from '../sim/world/types';
-import { AUTHORITY_CAP, totalPop, type Economy } from './economy';
+import { authorityCap, totalPop, type Economy } from './economy';
 import type { GameEvent } from './events';
 import { ownedFinds } from './finds';
 
-export type GoalId = 'firstWinter' | 'pop250' | 'granary' | 'secondVillage' | 'firstFind' | 'ownFind'
-  | 'pop400' | 'fiveProvinces' | 'allWays' | 'eightProvinces';
+export type GoalId = 'firstWinter' | 'pop250' | 'granary' | 'feastDone' | 'secondVillage' | 'firstFind' | 'ownFind'
+  | 'pop400' | 'fiveProvinces' | 'allWays' | 'eightProvinces'
+  | 'pop1000' | 'twelveProvinces' | 'threeFinds' | 'bigVillage';
 
 interface GoalDef {
   id: GoalId;
@@ -27,6 +28,7 @@ export const GOALS: readonly GoalDef[] = [
     progress: (eco) => flag(eco.provinces.some(({ slots }) => slots.some((slot) =>
       slot?.building === 'granary' && slot.monthsLeft === 0))),
   },
+  { id: 'feastDone', reward: 3, progress: (eco) => flag((eco.lastFeastMonth ?? -1) >= 0) },
   { id: 'secondVillage', reward: 5, progress: (eco) => atLeast(eco.provinces.length, 4) },
   { id: 'firstFind', reward: 3, progress: (eco) => atLeast(eco.knownFinds.length, 1) },
   { id: 'ownFind', reward: 5, progress: (eco, world) => flag(ownedFinds(eco, world).length > 0) },
@@ -37,6 +39,10 @@ export const GOALS: readonly GoalDef[] = [
     progress: (eco) => atLeast(new Set(eco.provinces.flatMap(({ way }) => way === null ? [] : [way])).size, 3),
   },
   { id: 'eightProvinces', reward: 12, progress: (eco) => atLeast(eco.provinces.length, 8) },
+  { id: 'pop1000', reward: 10, progress: (eco) => atLeast(totalPop(eco), 1000) },
+  { id: 'twelveProvinces', reward: 8, progress: (eco) => atLeast(eco.provinces.length, 12) },
+  { id: 'threeFinds', reward: 8, progress: (eco, world) => atLeast(ownedFinds(eco, world).length, 3) },
+  { id: 'bigVillage', reward: 6, progress: (eco) => atLeast(Math.max(0, ...eco.provinces.map(({ pop }) => pop)), 100) },
 ];
 
 function goalDef(id: GoalId): GoalDef {
@@ -71,7 +77,7 @@ export function checkGoals(eco: Economy, world: World, tick: number): { eco: Eco
     eco: {
       ...eco,
       goalsDone: [...eco.goalsDone, ...reached.map(({ id }) => id)],
-      authority: Math.min(AUTHORITY_CAP, eco.authority + reward),
+      authority: Math.min(authorityCap(eco), eco.authority + reward),
     },
     events: reached.map(({ id }) => ({ kind: 'goalDone', tick, goal: id })),
   };

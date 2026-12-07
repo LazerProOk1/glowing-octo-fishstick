@@ -55,7 +55,7 @@ export class GameSession {
   private selection: number | null = null;
   private fogOff = false;
   private scouts = newScouts();
-  private settlers: Settlers | null = null;
+  private settlers: Settlers[] = [];
   private order: Order | null = null;
   private hovered: number | null = null;
   private shownFinds: readonly number[] | null = null;
@@ -211,7 +211,7 @@ export class GameSession {
     if (updated !== eco) this.refreshEconomy(updated);
     const scoutsChanged = this.scouts.list.some((scout, index) => scout !== before.list[index]);
     const moving = next.clock.carryMs !== clock.carryMs
-      && (this.settlers !== null || this.scouts.list.some((scout) => scout.next !== null));
+      && (this.settlers.length > 0 || this.scouts.list.some((scout) => scout.next !== null));
     if (scoutsChanged) this.refreshScoutPanel();
     const previewChanged = visibilityChanged && this.order?.kind === 'settlers' && updated === eco;
     if (scoutsChanged || this.settlers !== beforeSettlers || moving || previewChanged) {
@@ -361,7 +361,7 @@ export class GameSession {
       if (!eco || !vis || !clock) return;
       const result = sendSettlers(eco, world, vis, this.settlers, order.home, id, clock.tick);
       if (typeof result === 'string') { this.settleMode.reject(result); return; }
-      this.settlers = result.group;
+      this.settlers = result.groups;
       this.setOrder(null);
       this.refreshEconomy(result.eco);
       return;
@@ -393,7 +393,7 @@ export class GameSession {
 
   private clearUnits(): void {
     this.scouts = newScouts();
-    this.settlers = null;
+    this.settlers = [];
     this.order = null;
     this.hovered = null;
     this.preview.clear();
@@ -413,10 +413,12 @@ export class GameSession {
     const paths: ScoutPath[] = [];
     const selected = order?.kind === 'scout' ? order.id : null;
     const tokens = scoutTokens(world, eco, this.scouts, { fraction, selected, hovered }, this.preview, paths);
-    if (eco && settlers) {
-      const { token, path } = settlerMarker(world, eco, settlers, fraction);
-      tokens.push(token);
-      if (path) paths.push(path);
+    if (eco) {
+      for (const group of settlers) {
+        const { token, path } = settlerMarker(world, eco, group, fraction);
+        tokens.push(token);
+        if (path) paths.push(path);
+      }
     }
     const target = order?.kind === 'settlers' && eco && vis && hovered !== null
       ? this.settlePreview.target(world, eco, vis, settlers, order.home, hovered) : null;

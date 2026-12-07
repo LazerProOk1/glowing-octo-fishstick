@@ -35,17 +35,17 @@ describe('settler guidance', () => {
     const eco = newEconomy(world, [0, 1]);
     const vis = startVisibility(world, [0, 1]);
     const preview = new SettlePreview();
-    const valid = preview.target(world, eco, vis, null, 0, 2);
+    const valid = preview.target(world, eco, vis, [], 0, 2);
     expect(valid).toEqual({ points: [{ x: 0.5, y: 0.5 }, { x: 10.5, y: 0.5 }, { x: 20.5, y: 0.5 }], days: 16 });
     expect(settleTooltip(valid)).toBe(t('settle.days').replace('{n}', '16'));
-    expect(preview.target(world, eco, vis, null, 0, 2)).toBe(valid);
-    expect(preview.target(world, { ...eco, wood: 0 }, vis, null, 0, 2)).toEqual({ error: 'noWood' });
-    expect(preview.target(world, eco, vis, null, 0, 3)).toEqual({ error: 'notLand' });
+    expect(preview.target(world, eco, vis, [], 0, 2)).toBe(valid);
+    expect(preview.target(world, { ...eco, wood: 0 }, vis, [], 0, 2)).toEqual({ error: 'noWood' });
+    expect(preview.target(world, eco, vis, [], 0, 3)).toEqual({ error: 'notLand' });
     const hidden = vis.slice();
     hidden[2] = UNKNOWN;
-    expect(preview.target(world, eco, hidden, null, 0, 2)).toEqual({ error: 'unknown' });
+    expect(preview.target(world, eco, hidden, [], 0, 2)).toEqual({ error: 'unknown' });
     const disconnected = { ...world, provinces: [{ ...provinces[0]!, neighbors: [] }, ...provinces.slice(1)] };
-    expect(preview.target(disconnected, eco, vis, null, 0, 2)).toEqual({ error: 'unreachable' });
+    expect(preview.target(disconnected, eco, vis, [], 0, 2)).toEqual({ error: 'unreachable' });
   });
 
   it('moves the settler marker at settler speed and points its remaining path to the target', () => {

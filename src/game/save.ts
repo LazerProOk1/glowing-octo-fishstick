@@ -10,7 +10,8 @@ import type { Settlers } from './settlers';
 
 // 2: `lastChoiceMonth` became a per-choice record; version 1 saves are rejected.
 // 3: Adds unrest, feast cooldown and optional per-province migration.
-export const SAVE_VERSION = 3;
+// 4: `settlers` became a list keyed by source province (v2/v3 single group migrates to a list).
+export const SAVE_VERSION = 4;
 
 /** The game state of one world; the world itself is regenerated from its params (`worldKey`). */
 export interface GameSave {
@@ -21,7 +22,7 @@ export interface GameSave {
   /** Base64 of the visibility Uint8Array. */
   vis: string;
   scouts: Scouts;
-  settlers: Settlers | null;
+  settlers: Settlers[];
 }
 
 /** What the session hands to serializeGame (the clock is reduced to tick and speed). */
@@ -31,7 +32,7 @@ export interface GameSnapshot {
   eco: Economy;
   vis: Uint8Array;
   scouts: Scouts;
-  settlers: Settlers | null;
+  settlers: Settlers[];
 }
 
 const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
@@ -158,12 +159,21 @@ export function parseGame(text: string): GameSave | null {
   } catch {
     return null;
   }
-  if (!isObj(raw) || (raw.version !== SAVE_VERSION && raw.version !== 2) || !isStr(raw.worldKey)) return null;
-  const { clock, vis, scouts, settlers } = raw;
+  if (!isObj(raw) || (raw.version !== SAVE_VERSION && raw.version !== 3 && raw.version !== 2) || !isStr(raw.worldKey)) {
+    return null;
+  }
+  const { clock, vis, scouts, settlers: rawSettlers } = raw;
   const eco = raw.version === 2 ? migrateV2(raw.eco) : raw.eco;
   if (!isObj(clock) || !isInt(clock.tick) || !isInt(clock.speed) || clock.tick < 0) return null;
   if (!validEconomy(eco) || !validScouts(scouts) || !isStr(vis)) return null;
-  if (settlers !== null && !validSettlers(settlers)) return null;
+  let settlers: Settlers[];
+  if (raw.version === SAVE_VERSION) {
+    if (!Array.isArray(rawSettlers) || !rawSettlers.every(validSettlers)) return null;
+    settlers = rawSettlers;
+  } else {
+    if (rawSettlers !== null && !validSettlers(rawSettlers)) return null;
+    settlers = rawSettlers === null ? [] : [rawSettlers];
+  }
   if (decodeBase64(vis) === null) return null;
   return {
     version: SAVE_VERSION, worldKey: raw.worldKey, clock: { tick: clock.tick, speed: clock.speed },

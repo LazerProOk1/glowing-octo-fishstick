@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { BiomeDef } from '../../src/content/biomes/types';
 import {
-  AUTHORITY_CAP, authorityUpkeep, foodForecast, growthTenths, isWellFed, materialCap, monthlyAuthority, monthlyPop,
+  authorityUpkeep, foodForecast, growthTenths, isWellFed, materialCap, monthlyAuthority, monthlyPop,
   newEconomy, provinceReport, stepEconomy, totalPop, type Economy,
 } from '../../src/game/economy';
 import { GOALS } from '../../src/game/goals';
@@ -42,7 +42,7 @@ describe('mid-game economy', () => {
     { pops: [91], stock: 1_000, next: 1_136 },
     { pops: [90, 40, 30], stock: 1_000, next: 1_240 },
     { pops: [90, 40, 30, 15, 15], stock: 1_000, next: 1_205 },
-    { pops: [90], stock: AUTHORITY_CAP - 20, next: AUTHORITY_CAP },
+    { pops: [90], stock: 5_980, next: 6_000 },
     { pops: [5, 5, 5, 6], stock: 1_000, next: 996 },
     { pops: [4, 4, 4, 4], stock: 5, next: 0 },
   ])('updates authority from populations $pops with stock $stock', ({ pops, stock, next }) => {

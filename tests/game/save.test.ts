@@ -26,7 +26,7 @@ function played(): GameSnapshot {
   if (typeof hired === 'string') throw new Error(hired);
   eco = hired.eco;
   scouts = orderScout(hired.scouts, world, 1, 5) ?? hired.scouts;
-  const sent = sendSettlers(eco, world, vis, null, 1, 2, 0);
+  const sent = sendSettlers(eco, world, vis, [], 1, 2, 0);
   if (typeof sent === 'string') throw new Error(sent);
   eco = sent.eco;
   for (let tick = 1; tick <= 90; tick++) {
@@ -36,7 +36,7 @@ function played(): GameSnapshot {
     vis = updateVisibility(world, vis, eco.provinces.map(({ id }) => id), stepped.scouts.list.map(({ province }) => province));
   }
   eco = { ...eco, pending: { id: 'drought', province: null, tick: 90 } };
-  return { worldKey: '#seed=1', clock: { tick: 90, speed: 3 }, eco, vis, scouts, settlers: sent.group };
+  return { worldKey: '#seed=1', clock: { tick: 90, speed: 3 }, eco, vis, scouts, settlers: sent.groups };
 }
 
 describe('save round trip', () => {
@@ -52,12 +52,12 @@ describe('save round trip', () => {
     expect(save?.worldKey).toBe(state.worldKey);
     expect(decodeBase64(save?.vis ?? '')).toEqual(state.vis);
     expect(state.eco.pending).not.toBeNull();
-    expect(state.settlers).not.toBeNull();
+    expect(state.settlers).toHaveLength(1);
   });
 
   it('handles a save without settlers', () => {
-    const state = { ...played(), settlers: null };
-    expect(parseGame(serializeGame(state))?.settlers).toBeNull();
+    const state = { ...played(), settlers: [] };
+    expect(parseGame(serializeGame(state))?.settlers).toEqual([]);
   });
 
   it('serializes the defaults when optional economy fields are absent', () => {
@@ -66,7 +66,7 @@ describe('save round trip', () => {
       ?.eco).toMatchObject({ unrest: false, lastFeastMonth: -12 });
   });
 
-  it('preserves unrest, feast cooldown, signed migration and a shrine in v3', () => {
+  it('preserves unrest, feast cooldown, signed migration and a shrine in v4', () => {
     const state = played();
     state.eco = {
       ...state.eco, unrest: true, lastFeastMonth: 1,
@@ -77,11 +77,21 @@ describe('save round trip', () => {
       events: [...state.eco.events, { kind: 'unrestStarts', tick: 90 }],
     };
     const saved = parseGame(serializeGame(state));
-    expect(saved?.version).toBe(3);
+    expect(saved?.version).toBe(4);
     expect(saved?.eco).toEqual(state.eco);
   });
 
-  it('migrates v2 to v3 without losing economy, travel or choice state', () => {
+  it('migrates v3 single settler group or null into the settlers list', () => {
+    const state = played();
+    const v3WithGroup = { ...state, version: 3, vis: encodeBase64(state.vis), settlers: state.settlers[0]! };
+    expect(parseGame(JSON.stringify(v3WithGroup))).toEqual({
+      ...state, version: SAVE_VERSION, vis: encodeBase64(state.vis),
+    });
+    const v3Empty = { ...v3WithGroup, settlers: null };
+    expect(parseGame(JSON.stringify(v3Empty))?.settlers).toEqual([]);
+  });
+
+  it('migrates v2 to v4 without losing economy, travel or choice state', () => {
     const state = played();
     const oldEco: Partial<typeof state.eco> = { ...state.eco };
     delete oldEco.unrest;
@@ -91,9 +101,12 @@ describe('save round trip', () => {
       delete old.moved;
       return old;
     });
-    const previous = { ...state, version: 2, eco: { ...oldEco, provinces }, vis: encodeBase64(state.vis) };
+    const previous = {
+      ...state, version: 2, eco: { ...oldEco, provinces }, vis: encodeBase64(state.vis), settlers: state.settlers[0]!,
+    };
     expect(parseGame(JSON.stringify(previous))).toEqual({
-      ...previous, version: 3, eco: { ...previous.eco, unrest: false, lastFeastMonth: -12 },
+      ...previous, version: SAVE_VERSION, eco: { ...previous.eco, unrest: false, lastFeastMonth: -12 },
+      settlers: state.settlers,
     });
   });
 });

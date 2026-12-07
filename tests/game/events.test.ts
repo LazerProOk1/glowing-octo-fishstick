@@ -95,7 +95,10 @@ describe('settlement events', () => {
     const world = tiny();
     const initial = newEconomy(world, [0]);
     // Start just below a whole person of accumulated growth so the next month crosses the tier.
-    const start = { ...initial, provinces: initial.provinces.map((province) => ({ ...province, pop, carry: 219_999 })) };
+    const start = {
+      ...initial, goalsDone: ['bigVillage'] as typeof initial.goalsDone,
+      provinces: initial.provinces.map((province) => ({ ...province, pop, carry: 219_999 })),
+    };
     const april = stepEconomy(start, world, 31);
     const may = stepEconomy(april, world, 61);
     expect(april.events).toEqual([{ kind: 'townGrew', tick: 31, province: 0, tier }]);

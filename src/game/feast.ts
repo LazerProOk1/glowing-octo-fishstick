@@ -1,4 +1,4 @@
-import { AUTHORITY_CAP, type Economy } from './economy';
+import { authorityCap, type Economy } from './economy';
 
 export type FeastError = 'noFood' | 'noWood' | 'tooSoon';
 
@@ -21,7 +21,7 @@ export function holdFeast(eco: Economy): Economy | FeastError {
     ...eco,
     food: eco.food - FEAST_FOOD,
     wood: eco.wood - FEAST_WOOD,
-    authority: Math.min(AUTHORITY_CAP, eco.authority + FEAST_AUTHORITY),
+    authority: Math.min(authorityCap(eco), eco.authority + FEAST_AUTHORITY),
     lastFeastMonth: eco.monthsRun,
   };
 }
