@@ -1,5 +1,5 @@
 import type { BuildingId } from './buildings';
-import type { ChoiceId } from './choices';
+import type { ChoiceId, NeighbourChoiceId } from './choices';
 import type { FindId } from './finds';
 import type { GoalId } from './goals';
 
@@ -18,6 +18,7 @@ export type GameEvent =
   | { kind: 'found'; tick: number; province: number; find: FindId }
   | { kind: 'goalDone'; tick: number; goal: GoalId }
   | { kind: 'choiceMade'; tick: number; choice: ChoiceId; option: number }
+  | { kind: 'neighbourChoice'; tick: number; choice: NeighbourChoiceId; option: number; tribe: number; province?: number; people?: number }
   | { kind: 'metTribe'; tick: number; tribe: number }
   | { kind: 'unrestWarning'; tick: number }
   | { kind: 'seceded'; tick: number; tribe: number; province: number }

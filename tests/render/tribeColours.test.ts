@@ -33,9 +33,20 @@ describe('tribe colours', () => {
     for (const c of TRIBE_COLOURS) {
       const [l, a, b] = lab(c);
       expect(l).toBeGreaterThan(40);
-      expect(l).toBeLessThan(72);
-      expect(Math.hypot(a, b)).toBeLessThanOrEqual(36);
+      expect(l).toBeLessThan(66);
+      expect(Math.hypot(a, b)).toBeLessThanOrEqual(40);
       expect(dE(c, 0x96463a)).toBeGreaterThan(15);
+    }
+  });
+
+  it('has no greens or teals and stands apart from forest, grass, steppe and desert', () => {
+    // plains, forest, taiga, desert, steppe, swamp, jungle (src/content/packs/base/biomes.ts)
+    const land = [0x949b6e, 0x6d7e54, 0x5e6e5a, 0xc4b48c, 0xaca67c, 0x72795a, 0x3c6444];
+    for (const c of TRIBE_COLOURS) {
+      const [, a, b] = lab(c);
+      const hue = ((Math.atan2(b, a) * 180) / Math.PI + 360) % 360;
+      expect(hue >= 95 && hue <= 245, c.toString(16)).toBe(false);
+      for (const g of land) expect(dE(c, g), `${c.toString(16)} vs ${g.toString(16)}`).toBeGreaterThanOrEqual(24);
     }
   });
 

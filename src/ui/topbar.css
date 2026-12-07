@@ -23,7 +23,7 @@
  * Where the centred bar would meet the resource bar it moves to the right edge, decided by the
  * window width alone: it never jumps while the numbers change.
  */
-@media (max-width: 1400px) {
+@media (max-width: 1680px) {
   .topbar {
     right: 10px;
     left: auto;
@@ -31,7 +31,7 @@
   }
 }
 
-@media (max-width: 900px) {
+@media (max-width: 1060px) {
   .topbar {
     top: 66px;
   }

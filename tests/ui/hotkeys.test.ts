@@ -144,6 +144,20 @@ describe('hotkeys', () => {
     expect(held.defaultPrevented).toBe(true);
   });
 
+  it('Escape triggers closePanel whether code is Escape or only key is Escape', () => {
+    let closed = 0;
+    const list = appHotkeys({
+      closePanel: () => closed++,
+      toggleDebug() {}, nextMapMode() {}, togglePause() {}, setSpeed() {}, faster() {}, slower() {}, toggleFog() {},
+    });
+    const target = fakeTarget();
+    registerHotkeys(list, target);
+    target.press({ code: 'Escape' });
+    target.press({ code: '', key: 'Escape' } as Partial<KeyEventLike>);
+    target.press({ code: 'Escape', target: { tagName: 'INPUT' } });
+    expect(closed).toBe(3);
+  });
+
   it('a duplicate code at registration is an error', () => {
     const a: Hotkey = { id: 'a', code: 'KeyA', nameKey: 'key.debug', action: () => undefined };
     expect(() => registerHotkeys([a, { ...a, id: 'b' }], fakeTarget())).toThrow();

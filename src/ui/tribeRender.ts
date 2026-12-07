@@ -4,12 +4,14 @@ import type { Tribe } from '../game/tribes';
 import { isVisible } from '../game/visibility';
 import { tribeColour } from '../render/tribeColours';
 import type { TribeLabel } from '../render/tribeLabelLayer';
+import type { TribeTown } from '../render/tribeTownLayer';
 import { tribeDisplayName } from './tribeSession';
 
 export interface TribeRenderTarget {
   setOwnerColours(colours: readonly number[]): void;
   setProvinceOwners(owners: ArrayLike<number>): void;
   setTribeLabels(labels: readonly TribeLabel[]): void;
+  setTribeTowns?(towns: readonly TribeTown[]): void;
 }
 
 export interface TribeTooltipTarget {
@@ -92,6 +94,7 @@ export function syncTribeView(
   if (syncColours) view.setOwnerColours(ownerColours(tribes));
   view.setProvinceOwners(owners);
   view.setTribeLabels(metTribeLabels(tribes, vis, seed));
+  view.setTribeTowns?.(tribes.flatMap((t) => t.eco.provinces.filter(({ id }) => isVisible(vis, id)).map(({ id, pop }) => ({ province: id, pop, colour: tribeColour(t.colour) }))));
   tooltip?.setTribes(tribes);
   return owners;
 }

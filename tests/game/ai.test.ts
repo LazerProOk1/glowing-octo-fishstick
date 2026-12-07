@@ -52,6 +52,44 @@ describe('neighbour AI', () => {
     expect(next!.settlers).toMatchObject([{ target: 2 }]);
   });
 
+  it('adds 30 to target capacity within eight land steps of the capital', () => {
+    const graph: Parameters<typeof tiny>[0] = Array.from({ length: 8 }, (_, id) => [
+      id === 0 ? [1] : [id - 1, id + 1],
+    ]);
+    // The tribe (10) can reach hills at distance 8 and forest at distance 9.
+    const world = tiny([...graph, [[7, 9, 10], 'hills'], [[8, 10], 'forest'], [[8, 9]]]);
+    const player = newEconomy(world, [0]);
+    const neighbour = tribe(world, 2, 10);
+    const vis = new Uint8Array(world.provinces.length);
+    expect(stepTribes([neighbour], world, player, vis, [], 31)[0]!.settlers).toMatchObject([{ target: 8 }]);
+
+    // Once both are outside the radius, the larger province wins.
+    world.provinces[1]!.isLand = false;
+    expect(stepTribes([neighbour], world, player, vis, [], 31)[0]!.settlers).toMatchObject([{ target: 9 }]);
+  });
+
+  it('skips diplomatic reservations for all tribes until the exclusive player month', () => {
+    const world = tiny([[[1, 2]], [[0, 3]], [[0], 'forest'], [[1]], [[]]]);
+    const player = newEconomy(world, [3]);
+    const tribes = [tribe(world, 2, 0), { ...tribe(world, 3, 4), reservations: { 1: 13 } }];
+    const vis = new Uint8Array(world.provinces.length);
+    expect(stepTribes(tribes, world, { ...player, monthsRun: 12 }, vis, [], 31)[0]!.settlers)
+      .toMatchObject([{ target: 2 }]);
+    expect(stepTribes(tribes, world, { ...player, monthsRun: 13 }, vis, [], 31)[0]!.settlers)
+      .toMatchObject([{ target: 1 }]);
+  });
+
+  it('does not settle a reserved province even if the tribe started travelling before the claim', () => {
+    const world = tiny([[[1]], [[0, 2]], [[1]]]);
+    const neighbour = { ...tribe(world, 2, 0), reservations: { 1: 13 } };
+    neighbour.settlers = [{ home: 0, province: 0, next: 1, progress: settlerDays(world, 1) - 1, path: [], target: 1 }];
+    const player = { ...newEconomy(world, [2]), monthsRun: 12 };
+    const [next] = stepTribes([neighbour], world, player, new Uint8Array(3), [], 10);
+    expect(next!.eco.provinces.map(({ id }) => id)).toEqual([0]);
+    expect(next!.settlers).toEqual([]);
+    expect(totalPop(next!.eco)).toBe(totalPop(neighbour.eco) + 15);
+  });
+
   it('chooses the largest free destination and feasts only at low authority', () => {
     const world = tiny([[[1, 2, 3]], [[0], 'forest'], [[0]], [[0], 'hills']]);
     const player = newEconomy(world, [3]);

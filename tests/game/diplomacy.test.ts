@@ -44,23 +44,38 @@ describe('contact and firstContact choice', () => {
   it('marks tribe met only when a province is VISIBLE, never for EXPLORED or UNKNOWN', () => {
     const world = graphWorld([[1], [0, 2], [1, 3], [2]]);
     const eco = newEconomy(world, [0]);
-    const tribes = [makeTribe(world, 2, [3])];
+    const tribes = [makeTribe(world, 2, [2, 3])];
     const hidden = new Uint8Array([VISIBLE, VISIBLE, EXPLORED, UNKNOWN]);
     const explored = new Uint8Array([VISIBLE, VISIBLE, EXPLORED, EXPLORED]);
     expect(checkContacts(eco, tribes, hidden, 5).tribes[0]!.met).toBe(false);
     expect(checkContacts(eco, tribes, explored, 6).tribes[0]!.met).toBe(false);
 
-    const seen = new Uint8Array([VISIBLE, VISIBLE, EXPLORED, VISIBLE]);
+    const seen = new Uint8Array([VISIBLE, VISIBLE, UNKNOWN, VISIBLE]);
     const met = checkContacts(eco, tribes, seen, 7);
     expect(met.tribes[0]!.met).toBe(true);
     expect(met.eco.events).toEqual([{ kind: 'metTribe', tick: 7, tribe: 2 }]);
     expect(met.eco.pending).toEqual({ id: 'firstContact', province: null, tick: 7, tribe: 2 });
     expect(met.eco.pendingContacts).toEqual([]);
+    expect(met.vis).toEqual(new Uint8Array([VISIBLE, VISIBLE, EXPLORED, VISIBLE]));
+    expect(seen[2]).toBe(UNKNOWN);
 
     // Repeated checks do not re-trigger.
-    const again = checkContacts(met.eco, met.tribes, seen, 8);
+    const again = checkContacts(met.eco, met.tribes, met.vis, 8);
     expect(again.eco).toBe(met.eco);
     expect(again.tribes).toBe(met.tribes);
+    expect(again.vis).toBe(met.vis);
+  });
+
+  it('reveals only new settlements of already met tribes next to known land, without chaining', () => {
+    const world = graphWorld([[1], [0, 2], [1, 3, 4, 5], [2, 6], [2], [2], [3]]);
+    const eco = newEconomy(world, [0]);
+    const before = [makeTribe(world, 2, [2, 4], { met: true }), makeTribe(world, 3, [])];
+    const tribes = [makeTribe(world, 2, [2, 4, 3, 6], { met: true }), makeTribe(world, 3, [5])];
+    const vis = new Uint8Array([VISIBLE, VISIBLE, EXPLORED, UNKNOWN, UNKNOWN, UNKNOWN, UNKNOWN]);
+    const result = checkContacts(eco, tribes, vis, 10, world, before);
+    expect(result.vis).toEqual(new Uint8Array([VISIBLE, VISIBLE, EXPLORED, EXPLORED, UNKNOWN, UNKNOWN, UNKNOWN]));
+    expect(result.eco).toBe(eco);
+    expect(result.tribes[1]!.met).toBe(false);
   });
 
   it('defers queued contact choices until next month while keeping one pending choice at a time', () => {
@@ -149,13 +164,20 @@ describe('contact and firstContact choice', () => {
     // Show strength: +6 authority, -20 attitude
     const strong = resolveChoice(fiveEco, world, 2, 11) as Economy;
     expect(strong.authority).toBe(1_600);
-    expect(applyContactChoice(tribes, fiveEco.pending!, 2)[0]!.attitude).toBe(-20);
+    expect(applyContactChoice(tribes, fiveEco.pending!, 2)[0]).toMatchObject({ attitude: -20, grudge: 15 });
 
     // rollChoice never picks firstContact randomly.
     for (let m = 0; m < 100; m++) {
       const rolled = rollChoice({ ...fiveEco, pending: null, monthsRun: m }, { world, tick: m, scouts: 0 });
       expect(rolled.pending?.id).not.toBe('firstContact');
     }
+  });
+
+  it('passes later neighbour choices to the neighbour resolver', () => {
+    const world = graphWorld([[1], [0]]);
+    const tribes = [makeTribe(world, 2, [1], { met: true, attitude: 30, grudge: 5 })];
+    const pending = { id: 'marriage', province: null, tick: 10, tribe: 2, month: 0 } as const;
+    expect(applyContactChoice(tribes, pending, 0)[0]).toMatchObject({ kin: true, attitude: 55, grudge: 0 });
   });
 });
 
@@ -198,6 +220,25 @@ describe('attitude', () => {
     const next = stepAttitude(tribes, world, eco, owners);
     expect(next.map((t) => t.attitude)).toEqual([7, 9, -9, -100, 0]);
   });
+
+  it('drifts toward minus grudge and reduces grudge every sixth month', () => {
+    const world = graphWorld([[5], [], [], [], [], [0]]);
+    const eco = { ...newEconomy(world, [0]), monthsRun: 5 };
+    const tribes = [
+      makeTribe(world, 2, [1], { attitude: 0, grudge: 15 }),
+      makeTribe(world, 3, [2], { attitude: -16, grudge: 15 }),
+      makeTribe(world, 4, [3], { attitude: -15, grudge: 15 }),
+      makeTribe(world, 5, [4], { attitude: 0, grudge: 0 }),
+      makeTribe(world, 6, [5], { attitude: -15, grudge: 15 }),
+    ];
+    const owners = ownersArray({ eco, tribes, vis: new Uint8Array(world.provinces.length) });
+    const next = stepAttitude(tribes, world, eco, owners);
+    expect(next.map((t) => t.attitude)).toEqual([-1, -15, -15, 0, -16]);
+    expect(next.map((t) => t.grudge)).toEqual([15, 15, 15, 0, 15]);
+    const sixth = stepAttitude(next, world, { ...eco, monthsRun: 6 }, owners);
+    expect(sixth.map((t) => t.attitude)).toEqual([-2, -14, -14, 0, -17]);
+    expect(sixth.map((t) => t.grudge)).toEqual([14, 14, 14, 0, 14]);
+  });
 });
 
 describe('gifts and trade', () => {
@@ -205,7 +246,7 @@ describe('gifts and trade', () => {
     const world = graphWorld([[1], [0], [3], [2]]);
     const eco = newEconomy(world, [0]);
     const unmet = makeTribe(world, 2, [2], { met: false });
-    const met = makeTribe(world, 2, [2], { met: true, attitude: 0 });
+    const met = makeTribe(world, 2, [2], { met: true, attitude: 0, grudge: 3 });
 
     expect(giveGift({ eco, tribes: [unmet], tick: 5 }, 2, 'food')).toBe('notMet');
     expect(giveGift({ eco, tribes: [met], tick: 5 }, 99, 'food')).toBe('notMet');
@@ -219,26 +260,28 @@ describe('gifts and trade', () => {
     expect(resFood.eco.authority).toBe(Math.min(authorityCap(eco), eco.authority + 100));
     expect(resFood.eco.events.at(-1)).toEqual({ kind: 'giftGiven', tick: 120, tribe: 2, resource: 'food' });
     expect(resFood.tribes[0]!.attitude).toBe(10);
+    expect(resFood.tribes[0]!.grudge).toBe(1);
     expect(resFood.tribes[0]!.lastGiftMonth).toBe(4);
 
-    // Cooldown: 3 months
-    expect(giveGift({ ...resFood, eco: { ...resFood.eco, monthsRun: 6 } }, 2, 'wood')).toBe('tooSoon');
-    const resWood = giveGift({ ...resFood, eco: { ...resFood.eco, monthsRun: 7 } }, 2, 'wood');
+    // Cooldown: 2 months
+    expect(giveGift({ ...resFood, eco: { ...resFood.eco, monthsRun: 5 } }, 2, 'wood')).toBe('tooSoon');
+    const resWood = giveGift({ ...resFood, eco: { ...resFood.eco, monthsRun: 6 } }, 2, 'wood');
     expect(typeof resWood).not.toBe('string');
     if (typeof resWood === 'string') throw new Error(resWood);
     expect(resWood.eco.wood).toBe(eco.wood - GIFT_WOOD);
     expect(resWood.eco.authority).toBe(resFood.eco.authority);
     expect(resWood.tribes[0]!.attitude).toBe(16);
+    expect(resWood.tribes[0]!.grudge).toBe(0);
     expect(resWood.eco.events.at(-1)).toEqual({ kind: 'giftGiven', tick: 120, tribe: 2, resource: 'wood' });
   });
 
   it('handles trade for stone and wood, moves stock both ways, checks cooldown and errors', () => {
     const world = graphWorld([[1], [0], [3], [2]]);
-    const eco = newEconomy(world, [0]);
-    const richEco: Economy = { ...newEconomy(world, [2]), food: 10_000, wood: 5_000, stone: 4_000 };
+    const eco = { ...newEconomy(world, [0]), stone: 2_250 };
+    const richEco: Economy = { ...newEconomy(world, [2]), food: 10_000, wood: 5_000, stone: 4_500 };
     const unmet = makeTribe(world, 2, [2], { met: false, attitude: 30, eco: richEco });
-    const wary = makeTribe(world, 2, [2], { met: true, attitude: 19, eco: richEco });
-    const friendly = makeTribe(world, 2, [2], { met: true, attitude: 20, eco: richEco });
+    const wary = makeTribe(world, 2, [2], { met: true, attitude: 9, eco: richEco });
+    const friendly = makeTribe(world, 2, [2], { met: true, attitude: 10, eco: richEco });
 
     expect(trade({ eco, tribes: [unmet], tick: 5 }, 2, 'food', 'stone')).toBe('notMet');
     expect(trade({ eco, tribes: [wary], tick: 5 }, 2, 'food', 'stone')).toBe('notFriendly');
@@ -246,26 +289,29 @@ describe('gifts and trade', () => {
     expect(trade({
       eco, tribes: [{ ...friendly, eco: { ...richEco, stone: TRADE_GET_MATERIAL - 1 } }], tick: 5,
     }, 2, 'food', 'stone')).toBe('theyLack');
+    expect(trade({
+      eco: { ...eco, stone: 2_000 }, tribes: [{ ...friendly, eco: { ...richEco, stone: 4_499 } }],
+    }, 2, 'food', 'stone')).toBe('theyLack');
 
     const res1 = trade({ eco: { ...eco, monthsRun: 2 }, tribes: [friendly], tick: 61 }, 2, 'food', 'stone');
     expect(typeof res1).not.toBe('string');
     if (typeof res1 === 'string') throw new Error(res1);
     expect(res1.eco.food).toBe(eco.food - TRADE_GIVE_FOOD);
-    expect(res1.eco.stone).toBe(TRADE_GET_MATERIAL);
+    expect(res1.eco.stone).toBe(eco.stone + 4_500);
     expect(res1.tribes[0]!.eco.food).toBe(richEco.food + TRADE_GIVE_FOOD);
-    expect(res1.tribes[0]!.eco.stone).toBe(richEco.stone - TRADE_GET_MATERIAL);
-    expect(res1.tribes[0]!.attitude).toBe(23);
+    expect(res1.tribes[0]!.eco.stone).toBe(0);
+    expect(res1.tribes[0]!.attitude).toBe(13);
     expect(res1.tribes[0]!.lastTradeMonth).toBe(2);
     expect(res1.eco.events.at(-1)).toEqual({ kind: 'tradeDone', tick: 61, tribe: 2, give: 'food', get: 'stone' });
 
-    // Cooldown: 6 months
-    expect(trade({ ...res1, eco: { ...res1.eco, monthsRun: 7 } }, 2, 'food', 'wood')).toBe('tooSoon');
-    const res2 = trade({ ...res1, eco: { ...res1.eco, monthsRun: 8 } }, 2, 'food', 'wood');
+    // Cooldown: 3 months
+    expect(trade({ ...res1, eco: { ...res1.eco, monthsRun: 4 } }, 2, 'food', 'wood')).toBe('tooSoon');
+    const res2 = trade({ ...res1, eco: { ...res1.eco, monthsRun: 5 } }, 2, 'food', 'wood');
     expect(typeof res2).not.toBe('string');
     if (typeof res2 === 'string') throw new Error(res2);
     expect(res2.eco.wood).toBe(eco.wood + TRADE_GET_MATERIAL);
     expect(res2.tribes[0]!.eco.wood).toBe(richEco.wood - TRADE_GET_MATERIAL);
-    expect(res2.tribes[0]!.attitude).toBe(26);
+    expect(res2.tribes[0]!.attitude).toBe(16);
     expect(res2.eco.events.at(-1)).toEqual({ kind: 'tradeDone', tick: 61, tribe: 2, give: 'food', get: 'wood' });
   });
 });

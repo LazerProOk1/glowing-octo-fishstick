@@ -1,12 +1,13 @@
-// Tribe colours for the political wash and tribe names: 20 muted mid-tones (CIE L* 44..68, chroma
-// 20..34) picked by greedy farthest-point in CIELAB, away from the player brick and the parchment.
-// Pairwise ΔE76 ≥ 16 (tests/render/tribeColours.test.ts). Ordered most-distinct first: tribe i gets
-// colour i, so a few tribes are always well apart.
+// Tribe colours for the political wash and tribe names: 20 muted mid-tones (CIE L* 42..64, chroma
+// 24..38) picked by greedy farthest-point in CIELAB. No greens or teals (hue 95..245°): they vanished
+// on forest and grass. Each stays ΔE76 ≥ 24 from the land biome colours and away from the player
+// brick; pairwise ΔE76 ≥ 15 (tests/render/tribeColours.test.ts). Ordered most-distinct first: tribe i
+// gets colour i, so a few tribes are always well apart.
 
 /** 0xRRGGBB, index = tribe palette index. */
 export const TRIBE_COLOURS: readonly number[] = [
-  0x306c9d, 0x21755c, 0xcf93be, 0x42b4c7, 0x6e6a33, 0xde928a, 0x865c6c, 0x96a6c9, 0x80b283, 0x0d7381,
-  0x816ea3, 0x9a7861, 0x6ba095, 0x7c8b6a, 0x3f97c1, 0xbc7082, 0xc5946a, 0x9e985e, 0x4a7243, 0xc999a6,
+  0xc07b75, 0x30a5d8, 0x755793, 0x7b6327, 0xcc84b1, 0x9696c3, 0x36698a, 0x875469, 0xb77e51, 0x5172b1,
+  0xba637b, 0xa581c0, 0x845a3c, 0x9f5a8a, 0x6c9cdb, 0x937296, 0x6390b4, 0x60608a, 0x067eb4, 0xc08799,
 ];
 
 /** Colour of palette index i (wraps around). */

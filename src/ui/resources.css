@@ -39,11 +39,11 @@
 }
 
 /* Fixed widths: growing numbers must not push the bar (and what sits beside it) around. */
-.resourcebar__cell--population { min-width: 72px; }
-.resourcebar__cell--food { min-width: 124px; }
+.resourcebar__cell--population { min-width: 84px; }
+.resourcebar__cell--food { min-width: 148px; }
 .resourcebar__cell--wood,
-.resourcebar__cell--stone { min-width: 100px; }
-.resourcebar__cell--authority { min-width: 112px; }
+.resourcebar__cell--stone { min-width: 126px; }
+.resourcebar__cell--authority { min-width: 124px; }
 
 .resourcebar__cell + .resourcebar__cell::before {
   content: '';

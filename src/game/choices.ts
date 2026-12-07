@@ -1,14 +1,22 @@
 import { createRng } from '../sim/rng';
+import type { Way } from '../content/biomes/types';
 import type { World } from '../sim/world/types';
 import { authorityCap, foodCap, foodForecast, materialCap, type Economy, type ProvinceEco } from './economy';
 import { MAX_EVENTS, type GameEvent } from './events';
 import { ownedFinds } from './finds';
 import { provinceName } from './names';
 
+export const NEIGHBOUR_CHOICE_IDS = ['famineRequest', 'borderDispute', 'defectors', 'marriage'] as const;
+export type NeighbourChoiceId = typeof NEIGHBOUR_CHOICE_IDS[number];
+
+export function isNeighbourChoiceId(id: unknown): id is NeighbourChoiceId {
+  return NEIGHBOUR_CHOICE_IDS.some((choice) => choice === id);
+}
+
 export type ChoiceId =
   | 'strangers' | 'drought' | 'wolves' | 'feast' | 'fishRun' | 'sickTraveller'
   | 'quarrel' | 'richHarvest' | 'lostChild' | 'flintTraders' | 'hardWinter' | 'stoneCircle'
-  | 'firstContact';
+  | 'firstContact' | NeighbourChoiceId;
 
 /** `monthsRun` when each choice was last made. */
 export type ChoiceMonths = Partial<Record<ChoiceId, number>>;
@@ -23,6 +31,10 @@ export interface ChoiceEffect {
   foodPercent?: number;
   attitude?: number;
   minProvinces?: number;
+  grudge?: number;
+  kin?: true;
+  cede?: true;
+  reserve?: number;
 }
 
 export interface PendingChoice {
@@ -30,6 +42,10 @@ export interface PendingChoice {
   province: number | null;
   tick: number;
   tribe?: number;
+  month?: number;
+  people?: number;
+  settleWay?: Way | null;
+  settleSlots?: number;
 }
 
 /** What a choice may depend on beyond the economy. */
@@ -156,8 +172,31 @@ export const FIRST_CONTACT_CHOICE: ChoiceDef = {
   site: () => null,
 };
 
+const NEIGHBOUR_CHOICES: Record<NeighbourChoiceId, ChoiceDef> = {
+  famineRequest: {
+    id: 'famineRequest', options: [{ food: -80, attitude: 20, grudge: -5 }, { attitude: -10 }], site: () => null,
+  },
+  borderDispute: {
+    id: 'borderDispute', options: [{ attitude: 15, cede: true }, { attitude: -15, grudge: 5, reserve: 12 }], site: () => null,
+  },
+  defectors: {
+    id: 'defectors', options: [{ attitude: -5 }], site: () => null,
+  },
+  marriage: {
+    id: 'marriage', options: [{ food: -30, attitude: 25, kin: true }, { attitude: -10 }], site: () => null,
+  },
+};
+
 export function choiceDef(id: ChoiceId): ChoiceDef {
+  if (isNeighbourChoiceId(id)) return NEIGHBOUR_CHOICES[id];
   return id === 'firstContact' ? FIRST_CONTACT_CHOICE : CHOICES.find((choice) => choice.id === id)!;
+}
+
+/** Effects shared by the choice dialog and both sides of resolution. */
+export function choiceOptions(pending: PendingChoice): readonly ChoiceEffect[] {
+  const { id, people } = pending;
+  const options = choiceDef(id).options;
+  return id === 'defectors' && people !== undefined ? options.map((effect) => ({ ...effect, pop: people })) : options;
 }
 
 export function canAfford(eco: Economy, province: number | null, effect: ChoiceEffect): boolean {
@@ -257,13 +296,24 @@ export function resolveChoice(
   void world;
   const { pending } = eco;
   if (pending === null) return 'notPending';
-  const effect = choiceDef(pending.id).options[index];
+  const effect = choiceOptions(pending)[index];
   if (effect === undefined || !canAfford(eco, pending.province, effect)) return 'cannotAfford';
+  const { id, province, tribe, month, people, settleSlots, settleWay } = pending;
+  let event: GameEvent = { kind: 'choiceMade', tick, choice: id, option: index };
+  if (isNeighbourChoiceId(id)) {
+    if (tribe === undefined || month === undefined) return 'notPending';
+    if (id === 'borderDispute' && (province === null || settleSlots === undefined || settleWay === undefined)) return 'notPending';
+    if (id === 'defectors' && (province === null || people === undefined)) return 'notPending';
+    event = {
+      kind: 'neighbourChoice', tick, choice: id, option: index, tribe,
+      ...(province !== null ? { province } : {}),
+      ...(people !== undefined ? { people } : {}),
+    };
+  }
   const next = applyEffect(eco, pending.province, effect);
-  const event: GameEvent = { kind: 'choiceMade', tick, choice: pending.id, option: index };
-  const lastChoiceMonth = pending.id === 'firstContact'
+  const lastChoiceMonth = id === 'firstContact' || isNeighbourChoiceId(id)
     ? eco.lastChoiceMonth
-    : { ...eco.lastChoiceMonth, [pending.id]: eco.monthsRun };
+    : { ...eco.lastChoiceMonth, [id]: eco.monthsRun };
   return {
     ...next,
     pending: null,

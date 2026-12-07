@@ -42,7 +42,7 @@ function played(): GameSnapshot {
   eco = { ...eco, pending: { id: 'drought', province: null, tick: 90 } };
   const tribe = {
     id: 2, name: 'Сувеки', colour: 0, eco: newEconomy(world, [6, 7]), kin: false, parent: null,
-    attitude: 15, met: true, lastGiftMonth: 1, lastTradeMonth: -99,
+    attitude: 15, met: true, lastGiftMonth: 1, lastTradeMonth: -99, grudge: 0,
     settlers: [{ home: 7, province: 6, next: 5, target: 5, path: [], progress: 1 }],
   };
   return { worldKey: '#seed=1', clock: { tick: 90, speed: 3 }, eco, vis, scouts, settlers: sent.groups, tribes: [tribe] };
@@ -82,7 +82,7 @@ describe('save round trip', () => {
     }))?.eco).toMatchObject({ unrest: false, unrestMonths: 0, lastFeastMonth: -12, pendingContacts: [] });
   });
 
-  it('preserves unrest, feast cooldown, signed migration and a shrine in v6', () => {
+  it('still preserves unrest, feast cooldown, signed migration and a shrine in v7', () => {
     const state = played();
     state.eco = {
       ...state.eco, unrest: true, unrestMonths: 7, lastFeastMonth: 1,
@@ -98,16 +98,16 @@ describe('save round trip', () => {
       ...state.tribes,
       {
         id: 3, name: null, origin: 4, colour: 1, eco: newEconomy(line(8), [4]),
-        settlers: [], kin: true, parent: 1, attitude: 30, met: true, lastGiftMonth: -99, lastTradeMonth: 2,
+        settlers: [], kin: true, parent: 1, attitude: 30, met: true, lastGiftMonth: -99, lastTradeMonth: 2, grudge: 0,
       },
     ];
     const saved = parseGame(serializeGame(state));
-    expect(saved?.version).toBe(6);
+    expect(saved?.version).toBe(7);
     expect(saved?.eco).toEqual(state.eco);
     expect(saved?.tribes).toEqual(state.tribes);
   });
 
-  it('migrates a v5 save to v6 with default unrestMonths, pendingContacts and lastTradeMonth', () => {
+  it('migrates a v5 save with default unrestMonths, pendingContacts and lastTradeMonth', () => {
     const state = played();
     const raw = JSON.parse(serializeGame(state)) as Record<string, unknown>;
     raw.version = 5;
@@ -116,12 +116,48 @@ describe('save round trip', () => {
     delete rawEco.pendingContacts;
     const rawTribe = (raw.tribes as Record<string, unknown>[])[0]!;
     delete rawTribe.lastTradeMonth;
+    delete rawTribe.grudge;
     delete (rawTribe.eco as Record<string, unknown>).unrestMonths;
     delete (rawTribe.eco as Record<string, unknown>).pendingContacts;
     const parsed = parseGame(JSON.stringify(raw));
-    expect(parsed?.version).toBe(6);
+    expect(parsed?.version).toBe(7);
     expect(parsed?.eco).toEqual(state.eco);
     expect(parsed?.tribes).toEqual(state.tribes);
+  });
+
+  it.each([6, 7])('defaults missing grudge to zero in a v%i save', (version) => {
+    const state = played();
+    const raw = { ...legacyPayload(state), version, tribes: state.tribes.map((tribe) => ({ ...tribe, grudge: undefined })) };
+    const parsed = parseGame(JSON.stringify(raw));
+    expect(parsed?.version).toBe(7);
+    expect(parsed?.tribes).toEqual(state.tribes);
+    expect(parseGame(serializeGame({ ...state, tribes: raw.tribes }))?.tribes).toEqual(state.tribes);
+  });
+
+  it('preserves grudge, neighbour cooldowns and reservations', () => {
+    const state = played();
+    state.tribes = [{ ...state.tribes[0]!, grudge: 15, neighbourMonths: { marriage: 3 }, reservations: { 5: 15 } }];
+    const saved = parseGame(serializeGame(state))!;
+    expect(saved.tribes).toEqual(state.tribes);
+    expect(restoreTribes(saved, line(8), [0, 1])).toEqual(state.tribes);
+  });
+
+  it('preserves pending neighbour choices and their journal entries', () => {
+    const state = played();
+    const world = line(8);
+    state.tribes = [{ ...state.tribes[0]!, eco: newEconomy(world, [3, 6, 7]) }];
+    state.settlers = [];
+    state.eco = {
+      ...state.eco,
+      pending: { id: 'borderDispute', tick: 90, month: state.eco.monthsRun, tribe: 2, province: 2, settleSlots: 3, settleWay: 'fields' },
+      events: [
+        { kind: 'neighbourChoice', tick: 80, choice: 'defectors', option: 0, tribe: 2, province: 1, people: 13 },
+        { kind: 'neighbourChoice', tick: 85, choice: 'famineRequest', option: 1, tribe: 2 },
+      ],
+    };
+    const saved = parseGame(serializeGame(state))!;
+    expect(saved.eco).toEqual(state.eco);
+    expect(restoreTribes(saved, world, [0, 1])).toEqual(state.tribes);
   });
 
   it('distinguishes a v5 world without tribes from a v4 save that has never spawned them', () => {
@@ -141,7 +177,7 @@ describe('save round trip', () => {
     expect(parseGame(JSON.stringify(v3Empty))?.settlers).toEqual([]);
   });
 
-  it('migrates v2 to v5 without losing economy, travel or choice state', () => {
+  it('migrates v2 without losing economy, travel or choice state', () => {
     const state = played();
     const oldEco: Partial<typeof state.eco> = { ...state.eco };
     delete oldEco.unrest;
@@ -214,6 +250,15 @@ describe('parseGame rejects', () => {
     }
   });
 
+  it.each([
+    { grudge: -1 }, { grudge: 1.5 }, { grudge: null }, { grudge: '1' },
+    { neighbourMonths: [] }, { neighbourMonths: { drought: 1 } }, { neighbourMonths: { marriage: '1' } },
+    { reservations: [] }, { reservations: { '05': 12 } }, { reservations: { '-1': 12 } },
+    { reservations: { 5: -1 } }, { reservations: { 5: 1.5 } },
+  ])('rejects malformed neighbour memory: %j', (patch) => {
+    expect(parseGame(mutate((raw) => { raw.tribes = [{ ...played().tribes[0]!, ...patch }]; }))).toBeNull();
+  });
+
   it('malformed v3 and v6 economy additions', () => {
     const eco = (f: (e: Record<string, unknown>) => void) => mutate((raw) => f(raw.eco as Record<string, unknown>));
     expect(parseGame(eco((e) => { delete e.unrest; }))).toBeNull();
@@ -226,6 +271,28 @@ describe('parseGame rejects', () => {
     expect(parseGame(eco((e) => { delete e.pendingContacts; }))).toBeNull();
     expect(parseGame(eco((e) => { e.pendingContacts = [1]; }))).toBeNull();
     expect(parseGame(eco((e) => { e.pending = { id: 'firstContact', province: null, tick: 90 }; }))).toBeNull();
+  });
+
+  it('rejects malformed pending neighbour choices', () => {
+    const base = { tick: 90, month: 2, tribe: 2, province: 4 };
+    for (const patch of [
+      { id: 'marriage', province: null, tribe: 1 }, { id: 'marriage', province: 4 },
+      { id: 'famineRequest', province: null, people: 9 }, { id: 'borderDispute', settleWay: 'fields' },
+      { id: 'borderDispute', settleWay: 'unknown', settleSlots: 3 },
+      { id: 'borderDispute', settleWay: null, settleSlots: 7 },
+      { id: 'defectors' }, { id: 'defectors', people: 16 }, { id: 'defectors', people: 8, province: null },
+      { id: 'marriage', province: null, month: undefined }, { id: 'marriage', province: null, month: -1 },
+      { id: 'marriage', province: null, month: 1.5 },
+    ]) expect(parseGame(mutate((raw) => { (raw.eco as Record<string, unknown>).pending = { ...base, ...patch }; }))).toBeNull();
+  });
+
+  it('rejects malformed neighbour journal entries', () => {
+    const base = { kind: 'neighbourChoice', tick: 90, tribe: 2, option: 0 };
+    for (const patch of [
+      { choice: 'quarrel' }, { choice: 'marriage', option: 2 }, { choice: 'marriage', tribe: 1 },
+      { choice: 'famineRequest', province: 0 }, { choice: 'borderDispute' }, { choice: 'defectors', province: 1 },
+      { choice: 'defectors', province: 1, people: 10, option: 1 }, { kind: 'choiceMade', choice: 'marriage' },
+    ]) expect(parseGame(mutate((raw) => { (raw.eco as Record<string, unknown>).events = [{ ...base, ...patch }]; }))).toBeNull();
   });
 
   it('rejects null tribe name without origin and missing trade cooldown', () => {
@@ -241,6 +308,35 @@ describe('parseGame rejects', () => {
 });
 
 describe('tribes fit the saved world', () => {
+  it('rejects neighbour choices or journal entries pointing to a missing tribe or invalid province', () => {
+    const state = played();
+    const world = line(8);
+    world.provinces[4]!.isLand = false;
+    const pending = { id: 'defectors', tick: 90, month: 2, tribe: 2, province: 1, people: 10 } as const;
+    const event = { kind: 'neighbourChoice', tick: 90, choice: 'defectors', option: 0, tribe: 2, province: 1, people: 10 } as const;
+    const dispute = { id: 'borderDispute', tick: 90, month: 2, tribe: 2, province: 3, settleWay: 'fields', settleSlots: 3 } as const;
+    for (const eco of [
+      { ...state.eco, pending: { ...pending, tribe: 3 } }, { ...state.eco, pending: { ...pending, province: 4 } },
+      { ...state.eco, pending: { ...pending, province: 3 } },
+      { ...state.eco, pending: { ...dispute, province: 6 } },
+      { ...state.eco, pending: { ...dispute, settleSlots: 2 } },
+      { ...state.eco, events: [{ ...event, tribe: 3 }] }, { ...state.eco, events: [{ ...event, province: 8 }] },
+    ]) {
+      const saved = parseGame(serializeGame({ ...state, eco }))!;
+      expect(restoreTribes(saved, world, [0, 1])).toBeNull();
+    }
+  });
+
+  it('rejects reservations outside the map or at sea on restore', () => {
+    const state = played();
+    const world = line(8);
+    world.provinces[4]!.isLand = false;
+    for (const province of [4, 8]) {
+      state.tribes = [{ ...state.tribes[0]!, reservations: { [province]: 12 } }];
+      expect(restoreTribes(parseGame(serializeGame(state))!, world, [0, 1])).toBeNull();
+    }
+  });
+
   it('checks tribe territory and every province in a travelling group', () => {
     const state = played();
     const tribe = state.tribes[0]!;

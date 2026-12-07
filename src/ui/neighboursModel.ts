@@ -13,13 +13,20 @@ import {
 import { totalPop, type Economy } from '../game/economy';
 import type { Tribe } from '../game/tribes';
 import { formatInt, t } from '../i18n/ru';
+import type { World } from '../sim/world/types';
 import { giftFoodChips, giftWoodChips, tradeChips, type Chip } from './actionChips';
 import { tribeColourHex } from './tribeRender';
 import { tribeDisplayName } from './tribeSession';
 
+export type NeighboursSort = 'nearest' | 'attitude' | 'strength';
+
 export interface DiplomacyHandlers {
   onGift(tribeId: number, kind: GiftKind): void;
   onTrade(tribeId: number, get: TradeGet): void;
+}
+
+export interface NeighboursHandlers extends DiplomacyHandlers {
+  onShow?(provinceIds: readonly number[]): void;
 }
 
 export interface GiftActionModel {
@@ -45,6 +52,10 @@ export interface TribeCardModel {
   attitudeRatio: number;
   provincesCount: number;
   provincesText: string;
+  provinceIds: number[];
+  distanceSteps: number | null;
+  distanceText: string | null;
+  distanceTitle: string | null;
   popApprox: number;
   peopleText: string;
   giftFood: GiftActionModel;
@@ -56,12 +67,48 @@ export interface TribeCardModel {
   tradeBlocker: string | null;
 }
 
-function provinceWord(n: number): string {
+function pluralWord(n: number, one: string, few: string, many: string): string {
   const abs = Math.abs(n) % 100;
   const last = abs % 10;
-  if (last === 1 && abs !== 11) return t('bd.provinces.one');
-  if (last >= 2 && last <= 4 && (abs < 12 || abs > 14)) return t('bd.provinces.few');
-  return t('bd.provinces.many');
+  if (last === 1 && abs !== 11) return one;
+  if (last >= 2 && last <= 4 && (abs < 12 || abs > 14)) return few;
+  return many;
+}
+
+function provinceWord(n: number): string {
+  return pluralWord(n, t('bd.provinces.one'), t('bd.provinces.few'), t('bd.provinces.many'));
+}
+
+function stepWord(n: number): string {
+  return pluralWord(n, t('neighbours.step.one'), t('neighbours.step.few'), t('neighbours.step.many'));
+}
+
+/** Breadth-first step distance from `capital` over land provinces' `neighbors`. */
+export function capitalDistances(world: World, capital: number): Map<number, number> {
+  const dist = new Map<number, number>();
+  if (!world.provinces[capital]?.isLand) return dist;
+  dist.set(capital, 0);
+  const queue = [capital];
+  for (let head = 0; head < queue.length; head++) {
+    const id = queue[head]!;
+    const nextDist = dist.get(id)! + 1;
+    for (const neighbor of world.provinces[id]?.neighbors ?? []) {
+      if (dist.has(neighbor) || !world.provinces[neighbor]?.isLand) continue;
+      dist.set(neighbor, nextDist);
+      queue.push(neighbor);
+    }
+  }
+  return dist;
+}
+
+function nearestSteps(tribe: Tribe, dist: ReadonlyMap<number, number> | null): number | null {
+  if (!dist) return null;
+  let best: number | null = null;
+  for (const { id } of tribe.eco.provinces) {
+    const d = dist.get(id);
+    if (d !== undefined && (best === null || d < best)) best = d;
+  }
+  return best;
 }
 
 export function approxTribePop(pop: number): number {
@@ -69,7 +116,9 @@ export function approxTribePop(pop: number): number {
   return Math.max(10, Math.round(pop / 10) * 10);
 }
 
-export function tribeCardModel(eco: Economy, tribe: Tribe): TribeCardModel {
+export function tribeCardModel(
+  eco: Economy, tribe: Tribe, world?: World, distances?: ReadonlyMap<number, number> | null,
+): TribeCardModel {
   const state = { eco, tribes: [tribe] };
   const attitude = clampAttitude(tribe.attitude);
   const word = attitudeWord(attitude);
@@ -86,8 +135,15 @@ export function tribeCardModel(eco: Economy, tribe: Tribe): TribeCardModel {
       : null;
   const stoneErr = tradeError(state, tribe.id, 'food', 'stone');
   const woodTradeErr = tradeError(state, tribe.id, 'food', 'wood');
-  const provincesCount = tribe.eco.provinces.length;
+  const provinceIds = tribe.eco.provinces.map(({ id }) => id);
+  const provincesCount = provinceIds.length;
   const popApprox = approxTribePop(totalPop(tribe.eco));
+  const capital = eco.provinces[0]?.id;
+  const distMap = distances !== undefined
+    ? distances
+    : world && capital !== undefined ? capitalDistances(world, capital) : null;
+  const distanceSteps = nearestSteps(tribe, distMap);
+  const stepText = distanceSteps !== null ? stepWord(distanceSteps) : null;
 
   return {
     id: tribe.id,
@@ -102,6 +158,14 @@ export function tribeCardModel(eco: Economy, tribe: Tribe): TribeCardModel {
     provincesText: t('neighbours.provinces')
       .replace('{n}', formatInt(provincesCount))
       .replace('{word}', provinceWord(provincesCount)),
+    provinceIds,
+    distanceSteps,
+    distanceText: distanceSteps !== null && stepText !== null
+      ? t('neighbours.distance').replace('{n}', formatInt(distanceSteps)).replace('{word}', stepText)
+      : null,
+    distanceTitle: distanceSteps !== null && stepText !== null
+      ? t('neighbours.distanceTitle').replace('{n}', formatInt(distanceSteps)).replace('{word}', stepText)
+      : null,
     popApprox,
     peopleText: t('neighbours.people').replace('{n}', formatInt(popApprox)),
     giftFood: {
@@ -130,11 +194,22 @@ export function tribeCardModel(eco: Economy, tribe: Tribe): TribeCardModel {
   };
 }
 
-export function neighboursListModel(eco: Economy, tribes: readonly Tribe[]): TribeCardModel[] {
+export function neighboursListModel(
+  eco: Economy, tribes: readonly Tribe[], world?: World, sort: NeighboursSort = 'nearest',
+): TribeCardModel[] {
+  const capital = eco.provinces[0]?.id;
+  const distances = world && capital !== undefined ? capitalDistances(world, capital) : null;
   return tribes
     .filter((tribe) => tribe.met)
-    .sort((a, b) => a.id - b.id)
-    .map((tribe) => tribeCardModel(eco, tribe));
+    .map((tribe) => ({ pop: totalPop(tribe.eco), card: tribeCardModel(eco, tribe, world, distances) }))
+    .sort((a, b) => {
+      if (sort === 'attitude') return b.card.attitude - a.card.attitude || a.card.id - b.card.id;
+      if (sort === 'strength') return b.pop - a.pop || b.card.provincesCount - a.card.provincesCount || a.card.id - b.card.id;
+      const da = a.card.distanceSteps ?? Number.MAX_SAFE_INTEGER;
+      const db = b.card.distanceSteps ?? Number.MAX_SAFE_INTEGER;
+      return da - db || a.card.id - b.card.id;
+    })
+    .map(({ card }) => card);
 }
 
 export function unseenTribeCount(

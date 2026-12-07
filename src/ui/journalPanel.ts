@@ -1,23 +1,48 @@
 import type { GameEvent } from '../game/events';
 import type { Tribe } from '../game/tribes';
-import { t } from '../i18n/ru';
+import { t, type RuKey } from '../i18n/ru';
 import { el } from './dom';
+import type { EventRow } from './eventFeed';
 import { icon } from './icons';
 import { LOG_FILTERS, logEntries, type LogFilter } from './logModel';
+
+export type JournalFilter = LogFilter | 'neighbours';
+
+export const JOURNAL_FILTERS: readonly { id: JournalFilter; label: RuKey }[] = [
+  ...LOG_FILTERS,
+  { id: 'neighbours', label: 'log.filter.neighbours' },
+];
+
+const NEIGHBOUR_KINDS: ReadonlySet<string> = new Set(['metTribe', 'seceded', 'giftGiven', 'tradeDone']);
+const NEIGHBOUR_CHOICES: ReadonlySet<string> = new Set([
+  'firstContact', 'famineRequest', 'borderDispute', 'defectors', 'marriage',
+]);
+
+export function isNeighbourEvent(event: GameEvent): boolean {
+  if (NEIGHBOUR_KINDS.has(event.kind) || 'tribe' in event) return true;
+  return event.kind === 'choiceMade' && NEIGHBOUR_CHOICES.has(event.choice);
+}
+
+export function journalEntries(
+  events: readonly GameEvent[], seed: string, filter: JournalFilter, tribes?: readonly Tribe[],
+): EventRow[] {
+  if (filter !== 'neighbours') return logEntries(events, seed, filter, tribes);
+  return logEntries(events.filter(isNeighbourEvent), seed, 'all', tribes);
+}
 
 /** «Журнал»: every event, newest first, with filter chips. */
 export class JournalPanel {
   readonly element = el('div', 'journal');
-  private readonly chips = new Map<LogFilter, HTMLButtonElement>();
+  private readonly chips = new Map<JournalFilter, HTMLButtonElement>();
   private readonly list = el('ol', 'journal__list');
-  private filter: LogFilter = 'all';
+  private filter: JournalFilter = 'all';
   private last: { events: readonly GameEvent[]; seed: string; tribes?: readonly Tribe[] } = { events: [], seed: '' };
 
   constructor() {
     const bar = el('div', 'journal__filters');
     bar.setAttribute('role', 'group');
     bar.setAttribute('aria-label', t('log.filters'));
-    for (const { id, label } of LOG_FILTERS) {
+    for (const { id, label } of JOURNAL_FILTERS) {
       const chip = el('button', 'ui-button journal__chip', t(label));
       chip.type = 'button';
       chip.addEventListener('click', () => {
@@ -36,7 +61,7 @@ export class JournalPanel {
   update(events: readonly GameEvent[], seed: string, tribes?: readonly Tribe[]): void {
     this.last = { events, seed, tribes };
     for (const [id, chip] of this.chips) chip.setAttribute('aria-pressed', String(id === this.filter));
-    const rows = logEntries(events, seed, this.filter, tribes).map(({ date, text, tone, icon: name }) => {
+    const rows = journalEntries(events, seed, this.filter, tribes).map(({ date, text, tone, icon: name }) => {
       const row = el('li', `journal__row journal__row--${tone}`);
       const body = el('div', 'journal__body');
       body.append(el('div', 'journal__date', date), el('div', 'journal__text', text));

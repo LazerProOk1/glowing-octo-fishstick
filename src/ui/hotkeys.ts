@@ -89,7 +89,8 @@ export function registerHotkeys(list: readonly Hotkey[], target: KeyTarget = win
   }
   const onKey = (e: KeyboardEvent): void => {
     if (e.ctrlKey || e.altKey || e.metaKey) return;
-    const h = byCode.get(e.code);
+    const code = e.key === 'Escape' ? 'Escape' : e.code;
+    const h = byCode.get(code);
     if (!h) return;
     if (isEditable(e.target) && !h.allowInInput) return;
     e.preventDefault();
@@ -99,7 +100,8 @@ export function registerHotkeys(list: readonly Hotkey[], target: KeyTarget = win
     if (!e.repeat) h.action();
   };
   const onKeyUp = (e: KeyboardEvent): void => {
-    if (byCode.has(e.code) && !isEditable(e.target)) e.preventDefault();
+    const code = e.key === 'Escape' ? 'Escape' : e.code;
+    if (byCode.has(code) && !isEditable(e.target)) e.preventDefault();
   };
   target.addEventListener('keydown', onKey);
   target.addEventListener('keyup', onKeyUp);

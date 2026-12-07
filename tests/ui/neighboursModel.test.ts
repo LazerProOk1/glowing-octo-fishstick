@@ -1,9 +1,18 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Economy } from '../../src/game/economy';
 import { provinceName } from '../../src/game/names';
 import type { Tribe } from '../../src/game/tribes';
 import { tribeColour } from '../../src/render/tribeColours';
-import { approxTribePop, neighboursListModel, tribeCardModel, unseenTribeCount } from '../../src/ui/neighboursModel';
+import { defaultParams } from '../../src/sim/world/params';
+import type { Province, World } from '../../src/sim/world/types';
+import {
+  approxTribePop,
+  capitalDistances,
+  neighboursListModel,
+  tribeCardModel,
+  unseenTribeCount,
+} from '../../src/ui/neighboursModel';
+import { renderAttitudeMeter } from '../../src/ui/tribeActions';
 
 function makeEco(overrides: Partial<Economy> = {}): Economy {
   return {
@@ -102,15 +111,15 @@ describe('tribeCardModel diplomacy actions', () => {
     const eco = makeEco({ monthsRun: 12 });
     const cooling = makeTribe({ attitude: 25, lastGiftMonth: 11, lastTradeMonth: 10 });
     const c1 = tribeCardModel(eco, cooling);
-    expect(c1.giftBlocker).toBe('Следующий дар — через 2 мес.');
+    expect(c1.giftBlocker).toBe('Следующий дар — через 1 мес.');
     expect(c1.giftFood.disabled).toBe(true);
-    expect(c1.tradeBlocker).toBe('Следующий обмен — через 4 мес.');
+    expect(c1.tradeBlocker).toBe('Следующий обмен — через 1 мес.');
     expect(c1.tradeStone.disabled).toBe(true);
     expect(c1.tradeWood.disabled).toBe(true);
 
-    const wary = makeTribe({ attitude: 10 });
+    const wary = makeTribe({ attitude: 5 });
     const c2 = tribeCardModel(eco, wary);
-    expect(c2.tradeBlocker).toBe('Для обмена нужны отношения от +20');
+    expect(c2.tradeBlocker).toBe('Для обмена нужно отношение +10 или выше');
 
     const lackStone = makeTribe({ attitude: 30 });
     lackStone.eco.stone = 1_000;
@@ -119,6 +128,107 @@ describe('tribeCardModel diplomacy actions', () => {
     expect(c3.tradeBlocker).toBeNull();
     expect(c3.tradeStone).toMatchObject({ disabled: true, blocker: 'У племени не хватает камня' });
     expect(c3.tradeWood).toMatchObject({ disabled: false, blocker: null });
+  });
+});
+
+function makeWorld(edges: readonly [number, number][], seaIds: readonly number[] = []): World {
+  const count = 8;
+  const seaSet = new Set(seaIds);
+  const adj = Array.from({ length: count }, () => new Set<number>());
+  for (const [a, b] of edges) {
+    adj[a]!.add(b);
+    adj[b]!.add(a);
+  }
+  const provinces: Province[] = Array.from({ length: count }, (_, id) => ({
+    id,
+    isLand: !seaSet.has(id),
+    water: seaSet.has(id) ? 'sea' : null,
+    center: { x: id, y: 0 },
+    neighbors: [...adj[id]!].sort((a, b) => a - b),
+    biome: 'plains',
+    cellCount: 100,
+    coastal: false,
+    lakeside: false,
+  }));
+  return { params: defaultParams('dist-test'), provinces, biomes: [] } as unknown as World;
+}
+
+describe('distance and sorting in neighboursListModel', () => {
+  it('computes BFS step distance over land neighbors from the player capital', () => {
+    // 0 (capital) - 1 - 2 - 3; 0 - 4 (sea) - 5 (island)
+    const world = makeWorld([[0, 1], [1, 2], [2, 3], [0, 4], [4, 5]], [4]);
+    const dist = capitalDistances(world, 0);
+    expect(dist.get(0)).toBe(0);
+    expect(dist.get(3)).toBe(3);
+    expect(dist.has(4)).toBe(false);
+    expect(dist.has(5)).toBe(false);
+
+    const eco = makeEco({ provinces: [{ id: 0, pop: 50, carry: 0, way: null, slots: [] }] });
+    const near = makeTribe({ id: 2, eco: makeEco({ provinces: [{ id: 2, pop: 30, carry: 0, way: null, slots: [] }, { id: 3, pop: 30, carry: 0, way: null, slots: [] }] }) });
+    const island = makeTribe({ id: 3, eco: makeEco({ provinces: [{ id: 5, pop: 40, carry: 0, way: null, slots: [] }] }) });
+
+    const cNear = tribeCardModel(eco, near, world);
+    expect(cNear.distanceSteps).toBe(2);
+    expect(cNear.distanceText).toBe('2 шага');
+    expect(cNear.provinceIds).toEqual([2, 3]);
+
+    const cIsland = tribeCardModel(eco, island, world);
+    expect(cIsland.distanceSteps).toBeNull();
+    expect(cIsland.distanceText).toBeNull();
+  });
+
+  it('sorts met tribes by nearest distance, attitude, or strength', () => {
+    const world = makeWorld([[0, 1], [1, 2], [2, 3], [3, 4], [4, 5]]);
+    const eco = makeEco({ provinces: [{ id: 0, pop: 50, carry: 0, way: null, slots: [] }] });
+    const tCloseWeakLow = makeTribe({
+      id: 2, attitude: -20,
+      eco: makeEco({ provinces: [{ id: 1, pop: 25, carry: 0, way: null, slots: [] }] }),
+    });
+    const tMidStrongMid = makeTribe({
+      id: 3, attitude: 10,
+      eco: makeEco({ provinces: [{ id: 3, pop: 120, carry: 0, way: null, slots: [] }] }),
+    });
+    const tFarFriendlyMid = makeTribe({
+      id: 4, attitude: 45,
+      eco: makeEco({ provinces: [{ id: 5, pop: 60, carry: 0, way: null, slots: [] }] }),
+    });
+    const tribes = [tFarFriendlyMid, tMidStrongMid, tCloseWeakLow];
+
+    expect(neighboursListModel(eco, tribes, world, 'nearest').map((c) => c.id)).toEqual([2, 3, 4]);
+    expect(neighboursListModel(eco, tribes, world, 'attitude').map((c) => c.id)).toEqual([4, 3, 2]);
+    expect(neighboursListModel(eco, tribes, world, 'strength').map((c) => c.id)).toEqual([3, 4, 2]);
+  });
+});
+
+describe('renderAttitudeMeter', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('shows the signed attitude number next to the attitude word', () => {
+    const fakeNode = () => {
+      const node = {
+        className: '',
+        textContent: '',
+        title: '',
+        style: {} as Record<string, string>,
+        children: [] as unknown[],
+        setAttribute: () => {},
+        append(...items: unknown[]) {
+          this.children.push(...items);
+        },
+      };
+      return node;
+    };
+    vi.stubGlobal('document', { createElement: () => fakeNode() });
+
+    const textOf = (node: unknown): string => {
+      const n = node as { textContent?: string; children?: unknown[] };
+      return (n.textContent ?? '') + (n.children ?? []).map(textOf).join('');
+    };
+
+    const pos = renderAttitudeMeter({ attitude: 25, attitudeWord: 'calm', attitudeLabel: 'спокойны', attitudeRatio: 0.625 });
+    const neg = renderAttitudeMeter({ attitude: -55, attitudeWord: 'hostile', attitudeLabel: 'враждебны', attitudeRatio: 0.225 });
+    expect(textOf(pos)).toContain('спокойны (+25)');
+    expect(textOf(neg)).toContain('враждебны (−55)');
   });
 });
 

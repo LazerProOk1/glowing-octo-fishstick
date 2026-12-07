@@ -45,6 +45,7 @@ export function installTribeDebug(view: MapView, world: () => World | null, own:
       view.setOwnerColours([0, 0, ...TRIBE_COLOURS]);
       view.setProvinceOwners(owners);
       view.setTribeLabels(labels);
+      view.setTribeTowns(labels.flatMap((l) => l.provinces.map((province, i) => ({ province, pop: [100, 250, 500][i % 3]!, colour: l.colour }))));
       if (reveal) view.setFogEnabled(false);
       return { zoom: view.camera.zoom, full: 90 / Math.sqrt((w.w * w.h) / w.provinces.length), labels: labels.map((l) => l.provinces.length) };
     },

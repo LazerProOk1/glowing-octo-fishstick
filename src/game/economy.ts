@@ -4,6 +4,7 @@ import type { World } from '../sim/world/types';
 import { buildingDef, expandSlots, slotCount, type BuildingId } from './buildings';
 import { dateOfTick } from './calendar';
 import type { ChoiceMonths, PendingChoice } from './choices';
+import { distantUpkeep } from './distantUpkeep';
 import { MAX_EVENTS, type GameEvent } from './events';
 import { findAuthority, FLINT_PERCENT, hasFlint, spoilagePercent } from './finds';
 import { checkGoals, type GoalId } from './goals';
@@ -157,7 +158,7 @@ export function populationAuthority(population: number): number {
 /** Closing authority balance before storage bounds or rewards. */
 export function monthlyAuthority(eco: Economy, world: World): number {
   return eco.authority + populationAuthority(totalPop(eco)) + findAuthority(eco, world) + shrineAuthority(eco)
-    - authorityUpkeep(eco.provinces.length);
+    - authorityUpkeep(eco.provinces.length) - distantUpkeep(eco, world);
 }
 
 /**
@@ -361,7 +362,6 @@ export function stepEconomy(eco: Economy, world: World, tick: number, player = t
   if (tick <= 0) return eco;
   const { day, month } = dateOfTick(tick);
   if (day !== 1) return eco;
-
   const season = seasonOfMonth(month);
   const rawAuthority = monthlyAuthority(eco, world);
   const unrest = rawAuthority < 0;
@@ -375,7 +375,6 @@ export function stepEconomy(eco: Economy, world: World, tick: number, player = t
     wood += produce.wood;
     stone += produce.stone;
   }
-
   const { food: foodAfterSpoilage, spoiled } = monthlyFood(
     eco.food, reports, foodCap(eco), builtFoodCap(eco), spoilagePercent(eco, world),
   );

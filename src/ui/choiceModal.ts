@@ -1,4 +1,4 @@
-import { canAfford, choiceDef, choiceVars, fillText, type ChoiceEffect, type PendingChoice } from '../game/choices';
+import { canAfford, choiceOptions, choiceVars, fillText, type ChoiceEffect, type PendingChoice } from '../game/choices';
 import type { Economy } from '../game/economy';
 import type { Tribe } from '../game/tribes';
 import type { World } from '../sim/world/types';
@@ -31,7 +31,7 @@ export interface ChoiceModel {
   options: ChoiceOption[];
 }
 
-type Amount = keyof Omit<ChoiceEffect, 'minProvinces'>;
+type Amount = 'pop' | 'food' | 'foodPercent' | 'wood' | 'stone' | 'authority' | 'attitude';
 const ORDER: readonly Amount[] = ['pop', 'food', 'foodPercent', 'wood', 'stone', 'authority', 'attitude'];
 
 function signed(n: number): string {
@@ -43,6 +43,13 @@ export function effectParts(effect: ChoiceEffect): EffectPart[] {
   const parts = ORDER.flatMap((key): EffectPart[] => {
     const n = effect[key] ?? 0;
     return n === 0 ? [] : [{ text: t(`choice.fx.${key}`).replace('{n}', signed(n)), tone: n > 0 ? 'positive' : 'negative' }];
+  });
+  if (effect.cede) parts.push({ text: t('choice.fx.cede'), tone: 'negative' });
+  if (effect.reserve) parts.push({ text: fillText(t('choice.fx.reserve'), { n: String(effect.reserve) }), tone: 'positive' });
+  if (effect.kin) parts.push({ text: t('choice.fx.kin'), tone: 'positive' });
+  else if (effect.grudge) parts.push({
+    text: fillText(t('choice.fx.grudge'), { n: signed(effect.grudge) }),
+    tone: effect.grudge > 0 ? 'negative' : 'positive',
   });
   return parts.length === 0 ? [{ text: t('choice.fx.none'), tone: 'neutral' }] : parts;
 }
@@ -75,11 +82,12 @@ export function choiceModel(
   const { id, province, tribe } = pending;
   const tribeText = tribe !== undefined ? tribeNameById(tribes, tribe, eco.seed) : undefined;
   const vars = { ...choiceVars(eco, pending, world, tick, tribeText), season: t(`season.${eco.season}`) };
+  if (pending.people !== undefined) Object.assign(vars, { people: String(pending.people) });
   return {
     title: t(`choice.${id}`),
     flavour: fillText(t(province === null ? 'choice.flavourTribe' : 'choice.flavour'), vars),
     text: fillText(t(`choice.${id}.text`), vars),
-    options: choiceDef(id).options.map((effect, index) => {
+    options: choiceOptions(pending).map((effect, index) => {
       const reason = unaffordableReason(eco, province, effect);
       return {
         name: fillText(t(`choice.${id}.${index}` as RuKey), vars),

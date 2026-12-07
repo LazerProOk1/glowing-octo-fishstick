@@ -1,5 +1,6 @@
 import { dateOfTick } from '../game/calendar';
 import type { BuildingId } from '../game/buildings';
+import { fillText } from '../game/choices';
 import type { GameEvent } from '../game/events';
 import { provinceName } from '../game/names';
 import type { Tribe } from '../game/tribes';
@@ -89,6 +90,16 @@ function eventMessage(
       return { text: t('event.goalDone').replace('{goal}', t(`goal.${event.goal}`)), tone: 'neutral', icon: 'goals' };
     case 'choiceMade':
       return { text: t('event.choiceMade').replace('{choice}', t(`choice.${event.choice}`)), tone: 'neutral', icon: 'choice' };
+    case 'neighbourChoice': {
+      const { choice, option, tribe, province, people } = event;
+      const key = choice === 'defectors' ? 'event.defectors' : `event.${choice}.${option === 0 ? 0 : 1}` as const;
+      const text = fillText(t(key), {
+        tribe: tribeNameById(tribes, tribe, seed),
+        name: province === undefined ? '' : provinceName(seed, province),
+        people: people === undefined ? '' : String(people),
+      });
+      return { text, tone: 'neutral', icon: 'choice' };
+    }
     case 'metTribe':
       return {
         text: t('event.metTribe').replace('{tribe}', tribeNameById(tribes, event.tribe, seed)),

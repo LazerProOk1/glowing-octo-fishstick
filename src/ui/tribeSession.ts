@@ -1,7 +1,7 @@
 import { giveGift, trade, type GiftKind, type TradeGet } from '../game/diplomacy';
 import type { Economy } from '../game/economy';
 import { provinceName } from '../game/names';
-import { validTribesForWorld, type GameSave } from '../game/save';
+import { validSaveNeighboursForWorld, validTribesForWorld, type GameSave } from '../game/save';
 import { spawnTribes, tribeName, type Tribe } from '../game/tribes';
 import { isVisible } from '../game/visibility';
 import { t } from '../i18n/ru';
@@ -10,6 +10,7 @@ import type { World } from '../sim/world/types';
 /** Old saves get deterministic neighbours around the player's existing territory. */
 export function restoreTribes(save: GameSave, world: World, playerIds: readonly number[]): Tribe[] | null {
   const { tribes } = save;
+  if (!validSaveNeighboursForWorld(save, world)) return null;
   if (tribes === null) return spawnTribes(world, playerIds);
   return validTribesForWorld(tribes, world, playerIds) ? tribes : null;
 }

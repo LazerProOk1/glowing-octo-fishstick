@@ -28,8 +28,19 @@ interface ResourceCell {
   card: TooltipCard | null;
 }
 
+const compactNumber = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 1 });
+
+/** Whole number, abbreviated as «12,3 тыс.» once it reaches 10 000. */
+export function formatBarInt(n: number): string {
+  const whole = Math.trunc(n);
+  if (Math.abs(whole) < 10_000) return formatInt(whole);
+  const sign = whole < 0 ? '−' : '';
+  const thousands = Math.trunc(Math.abs(whole) / 100) / 10;
+  return sign + t('resource.thousands').replace('{n}', compactNumber.format(thousands));
+}
+
 function signedInt(n: number): string {
-  return `${n > 0 ? '+' : ''}${formatInt(n)}`;
+  return `${n > 0 ? '+' : ''}${formatBarInt(n)}`;
 }
 
 const authorityNumber = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 1 });
@@ -41,8 +52,10 @@ function signedAuthority(hundredths: number): string {
 
 function authorityCell(eco: Economy, population: number, breakdown: ReturnType<typeof monthBreakdown>['authority'] | null): ResourceCell {
   const capVal = authorityCap(eco);
-  const cap = ` / ${formatInt(capVal / 100)}`;
-  const value = formatInt(Math.round(eco.authority / 100));
+  const wholeValue = Math.round(eco.authority / 100);
+  const wholeCap = Math.round(capVal / 100);
+  const cap = ` / ${formatBarInt(wholeCap)}`;
+  const value = formatBarInt(wholeValue);
   const change = breakdown?.total ?? eco.lastMonth.authority;
   const atCap = eco.authority >= capVal;
   const delta = signedAuthority(change);
@@ -61,7 +74,9 @@ function authorityCell(eco: Economy, population: number, breakdown: ReturnType<t
     delta: atCap ? t('authority.atCap') : change === 0 ? '' : t('resource.authorityDelta').replace('{delta}', delta),
     title: atCap ? `${titleBase}\n${t('authority.capNote')}` : titleBase,
     ...(unrest ? { note: t('unrest.badge'), warning: true } : {}),
-    card: breakdown ? sectionCard(t('resource.authority'), `${value}${cap}`, breakdown, note ? { note } : {}) : null,
+    card: breakdown
+      ? sectionCard(t('resource.authority'), `${formatInt(wholeValue)} / ${formatInt(wholeCap)}`, breakdown, note ? { note } : {})
+      : null,
   };
 }
 
@@ -72,13 +87,13 @@ function authorityCell(eco: Economy, population: number, breakdown: ReturnType<t
 export function resourceBarModel(eco: Economy, world?: World, tick = 0): ResourceCell[] {
   const label = t('resource.population');
   const population = totalPop(eco);
-  const value = formatInt(population);
+  const value = formatBarInt(population);
   const breakdown = world ? monthBreakdown(eco, world, tick) : null;
   const nextMonth = dateOfTick(tick).month % 12;
   return [
     {
-      resource: 'population', label, value, cap: '', delta: '', title: `${label}: ${value}`,
-      card: breakdown ? sectionCard(label, value, breakdown.population, { hundredths: false }) : null,
+      resource: 'population', label, value, cap: '', delta: '', title: `${label}: ${formatInt(population)}`,
+      card: breakdown ? sectionCard(label, formatInt(population), breakdown.population, { hundredths: false }) : null,
     },
     ...resources.map((resource) => {
       const label = t(`resource.${resource}`);
@@ -90,8 +105,10 @@ export function resourceBarModel(eco: Economy, world?: World, tick = 0): Resourc
         .replace('{label}', label)
         .replace('{delta}', delta || '0');
       const forecast = food && world ? foodForecastModel(eco, world, tick) : null;
-      const amount = formatInt(Math.floor(eco[resource] / 100));
-      const cap = ` / ${formatInt(Math.floor((food ? foodCap(eco) : materialCap(eco)) / 100))}`;
+      const wholeAmount = Math.floor(eco[resource] / 100);
+      const wholeCap = Math.floor((food ? foodCap(eco) : materialCap(eco)) / 100);
+      const amount = formatBarInt(wholeAmount);
+      const cap = ` / ${formatBarInt(wholeCap)}`;
       const cardTitle = food
         ? t('food.forecastTitle').replace('{month}', MONTHS_NOMINATIVE[nextMonth] ?? '')
         : label;
@@ -103,7 +120,9 @@ export function resourceBarModel(eco: Economy, world?: World, tick = 0): Resourc
         delta,
         title: forecast ? [title, ...forecast.lines].join('\n') : title,
         ...(forecast?.note ? { note: forecast.note } : {}),
-        card: breakdown ? sectionCard(cardTitle, `${amount}${cap}`, breakdown[resource], forecast ? { note: forecast.lines.join('\n') } : {}) : null,
+        card: breakdown
+          ? sectionCard(cardTitle, `${formatInt(wholeAmount)} / ${formatInt(wholeCap)}`, breakdown[resource], forecast ? { note: forecast.lines.join('\n') } : {})
+          : null,
       };
     }),
     authorityCell(eco, population, breakdown?.authority ?? null),

@@ -5,7 +5,7 @@ import { provinceName } from '../../src/game/names';
 import { formatInt } from '../../src/i18n/ru';
 import { defaultParams } from '../../src/sim/world/params';
 import type { Province, World } from '../../src/sim/world/types';
-import { provinceListModel, resourceBarModel } from '../../src/ui/resourceBar';
+import { provinceListModel, resourceBarModel, formatBarInt } from '../../src/ui/resourceBar';
 
 const start: Economy = {
   provinces: [
@@ -148,6 +148,38 @@ describe('formatInt', () => {
     expect(formatInt(197647)).toBe('197 647');
     expect(formatInt(999)).toBe('999');
     expect(formatInt(-1234)).toBe('−1 234');
+  });
+});
+
+describe('formatBarInt', () => {
+  it('keeps 4-digit numbers intact and abbreviates >= 10 000 as «12,3 тыс.»', () => {
+    expect(formatBarInt(9999)).toBe('9 999');
+    expect(formatBarInt(10000)).toBe('10 тыс.');
+    expect(formatBarInt(12345)).toBe('12,3 тыс.');
+    expect(formatBarInt(-12345)).toBe('−12,3 тыс.');
+  });
+
+  it('abbreviates large resource stocks and caps in the top bar while keeping exact numbers in hover cards', () => {
+    const bigEco: Economy = {
+      ...start,
+      provinces: Array.from({ length: 10 }, (_, i) => ({
+        id: i, pop: 200, way: 'herds' as const, carry: 0, slots: [],
+      })),
+      food: 1_234_500,
+      wood: 1_050_000,
+    };
+    const bigWorld = {
+      ...world,
+      provinces: Array.from({ length: 10 }, (_, id) => ({
+        id, isLand: true, water: null, center: { x: id, y: 0 }, neighbors: [],
+        biome: plains.id, cellCount: 150, coastal: false, lakeside: false,
+      })),
+    } as World;
+    const cells = resourceBarModel(bigEco, bigWorld, 0);
+    expect(cells[0]).toMatchObject({ value: '2\u202f000' });
+    expect(cells[1]).toMatchObject({ value: '12,3 тыс.', cap: ' / 12,5 тыс.' });
+    expect(cells[1]?.card?.value).toBe('12\u202f345 / 12\u202f500');
+    expect(cells[2]).toMatchObject({ value: '10,5 тыс.', cap: ' / 4\u202f300' });
   });
 });
 

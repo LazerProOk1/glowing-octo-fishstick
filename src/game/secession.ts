@@ -159,6 +159,7 @@ export function stepSecession(
     kin: true,
     parent: 1,
     attitude,
+    grudge: 0,
     met: true,
     lastGiftMonth: -99,
     lastTradeMonth: -99,

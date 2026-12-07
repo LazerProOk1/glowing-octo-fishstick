@@ -37,6 +37,10 @@ import { performGift, performTrade, restoreTribes } from './tribeSession';
 const FLIGHT_MS = 0;
 const PROVINCE_FLIGHT_MS = 600;
 
+export interface FlyTarget {
+  flyToProvinces?(ids: readonly number[]): void;
+}
+
 /** Per-world game state on the main thread; reset drops it before a new world. */
 export class GameSession {
   private readonly bar: TopBar;
@@ -85,7 +89,7 @@ export class GameSession {
     }, this.build, this.hire, this.beginSettling, this.changeWay, diplomacy);
     this.side = new SidePanels(parent, this.hud.bars, {
       onProvince: this.flyToProvince, onLead: this.lead, onAuto: this.toggleScoutAuto,
-      onFeast: this.feast, ...diplomacy, onOpen: () => this.selectProvince(null),
+      onFeast: this.feast, ...diplomacy, onShowTribe: this.flyToTribe, onOpen: () => this.selectProvince(null),
     });
     onPageLeave(this.autosave);
     this.view.onProvinceClick(this.onProvinceClick);
@@ -343,6 +347,14 @@ export class GameSession {
     this.tooltip.hide();
     hideRichTooltip();
     this.view.reveal(provinceCenter(world, id), PROVINCE_FLIGHT_MS, this.panel.coverRight());
+  };
+
+  private readonly flyToTribe = (ids: readonly number[]): void => {
+    if (ids.length === 0) return;
+    this.setOrder(null);
+    this.tooltip.hide();
+    hideRichTooltip();
+    (this.view as FlyTarget).flyToProvinces?.(ids);
   };
 
   private readonly hire = (province: number): void => {

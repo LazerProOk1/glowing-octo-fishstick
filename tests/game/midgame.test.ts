@@ -31,6 +31,13 @@ function startWith(world: World, entries: [id: number, pop: number][]): Economy 
   };
 }
 
+/** Keep all villages one step from the capital to isolate ordinary upkeep. */
+function compactWorld(count: number): World {
+  return worldWith(Array.from({ length: count }, (_, id) => ({
+    neighbors: id === 0 ? Array.from({ length: count - 1 }, (_, i) => i + 1) : [0],
+  })));
+}
+
 describe('mid-game economy', () => {
   it.each([[0, 0], [3, 0], [4, 35], [7, 200], [10, 455], [13, 800]])(
     'charges %i owned provinces %i hundredths of authority per month', (count, cost) => {
@@ -46,7 +53,7 @@ describe('mid-game economy', () => {
     { pops: [5, 5, 5, 6], stock: 1_000, next: 996 },
     { pops: [4, 4, 4, 4], stock: 5, next: 0 },
   ])('updates authority from populations $pops with stock $stock', ({ pops, stock, next }) => {
-    const world = worldWith(pops.map(() => ({})));
+    const world = compactWorld(pops.length);
     const start = startWith(world, pops.map((pop, id) => [id, pop]));
     const april = stepEconomy({ ...start, authority: stock }, world, 31);
     expect(april.authority).toBe(next);
@@ -54,7 +61,7 @@ describe('mid-game economy', () => {
   });
 
   it('applies unrest to the month that spends all authority and goes below zero', () => {
-    const world = worldWith([{}, {}, {}, {}, {}, {}, {}]);
+    const world = compactWorld(7);
     const start = {
       ...startWith(world, [[0, 30], [1, 10], [2, 10], [3, 10], [4, 10], [5, 10], [6, 10]]),
       authority: 64,

@@ -42,7 +42,7 @@ export class GoalTracker {
     this.last = key;
     this.list.replaceChildren(...goals.map((goal) => {
       const item = el('span', 'goal-tracker__goal');
-      item.title = goal.text;
+      item.title = `${goal.title} — ${goal.text}`;
       const head = el('span', 'goal-tracker__head');
       head.append(el('span', 'goal-tracker__name', goal.title), el('span', 'goal-tracker__progress ui-num', goal.progress));
       const bar = el('span', 'goal-tracker__bar');

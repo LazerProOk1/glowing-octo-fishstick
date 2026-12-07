@@ -109,6 +109,25 @@ describe('monthBreakdown', () => {
     expect(breakdown.population.lines.at(-1)).toMatchObject({ key: 'disease', amount: 0 });
   });
 
+  it('shows distant villages separately from regular upkeep and matches the monthly change', () => {
+    const base = productiveWorld();
+    const provinces = base.provinces.filter(({ isLand }) => isLand).slice(0, 6);
+    const world = {
+      ...base,
+      provinces: base.provinces.map((p) => {
+        const i = provinces.indexOf(p);
+        return i < 0 ? p : { ...p, neighbors: [provinces[i - 1]?.id, provinces[i + 1]?.id].filter((id) => id !== undefined) };
+      }),
+    };
+    const eco = newEconomy(world, [0, 1, 4, 5].map((i) => provinces[i]!.id));
+    const forecast = monthBreakdown(eco, world, 0).authority;
+    expect(forecast.lines).toContainEqual({ key: 'upkeep', amount: -35, detail: { provinces: 4 } });
+    expect(forecast.lines).toContainEqual({ key: 'distantVillages', amount: -10 });
+    expect(forecast.total).toBe(stepEconomy(eco, world, MONTH_DAYS[2], false).lastMonth.authority);
+    const near = { ...eco, provinces: eco.provinces.slice(0, -1) };
+    expect(monthBreakdown(near, world, 0).authority.lines.some(({ key }) => key === 'distantVillages')).toBe(false);
+  });
+
   it('adds a retrain penalty line after a change of way', () => {
     const world = small('1');
     const start = newEconomy(world, pickStartGroup(world));
@@ -131,7 +150,8 @@ describe('monthBreakdown', () => {
     expect(forecast.authority.lines).toEqual(expect.arrayContaining([
       expect.objectContaining({ key: 'people', amount: 106, detail: { people: 71 } }),
       expect.objectContaining({ key: 'shrines', amount: 100 }),
-      expect.objectContaining({ key: 'unrestAuthority', amount: 69 }),
+      { key: 'distantVillages', amount: -70 },
+      { key: 'unrestAuthority', amount: 139 },
     ]));
     expect(forecast.authority.total).toBe(0);
     const next = stepEconomy(eco, world, MONTH_DAYS[2]);
@@ -145,9 +165,9 @@ describe('monthBreakdown', () => {
       expect(line?.detail).toEqual({ percent: resource === 'food' ? 10 : 20 });
       expect(forecast[resource].total).toBe(next[resource] - eco[resource]);
     }
-    const recovered = monthBreakdown({ ...eco, authority: 69, unrest: true }, world, 0);
+    const recovered = monthBreakdown({ ...eco, authority: 139, unrest: true }, world, 0);
     expect(recovered.food.lines.some(({ key }) => key === 'unrest')).toBe(false);
-    expect(recovered.authority.total).toBe(-69);
+    expect(recovered.authority.total).toBe(-139);
   });
 
   it('separates ordinary growth from the bonus when opening stores cover two months of food', () => {

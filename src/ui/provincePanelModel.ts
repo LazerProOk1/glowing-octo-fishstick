@@ -58,7 +58,32 @@ function signedTenths(tenths: number): string {
   return `${sign}${(Math.abs(tenths) / 10).toLocaleString('ru-RU')}`;
 }
 
-function growthLine(pop: number, cap: number, fed: boolean, wellFed: boolean, moved: number): string {
+function migrationCounterpart(world: World, eco: Economy, id: number, moved: number): number | null {
+  if (moved === 0) return null;
+  const neighbors = world.provinces[id]?.neighbors;
+  if (!neighbors || neighbors.length === 0) return null;
+  const ownedMoved = new Map<number, number>();
+  for (const province of eco.provinces) {
+    if (province.id !== id && (province.moved ?? 0) !== 0) ownedMoved.set(province.id, province.moved!);
+  }
+  let bestId: number | null = null;
+  let bestDiff = Infinity;
+  for (const neighbor of neighbors) {
+    const otherMoved = ownedMoved.get(neighbor);
+    if (otherMoved === undefined) continue;
+    if ((moved < 0 && otherMoved <= 0) || (moved > 0 && otherMoved >= 0)) continue;
+    const diff = Math.abs(Math.abs(otherMoved) - Math.abs(moved));
+    if (diff < bestDiff || (diff === bestDiff && (bestId === null || neighbor < bestId))) {
+      bestDiff = diff;
+      bestId = neighbor;
+    }
+  }
+  return bestId;
+}
+
+function growthLine(
+  world: World, eco: Economy, id: number, pop: number, cap: number, fed: boolean, wellFed: boolean, moved: number,
+): string {
   const tenths = fed ? growthTenths(pop, cap, wellFed) : 0;
   if (moved === 0) {
     if (tenths > 0) return t('province.growth').replace('{n}', (tenths / 10).toLocaleString('ru-RU'));
@@ -66,8 +91,13 @@ function growthLine(pop: number, cap: number, fed: boolean, wellFed: boolean, mo
     return t(fed ? 'province.growthSlow' : 'province.growthStopped');
   }
   const netText = t('province.growthNet').replace('{n}', signedTenths(tenths + moved * 10));
-  const movePart = t(moved > 0 ? 'province.movedNeighborsIn' : 'province.movedNeighborsOut')
-    .replace('{n}', String(Math.abs(moved)));
+  const counterpart = migrationCounterpart(world, eco, id, moved);
+  const movePart = counterpart !== null
+    ? t(moved > 0 ? 'province.movedFrom' : 'province.movedTo')
+        .replace('{n}', String(Math.abs(moved)))
+        .replace('{name}', provinceName(world.params.seed, counterpart))
+    : t(moved > 0 ? 'province.movedInOther' : 'province.movedOutOther')
+        .replace('{n}', String(Math.abs(moved)));
   const birthPart = tenths > 0
     ? t('province.growthBorn').replace('{n}', (tenths / 10).toLocaleString('ru-RU'))
     : pop >= cap ? t('province.crowded') : fed ? null : t('province.growthStopped');
@@ -120,7 +150,7 @@ export function provincePanelModel(
       return {
         ...location,
         owned: null,
-        foreign: tribeCardModel(eco, tribe),
+        foreign: tribeCardModel(eco, tribe, world),
       };
     }
     return {
@@ -149,7 +179,7 @@ export function provincePanelModel(
       cap: report.cap,
       population: t('province.population').replace('{pop}', String(report.pop)).replace('{cap}', String(report.cap)),
       fill: report.cap > 0 ? Math.min(1, report.pop / report.cap) : Number(report.pop > 0),
-      growth: growthLine(report.pop, report.cap, fed, isWellFed(eco), owned.moved ?? 0),
+      growth: growthLine(world, eco, id, report.pop, report.cap, fed, isWellFed(eco), owned.moved ?? 0),
       tier: townTierInfo(report.pop),
       populationCard: populationCard(world, id, report.pop, report.cap, biomeName),
       foodWorkers: report.foodWorkers,

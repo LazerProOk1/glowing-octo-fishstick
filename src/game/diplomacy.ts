@@ -2,8 +2,9 @@ import type { World } from '../sim/world/types';
 import { choiceDef, type PendingChoice } from './choices';
 import { authorityCap, foodCap, materialCap, pushEvents, type Economy } from './economy';
 import type { GameEvent } from './events';
+import { applyNeighbourChoice } from './neighbourEvents';
 import type { Tribe } from './tribes';
-import { isSeenNow } from './visibility';
+import { EXPLORED, isSeenNow, isVisible } from './visibility';
 
 export type AttitudeWord = 'hostile' | 'wary' | 'calm' | 'friendly';
 export type GiftKind = 'food' | 'wood';
@@ -23,15 +24,19 @@ export const GIFT_WOOD = 3000;
 export const GIFT_FOOD_AUTHORITY = 100;
 export const GIFT_FOOD_ATTITUDE = 10;
 export const GIFT_WOOD_ATTITUDE = 6;
-export const GIFT_COOLDOWN_MONTHS = 3;
+export const GIFT_COOLDOWN_MONTHS = 2;
 
 export const TRADE_GIVE_FOOD = 6000;
 export const TRADE_GET_MATERIAL = 3000;
-export const TRADE_MIN_ATTITUDE = 20;
-export const TRADE_COOLDOWN_MONTHS = 6;
+const TRADE_GET_SURPLUS_MATERIAL = 4500;
+export const TRADE_MIN_ATTITUDE = 10;
+export const TRADE_COOLDOWN_MONTHS = 3;
 export const TRADE_ATTITUDE = 3;
 
 const MAX_BORDER_LOSS = 3;
+const GRUDGE_DECAY_MONTHS = 6;
+const STRENGTH_GRUDGE = 15;
+const GIFT_GRUDGE_RELIEF = 2;
 
 export function clampAttitude(attitude: number): number {
   return Math.max(-100, Math.min(100, Math.trunc(attitude)));
@@ -54,33 +59,59 @@ export function stepAttitude(
       if (owner >= 2) borders.set(owner, (borders.get(owner) ?? 0) + 1);
     }
   }
+  const decay = eco.monthsRun > 0 && eco.monthsRun % GRUDGE_DECAY_MONTHS === 0 ? 1 : 0;
   return tribes.map((tribe) => {
     const pairs = borders.get(tribe.id) ?? 0;
+    const previousGrudge = tribe.grudge ?? 0;
+    const grudge = Math.max(0, previousGrudge - decay);
     let attitude = tribe.attitude;
     if (pairs > 0) attitude -= Math.min(MAX_BORDER_LOSS, pairs);
-    else if (attitude > 0) attitude -= 1;
-    else if (attitude < 0) attitude += 1;
+    else if (attitude > -grudge) attitude -= 1;
+    else if (attitude < -grudge) attitude += 1;
     attitude = clampAttitude(attitude);
-    return attitude === tribe.attitude ? tribe : { ...tribe, attitude };
+    return attitude === tribe.attitude && grudge === previousGrudge ? tribe : { ...tribe, attitude, grudge };
   });
 }
 
+/** Use the pre-step tribes to distinguish new settlements from existing territory. */
 export function checkContacts(
   eco: Economy, tribes: readonly Tribe[], vis: Uint8Array, tick: number,
-): { eco: Economy; tribes: Tribe[] } {
+  world?: World, previousTribes?: readonly Tribe[],
+): { eco: Economy; tribes: Tribe[]; vis: Uint8Array } {
   const events: GameEvent[] = [];
   const queue = [...(eco.pendingContacts ?? [])];
-  let changed = false;
+  let nextVis = vis;
+  const reveal = (id: number): void => {
+    // Read the original fog so exploration cannot chain through a day's new reveals.
+    if (isVisible(vis, id)) return;
+    if (nextVis === vis) nextVis = vis.slice();
+    nextVis[id] = EXPLORED;
+  };
+  const previous = world && previousTribes && previousTribes !== tribes
+    ? new Map(previousTribes.map((tribe) => [tribe.id, tribe]))
+    : undefined;
 
   const nextTribes = tribes.map((tribe) => {
-    if (tribe.met || !tribe.eco.provinces.some(({ id }) => isSeenNow(vis, id))) return tribe;
-    changed = true;
+    if (tribe.met) {
+      const oldProvinces = previous?.get(tribe.id)?.eco.provinces;
+      if (world && oldProvinces && oldProvinces !== tribe.eco.provinces) {
+        const oldIds = new Set(oldProvinces.map(({ id }) => id));
+        for (const { id } of tribe.eco.provinces) {
+          if (oldIds.has(id) || isVisible(vis, id)) continue;
+          if (world.provinces[id]?.neighbors.some((neighbor) =>
+            world.provinces[neighbor]?.isLand && isVisible(vis, neighbor))) reveal(id);
+        }
+      }
+      return tribe;
+    }
+    if (!tribe.eco.provinces.some(({ id }) => isSeenNow(vis, id))) return tribe;
+    for (const { id } of tribe.eco.provinces) reveal(id);
     events.push({ kind: 'metTribe', tick, tribe: tribe.id });
     if (eco.pending?.tribe !== tribe.id && !queue.includes(tribe.id)) queue.push(tribe.id);
     return { ...tribe, met: true };
   });
 
-  if (!changed) return { eco, tribes: tribes as Tribe[] };
+  if (events.length === 0) return { eco, tribes: tribes as Tribe[], vis: nextVis };
 
   let pending = eco.pending;
   if (pending === null && queue.length > 0) {
@@ -88,7 +119,7 @@ export function checkContacts(
     pending = { id: 'firstContact', province: null, tick, tribe: nextId };
   }
   const nextEco = pushEvents({ ...eco, pending, pendingContacts: queue }, events);
-  return { eco: nextEco, tribes: nextTribes };
+  return { eco: nextEco, tribes: nextTribes, vis: nextVis };
 }
 
 export function nextQueuedContact(eco: Economy, tick: number): Economy {
@@ -103,11 +134,15 @@ export function nextQueuedContact(eco: Economy, tick: number): Economy {
 }
 
 export function applyContactChoice(tribes: readonly Tribe[], pending: PendingChoice, index: number): Tribe[] {
-  if (pending.id !== 'firstContact' || pending.tribe === undefined) return tribes as Tribe[];
+  if (pending.id !== 'firstContact') return applyNeighbourChoice(tribes, pending, index);
+  if (pending.tribe === undefined) return tribes as Tribe[];
   const delta = choiceDef('firstContact').options[index]?.attitude ?? 0;
   if (delta === 0) return tribes as Tribe[];
   return tribes.map((tribe) => tribe.id === pending.tribe
-    ? { ...tribe, attitude: clampAttitude(tribe.attitude + delta) }
+    ? {
+      ...tribe, attitude: clampAttitude(tribe.attitude + delta),
+      ...(index === 2 ? { grudge: (tribe.grudge ?? 0) + STRENGTH_GRUDGE } : {}),
+    }
     : tribe);
 }
 
@@ -139,7 +174,10 @@ export function giveGift<T extends DiplomacyState>(state: T, tribeId: number, ki
     [{ kind: 'giftGiven', tick, tribe: tribeId, resource: kind }],
   );
   const nextTribes = tribes.map((tribe) => tribe.id === tribeId
-    ? { ...tribe, attitude: clampAttitude(tribe.attitude + attitudeDelta), lastGiftMonth: eco.monthsRun }
+    ? {
+      ...tribe, attitude: clampAttitude(tribe.attitude + attitudeDelta), lastGiftMonth: eco.monthsRun,
+      grudge: Math.max(0, (tribe.grudge ?? 0) - GIFT_GRUDGE_RELIEF),
+    }
     : tribe);
   return { ...state, eco: nextEco, tribes: nextTribes };
 }
@@ -152,22 +190,33 @@ export function tradeError(
   state: Pick<DiplomacyState, 'eco' | 'tribes'>, tribeId: number, give: TradeGive, get: TradeGet,
 ): TradeError | null {
   const tribe = state.tribes.find((entry) => entry.id === tribeId);
-  if (!tribe || !tribe.met) return 'notMet';
+  return tribe ? checkTrade(state.eco, tribe, give, get) : 'notMet';
+}
+
+export function tradeMaterialAmount(eco: Economy, tribe: Tribe, get: TradeGet): number {
+  return tribe.eco[get] >= 2 * eco[get] ? TRADE_GET_SURPLUS_MATERIAL : TRADE_GET_MATERIAL;
+}
+
+function checkTrade(eco: Economy, tribe: Tribe, give: TradeGive, get: TradeGet): TradeError | null {
+  if (!tribe.met) return 'notMet';
   if (tribe.attitude < TRADE_MIN_ATTITUDE) return 'notFriendly';
-  if (tradeWait(state.eco, tribe) > 0) return 'tooSoon';
-  if (give === 'food' && state.eco.food < TRADE_GIVE_FOOD) return 'noFood';
-  if (tribe.eco[get] < TRADE_GET_MATERIAL) return 'theyLack';
+  if (tradeWait(eco, tribe) > 0) return 'tooSoon';
+  if (give === 'food' && eco.food < TRADE_GIVE_FOOD) return 'noFood';
+  if (tribe.eco[get] < tradeMaterialAmount(eco, tribe, get)) return 'theyLack';
   return null;
 }
 
 export function trade<T extends DiplomacyState>(
   state: T, tribeId: number, give: TradeGive, get: TradeGet,
 ): T | TradeError {
-  const error = tradeError(state, tribeId, give, get);
-  if (error !== null) return error;
   const { eco, tribes, tick = 0 } = state;
+  const trader = tribes.find((entry) => entry.id === tribeId);
+  if (!trader) return 'notMet';
+  const error = checkTrade(eco, trader, give, get);
+  if (error !== null) return error;
+  const amount = tradeMaterialAmount(eco, trader, get);
   const matCap = materialCap(eco);
-  const gained = Math.max(eco[get], Math.min(matCap, eco[get] + TRADE_GET_MATERIAL));
+  const gained = Math.max(eco[get], Math.min(matCap, eco[get] + amount));
   const nextEco = pushEvents(
     { ...eco, food: eco.food - TRADE_GIVE_FOOD, [get]: gained },
     [{ kind: 'tradeDone', tick, tribe: tribeId, give, get }],
@@ -180,7 +229,7 @@ export function trade<T extends DiplomacyState>(
       ...tribe,
       attitude: clampAttitude(tribe.attitude + TRADE_ATTITUDE),
       lastTradeMonth: eco.monthsRun,
-      eco: { ...tribe.eco, food: tribeFood, [get]: tribe.eco[get] - TRADE_GET_MATERIAL },
+      eco: { ...tribe.eco, food: tribeFood, [get]: tribe.eco[get] - amount },
     };
   });
   return { ...state, eco: nextEco, tribes: nextTribes };

@@ -4,6 +4,7 @@ import { monthBreakdown } from '../../src/game/breakdown';
 import { newEconomy, type Economy } from '../../src/game/economy';
 import type { GameEvent } from '../../src/game/events';
 import { holdFeast } from '../../src/game/feast';
+import { provinceName } from '../../src/game/names';
 import { newScouts, type Scout } from '../../src/game/scouts';
 import { defaultParams } from '../../src/sim/world/params';
 import type { Province, World } from '../../src/sim/world/types';
@@ -111,7 +112,7 @@ describe('feast', () => {
 });
 
 describe('province card moves', () => {
-  it('adds net and migration parts to the growth line', () => {
+  it('adds net and migration parts with province name to the growth line', () => {
     const eco = newEconomy(world, [0, 1]);
     const vis = new Uint8Array(5).fill(2);
     eco.provinces[0]!.moved = -3;
@@ -120,7 +121,7 @@ describe('province card moves', () => {
       const model = provincePanelModel(world, eco, vis, id);
       return model && model.owned ? model.owned.growth : null;
     };
-    expect(growth(0)).toBe('−1,8 в мес. (+1,2 рождается · −3 ушло к соседям)');
-    expect(growth(1)).toBe('+3,5 в мес. (+0,5 рождается · +3 пришло от соседей)');
+    expect(growth(0)).toBe(`−1,8 в мес. (+1,2 рождается · −3 ушло в «${provinceName(world.params.seed, 1)}»)`);
+    expect(growth(1)).toBe(`+3,5 в мес. (+0,5 рождается · +3 пришло из «${provinceName(world.params.seed, 0)}»)`);
   });
 });

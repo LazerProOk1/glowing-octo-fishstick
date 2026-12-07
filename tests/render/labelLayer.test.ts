@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { exploredFade, fullLabelZoom } from '../../src/render/labelLayer';
+import { LABEL_GAP_PX, LabelBoxes, byAreaDesc, exploredFade, fullLabelZoom } from '../../src/render/labelLayer';
 
 describe('exploredFade', () => {
   it('is 0 below the fade start, 1 at full zoom and above, monotonic between', () => {
@@ -21,5 +21,21 @@ describe('fullLabelZoom', () => {
     expect(fullLabelZoom(100 * 100, 100)).toBeCloseTo(9);
     expect(fullLabelZoom(400 * 400, 100)).toBeCloseTo(fullLabelZoom(100 * 100, 100) / 4);
     expect(Number.isFinite(fullLabelZoom(100, 0))).toBe(true);
+  });
+});
+
+describe('label collisions', () => {
+  it('refuses a box overlapping or nearly touching a placed one', () => {
+    const boxes = new LabelBoxes();
+    expect(boxes.place(0, 0, 50, 16)).toBe(true);
+    expect(boxes.place(40, 5, 90, 21)).toBe(false);
+    expect(boxes.place(50 + LABEL_GAP_PX - 1, 0, 120, 16)).toBe(false);
+    expect(boxes.place(50 + LABEL_GAP_PX, 0, 120, 16)).toBe(true);
+    expect(boxes.place(0, 16, 50, 32)).toBe(true);
+  });
+
+  it('orders own provinces largest first, so the smaller name gives way', () => {
+    const world = { provinces: [{ cellCount: 10 }, { cellCount: 40 }, { cellCount: 25 }] } as unknown as Parameters<typeof byAreaDesc>[0];
+    expect(byAreaDesc(world, [0, 1, 2])).toEqual([1, 2, 0]);
   });
 });

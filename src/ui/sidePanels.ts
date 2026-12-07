@@ -14,6 +14,7 @@ import { MENU_ITEMS, menuBadges, unreadCount, type MenuId } from './menuModel';
 import { unseenTribeCount } from './neighboursModel';
 import { NeighboursPanel } from './neighboursPanel';
 import { ProvinceListPanel } from './provinceListPanel';
+import { hideRichTooltip } from './richTooltip';
 import { ScoutPanel } from './scoutPanel';
 import { followBar, SideMenu } from './sideMenu';
 import './sidePanels.css';
@@ -25,6 +26,7 @@ export interface SidePanelHandlers {
   onFeast(): void;
   onGift(tribeId: number, kind: GiftKind): void;
   onTrade(tribeId: number, get: TradeGet): void;
+  onShowTribe?(ids: readonly number[]): void;
   /** A panel is about to open: the province card must give the slot up. */
   onOpen(): void;
 }
@@ -65,7 +67,11 @@ export class SidePanels {
     this.chronicle = new ChroniclePanel(handlers.onFeast);
     this.list = new ProvinceListPanel((id) => this.handlers.onProvince(id));
     this.scouts = new ScoutPanel(this.section('scouts'), handlers.onLead, handlers.onAuto);
-    this.neighbours = new NeighboursPanel({ onGift: handlers.onGift, onTrade: handlers.onTrade });
+    this.neighbours = new NeighboursPanel({
+      onGift: handlers.onGift,
+      onTrade: handlers.onTrade,
+      onShow: handlers.onShowTribe,
+    });
     this.section('provinces').append(this.list.element);
     this.section('neighbours').append(this.neighbours.element);
     this.section('chronicle').append(this.chronicle.element);
@@ -110,6 +116,7 @@ export class SidePanels {
     this.opened = null;
     this.root.hidden = true;
     this.menu.setActive(null);
+    hideRichTooltip();
     return true;
   }
 
@@ -167,7 +174,7 @@ export class SidePanels {
     }
     this.refreshBadges();
     if (opened === 'provinces') this.list.update(world, eco, settlers);
-    else if (opened === 'neighbours') this.neighbours.update(eco, this.tribes);
+    else if (opened === 'neighbours') this.neighbours.update(eco, this.tribes, world);
     else if (opened === 'chronicle') this.chronicle.update(eco, world);
     else if (opened === 'journal') this.journal.update(eco.events, eco.seed, this.tribes);
   }

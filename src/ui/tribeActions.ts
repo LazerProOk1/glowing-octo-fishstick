@@ -38,7 +38,12 @@ export function renderAttitudeMeter(
 ): HTMLElement {
   const wrap = el('div', 'tribe-attitude');
   const head = el('div', 'tribe-attitude__head');
-  const word = el('span', `tribe-attitude__word tribe-attitude__word--${card.attitudeWord}`, card.attitudeLabel);
+  const signed = card.attitude > 0 ? `+${card.attitude}` : card.attitude < 0 ? `−${-card.attitude}` : '0';
+  const word = el('span', `tribe-attitude__word tribe-attitude__word--${card.attitudeWord}`);
+  word.append(
+    el('span', undefined, `${card.attitudeLabel} `),
+    el('span', 'tribe-attitude__num ui-num', `(${signed})`),
+  );
   head.append(el('span', 'tribe-attitude__label', t('neighbours.attitude')), word);
 
   const bar = el('div', 'tribe-attitude__bar');

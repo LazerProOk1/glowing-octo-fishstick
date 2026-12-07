@@ -4,9 +4,9 @@
 export const OWNER_GLSL = /* glsl */ `
 uniform sampler2D uOwnerColours; // 256x1 RGBA8: rgb colour of owner index x (MapView.setOwnerColours)
 
-const float OWNER_WASH = 0.3;    // share of the tribe colour over the land (muted political map)
-const float OWNER_LINE_A = 0.85; // opacity of the owner border
-const float OWNER_INK = 0.55;    // border tone: the tribe colour darkened
+const float OWNER_WASH = 0.4;    // share of the tribe colour over the land (muted political map)
+const float OWNER_LINE_A = 0.9;  // opacity of the owner border
+const float OWNER_INK = 0.4;     // border tone: the tribe colour darkened
 
 float ownerOf(vec4 st) {
   return round(st.a * 255.0);

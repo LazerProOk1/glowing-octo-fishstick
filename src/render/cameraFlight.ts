@@ -1,4 +1,5 @@
-import type { Camera } from './camera';
+import type { World } from '../sim/world/types';
+import { MAX_ZOOM, type Camera } from './camera';
 
 const ease = (t: number): number => t * t * (3 - 2 * t);
 
@@ -54,4 +55,31 @@ export function revealCamera(
   const inside = sx >= coverLeft + margin && sx <= view.width - margin && sy >= coverTop + margin && sy <= view.height - margin;
   if (inside) return null;
   return { x: cell.x - coverLeft / 2 / cam.zoom, y: cell.y - coverTop / 2 / cam.zoom, zoom: cam.zoom };
+}
+
+/** Share of the free screen area the fitted provinces fill; zoom cap so one small province is not blown up. */
+const FIT_SHARE = 0.6;
+const FIT_MAX_ZOOM = MAX_ZOOM / 2;
+
+/**
+ * Camera fitting the provinces (centre ± the radius of a disc of the same area) into the screen area right
+ * of `coverLeft` px; null when none of the ids is a province. The caller clamps it to the map.
+ */
+export function fitProvinces(
+  world: Pick<World, 'provinces'>, ids: readonly number[], view: { width: number; height: number }, coverLeft = 0,
+): Camera | null {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const id of ids) {
+    const p = world.provinces[id];
+    if (!p) continue;
+    const r = Math.sqrt(p.cellCount / Math.PI);
+    x0 = Math.min(x0, p.center.x + 0.5 - r);
+    x1 = Math.max(x1, p.center.x + 0.5 + r);
+    y0 = Math.min(y0, p.center.y + 0.5 - r);
+    y1 = Math.max(y1, p.center.y + 0.5 + r);
+  }
+  if (!(x1 > x0 && y1 > y0)) return null;
+  const freeW = Math.max(1, view.width - coverLeft);
+  const zoom = Math.min(FIT_MAX_ZOOM, (freeW * FIT_SHARE) / (x1 - x0), (view.height * FIT_SHARE) / (y1 - y0));
+  return { x: (x0 + x1) / 2 - coverLeft / 2 / zoom, y: (y0 + y1) / 2, zoom };
 }

@@ -1,3 +1,25 @@
+.neighbours__filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1);
+  margin-bottom: var(--sp-2);
+}
+
+.neighbours__filters .neighbours__chip {
+  padding: 2px var(--sp-2);
+  color: var(--text-dim);
+  font-size: var(--fs-s);
+}
+
+.neighbours__filters[hidden] {
+  display: none;
+}
+
+.neighbours__filters .neighbours__chip[aria-pressed='true'] {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
 .neighbours__list {
   margin: 0;
   padding: 0;
@@ -10,6 +32,24 @@
 
 .neighbours__item + .neighbours__item {
   border-top: 1px solid var(--line-soft);
+}
+
+.neighbours__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+}
+
+.neighbours__show {
+  flex: none;
+  padding: 2px var(--sp-2);
+  font-size: var(--fs-xs);
+  color: var(--text-dim);
+}
+
+.neighbours__show:hover {
+  color: var(--text);
 }
 
 .neighbours__meta {

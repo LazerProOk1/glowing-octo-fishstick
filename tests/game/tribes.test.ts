@@ -20,8 +20,9 @@ function landWithin(world: World, sources: readonly number[], steps: number): Se
 }
 
 describe('spawnTribes', { timeout: 60_000 }, () => {
-  it.each<[string, WorldSize]>([['1', 'small'], ['2', 'small'], ['worldbox', 'medium']])(
-    'seed %s (%s): deterministic, well-spaced and fed through the first year', (seed, size) => {
+  // Seed 1's nearby ring can only fit one fed, well-spaced pair.
+  it.each<[string, WorldSize, number]>([['1', 'small', 1], ['2', 'small', 2], ['worldbox', 'medium', 3]])(
+    'seed %s (%s): %i nearby tribes, deterministic, well-spaced and fed through the first year', (seed, size, nearCount) => {
       const params = defaultParams(seed);
       params.options.size = size;
       const world = generateWorld(params);
@@ -32,9 +33,14 @@ describe('spawnTribes', { timeout: 60_000 }, () => {
       expect(tribes).toHaveLength(Math.min(20, Math.max(8, Math.round(land / 250))));
       expect(new Set(tribes.map(({ name }) => name)).size).toBe(tribes.length);
 
-      const blocked = landWithin(world, playerIds, 5);
+      const tooClose = landWithin(world, playerIds, 3);
+      const near = landWithin(world, playerIds, 6);
+      expect(tribes.filter(({ eco }) => eco.provinces.some(({ id }) => near.has(id))))
+        .toHaveLength(nearCount);
       for (const [i, tribe] of tribes.entries()) {
-        expect(tribe).toMatchObject({ id: i + 2, colour: i, kin: false, met: false, settlers: [], lastGiftMonth: -99 });
+        expect(tribe).toMatchObject({
+          id: i + 2, colour: i, kin: false, met: false, grudge: 0, settlers: [], lastGiftMonth: -99,
+        });
         const { provinces } = tribe.eco;
         expect(provinces.map(({ pop }) => pop)).toEqual([60, 30]);
         const [core, village] = provinces.map(({ id }) => id);
@@ -42,9 +48,9 @@ describe('spawnTribes', { timeout: 60_000 }, () => {
         expect(landWithin(world, [core!], Infinity).size).toBeGreaterThanOrEqual(25);
         for (const { id } of provinces) {
           expect(world.provinces[id]!.isLand).toBe(true);
-          expect(blocked.has(id)).toBe(false);
+          expect(tooClose.has(id)).toBe(false);
         }
-        for (const id of landWithin(world, [core!, village!], 4)) blocked.add(id);
+        for (const id of landWithin(world, [core!, village!], 3)) tooClose.add(id);
         const projection = foodProjection(tribe.eco, world, 0);
         expect(projection).toHaveLength(12);
         expect(Math.min(...projection)).toBeGreaterThan(FOOD_PER_PERSON * 90);
@@ -60,9 +66,10 @@ describe('spawnTribes', { timeout: 60_000 }, () => {
     expect(spawnTribes(islets, [])).toEqual([]);
   });
 
-  it('generates distinct plural names for the first 20 tribes of a seed', () => {
-    const names = Array.from({ length: 20 }, (_, i) => tribeName('names', i));
-    expect(new Set(names).size).toBe(names.length);
+  it.each(['names', '27', '91'])('generates distinct plural name prefixes and letter sets for seed %s', (seed) => {
+    const names = Array.from({ length: 20 }, (_, i) => tribeName(seed, i));
+    expect(new Set(names.map((name) => name.slice(0, 3))).size).toBe(names.length);
+    expect(new Set(names.map((name) => [...name.toLowerCase()].sort().join(''))).size).toBe(names.length);
     expect(names.every((name) => /^[А-Я][а-я]+[иы]$/u.test(name))).toBe(true);
   });
 });

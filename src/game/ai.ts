@@ -5,13 +5,15 @@ import { WATER_CAPACITY, authorityCap, stepEconomy, type Economy } from './econo
 import { holdFeast } from './feast';
 import { ownersArray } from './owners';
 import { canSendSettlers, sendSettlers, stepTribeSettlers, type Settlers } from './settlers';
-import type { Tribe } from './tribes';
+import { landWithin, type Tribe } from './tribes';
 import { startVisibility } from './visibility';
 
 const BUILD_ORDER: readonly BuildingId[] = ['granary', 'farm', 'shrine'];
 const MIN_SETTLER_HOME_POP = 40;
 const MIN_SETTLER_AUTHORITY = 1500;
 const MAX_TRIBE_PROVINCES = 15;
+const CAPITAL_PRESSURE_RADIUS = 8;
+const CAPITAL_PRESSURE_BONUS = 30;
 
 function build(eco: Economy, world: World): Economy {
   if (eco.provinces.some(({ slots }) => slots.some((slot) => (slot?.monthsLeft ?? 0) > 0))) return eco;
@@ -28,12 +30,12 @@ function build(eco: Economy, world: World): Economy {
 }
 
 function depart(
-  tribe: Tribe, world: World, owners: Int16Array, reserved: Set<number>, tick: number,
+  tribe: Tribe, world: World, owners: Int16Array, reserved: Set<number>, nearCapital: ReadonlySet<number>, tick: number,
 ): Tribe {
   const { eco, settlers } = tribe;
   if (eco.authority < MIN_SETTLER_AUTHORITY || eco.unrest) return tribe;
   if (eco.provinces.length + settlers.length >= MAX_TRIBE_PROVINCES) return tribe;
-  let best: { home: number; target: number; capacity: number } | undefined;
+  let best: { home: number; target: number; score: number } | undefined;
   for (const { id, pop } of eco.provinces) {
     if (pop < MIN_SETTLER_HOME_POP || canSendSettlers(eco, settlers, id) !== null) continue;
     for (const target of world.provinces[id]!.neighbors) {
@@ -43,8 +45,9 @@ function depart(
       const base = world.biomes.find(({ id }) => id === province.biome)?.economy?.capacity ?? 0;
       if (base <= 0) continue;
       const capacity = base + (province.coastal || province.lakeside ? WATER_CAPACITY : 0);
-      if (!best || capacity > best.capacity || (capacity === best.capacity && target < best.target)) {
-        best = { home: id, target, capacity };
+      const score = capacity + (nearCapital.has(target) ? CAPITAL_PRESSURE_BONUS : 0);
+      if (!best || score > best.score || (score === best.score && target < best.target)) {
+        best = { home: id, target, score };
       }
     }
   }
@@ -64,6 +67,14 @@ export function stepTribes(
   const monthly = dateOfTick(tick).day === 1;
   if (!monthly && !tribes.some((tribe) => tribe.settlers.length > 0)) return tribes;
   const owners = ownersArray({ eco, tribes, vis });
+  // Treat active reservations as player claims in this local AI map, including arrivals already underway.
+  for (const { reservations } of tribes) {
+    if (!reservations) continue;
+    for (const [key, expiry] of Object.entries(reservations)) {
+      const id = Number(key);
+      if (expiry > eco.monthsRun && owners[id] === 0) owners[id] = 1;
+    }
+  }
   const moved = tribes.map((tribe) => {
     const economy = monthly ? stepEconomy(tribe.eco, world, tick, false) : tribe.eco;
     if (tribe.settlers.length === 0) return monthly ? { ...tribe, eco: economy } : tribe;
@@ -78,12 +89,15 @@ export function stepTribes(
 
   const reserved = new Set(settlers.map(({ target }) => target));
   for (const tribe of moved) for (const { target } of tribe.settlers) reserved.add(target);
+  const nearCapital = new Set<number>();
+  const capital = eco.provinces[0]?.id;
+  if (capital !== undefined) landWithin(world, [capital], CAPITAL_PRESSURE_RADIUS, (id) => nearCapital.add(id));
   return moved.map((tribe) => {
     let economy = build(tribe.eco, world);
     if (economy.authority * 5 < authorityCap(economy) * 2) {
       const feast = holdFeast(economy);
       if (typeof feast !== 'string') economy = feast;
     }
-    return depart({ ...tribe, eco: economy }, world, owners, reserved, tick);
+    return depart({ ...tribe, eco: economy }, world, owners, reserved, nearCapital, tick);
   });
 }

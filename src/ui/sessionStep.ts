@@ -3,6 +3,7 @@ import { rollChoice } from '../game/choices';
 import { checkContacts, nextQueuedContact, stepAttitude } from '../game/diplomacy';
 import { pushEvents, stepEconomy, type Economy } from '../game/economy';
 import { discoverFinds } from '../game/finds';
+import { rollNeighbourChoice } from '../game/neighbourEvents';
 import { ownersArray } from '../game/owners';
 import { scoutEyes, stepScouts, type Scouts } from '../game/scouts';
 import { stepSecession } from '../game/secession';
@@ -23,13 +24,11 @@ export interface DayState {
 /** One game day: process the player first, then advance the neighbours. */
 export function stepDay(state: DayState, world: World, tick: number): DayState & { tribes: Tribe[] } {
   let { eco, vis, scouts, settlers, tribes = [] } = state;
+  const previousTribes = tribes;
   const month = eco.monthsRun;
   eco = stepEconomy(eco, world, tick);
   const newMonth = eco.monthsRun !== month;
-  if (newMonth) {
-    eco = nextQueuedContact(eco, tick);
-    eco = rollChoice(eco, { world, tick, scouts: scouts.list.length });
-  }
+  if (newMonth) eco = nextQueuedContact(eco, tick);
   const count = eco.provinces.length;
   if (settlers.length > 0) {
     const owners = tribes.length > 0 ? ownersArray({ eco, tribes, vis }) : undefined;
@@ -63,9 +62,15 @@ export function stepDay(state: DayState, world: World, tick: number): DayState &
     }
   }
   if (tribes.length > 0) {
-    const contacted = checkContacts(eco, tribes, vis, tick);
+    const contacted = checkContacts(eco, tribes, vis, tick, world, previousTribes);
     eco = contacted.eco;
     tribes = contacted.tribes;
+    if (contacted.vis !== vis) eco = discoverFinds(eco, world, contacted.vis, tick);
+    vis = contacted.vis;
+  }
+  if (newMonth) {
+    eco = rollNeighbourChoice(eco, tribes, world, tick, settlers.map(({ target }) => target));
+    eco = rollChoice(eco, { world, tick, scouts: scouts.list.length });
   }
   return { eco, vis, scouts, settlers, tribes };
 }

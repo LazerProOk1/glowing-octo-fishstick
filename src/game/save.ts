@@ -1,21 +1,23 @@
 import { WAY_NAMES } from '../content/biomes/types';
 import type { World } from '../sim/world/types';
-import { BUILDINGS } from './buildings';
-import { CHOICES } from './choices';
+import { BUILDINGS, slotCount } from './buildings';
+import { CHOICES, choiceDef, isNeighbourChoiceId, type PendingChoice } from './choices';
 import type { Clock } from './clock';
 import type { Economy } from './economy';
 import type { GameEvent } from './events';
 import { GOALS } from './goals';
 import type { Scouts } from './scouts';
-import { settlerDays, type Settlers } from './settlers';
+import { SETTLER_POP, settlerDays, type Settlers } from './settlers';
 import type { Tribe } from './tribes';
+import { defaultWay } from './ways';
 
 // 2: `lastChoiceMonth` became a per-choice record; version 1 saves are rejected.
 // 3: Adds unrest, feast cooldown and optional per-province migration.
 // 4: `settlers` became a list keyed by source province (v2/v3 single group migrates to a list).
 // 5: Adds tribes and their travelling settlers (v2–v4 spawn tribes on restore).
 // 6: Adds unrestMonths, pending contact queue, tribe origin and trade cooldown.
-export const SAVE_VERSION = 6;
+// 7: Adds neighbour choices, grudge, per-tribe cooldowns and reservations.
+export const SAVE_VERSION = 7;
 
 /** The game state of one world; the world itself is regenerated from its params (`worldKey`). */
 export interface GameSave {
@@ -76,8 +78,8 @@ function economyForSave(eco: Economy): Economy {
 }
 
 function tribeForSave(tribe: Tribe): Tribe {
-  const { lastTradeMonth = -99 } = tribe;
-  return { ...tribe, lastTradeMonth, eco: economyForSave(tribe.eco) };
+  const { lastTradeMonth = -99, grudge = 0 } = tribe;
+  return { ...tribe, lastTradeMonth, grudge, eco: economyForSave(tribe.eco) };
 }
 
 export function serializeGame(state: GameSnapshot): string {
@@ -92,6 +94,7 @@ type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
 const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 const isInt = (v: unknown): v is number => isNum(v) && Number.isInteger(v);
+const isNonnegativeInt = (v: unknown): v is number => isInt(v) && v >= 0;
 const isStr = (v: unknown): v is string => typeof v === 'string';
 const isIntList = (v: unknown): v is number[] => Array.isArray(v) && v.every(isInt);
 const oneOf = (list: readonly string[], v: unknown): boolean => isStr(v) && list.includes(v);
@@ -114,17 +117,44 @@ function validProvince(v: unknown): boolean {
 }
 
 function validEvent(v: unknown): v is GameEvent {
-  return isObj(v) && isStr(v.kind) && isInt(v.tick)
-    && Object.values(v).every((x) => isNum(x) || isStr(x));
+  if (!isObj(v) || !isStr(v.kind) || !isInt(v.tick)
+    || !Object.values(v).every((x) => isNum(x) || isStr(x))) return false;
+  // Keep the legacy journal shape compatible, but do not accept a neighbour choice as a domestic one.
+  if (v.kind !== 'neighbourChoice') return v.kind !== 'choiceMade' || !isNeighbourChoiceId(v.choice);
+  if (!isNeighbourChoiceId(v.choice) || !validTribeId(v.tribe) || !isNonnegativeInt(v.tick)
+    || !isNonnegativeInt(v.option) || v.option >= choiceDef(v.choice).options.length) return false;
+  switch (v.choice) {
+    case 'borderDispute': return isNonnegativeInt(v.province) && v.people === undefined;
+    case 'defectors': return isNonnegativeInt(v.province) && validDefectorCount(v.people);
+    default: return v.province === undefined && v.people === undefined;
+  }
 }
 
 function validFlow(v: unknown): boolean {
   return isObj(v) && ['food', 'wood', 'stone', 'authority', 'spoiled'].every((k) => isNum(v[k]));
 }
 
+function validDefectorCount(v: unknown): boolean {
+  return isInt(v) && v >= 8 && v <= 15;
+}
+
 function validPending(v: unknown): boolean {
   if (v === null) return true;
   if (!isObj(v) || (v.province !== null && !isInt(v.province)) || !isInt(v.tick)) return false;
+  if (isNeighbourChoiceId(v.id)) {
+    if (!validTribeId(v.tribe) || !isNonnegativeInt(v.tick) || !isNonnegativeInt(v.month)) return false;
+    switch (v.id) {
+      case 'borderDispute':
+        return isNonnegativeInt(v.province) && (v.settleWay === null || oneOf(WAY_NAMES, v.settleWay))
+          && isInt(v.settleSlots) && v.settleSlots >= 1 && v.settleSlots <= 6 && v.people === undefined;
+      case 'defectors':
+        return isNonnegativeInt(v.province) && validDefectorCount(v.people)
+          && v.settleWay === undefined && v.settleSlots === undefined;
+      default:
+        return v.province === null && v.settleWay === undefined && v.settleSlots === undefined && v.people === undefined;
+    }
+  }
+  if (v.settleWay !== undefined || v.settleSlots !== undefined || v.people !== undefined || v.month !== undefined) return false;
   if (v.id === 'firstContact') return validTribeId(v.tribe);
   return oneOf(CHOICE_IDS, v.id) && v.tribe === undefined;
 }
@@ -165,6 +195,16 @@ function validTribeId(v: unknown): v is number {
   return isInt(v) && v >= 2 && v <= 255;
 }
 
+function validNeighbourMonths(v: unknown): boolean {
+  return v === undefined || (isObj(v) && Object.entries(v).every(([id, month]) =>
+    isNeighbourChoiceId(id) && isNonnegativeInt(month)));
+}
+
+function validReservations(v: unknown): boolean {
+  return v === undefined || (isObj(v) && Object.entries(v).every(([id, expiry]) =>
+    Number.isSafeInteger(Number(id)) && Number(id) >= 0 && String(Number(id)) === id && isNonnegativeInt(expiry)));
+}
+
 function validTribe(v: unknown): v is Tribe {
   if (!isObj(v)) return false;
   const validName = v.name === null
@@ -175,6 +215,7 @@ function validTribe(v: unknown): v is Tribe {
     && typeof v.kin === 'boolean' && (v.parent === null || v.parent === 1 || (validTribeId(v.parent) && v.parent !== v.id))
     && isInt(v.attitude) && v.attitude >= -100 && v.attitude <= 100
     && typeof v.met === 'boolean' && isInt(v.lastGiftMonth) && isInt(v.lastTradeMonth)
+    && isNonnegativeInt(v.grudge) && validNeighbourMonths(v.neighbourMonths) && validReservations(v.reservations)
     && Array.isArray(v.settlers)
     && v.settlers.every((group: unknown) => validSettlers(group) && isInt(group.progress) && group.progress >= 0);
 }
@@ -195,8 +236,9 @@ function validTribeRoute(group: Settlers, world: World): boolean {
 export function validTribesForWorld(tribes: readonly Tribe[], world: World, playerIds: readonly number[]): boolean {
   const claims = new Set(playerIds);
   const land = (id: number): boolean => world.provinces[id]?.isLand === true;
-  return tribes.every(({ eco, settlers, origin }) => {
+  return tribes.every(({ eco, settlers, origin, reservations }) => {
     if (origin !== undefined && !land(origin)) return false;
+    if (!Object.keys(reservations ?? {}).every((id) => land(Number(id)))) return false;
     for (const { id } of eco.provinces) {
       if (!land(id) || claims.has(id)) return false;
       claims.add(id);
@@ -204,6 +246,40 @@ export function validTribesForWorld(tribes: readonly Tribe[], world: World, play
     return eco.knownFinds.every(land) && (eco.pending?.province == null || land(eco.pending.province))
       && settlers.every((group) => eco.provinces.some(({ id }) => id === group.home) && validTribeRoute(group, world));
   });
+}
+
+function validSavedDispute(pending: PendingChoice, save: GameSave, world: World, tribe: Tribe): boolean {
+  const { province } = pending;
+  if (province === null) return false;
+  const site = world.provinces[province];
+  const productive = world.biomes.some(({ id, economy }) => id === site?.biome && (economy?.capacity ?? 0) > 0);
+  if (!site?.isLand || !productive) return false;
+  if (save.eco.provinces.some(({ id }) => id === province)
+    || !save.eco.provinces.some(({ id }) => site.neighbors.includes(id))
+    || !tribe.eco.provinces.some(({ id }) => site.neighbors.includes(id))) return false;
+  if (save.settlers.some(({ target }) => target === province) || save.tribes?.some(({ eco, settlers, reservations }) =>
+    eco.provinces.some(({ id }) => id === province) || settlers.some(({ target }) => target === province)
+    || (reservations?.[province] ?? 0) > save.eco.monthsRun)) return false;
+  return pending.settleWay === defaultWay(world, province) && pending.settleSlots === slotCount(site.cellCount, SETTLER_POP);
+}
+
+/** Verify the new diplomacy references against the regenerated world and restored tribes. */
+export function validSaveNeighboursForWorld(save: GameSave, world: World): boolean {
+  const tribes = save.tribes ?? [];
+  const byId = new Map(tribes.map((tribe) => [tribe.id, tribe]));
+  const land = (id: number): boolean => world.provinces[id]?.isLand === true;
+  const fits = ({ pending, events, provinces, monthsRun }: Economy): boolean => {
+    if (pending && isNeighbourChoiceId(pending.id)) {
+      const tribe = pending.tribe === undefined ? undefined : byId.get(pending.tribe);
+      const { province } = pending;
+      if (!tribe?.met || pending.month !== monthsRun || (province !== null && !land(province))) return false;
+      if (pending.id === 'defectors' && !provinces.some(({ id }) => id === province)) return false;
+      if (pending.id === 'borderDispute' && !validSavedDispute(pending, save, world, tribe)) return false;
+    }
+    return events.every((event) => event.kind !== 'neighbourChoice'
+      || (byId.has(event.tribe) && (event.province === undefined || land(event.province))));
+  };
+  return fits(save.eco) && tribes.every(({ eco }) => fits(eco));
 }
 
 function migrateV2(eco: unknown): unknown {
@@ -225,6 +301,10 @@ function migrateToV6Tribe(tribe: unknown): unknown {
   return isObj(tribe) ? { lastTradeMonth: -99, ...tribe, eco: migrateToV6Eco(tribe.eco) } : tribe;
 }
 
+function defaultGrudge(tribe: unknown): unknown {
+  return isObj(tribe) ? { grudge: 0, ...tribe } : tribe;
+}
+
 /** Never throws: null for bad JSON, a wrong version or a wrong shape. */
 export function parseGame(text: string): GameSave | null {
   let raw: unknown;
@@ -235,9 +315,9 @@ export function parseGame(text: string): GameSave | null {
   }
   if (!isObj(raw)) return null;
   const { version, worldKey, clock, vis, scouts, settlers: rawSettlers, tribes: rawTribes } = raw;
-  if ((version !== SAVE_VERSION && version !== 5 && version !== 4 && version !== 3 && version !== 2) || !isStr(worldKey)) return null;
+  if (!isInt(version) || version < 2 || version > SAVE_VERSION || !isStr(worldKey)) return null;
   const baseEco = version === 2 ? migrateV2(raw.eco) : raw.eco;
-  const eco = version < SAVE_VERSION ? migrateToV6Eco(baseEco) : baseEco;
+  const eco = version < 6 ? migrateToV6Eco(baseEco) : baseEco;
   if (!isObj(clock) || !isInt(clock.tick) || !isInt(clock.speed) || clock.tick < 0) return null;
   if (!validEconomy(eco) || !validScouts(scouts) || !isStr(vis)) return null;
   let settlers: Settlers[];
@@ -251,7 +331,7 @@ export function parseGame(text: string): GameSave | null {
   let tribes: Tribe[] | null = null;
   if (version >= 5) {
     if (!Array.isArray(rawTribes)) return null;
-    const migratedTribes = version < SAVE_VERSION ? rawTribes.map(migrateToV6Tribe) : rawTribes;
+    const migratedTribes = rawTribes.map((tribe: unknown) => defaultGrudge(version < 6 ? migrateToV6Tribe(tribe) : tribe));
     if (!migratedTribes.every(validTribe)) return null;
     if (new Set(migratedTribes.map(({ id }) => id)).size !== migratedTribes.length) return null;
     tribes = migratedTribes;

@@ -1,6 +1,7 @@
 import type { World } from '../sim/world/types';
 import { buildingDef } from './buildings';
 import { dateOfTick } from './calendar';
+import { distantUpkeep } from './distantUpkeep';
 import {
   authorityCap, authorityUpkeep, builtFoodCap, diseaseChance, DISEASE_CHANCE, famineOf, foodCap, FOOD_PER_PERSON,
   isWellFed, materialCap, monthlyAuthority, monthlyFood, monthlyPop, populationAuthority, report, shrineAuthority,
@@ -187,6 +188,7 @@ export function monthBreakdown(eco: Economy, world: World, tick: number): MonthB
     { key: 'finds', amount: findAuthority(eco, world) },
     { key: 'shrines', amount: shrineAuthority(eco), detail: { n: shrineCount } },
     { key: 'upkeep', amount: -authorityUpkeep(eco.provinces.length), detail: { provinces: eco.provinces.length } },
+    { key: 'distantVillages', amount: -distantUpkeep(eco, world) },
     { key: 'unrestAuthority', amount: Math.max(0, -rawAuthority) },
     { key: 'bound', amount: Math.min(0, authorityCap(eco) - rawAuthority) },
   ];

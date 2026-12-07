@@ -134,11 +134,31 @@ describe('provincePanelModel', () => {
     eco.provinces[0]!.moved = -1;
     // cap=220, pop=25, wellFed -> growthTenths = floor(10 * 25 * 14 * 220 / (1000 * 220)) = 3
     expect(provincePanelModel(world, eco, Uint8Array.of(1, 1), 0)?.owned?.growth)
-      .toBe('−0,7 в мес. (+0,3 рождается · −1 ушло к соседям)');
+      .toBe('−0,7 в мес. (+0,3 рождается · −1 ушло в другое селение)');
 
     eco.provinces[0]!.moved = 1;
     expect(provincePanelModel(world, eco, Uint8Array.of(1, 1), 0)?.owned?.growth)
-      .toBe('+1,3 в мес. (+0,3 рождается · +1 пришло от соседей)');
+      .toBe('+1,3 в мес. (+0,3 рождается · +1 пришло из другого селения)');
+  });
+
+  it('names the likely migration counterpart neighbor and never says «к соседям»', () => {
+    const world = tiny();
+    world.provinces = [
+      { ...world.provinces[0]!, neighbors: [1] },
+      { ...world.provinces[1]!, neighbors: [0] },
+    ];
+    const eco = newEconomy(world, [0, 1]);
+    eco.provinces[0]!.pop = 25;
+    eco.provinces[0]!.moved = -2;
+    eco.provinces[1]!.pop = 25;
+    eco.provinces[1]!.moved = 2;
+
+    const outLine = provincePanelModel(world, eco, Uint8Array.of(1, 1), 0)?.owned?.growth;
+    const inLine = provincePanelModel(world, eco, Uint8Array.of(1, 1), 1)?.owned?.growth;
+    expect(outLine).toBe(`−1,7 в мес. (+0,3 рождается · −2 ушло в «${provinceName(world.params.seed, 1)}»)`);
+    expect(inLine).toBe(`+2,3 в мес. (+0,3 рождается · +2 пришло из «${provinceName(world.params.seed, 0)}»)`);
+    expect(outLine).not.toContain('сосед');
+    expect(inLine).not.toContain('сосед');
   });
 
   it('opens a visible met tribe province in foreign mode with tribe info and diplomacy actions', () => {
@@ -160,8 +180,8 @@ describe('provincePanelModel', () => {
         attitudeLabel: 'спокойны',
         giftFood: { label: 'Дар еды', disabled: false },
         giftWood: { label: 'Дар дерева', disabled: false },
-        tradeStone: { label: 'Обмен: 60 еды → 30 камня' },
-        tradeWood: { label: 'Обмен: 60 еды → 30 дерева' },
+        tradeStone: { label: 'Обмен: 60 еды → 30–45 камня' },
+        tradeWood: { label: 'Обмен: 60 еды → 30–45 дерева' },
       },
     });
     expect(model).not.toHaveProperty('construction');

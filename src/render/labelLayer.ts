@@ -49,10 +49,36 @@ export function fullLabelZoom(cells: number, provinces: number): number {
 
 type Label = { text: Text; own: boolean };
 
+/** Screen px kept free between two label boxes side by side, so neighbouring names never read as one word. */
+export const LABEL_GAP_PX = 10;
+
+/** Placed label boxes in screen px; a new box is refused when it comes within LABEL_GAP_PX of one. */
+export class LabelBoxes {
+  private readonly boxes: number[] = [];
+
+  /** Places the box unless it collides; returns whether it was placed. */
+  place(x0: number, y0: number, x1: number, y1: number): boolean {
+    const b = this.boxes;
+    const g = LABEL_GAP_PX;
+    for (let i = 0; i < b.length; i += 4) {
+      if (x0 < b[i + 2]! + g && x1 > b[i]! - g && y0 < b[i + 3]! && y1 > b[i + 1]!) return false;
+    }
+    b.push(x0, y0, x1, y1);
+    return true;
+  }
+}
+
+/** Own province ids, largest first: on a collision the smaller province's name gives way. */
+export function byAreaDesc(world: Pick<World, 'provinces'>, ids: Iterable<number>): number[] {
+  const area = (id: number): number => world.provinces[id]?.cellCount ?? 0;
+  return [...ids].sort((a, b) => area(b) - area(a) || a - b);
+}
+
 /**
- * Province names in constant screen size: own provinces always and in full (never culled), explored
- * land when zoomed in; an explored name fades out once its province is narrower on screen than the
- * name, and is skipped when it overlaps an already placed label (own ones are placed first).
+ * Province names in constant screen size: own provinces always in full, explored land only when zoomed
+ * in; an explored name fades out once its province is narrower on screen than the name. No two names
+ * overlap at any zoom: own names are placed first, largest province first, and every later name that
+ * collides with a placed one is dropped.
  * Text objects are created lazily for on-screen eligible provinces only and cached.
  */
 export class LabelLayer {
@@ -133,13 +159,7 @@ export class LabelLayer {
     const { cam, width, height } = view;
     const fade = exploredFade(cam.zoom, this.fullZoom);
     const shown = new Set<number>();
-    const boxes: number[] = [];
-    const overlaps = (x0: number, y0: number, x1: number, y1: number): boolean => {
-      for (let i = 0; i < boxes.length; i += 4) {
-        if (x0 < boxes[i + 2]! && x1 > boxes[i]! && y0 < boxes[i + 3]! && y1 > boxes[i + 1]!) return true;
-      }
-      return false;
-    };
+    const boxes = new LabelBoxes();
     let budget = CREATE_PER_FRAME;
     const consider = (id: number, own: boolean): void => {
       const p = world.provinces[id];
@@ -149,12 +169,11 @@ export class LabelLayer {
       if (sx < -MARGIN_PX || sx > width + MARGIN_PX || sy < -MARGIN_PX || sy > height + MARGIN_PX) return;
       const name = provinceName(world.params.seed, id).toUpperCase();
       const half = (name.length * CHAR_PX) / 2;
-      // Own names always show in full; only other names fade with zoom and yield to placed labels.
+      // Own names show in full; other names fade with zoom. Any name yields to already placed labels.
       const alpha = own ? 1 : fade * exploredFade(Math.sqrt(p.cellCount) * cam.zoom, 2 * half * SPAN_PER_WIDTH);
       if (alpha <= 0) return;
       const top = sy + OFFSET_PX;
-      if (!own && overlaps(sx - half, top, sx + half, top + LABEL_H)) return;
-      boxes.push(sx - half, top, sx + half, top + LABEL_H);
+      if (!boxes.place(sx - half, top, sx + half, top + LABEL_H)) return;
       let label = this.labels.get(id);
       if (label && label.own !== own) {
         label.text.destroy();
@@ -181,7 +200,7 @@ export class LabelLayer {
       label.text.alpha = INK_ALPHA * alpha;
       shown.add(id);
     };
-    for (const id of this.own) consider(id, true);
+    for (const id of byAreaDesc(world, this.own)) consider(id, true);
     if (fade > 0) {
       const vis = this.vis;
       for (let id = 0; id < world.provinces.length; id++) {

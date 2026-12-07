@@ -16,7 +16,7 @@ import type { World } from '../sim/world/types';
 import { createMapShader } from './mapShaderSetup';
 import type { FrameStats } from './frameBench';
 import { benchmarkFrames } from './gpuBench';
-import { CameraFlight, revealCamera } from './cameraFlight';
+import { CameraFlight, fitProvinces, revealCamera } from './cameraFlight';
 import { startView } from './startView';
 import { clampCamera, minZoom, type Camera, type MapSize } from './camera';
 import { MapInput } from './mapInput';
@@ -30,6 +30,7 @@ import { RiverLayer } from './riverLayer';
 import { FindLayer, type FindMarker } from './findLayer';
 import { ScoutLayer, type ScoutPath, type ScoutToken } from './scoutLayer';
 import { TownLayer } from './townLayer';
+import { TribeTownLayer, type TribeTown } from './tribeTownLayer';
 import { LabelLayer } from './labelLayer';
 import { TribeLabelLayer, type TribeLabel } from './tribeLabelLayer';
 import { installTribeDebug } from './debugTribes';
@@ -52,6 +53,7 @@ export class MapView {
   private readonly mesh: Mesh<MeshGeometry, Shader>;
   private readonly rivers = new RiverLayer();
   private readonly towns = new TownLayer();
+  private readonly tribeTowns = new TribeTownLayer();
   private readonly labels = new LabelLayer();
   private readonly tribeLabels = new TribeLabelLayer();
   private ownIds: readonly number[] = [];
@@ -109,7 +111,7 @@ export class MapView {
     this.mesh = new Mesh<MeshGeometry, Shader>({ geometry: this.geometry, shader: this.shader });
     this.fog = new FogLayer(this.shader, this.uniforms, this.rivers.container, this.maxTextureSize, app.renderer);
     this.mesh.visible = false;
-    this.root.addChild(this.mesh, this.rivers.container, this.towns.container, this.tribeLabels.container, this.labels.container, this.finds.container, this.scouts.container);
+    this.root.addChild(this.mesh, this.rivers.container, this.tribeTowns.container, this.towns.container, this.tribeLabels.container, this.labels.container, this.finds.container, this.scouts.container);
     app.stage.addChild(this.root);
 
     this.input = new MapInput({
@@ -189,6 +191,7 @@ export class MapView {
     }
     this.textures = next;
     this.towns.setTowns(null, []);
+    this.tribeTowns.setTowns(null, []);
     this.labels.setWorld(world);
     this.tribeLabels.setWorld(world);
     this.scouts.clear();
@@ -214,9 +217,9 @@ export class MapView {
     this.uniforms.update();
   }
 
-  setTowns(towns: readonly { province: number; pop: number }[]): void {
-    this.towns.setTowns(this.world, towns);
-  }
+  setTowns(towns: readonly { province: number; pop: number }[]): void { this.towns.setTowns(this.world, towns); }
+  /** Town icons of foreign tribes (explored provinces only; the caller filters), in tribe colours. */
+  setTribeTowns(towns: readonly TribeTown[]): void { this.tribeTowns.setTowns(this.world, towns); }
   setScouts(tokens: readonly ScoutToken[]): void { this.scouts.setScouts(tokens); }
   setScoutPaths(paths: readonly ScoutPath[]): void { this.scouts.setPaths(paths); }
   setFinds(list: readonly FindMarker[]): void { this.finds.setFinds(list); }
@@ -275,6 +278,12 @@ export class MapView {
     if (to) this.flyTo(to, to.zoom, ms);
   }
 
+  /** Flies so all the provinces fit on screen (right of `coverLeft` px); no-op without a known one. */
+  flyToProvinces(ids: readonly number[], ms = 700, coverLeft = 0): void {
+    const to = this.world && fitProvinces(this.world, ids, this.app.screen, coverLeft);
+    if (to) this.flyTo(to, to.zoom, ms);
+  }
+
   /** Province under a client (CSS) point on the canvas, null off the map. */
   provinceAtClient(clientX: number, clientY: number): number | null {
     return this.provinceAt(this.input.toWorld(clientX, clientY));
@@ -301,14 +310,10 @@ export class MapView {
   setTribeLabels(labels: readonly TribeLabel[]): void { this.tribeLabels.set(labels); }
 
   /** Settler mode: valid targets washed in the player ink, other foreign land dimmed; null clears. */
-  setSettleMarks(marks: Uint8Array | null): void {
-    this.fog.setMarks(marks);
-  }
+  setSettleMarks(marks: Uint8Array | null): void { this.fog.setMarks(marks); }
 
   /** Fog switch: off shows the whole world without changing the visibility data. */
-  setFogEnabled(on: boolean): void {
-    this.fog.setEnabled(on);
-  }
+  setFogEnabled(on: boolean): void { this.fog.setEnabled(on); }
 
   /**
    * Uploads to the GPU the rows of the terrain, biome colour, height and water owner map textures
@@ -355,9 +360,7 @@ export class MapView {
   }
 
   /** Honest frame benchmark (see benchmarkFrames). */
-  benchmark(frames = 120): FrameStats | null {
-    return benchmarkFrames(this.app, frames);
-  }
+  benchmark(frames = 120): FrameStats | null { return benchmarkFrames(this.app, frames); }
 
   destroy(): void {
     if (this.destroyed) return;
@@ -371,6 +374,7 @@ export class MapView {
     this.root.removeFromParent();
     this.rivers.destroy();
     this.towns.destroy();
+    this.tribeTowns.destroy();
     this.labels.destroy();
     this.tribeLabels.destroy();
     this.scouts.destroy();
@@ -438,7 +442,7 @@ export class MapView {
     this.viewU[0] = width;
     this.viewU[1] = height;
     this.uniforms.update();
-    for (const layer of [this.rivers, this.towns, this.finds, this.scouts]) {
+    for (const layer of [this.rivers, this.towns, this.tribeTowns, this.finds, this.scouts]) {
       layer.container.scale.set(zoom);
       layer.container.position.set(width / 2 - x * zoom, height / 2 - y * zoom);
       layer.update(zoom);

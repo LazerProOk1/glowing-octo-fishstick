@@ -1,6 +1,7 @@
 import { ruProvince } from './ruProvince';
 import { ruMidgame } from './ruMidgame';
 import { ruNeighbours } from './ruNeighbours';
+import { ruNeighboursUi } from './ruNeighboursUi';
 import { ruSettle } from './ruSettle';
 import { ruRound2 } from './ruRound2';
 
@@ -11,6 +12,7 @@ export const ru = {
   ...ruMidgame,
   ...ruRound2,
   ...ruNeighbours,
+  ...ruNeighboursUi,
   'app.title': 'Стратегия поселения',
 
   'loading.title': 'Генерация мира',
