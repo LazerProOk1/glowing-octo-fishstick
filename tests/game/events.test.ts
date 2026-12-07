@@ -5,11 +5,11 @@ import { MAX_EVENTS, type GameEvent } from '../../src/game/events';
 import { defaultParams } from '../../src/sim/world/params';
 import type { Province, World } from '../../src/sim/world/types';
 
-function tiny({ seed = '1', food = 140, capacity = 100 } = {}): World {
+function tiny({ seed = '1', food = 140, capacity = 220 } = {}): World {
   const biome: BiomeDef = {
     id: 'test_land', nameKey: 'biome.test_land', kind: 'land', fantasy: false,
     color: [100, 100, 100], detail: 'grass', priority: 0, when: {},
-    economy: { food, wood: 20, stone: 5, capacity, travelDays: 3 },
+    economy: { food, wood: 20, stone: 5, capacity, travelDays: 3, ways: ['herds'] },
   };
   const province: Province = {
     id: 0, isLand: true, water: null, center: { x: 0, y: 0 }, neighbors: [],
@@ -55,28 +55,28 @@ describe('settlement events', () => {
     const july = stepEconomy(june, world, 122);
 
     expect([april, may, june, july].map(({ famineStreak }) => famineStreak)).toEqual([1, 2, 0, 1]);
-    expect([april, may, june, july].map(totalPop)).toEqual([96, 76, 76, 60]);
+    expect([april, may, june, july].map(totalPop)).toEqual([72, 57, 57, 45]);
     expect(june.food).toBe(0); // Exactly enough food breaks the shortage streak.
     expect(july.events).toEqual([
-      { kind: 'famine', tick: 31, deaths: 24 },
-      { kind: 'famine', tick: 122, deaths: 16 },
+      { kind: 'famine', tick: 31, deaths: 18 },
+      { kind: 'famine', tick: 122, deaths: 12 },
     ]);
   });
 
   it('repeats a seeded outbreak and subtracts exactly the reported deaths', () => {
     // This seed produces a first-month outbreak; at capacity there is no growth or decline.
-    const world = tiny({ seed: 'disease-63', capacity: 12 });
+    const world = tiny({ seed: 'disease-63', capacity: 90 });
     const start = newEconomy(world, [0]);
     const april = stepEconomy(start, world, 31);
-    expect(april.events).toEqual([{ kind: 'disease', tick: 31, province: 0, deaths: 10 }]);
-    expect(totalPop(april)).toBe(110);
-    expect(totalPop(start)).toBe(120);
-    expect(stepEconomy(newEconomy(tiny({ seed: 'disease-63', capacity: 12 }), [0]), world, 31)).toEqual(april);
+    expect(april.events).toEqual([{ kind: 'disease', tick: 31, province: 0, deaths: 8 }]);
+    expect(totalPop(april)).toBe(82);
+    expect(totalPop(start)).toBe(90);
+    expect(stepEconomy(newEconomy(world, [0]), world, 31)).toEqual(april);
 
-    const otherWorld = tiny({ capacity: 12 });
+    const otherWorld = tiny({ capacity: 90 });
     const other = stepEconomy(newEconomy(otherWorld, [0]), otherWorld, 31);
     expect(other.events).toEqual([]);
-    expect(totalPop(other)).toBe(120);
+    expect(totalPop(other)).toBe(90);
   });
 
   it('logs a building only when construction finishes', () => {
@@ -91,10 +91,11 @@ describe('settlement events', () => {
     expect(june.events).toEqual(may.events);
   });
 
-  it.each([{ pop: 149, tier: 2 }, { pop: 399, tier: 3 }])('logs a town growing into tier $tier only once', ({ pop, tier }) => {
+  it.each([{ pop: 59, tier: 2 }, { pop: 149, tier: 3 }])('logs a town growing into tier $tier only once', ({ pop, tier }) => {
     const world = tiny();
     const initial = newEconomy(world, [0]);
-    const start = { ...initial, provinces: initial.provinces.map((province) => ({ ...province, pop })) };
+    // Start just below a whole person of accumulated growth so the next month crosses the tier.
+    const start = { ...initial, provinces: initial.provinces.map((province) => ({ ...province, pop, carry: 219_999 })) };
     const april = stepEconomy(start, world, 31);
     const may = stepEconomy(april, world, 61);
     expect(april.events).toEqual([{ kind: 'townGrew', tick: 31, province: 0, tier }]);

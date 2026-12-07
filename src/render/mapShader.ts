@@ -354,7 +354,7 @@ void main() {
     vec2 sides = fogSeen(p);
     seen = mix(sides.y, sides.x, landMask);
   }
-  col = mix(fogged(col), col, seen);
+  col = fogMix(col, seen);
 
   // ---- own land: interior keeps its colours; "mine" reads from a ribbon of the player colour
   // along the outer border (as on printed political maps), strongest at the border and fading

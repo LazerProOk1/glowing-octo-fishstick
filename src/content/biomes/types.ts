@@ -26,13 +26,18 @@ export interface BiomeConditions {
   arcana?: Range;
 }
 
+export const WAY_NAMES = ['fields', 'herds', 'forage', 'fish'] as const;
+export type Way = (typeof WAY_NAMES)[number];
+
 export interface BiomeEconomy {
   /** Resource yields per worker per month, in hundredths. */
   food: number;
   wood: number;
   stone: number;
-  /** People supported per ten cells. */
+  /** Base population supported per province, independent of its area. */
   capacity: number;
+  /** Ways of life permitted by the biome, with the default first. */
+  ways: Way[];
   /** Game days a scout needs to enter a province of this biome. */
   travelDays: number;
 }
@@ -46,7 +51,7 @@ export interface BiomeDef {
   kind: 'water' | 'land';
   /** Land biome a player may start in (src/game/start.ts); default false. */
   startable?: boolean;
-  /** Monthly yields, population capacity, and travel time, for land biomes only. */
+  /** Monthly yields, population capacity, ways of life, and travel time, for land biomes only. */
   economy?: BiomeEconomy;
   /** Enabled only in a world with fantasy. */
   fantasy: boolean;

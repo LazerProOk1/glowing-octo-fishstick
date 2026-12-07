@@ -110,6 +110,8 @@ export const ru = {
   'tip.land': 'суша',
   'tip.sea': 'море',
   'tip.water': 'вода',
+  'tip.seaTitle': 'Море',
+  'tip.lakeTitle': 'Озеро',
   'tip.coastal': 'прибрежная',
   'tip.unknownLand': 'Неизведанная земля',
   'tip.unknownSea': 'Неизведанное море',

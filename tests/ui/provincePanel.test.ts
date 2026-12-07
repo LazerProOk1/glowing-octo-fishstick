@@ -9,7 +9,7 @@ import { provincePanelModel } from '../../src/ui/provincePanel';
 const plains: BiomeDef = {
   id: 'plains', nameKey: 'biome.plains', kind: 'land', fantasy: false,
   color: [100, 100, 100], detail: 'grass', priority: 0, when: {},
-  economy: { food: 140, wood: 24, stone: 5, capacity: 24, travelDays: 3 },
+  economy: { food: 141, wood: 24, stone: 5, capacity: 220, travelDays: 3, ways: ['herds'] },
 };
 
 function tiny(cellCount = 150, biome = plains): World {
@@ -52,17 +52,17 @@ describe('provincePanelModel', () => {
     const world = tiny();
 
     expect(provincePanelModel(world, newEconomy(world, [0]), Uint8Array.of(1, 1), 0)?.owned).toEqual({
-      pop: 120, cap: 360, population: '120 из 360', fill: 120 / 360,
-      foodWorkers: 86, otherWorkers: 34,
-      flow: { food: '0', wood: '+6', stone: '0' }, slots: 2,
+      pop: 90, cap: 220, population: '90 из 220', fill: 90 / 220,
+      foodWorkers: 64, otherWorkers: 26,
+      flow: { food: '0', wood: '+5', stone: '0' }, slots: 2,
     });
   });
 
   it('floors a fractional food deficit and caps the meter when a province is overcrowded', () => {
-    const world = tiny(10, { ...plains, economy: { food: 82, wood: 0, stone: 0, capacity: 8, travelDays: 3 } });
+    const world = tiny(10, { ...plains, economy: { food: 82, wood: 0, stone: 0, capacity: 8, travelDays: 3, ways: ['herds'] } });
 
     expect(provincePanelModel(world, newEconomy(world, [0]), Uint8Array.of(1, 1), 0)?.owned).toMatchObject({
-      pop: 120, cap: 8, population: '120 из 8', fill: 1, flow: { food: '−22', wood: '0', stone: '0' }, slots: 1,
+      pop: 90, cap: 8, population: '90 из 8', fill: 1, flow: { food: '−17', wood: '0', stone: '0' }, slots: 1,
     });
   });
 

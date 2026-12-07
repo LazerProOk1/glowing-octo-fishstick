@@ -195,7 +195,7 @@ it('only sends settlers from the selected owned province when departure is allow
   panel.update(provincePanelModel(world, economy, vis, 0));
   panel.setSettlerAction(0, null);
   expect(action.hidden).toBe(false);
-  expect(cost!.textContent).toBe('20 чел. · 60 еды · 30 дерева · 10 власти');
+  expect(cost!.textContent).toBe('15 чел. · 60 еды · 30 дерева · 10 власти');
   button!.click?.();
   expect(onSettle).toHaveBeenCalledExactlyOnceWith(0);
 

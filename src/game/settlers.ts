@@ -1,10 +1,10 @@
 import type { World } from '../sim/world/types';
 import { slotCount } from './buildings';
-import { pushEvents, type Economy, type ProvinceEco } from './economy';
+import { defaultWay, pushEvents, type Economy, type ProvinceEco } from './economy';
 import { findPath, travelDays } from './scouts';
 import { isVisible } from './visibility';
 
-export const SETTLER_POP = 20, SETTLER_FOOD = 6000, SETTLER_WOOD = 3000, SETTLER_AUTHORITY = 1000;
+export const SETTLER_POP = 15, SETTLER_FOOD = 6000, SETTLER_WOOD = 3000, SETTLER_AUTHORITY = 1000;
 
 export interface Settlers {
   home: number;
@@ -33,7 +33,7 @@ export function settleTargetError(eco: Economy, world: World, vis: Uint8Array, t
 export function canSendSettlers(eco: Economy, group: Settlers | null, home: number): SettleError | null {
   const owned = eco.provinces.find(({ id }) => id === home);
   if (!owned) return 'notOwn';
-  if (owned.pop - SETTLER_POP < 30) return 'noPeople';
+  if (owned.pop - SETTLER_POP < 20) return 'noPeople';
   if (eco.food < SETTLER_FOOD) return 'noFood';
   if (eco.wood < SETTLER_WOOD) return 'noWood';
   if (eco.authority < SETTLER_AUTHORITY) return 'noAuthority';
@@ -81,7 +81,7 @@ export function stepSettlers(
   }
 
   const village: ProvinceEco = {
-    id: target, pop: SETTLER_POP, carry: 0, settling: 6,
+    id: target, pop: SETTLER_POP, carry: 0, settling: 6, way: defaultWay(world, target),
     slots: Array.from({ length: slotCount(world.provinces[target]!.cellCount) }, () => null),
   };
   const founded = { ...eco, provinces: [...eco.provinces, village] };

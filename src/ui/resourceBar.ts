@@ -1,6 +1,5 @@
-import { foodCap, materialCap, provinceReport, totalPop, type Economy } from '../game/economy';
+import { authorityUpkeep, foodCap, materialCap, provinceReport, totalPop, type Economy } from '../game/economy';
 import { provinceName } from '../game/names';
-import { SEASON_FOOD_PERCENT, type Season } from '../game/seasons';
 import { formatInt, t, translate } from '../i18n/ru';
 import type { World } from '../sim/world/types';
 import { el } from './dom';
@@ -42,7 +41,7 @@ function signedAuthority(hundredths: number): string {
 
 function authorityCell(eco: Economy, population: number): ResourceCell {
   const delta = signedAuthority(eco.lastMonth.authority);
-  const upkeep = 50 * Math.max(0, eco.provinces.length - 3);
+  const upkeep = authorityUpkeep(eco.provinces.length);
   return {
     resource: 'authority',
     label: t('resource.authority'),
@@ -54,12 +53,6 @@ function authorityCell(eco: Economy, population: number): ResourceCell {
       .replace('{income}', signedAuthority(population))
       .replace('{upkeep}', signedAuthority(-upkeep)),
   };
-}
-
-export function seasonFoodTooltip(season: Season): string {
-  return t('resource.seasonFood')
-    .replace('{season}', t(`season.${season}`))
-    .replace('{n}', String(SEASON_FOOD_PERCENT[season]));
 }
 
 export function resourceBarModel(eco: Economy): ResourceCell[] {
@@ -150,7 +143,7 @@ export class ResourceBar {
     this.snapshot = { eco, world };
     this.cells.replaceChildren(...resourceBarModel(eco).map(({ resource, label, value, cap, delta, title }) => {
       const cell = el('div', 'resourcebar__cell');
-      cell.title = resource === 'food' ? `${title} ${seasonFoodTooltip(eco.season)}` : title;
+      cell.title = title;
       cell.setAttribute('aria-label', label);
       const values = el('div', 'resourcebar__value', value);
       if (cap) values.append(el('span', 'resourcebar__cap', cap));

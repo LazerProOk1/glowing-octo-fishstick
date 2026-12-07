@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { currentSeason } from '../../src/game/economy';
-import { SEASON_FOOD_PERCENT, seasonOfMonth } from '../../src/game/seasons';
+import { currentSeason, WAY_SEASON_PERCENT } from '../../src/game/economy';
+import { seasonOfMonth } from '../../src/game/seasons';
 
 describe('seasons', () => {
   it.each([
@@ -22,7 +22,12 @@ describe('seasons', () => {
     expect(currentSeason(365)).toBe('spring');
   });
 
-  it('uses the planned food percentages', () => {
-    expect(SEASON_FOOD_PERCENT).toEqual({ winter: 40, spring: 100, summer: 120, autumn: 130 });
+  it('uses the planned food percentages for every way and season', () => {
+    expect(WAY_SEASON_PERCENT).toEqual({
+      fields: { winter: 0, spring: 30, summer: 70, autumn: 400 },
+      herds: { winter: 80, spring: 100, summer: 100, autumn: 100 },
+      forage: { winter: 40, spring: 100, summer: 130, autumn: 90 },
+      fish: { winter: 60, spring: 130, summer: 110, autumn: 120 },
+    });
   });
 });

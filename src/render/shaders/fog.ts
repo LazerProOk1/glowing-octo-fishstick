@@ -139,10 +139,22 @@ float ownField(vec2 p) {
   return fogField(p).b;
 }
 
+// Paper-like wobble only on the transitions (unknown→explored, explored→visible): a flat explored
+// plateau (level 150/255) must stay flat, not blotchy as with one noise term over 0..1.
+const float FOG_EXPLORED_RAW = 150.0 / 255.0;
+float fogEdgeNoise(float v, float n) {
+  if (v < FOG_EXPLORED_RAW) {
+    float u = v / FOG_EXPLORED_RAW;
+    return clamp(u + 1.6 * n * u * (1.0 - u), 0.0, 1.0) * FOG_EXPLORED_RAW;
+  }
+  float u = (v - FOG_EXPLORED_RAW) / (1.0 - FOG_EXPLORED_RAW);
+  return FOG_EXPLORED_RAW + clamp(u + 1.6 * n * u * (1.0 - u), 0.0, 1.0) * (1.0 - FOG_EXPLORED_RAW);
+}
+
 vec2 fogSeen(vec2 p) {
   vec2 v = fogField(p).rg;
   float n = fogNoise(p * 0.11) + 0.5 * fogNoise(p * 0.29 + vec2(7.3, 2.1)) - 0.75;
-  vec2 t = clamp(v + 1.6 * n * v * (1.0 - v), 0.0, 1.0);
+  vec2 t = vec2(fogEdgeNoise(v.x, n), fogEdgeNoise(v.y, n));
   return smoothstep(0.1, 0.9, t);
 }
 
@@ -156,5 +168,20 @@ vec3 fogged(vec3 c) {
   // on the map and still read as a pale ring under fog; darker relief keeps its full contrast.
   float f = mix(FOG_MID, l - 0.5 * max(l - FOG_KNEE, 0.0), FOG_CONTRAST);
   return mix(mix(vec3(f), c * (f / max(l, 1e-3)), 0.06), FOG_TINT, 0.16);
+}
+
+// Explored but not watched now: real colours, calmly desaturated and a little darker (EU style),
+// not a half-way blend with the fog paper (that read as a washed-out yellow band).
+vec3 explored(vec3 c) {
+  float l = dot(c, vec3(0.299, 0.587, 0.114));
+  return mix(vec3(l), c, 0.55) * 0.82;
+}
+
+// seen 0..1 from fogSeen: 0 unknown, FOG_EXPLORED explored, 1 visible.
+const float FOG_EXPLORED = 0.66;
+vec3 fogMix(vec3 c, float seen) {
+  return seen < FOG_EXPLORED
+    ? mix(fogged(c), explored(c), seen / FOG_EXPLORED)
+    : mix(explored(c), c, (seen - FOG_EXPLORED) / (1.0 - FOG_EXPLORED));
 }
 `;

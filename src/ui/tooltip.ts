@@ -78,8 +78,8 @@ export class ProvinceTooltip {
       this.titleEl.textContent = f.title;
       this.infoEl.textContent = f.info;
     } else {
-      // Land gets its generated name; water keeps the plain label with the id.
-      this.titleEl.textContent = p.isLand && this.world ? provinceName(this.world.params.seed, p.id) : `${t('tip.province')} ${p.id}`;
+      // Land gets its generated name; water is just «Море» / «Озеро» (an id means nothing to a player).
+      this.titleEl.textContent = p.isLand && this.world ? provinceName(this.world.params.seed, p.id) : t(p.water === 'lake' ? 'tip.lakeTitle' : 'tip.seaTitle');
       this.infoEl.textContent = provinceInfo(p, biomes);
     }
     this.update();

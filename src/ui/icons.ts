@@ -23,7 +23,11 @@ export type IconName =
   | 'scout'
   | 'explore'
   | 'settlers'
-  | 'authority';
+  | 'authority'
+  | 'way-fields'
+  | 'way-herds'
+  | 'way-forage'
+  | 'way-fish';
 
 export const ICON_URLS: Record<IconName, string> = {
   population: new URL('../../assets/icons/population.svg', import.meta.url).href,
@@ -48,6 +52,10 @@ export const ICON_URLS: Record<IconName, string> = {
   explore: new URL('../../assets/icons/explore.svg', import.meta.url).href,
   settlers: new URL('../../assets/icons/settlers.svg', import.meta.url).href,
   authority: new URL('../../assets/icons/authority.svg', import.meta.url).href,
+  'way-fields': new URL('../../assets/icons/way-fields.svg', import.meta.url).href,
+  'way-herds': new URL('../../assets/icons/way-herds.svg', import.meta.url).href,
+  'way-forage': new URL('../../assets/icons/way-forage.svg', import.meta.url).href,
+  'way-fish': new URL('../../assets/icons/way-fish.svg', import.meta.url).href,
 };
 
 export function icon(name: IconName, cls = ''): HTMLElement {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DETAIL_SLOT_NAMES, type BiomeDef, type PackManifest } from '../../src/content/biomes/types';
+import { DETAIL_SLOT_NAMES, type BiomeDef, type BiomeEconomy, type PackManifest } from '../../src/content/biomes/types';
 import { BASE_PACK } from '../../src/content/packs/base/manifest';
 import { hsl, saturation } from '../../src/content/color';
 import { isFallback, resolveBiomes } from '../../src/content/registry';
@@ -31,6 +31,27 @@ describe('biome registry of the base pack', () => {
       expect(Number.isFinite(b.priority), b.id).toBe(true);
       expect(b.when, b.id).toBeDefined();
     }
+  });
+
+  it('land biomes have an absolute population capacity and ordered ways of life', () => {
+    const land = resolveBiomes({ fantasy: true }).filter((b) => b.kind === 'land');
+    expect(Object.fromEntries(land.map(({ id, economy }) => [id, [economy?.capacity, economy?.ways]]))).toEqual({
+      plains: [220, ['fields', 'herds', 'forage']],
+      steppe: [140, ['herds', 'fields']],
+      forest: [110, ['forage', 'fields']],
+      jungle: [90, ['forage', 'fields']],
+      hills: [90, ['herds', 'fields']],
+      swamp: [50, ['forage']],
+      taiga: [50, ['forage']],
+      mountains: [25, ['herds']],
+      tundra: [20, ['herds', 'forage']],
+      desert: [15, ['herds']],
+      glacier: [0, []],
+      mushroom_forest: [150, ['forage', 'fields']],
+      magic_forest: [120, ['forage']],
+      ash_wastes: [15, ['herds']],
+      crystal_mountains: [25, ['herds']],
+    });
   });
 
   it('colour is bytes 0..255, saturation ≤ 0.45, lightness 0.2..0.9', () => {
@@ -165,6 +186,21 @@ describe('resolveBiomes', () => {
       overrides: { forest: { color: [20, 20, 20] } },
     };
     expect(() => resolveBiomes({ packs: ['base', 'dark'] }, [BASE_PACK, dark])).toThrow(/forest/);
+  });
+
+  it.each([
+    { ways: undefined, reason: 'must be an array' },
+    { ways: 'fields', reason: 'must be an array' },
+    { ways: ['hunting'], reason: 'unknown way hunting' },
+    { ways: ['fields', 'fields'], reason: 'duplicate way fields' },
+  ])('rejects an invalid economy.ways value: $ways', ({ ways, reason }) => {
+    const economy = { ...all.find((b) => b.id === 'plains')!.economy!, ways } as unknown as BiomeEconomy;
+    const pack: PackManifest = {
+      id: 'bad', nameKey: 'pack.x', version: '0', biomes: [],
+      overrides: { plains: { economy } },
+    };
+    expect(() => resolveBiomes({ packs: ['base', 'bad'] }, [BASE_PACK, pack]))
+      .toThrow(`invalid_pack: ${JSON.stringify({ reason: `biome "plains": economy.ways ${reason}` })}`);
   });
 
   it('an undefined condition in when is skipped, a biome without conditions stays the fallback', () => {

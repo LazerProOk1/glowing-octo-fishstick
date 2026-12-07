@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { newEconomy } from '../../src/game/economy';
 import { pickStartGroup } from '../../src/game/start';
 import { generateWorld } from '../../src/sim/world/generateWorld';
 import { defaultParams } from '../../src/sim/world/params';
@@ -35,6 +36,16 @@ const tiny = (spec: Spec[], adjacency: unknown[] = [], edgesOf?: number[][]): Wo
   }) as unknown as World;
 
 describe('pickStartGroup', { timeout: 60_000 }, () => {
+  it('starts the chosen provinces with 90, 40 and 30 people and the tribe’s starting supplies', () => {
+    const world = small('1');
+    const group = pickStartGroup(world);
+    const economy = newEconomy(world, group);
+
+    expect(economy.provinces.map(({ id }) => id)).toEqual(group);
+    expect(economy.provinces.map(({ pop }) => pop)).toEqual([90, 40, 30]);
+    expect(economy).toMatchObject({ food: 60_000, wood: 5_000, stone: 0 });
+  });
+
   it('is deterministic', () => {
     const a = small('1');
     const p = defaultParams('1');

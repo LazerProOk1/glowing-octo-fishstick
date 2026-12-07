@@ -64,7 +64,7 @@ void main() {
   float seen = fogSeen(p).x; // rivers run on land
   // Under fog the river is also half transparent: guessed, not a dark line over the grey land.
   float a = c.a * mix(0.5, 1.0, seen);
-  finalColor = vec4(mix(fogged(rgb), rgb, seen) * a, a);
+  finalColor = vec4(fogMix(rgb, seen) * a, a);
 }
 `;
 

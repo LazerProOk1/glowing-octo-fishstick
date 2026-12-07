@@ -26,9 +26,18 @@ export function isSeenNow(vis: Uint8Array, id: number): boolean {
 }
 
 /** New array; never returns UNKNOWN for anything previously known. */
+/** Scouts on hills or mountains see one ring further. */
+function seesFar(world: World, id: number): boolean {
+  const biome = world.biomes.find((b) => b.id === world.provinces[id]?.biome);
+  return biome?.tags?.some((tag) => tag === 'hill' || tag === 'mountain') ?? false;
+}
+
 export function updateVisibility(world: World, prev: Uint8Array, own: readonly number[], eyes: readonly number[]): Uint8Array {
   const next = startVisibility(world, own);
   reveal(world, next, eyes);
+  for (const eye of eyes) {
+    if (seesFar(world, eye)) reveal(world, next, world.provinces[eye]?.neighbors ?? []);
+  }
   for (let id = 0; id < next.length; id++) {
     if (next[id] === UNKNOWN && isVisible(prev, id)) next[id] = EXPLORED;
   }

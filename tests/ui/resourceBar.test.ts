@@ -8,12 +8,16 @@ import type { Province, World } from '../../src/sim/world/types';
 import { provinceListModel, resourceBarModel } from '../../src/ui/resourceBar';
 
 const start: Economy = {
-  provinces: [{ id: 1, pop: 120, carry: 0, slots: [] }, { id: 2, pop: 50, carry: 0, slots: [] }, { id: 3, pop: 50, carry: 0, slots: [] }],
-  food: 30000,
+  provinces: [
+    { id: 1, pop: 90, way: 'fields', carry: 0, slots: [] },
+    { id: 2, pop: 40, way: 'fields', carry: 0, slots: [] },
+    { id: 3, pop: 30, way: 'fields', carry: 0, slots: [] },
+  ],
+  food: 60000,
   wood: 5000,
   stone: 0,
   authority: 1000,
-  lastMonth: { food: 0, wood: 0, stone: 0, authority: 0 },
+  lastMonth: { food: 0, wood: 0, stone: 0, authority: 0, spoiled: 0 },
   monthsRun: 0,
   seed: 't',
   season: 'spring',
@@ -24,10 +28,10 @@ const start: Economy = {
 describe('resourceBarModel', () => {
   it('shows the settlement population and whole stocks in order, with storage caps and grouped digits', () => {
     expect(resourceBarModel(start).map(({ label, value, cap, delta }) => [label, value, cap, delta])).toEqual([
-      ['Население', '220', '', ''],
-      ['Еда', '300', ' / 1\u202f820', ''],
-      ['Дерево', '50', ' / 740', ''],
-      ['Камень', '0', ' / 740', ''],
+      ['Население', '160', '', ''],
+      ['Еда', '600', ' / 1\u202f460', ''],
+      ['Дерево', '50', ' / 620', ''],
+      ['Камень', '0', ' / 620', ''],
       ['Власть вождя', '10', '', ''],
     ]);
   });
@@ -38,7 +42,7 @@ describe('resourceBarModel', () => {
       food: 31299,
       wood: 4499,
       stone: 99,
-      lastMonth: { food: 1499, wood: -501, stone: 99, authority: 0 },
+      lastMonth: { ...start.lastMonth, food: 1499, wood: -501, stone: 99 },
     });
     const [, food, wood, stone] = cells;
     expect(food).toMatchObject({
@@ -49,12 +53,12 @@ describe('resourceBarModel', () => {
   });
 
   it('shows fractional monthly authority gains and losses without a capacity', () => {
-    const provinces = [...start.provinces, { id: 4, pop: 20, carry: 0, slots: [] }];
-    const gain = resourceBarModel({ ...start, provinces, authority: 1050, lastMonth: { ...start.lastMonth, authority: 190 } }).at(-1);
+    const provinces: Economy['provinces'] = [...start.provinces, { id: 4, pop: 20, way: 'fields', carry: 0, slots: [] }];
+    const gain = resourceBarModel({ ...start, provinces, authority: 1050, lastMonth: { ...start.lastMonth, authority: 130 } }).at(-1);
     const loss = resourceBarModel({ ...start, authority: 1049, lastMonth: { ...start.lastMonth, authority: -50 } }).at(-1);
 
-    expect(gain).toMatchObject({ resource: 'authority', value: '11', cap: '', delta: '+1,9/мес.' });
-    expect(gain?.title).toContain('+2,4 от людей · −0,5 за провинции');
+    expect(gain).toMatchObject({ resource: 'authority', value: '11', cap: '', delta: '+1,3/мес.' });
+    expect(gain?.title).toContain('+1,8 от людей · −0,3 за провинции');
     expect(loss).toMatchObject({ value: '10', delta: '−0,5/мес.' });
   });
 });
@@ -62,7 +66,7 @@ describe('resourceBarModel', () => {
 const plains: BiomeDef = {
   id: 'plains', nameKey: 'biome.plains', kind: 'land', fantasy: false,
   color: [100, 100, 100], detail: 'grass', priority: 0, when: {},
-  economy: { food: 100, wood: 0, stone: 0, capacity: 20, travelDays: 3 },
+  economy: { food: 100, wood: 0, stone: 0, capacity: 220, travelDays: 3, ways: ['fields', 'herds'] },
 };
 const provinces: Province[] = [0, 1, 2, 3].map((id) => ({
   id, isLand: true, water: null, center: { x: id, y: 0 }, neighbors: [],
@@ -73,24 +77,24 @@ const world = { params: defaultParams('list'), provinces, biomes: [plains] } as 
 describe('provinceListModel', () => {
   it('lists owned provinces in order with localized biome, capacity and current monthly net food', () => {
     const eco: Economy = { ...start, provinces: [
-      { id: 2, pop: 120, carry: 0, slots: [{ building: 'farm', monthsLeft: 0 }] },
-      { id: 1, pop: 20, carry: 0, slots: [{ building: 'farm', monthsLeft: 1 }], settling: 6 },
+      { id: 2, pop: 120, way: 'herds', carry: 0, slots: [{ building: 'farm', monthsLeft: 0 }] },
+      { id: 1, pop: 20, way: 'herds', carry: 0, slots: [{ building: 'farm', monthsLeft: 1 }], settling: 6 },
     ] };
     const rows = provinceListModel(world, eco);
 
     expect(rows.map(({ id, name, biome, population, food, statuses }) => ({ id, name, biome, population, food, statuses }))).toEqual([
-      { id: 2, name: provinceName('list', 2), biome: 'равнины', population: '120 / 300', food: '+30', statuses: [] },
-      { id: 1, name: provinceName('list', 1), biome: 'равнины', population: '20 / 300', food: '−10', statuses: ['building', 'settling'] },
+      { id: 2, name: provinceName('list', 2), biome: 'равнины', population: '120 / 220', food: '+30', statuses: [] },
+      { id: 1, name: provinceName('list', 1), biome: 'равнины', population: '20 / 220', food: '−10', statuses: ['building', 'settling'] },
     ]);
     expect(provinceListModel(world, { ...eco, provinces: [] })).toEqual([]);
   });
 
   it('marks populated provinces during actual shared-store famine, not merely local food deficits', () => {
     const eco: Economy = { ...start, season: 'winter', provinces: [
-      { id: 1, pop: 50, carry: 0, slots: [], settling: 0 },
-      { id: 2, pop: 0, carry: 0, slots: [] },
+      { id: 1, pop: 50, way: 'fields', carry: 0, slots: [], settling: 0 },
+      { id: 2, pop: 0, way: 'fields', carry: 0, slots: [] },
     ] };
-    expect(provinceListModel(world, eco)[0]).toMatchObject({ food: '−30', statuses: [] });
+    expect(provinceListModel(world, eco)[0]).toMatchObject({ food: '−50', statuses: [] });
     expect(provinceListModel(world, { ...eco, food: 0, famineStreak: 1 }).map(({ statuses }) => statuses)).toEqual([['hungry'], []]);
   });
 });

@@ -11,7 +11,7 @@ function setup(cellCount = 450) {
   const biome: BiomeDef = {
     id: 'test_land', nameKey: 'biome.test_land', kind: 'land', fantasy: false,
     color: [100, 100, 100], detail: 'grass', priority: 0, when: {},
-    economy: { food: 140, wood: 20, stone: 10, capacity: 30, travelDays: 3 },
+    economy: { food: 200, wood: 20, stone: 10, capacity: 120, travelDays: 3, ways: ['fields'] },
   };
   const provinces: Province[] = [0, 1, 2].map((id) => ({
     id, isLand: true, water: null, center: { x: id, y: 0 }, neighbors: [],
@@ -88,7 +88,7 @@ describe('buildings', () => {
     expect(april.provinces[0]?.slots[0]).toEqual({ building: 'farm', monthsLeft: 1 });
     expect(april.events.filter(({ kind }) => kind === 'built')).toEqual([]);
     const aprilReport = provinceReport(april, world, 0)!;
-    expect(aprilReport.produce.food).toBe(aprilReport.foodWorkers * 140);
+    expect(aprilReport.produce.food).toBe(aprilReport.foodWorkers * 60);
 
     const may = stepEconomy(april, world, 61);
     expect(may.provinces[0]?.slots[0]).toEqual({ building: 'farm', monthsLeft: 0 });
@@ -96,13 +96,13 @@ describe('buildings', () => {
       { kind: 'built', tick: 61, province: 0, building: 'farm' },
     ]);
     const mayReport = provinceReport(may, world, 0)!;
-    expect(mayReport.produce.food).toBe(mayReport.foodWorkers * 175);
+    expect(mayReport.produce.food).toBe(mayReport.foodWorkers * 75);
     expect(mayReport.produce.food).toBeGreaterThan(aprilReport.produce.food);
     expect(april.provinces[0]?.slots[0]?.monthsLeft).toBe(1);
     expect(started).toEqual(before);
   });
 
-  it('adds both farm bonuses to the seasonal percentage rather than multiplying them', () => {
+  it('adds the farm bonuses together and multiplies them by the seasonal yield', () => {
     const { world, eco } = setup();
     const farms = {
       ...eco,
@@ -113,25 +113,26 @@ describe('buildings', () => {
     };
     const core = provinceReport(farms, world, 0)!;
     const neighbor = provinceReport(farms, world, 1)!;
-    expect(core.produce.food).toBe(core.foodWorkers * 210);
-    const june = stepEconomy(farms, world, 92);
-    // Summer yields: 140 × (120 + 25 + 25)% for the core; 140 × 120% elsewhere.
-    expect(june.lastMonth.food).toBe(core.foodWorkers * 238 + neighbor.foodWorkers * 168 - core.eat - neighbor.eat);
+    expect(core.produce.food).toBe(core.foodWorkers * 90);
+    expect(neighbor.produce.food).toBe(neighbor.foodWorkers * 60);
+    const summer = { ...farms, season: 'summer' as const };
+    expect(provinceReport(summer, world, 0)?.produce.food).toBe(core.foodWorkers * 210);
+    expect(provinceReport(summer, world, 1)?.produce.food).toBe(neighbor.foodWorkers * 140);
   });
 
   it('adds completed housing bonuses to population capacity, ignoring unfinished housing', () => {
     const { world, eco } = setup();
     const one = startBuilding({ ...eco, wood: 20_000 }, world, 0, 0, 'housing');
     if (typeof one === 'string') throw new Error(one);
-    expect(provinceReport(one, world, 0)?.cap).toBe(1_350);
+    expect(provinceReport(one, world, 0)?.cap).toBe(120);
     const may = stepEconomy(stepEconomy(one, world, 31), world, 61);
-    expect(provinceReport(may, world, 0)?.cap).toBe(1_687);
+    expect(provinceReport(may, world, 0)?.cap).toBe(150);
 
     const two = startBuilding(may, world, 0, 1, 'housing');
     if (typeof two === 'string') throw new Error(two);
     const july = stepEconomy(stepEconomy(two, world, 92), world, 122);
-    expect(provinceReport(july, world, 0)?.cap).toBe(2_025);
-    expect(provinceReport(july, world, 1)?.cap).toBe(1_350);
+    expect(provinceReport(july, world, 0)?.cap).toBe(180);
+    expect(provinceReport(july, world, 1)?.cap).toBe(120);
   });
 
   it('adds 20,000 hundredths to food storage only once a granary is built', () => {

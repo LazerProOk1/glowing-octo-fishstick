@@ -111,8 +111,10 @@ export function setScoutAuto(scouts: Scouts, id: number, on: boolean): Scouts {
 export function stepScouts(scouts: Scouts, world: World, vis: Uint8Array, tick: number): { scouts: Scouts; events: GameEvent[] } {
   const events: GameEvent[] = [];
   let exhausted = false;
-  const pickRoute = (scout: Scout, known: Uint8Array): Scout => {
-    const route = searchPath(world, scout.province, (id) => !isVisible(known, id));
+  // Auto scouts spread out: a province another scout is already heading for is not a goal.
+  const pickRoute = (scout: Scout, known: Uint8Array, others: readonly Scout[]): Scout => {
+    const claimed = new Set(others.filter((o) => o.id !== scout.id && o.target !== null).map((o) => o.target!));
+    const route = searchPath(world, scout.province, (id) => !isVisible(known, id) && !claimed.has(id));
     if (route) return withRoute(scout, route, true);
     exhausted = true;
     return withRoute(scout, [], false);
@@ -125,7 +127,9 @@ export function stepScouts(scouts: Scouts, world: World, vis: Uint8Array, tick: 
   let ready = scouts.list;
   if (ready.some(isIdleAuto)) {
     const known = knownFrom(ready);
-    ready = ready.map((scout) => isIdleAuto(scout) ? pickRoute(scout, known) : scout);
+    for (const [index, scout] of ready.entries()) {
+      if (isIdleAuto(scout)) ready = ready.map((entry, i) => (i === index ? pickRoute(scout, known, ready) : entry));
+    }
   }
 
   const moved = ready.map((scout): Scout => {
@@ -142,10 +146,12 @@ export function stepScouts(scouts: Scouts, world: World, vis: Uint8Array, tick: 
   let list = moved;
   if (moved.some(arrivedAuto)) {
     const known = knownFrom(moved);
-    list = moved.map((scout, index) =>
-      arrivedAuto(scout, index) && (scout.target === null || isVisible(known, scout.target))
-        ? pickRoute(scout, known)
-        : scout);
+    list = moved;
+    for (const [index, scout] of moved.entries()) {
+      if (arrivedAuto(scout, index) && (scout.target === null || isVisible(known, scout.target))) {
+        list = list.map((entry, i) => (i === index ? pickRoute(scout, known, list) : entry));
+      }
+    }
   }
   if (exhausted && !list.some(({ auto }) => auto)) events.push({ kind: 'mapExplored', tick });
   return { scouts: { ...scouts, list }, events };

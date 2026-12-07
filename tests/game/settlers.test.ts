@@ -42,7 +42,7 @@ describe('settler orders', () => {
     const { group } = sent(eco, world, vis, 1, 2);
     const cases = [
       [eco, null, 2, 'notOwn'],
-      [{ ...eco, provinces: eco.provinces.map((p) => ({ ...p, pop: 49 })) }, null, 1, 'noPeople'],
+      [{ ...eco, provinces: eco.provinces.map((p) => ({ ...p, pop: 34 })) }, null, 1, 'noPeople'],
       [{ ...eco, food: 5999 }, null, 1, 'noFood'],
       [{ ...eco, wood: 2999 }, null, 1, 'noWood'],
       [{ ...eco, authority: 999 }, null, 1, 'noAuthority'],
@@ -53,13 +53,16 @@ describe('settler orders', () => {
       expect(sendSettlers(economy, world, vis, active, home, 2, 0)).toBe(error);
     }
 
-    const exact = { ...eco, food: 6000, wood: 3000, authority: 1000 };
+    const exact = {
+      ...eco, food: 6000, wood: 3000, authority: 1000,
+      provinces: eco.provinces.map((p) => p.id === 1 ? { ...p, pop: 35 } : p),
+    };
     freezeEconomy(exact);
-    expect([SETTLER_POP, SETTLER_FOOD, SETTLER_WOOD, SETTLER_AUTHORITY]).toEqual([20, 6000, 3000, 1000]);
+    expect([SETTLER_POP, SETTLER_FOOD, SETTLER_WOOD, SETTLER_AUTHORITY]).toEqual([15, 6000, 3000, 1000]);
     expect(canSendSettlers(exact, null, 1)).toBeNull();
     const result = sent(exact, world, vis, 1, 2);
     expect(result.eco).toMatchObject({ food: 0, wood: 0, authority: 0, stone: exact.stone, events: [] });
-    expect(result.eco.provinces.map(({ pop }) => pop)).toEqual([120, 30]);
+    expect(result.eco.provinces.map(({ pop }) => pop)).toEqual([90, 20]);
     expect(result).toEqual(sent(exact, world, vis, 1, 2));
   });
 
@@ -118,10 +121,24 @@ describe('settler journey', () => {
     }
 
     expect(state.group).toBeNull();
-    expect(state.eco.provinces[2]).toEqual({ id: 2, pop: 20, carry: 0, slots: [null, null, null], settling: 6 });
+    expect(state.eco.provinces[2]).toEqual({
+      id: 2, pop: 15, carry: 0, slots: [null, null, null], settling: 6, way: 'forage',
+    });
     expect(state.eco.events).toEqual([{ kind: 'settled', province: 2, tick: 16 }]);
     expect(stepSettlers(state.eco, world, vis, null, 17).eco).toBe(state.eco);
     expect(updateVisibility(world, vis, state.eco.provinces.map(({ id }) => id), [])[3]).toBe(VISIBLE);
+  });
+
+  it('starts a village in a coastal forest with fishing', () => {
+    const world = tiny([[[1]], [[0], 'forest']]);
+    world.provinces[1]!.coastal = true;
+    const vis = startVisibility(world, [0]);
+    let state: { eco: Economy; group: Settlers | null } = sent(newEconomy(world, [0]), world, vis, 0, 1);
+    for (let tick = 1; tick <= settlerDays(world, 1); tick++) {
+      state = stepSettlers(state.eco, world, vis, state.group, tick);
+    }
+    expect(state.group).toBeNull();
+    expect(state.eco.provinces[1]?.way).toBe('fish');
   });
 
   it('starts at half production and returns to normal after six monthly updates', () => {

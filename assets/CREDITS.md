@@ -58,6 +58,10 @@ License text: https://creativecommons.org/publicdomain/zero/1.0/
 | explore.svg | binoculars |
 | settlers.svg | tent (fill set to white for map tinting) |
 | authority.svg | campfire |
+| way-fields.svg | grains |
+| way-herds.svg | cow |
+| way-forage.svg | basket |
+| way-fish.svg | fish |
 
 ## Town sprites
 

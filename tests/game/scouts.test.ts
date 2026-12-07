@@ -58,7 +58,7 @@ describe('scout hiring', () => {
     expect(scouts).toEqual({ list: [], nextId: 1 });
     const result = hired(eco, scouts, 1, 4);
     expect(result.eco).toMatchObject({ food: 0, wood: eco.wood, stone: eco.stone });
-    expect(result.eco.provinces.map(({ pop }) => pop)).toEqual([120, 2]);
+    expect(result.eco.provinces.map(({ pop }) => pop)).toEqual([90, 2]);
     expect(result.eco.events).toEqual([
       { kind: 'springStarts', tick: 2 }, { kind: 'scoutHired', province: 1, tick: 4 },
     ]);

@@ -2,11 +2,13 @@
 import {
   DETAIL_SLOT_NAMES,
   MAX_BIOMES,
+  WAY_NAMES,
   type BiomeConditions,
   type BiomeDef,
   type BiomeTag,
   type GenOptions,
   type PackManifest,
+  type Way,
 } from './biomes/types';
 import { CodedError } from './errors';
 import { hsl } from './color';
@@ -73,6 +75,14 @@ export function validateBiome(def: BiomeDef): void {
     }
     if (!Number.isSafeInteger(economy.travelDays) || economy.travelDays < 1) {
       fail('economy.travelDays must be a positive safe integer');
+    }
+    const ways = economy.ways;
+    if (!Array.isArray(ways)) fail('economy.ways must be an array');
+    const seen = new Set<Way>();
+    for (const way of ways) {
+      if (!WAY_NAMES.includes(way)) fail(`economy.ways unknown way ${String(way)}`);
+      if (seen.has(way)) fail(`economy.ways duplicate way ${way}`);
+      seen.add(way);
     }
   }
   for (const [k, r] of Object.entries(def.when) as Array<[string, readonly [number, number] | undefined]>) {
