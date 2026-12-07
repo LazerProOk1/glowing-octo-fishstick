@@ -30,30 +30,30 @@ License text: https://creativecommons.org/publicdomain/zero/1.0/
 
 ## UI icons
 
-`icons/*.svg` — from [game-icons.net](https://game-icons.net) (repository https://github.com/game-icons/icons),
-license **CC BY 3.0** (https://creativecommons.org/licenses/by/3.0/). Changed: the black square background
-removed, the fill made black so the icon can be used as a CSS mask and tinted by the UI.
+`icons/*.svg` — [Phosphor Icons](https://phosphoricons.com) v2.1.1, **duotone** weight
+(package `@phosphor-icons/core`, https://github.com/phosphor-icons/core), license **MIT**
+(Copyright (c) 2023 Phosphor Icons). Unchanged files, renamed by their role:
 
-| File | Original | Author |
-|------|----------|--------|
-| population.svg | two-shadows | Lorc |
-| food.svg | wheat | Lorc |
-| wood.svg | wood-pile | Delapouite |
-| stone.svg | stone-pile | Delapouite |
-| farm.svg | barn | Delapouite |
-| sawmill.svg | hand-saw | Delapouite |
-| quarry.svg | mining | Lorc |
-| housing.svg | hut | Delapouite |
-| granary.svg | granary | Delapouite |
-| winter.svg | snowflake-2 | Lorc |
-| spring.svg | sprout | Lorc |
-| summer.svg | sun | Lorc |
-| autumn.svg | falling-leaf | Lorc |
-| famine.svg | tombstone | Sbed |
-| disease.svg | virus | Lorc |
-| built.svg | hammer-nails | Lorc |
-| town.svg | huts-village | Delapouite |
-| hourglass.svg | hourglass | Lorc |
+| File | Phosphor icon |
+|------|---------------|
+| population.svg | users-three |
+| food.svg | grains |
+| wood.svg | log |
+| stone.svg | mountains |
+| farm.svg | barn |
+| sawmill.svg | axe |
+| quarry.svg | shovel |
+| housing.svg | house-line |
+| granary.svg | warehouse |
+| winter.svg | snowflake |
+| spring.svg | plant |
+| summer.svg | sun |
+| autumn.svg | leaf |
+| famine.svg | skull |
+| disease.svg | virus |
+| built.svg | hammer |
+| town.svg | house-simple |
+| hourglass.svg | hourglass-simple |
 
 ## Town sprites
 
