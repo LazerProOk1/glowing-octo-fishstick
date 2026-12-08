@@ -160,7 +160,7 @@ describe('battles math, terrain, river, break and reports', () => {
     expect(row.text).toContain('Поражение');
     expect(row.text).toContain('враг держал холмы (+25 %)');
     expect(row.text).toContain('переправа через реку (−20 %)');
-    expect(row.text).toContain('их было вдвое больше');
+    expect(row.text).toContain('их было в 4 раза больше');
 
     const logRows = logEntries([
       ...allEvents,

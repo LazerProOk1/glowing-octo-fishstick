@@ -1,4 +1,5 @@
-import type { BattleReason, BattleReport } from '../game/battles';
+import type { BattleReport } from '../game/battles';
+import { battleReasonLines } from './battleReasons';
 import { dateOfTick } from '../game/calendar';
 import type { BuildingId } from '../game/buildings';
 import { fillText } from '../game/choices';
@@ -33,20 +34,6 @@ const builtKey = {
   shrine: 'event.builtN',
 } as const satisfies Record<BuildingId, string>;
 
-function battleReasonText(reason: BattleReason, won: boolean, isDefender: boolean): string {
-  const role = won && isDefender ? 'defWin' : !won && !isDefender ? 'attLose' : 'other';
-  switch (reason) {
-    case 'terrainHills': return t(`battle.reason.terrainHills.${role}`);
-    case 'terrainMountains': return t(`battle.reason.terrainMountains.${role}`);
-    case 'terrainForest': return t(`battle.reason.terrainForest.${role}`);
-    case 'terrainJungle': return t(`battle.reason.terrainJungle.${role}`);
-    case 'riverCrossing': return t('battle.reason.riverCrossing');
-    case 'outnumbered': return t('battle.reason.outnumbered');
-    case 'outnumbering': return t('battle.reason.outnumbering');
-    case 'attrition': return t('battle.reason.attrition');
-  }
-}
-
 export function formatBattleReport(report: BattleReport): {
   won: boolean; ours: number; oursEnd: number; theirs: number; theirsEnd: number; reasons: string;
 } {
@@ -54,8 +41,8 @@ export function formatBattleReport(report: BattleReport): {
   const won = report.winner === 1;
   const ours = isDefender ? report.defender : report.attacker;
   const theirs = isDefender ? report.attacker : report.defender;
-  const raw = Array.isArray(report.reasons) ? report.reasons : [...report.reasons.ours, ...report.reasons.theirs];
-  const list = raw.map((r) => battleReasonText(r, won, isDefender)).join(', ');
+  const lines = battleReasonLines(report);
+  const list = lines.all.join(', ');
   const reasons = list.length > 0
     ? t(won ? 'battle.reason.winPrefix' : 'battle.reason.losePrefix').replace('{list}', list)
     : '';
@@ -196,6 +183,10 @@ function eventMessage(
         }),
         tone: event.payer === 'player' ? 'warning' : 'neutral', icon: 'food',
       };
+    case 'tributeRefused':
+      return {
+        text: fillText(t('event.tributeRefused'), { tribe: name(event.tribe) }), tone: 'warning', icon: 'food',
+      };
     case 'tributeEnds':
       return {
         text: fillText(t(`event.tributeEnds.${event.payer}`), { tribe: name(event.tribe) }),
@@ -209,6 +200,11 @@ function eventMessage(
         tone: key === 'event.tribePeace' ? 'neutral' : 'warning', icon: 'users-three',
       };
     }
+    case 'warriorsReturned':
+      return {
+        text: fillText(t('event.warriorsReturned'), { name: provinceName(seed, event.province), n: formatInt(event.warriors) }),
+        tone: 'neutral', icon: 'users-three',
+      };
     case 'battleStarted':
       return {
         text: fillText(t('event.battleStarted'), { name: provinceName(seed, event.province), tribe: name(event.enemy) }),

@@ -8,6 +8,13 @@ export function warriors(eco: Pick<Economy, 'provinces'>, armyWarriors = 0): num
   return armyWarriors + Math.floor(population * 10 / 100);
 }
 
+/** What the AI can still call up at war (same percent as armyAi WAR_WARRIOR_PERCENT). */
+export const LEVY_PERCENT = 25;
+
+export function levy(eco: Pick<Economy, 'provinces'>): number {
+  return Math.floor(eco.provinces.reduce((sum, { pop }) => sum + pop, 0) * LEVY_PERCENT / 100);
+}
+
 export function strengthHundredths(eco: Pick<Economy, 'provinces'>, armyWarriors = 0): number {
   return warriors(eco, armyWarriors) * (100 + 5 * Math.min(eco.provinces.length, 10));
 }

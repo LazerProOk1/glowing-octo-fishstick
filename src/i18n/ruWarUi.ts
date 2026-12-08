@@ -1,6 +1,10 @@
 export const ruWarUi = {
   'army.limitText': 'Войск {current} из {max} — распустите отряд',
-  'army.gathering': 'Собирается ({done} из {total} дн.)',
+  'army.gathering': 'Собирается · готов через {n} дн.',
+  'army.marchGathering': 'Отряд собирается, готов через {n} дн.',
+  'army.task.atHome': 'Дома',
+  'army.btn.merge': 'Объединить',
+  'army.mergeNote': 'Объединить отряды в «{name}»',
   'army.returning': 'Воины возвращаются ({done} из {total} дн.)',
   'battle.whyOurs': 'У нас',
   'battle.whyTheirs': 'У них',

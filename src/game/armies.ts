@@ -3,11 +3,13 @@ import {
   areAtWar, armyStepDays, buildAllyCheck, buildOwnSets, buildWarCheck, canArmyEnter, canEnterWith, findArmyPath,
   landStepsWithin, ownersFromState, pathTravelDays, routeHome,
 } from './armyPath';
+import { nextOwnerNumber } from './armyMerge';
 import type { Battle } from './battles';
 import type { Economy } from './economy';
 import type { Tribe } from './tribes';
 
 export { areAtWar, buildAllyCheck, buildOwnSets, buildWarCheck, canArmyEnter, canEnterWith, ownersFromState };
+export { armyNumber, mergeArmies, mergeError, type MergeError } from './armyMerge';
 export { stepArmyAttrition, stepReturningWarriors } from './occupation';
 
 export const MAX_PLAYER_ARMIES = 3;
@@ -29,6 +31,8 @@ export interface ReturningWarriors {
 
 export interface Army {
   id: number;
+  /** Display number within the owner (the internal id stays global). */
+  num?: number;
   /** 1 = player, >= 2 = tribe id. */
   owner: number;
   province: number;
@@ -74,7 +78,7 @@ export interface ArmyView {
 
 export type RecruitError = 'notOwn' | 'noPeople' | 'noWood' | 'limit';
 export type DisbandError = 'notFound' | 'inBattle' | 'notOwn';
-export type MarchError = 'notFound' | 'inBattle' | 'gathering' | 'notLand' | 'notAllowed' | 'unreachable';
+export type MarchError = 'notFound' | 'inBattle' | 'gathering' | 'notLand' | 'notAllowed' | 'unreachable' | 'blocked';
 
 export function nextArmyId(armies: readonly Pick<Army, 'id'>[]): number {
   let maxId = 0;
@@ -106,6 +110,7 @@ export function recruitArmy<T extends ArmyState>(
   };
   const army: Army = {
     id: nextArmyId(state.armies),
+    num: nextOwnerNumber(state.armies, 1),
     owner: 1,
     province,
     warriors: size,
@@ -156,7 +161,10 @@ function playerRoute(state: ArmyState, army: Army, target: number): { route: num
   const enter = (id: number) => canEnterWith(1, id, world, owners, warCheck);
   if (!enter(target)) return { error: 'notAllowed' };
   const route = findArmyPath(world, army.province, target, enter);
-  if (route === null) return { error: 'unreachable' };
+  if (route === null) {
+    const overLand = findArmyPath(world, army.province, target, (id) => world.provinces[id]?.isLand === true);
+    return { error: overLand === null ? 'unreachable' : 'blocked' };
+  }
   return { route };
 }
 

@@ -10,6 +10,7 @@ export interface ArmyPanelHandlers {
   onMarch(id: number): void;
   onHome(id: number): void;
   onDisband(id: number): void;
+  onMerge?(province: number): void;
   onShow(id: number): void;
 }
 
@@ -26,6 +27,7 @@ interface ArmyRow {
   march: HTMLButtonElement;
   home: HTMLButtonElement;
   disband: HTMLButtonElement;
+  merge: HTMLButtonElement;
   reasons: HTMLElement;
   gatheringText: HTMLElement;
   returningText: HTMLElement;
@@ -97,6 +99,8 @@ export class ArmyPanel {
       syncButton(row.march, model.march);
       syncButton(row.home, model.home);
       syncButton(row.disband, model.disband);
+      row.merge.hidden = !model.canMerge;
+      row.merge.onclick = () => this.handlers.onMerge?.(model.mergeProvince);
 
       const reasonsText = model.reasons.join(' · ');
       row.reasons.textContent = reasonsText;
@@ -152,10 +156,12 @@ export class ArmyPanel {
     const march = actionButton(t('army.btn.march'), () => this.handlers.onMarch(id));
     const home = actionButton(t('army.btn.home'), () => this.handlers.onHome(id));
     const disband = actionButton(t('army.btn.disband'), () => this.handlers.onDisband(id));
+    const merge = actionButton(t('army.btn.merge'), () => undefined);
+    merge.hidden = true;
     const show = actionButton(t('army.toArmy'), () => this.handlers.onShow(id));
 
     const actions = el('div', 'army-panel__actions');
-    actions.append(defend, march, home, disband, show);
+    actions.append(defend, march, home, disband, show, merge);
 
     const reasons = el('p', 'army-panel__reasons');
     reasons.hidden = true;
@@ -170,7 +176,7 @@ export class ArmyPanel {
     this.root.insertBefore(root, this.hint);
     const row: ArmyRow = {
       root, warriors, badge, location, task, occupyWrap, occupyText, occupyFill,
-      defend, march, home, disband, reasons, gatheringText, returningText,
+      defend, march, home, disband, merge, reasons, gatheringText, returningText,
     };
     this.rows.set(id, row);
     return row;

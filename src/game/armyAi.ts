@@ -5,9 +5,10 @@ import {
 } from './armies';
 import { findArmyPath, landStepsWithin } from './armyPath';
 import { totalPop, type Economy } from './economy';
+import { LEVY_PERCENT } from './strength';
 import type { Tribe } from './tribes';
 
-export const WAR_WARRIOR_PERCENT = 25;
+export const WAR_WARRIOR_PERCENT = LEVY_PERCENT;
 export const PEACE_WARRIOR_PERCENT = 10;
 const MAX_AI_ARMIES = 2;
 const AI_MIN_PROVINCE_POP = 15;

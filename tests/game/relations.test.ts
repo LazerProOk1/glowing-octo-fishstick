@@ -86,7 +86,7 @@ describe('player relations', () => {
     const payer = state.tribes[0]!.eco;
     const food = report(world, payer.provinces[0]!, payer.season).produce.food;
     expect(offerPeace(state, 2, 'tribute')).toMatchObject({
-      tribes: [{ relation: 'truce', tribute: { payer: 'tribe', food: Math.max(10, Math.round(food * 5 / 100)), until: 72 } }],
+      tribes: [{ relation: 'truce', tribute: { payer: 'tribe', food: Math.max(100, Math.round(food * 5 / 10000) * 100), until: 72 } }],
       eco: { events: expect.arrayContaining([{ kind: 'peaceMade', tick: 900, tribe: 2, peaceKind: 'tribute' }]) },
     });
   });

@@ -13,6 +13,7 @@ type TribeEvent = { tick: number; tribe: number };
 
 export type RelationEvent = TribeEvent & (
   | { kind: 'warDeclared'; by: Side }
+  | { kind: 'tributeRefused' }
   | { kind: 'raid'; by: Side; raids: number; people: number; food: number }
   | { kind: 'peaceMade'; peaceKind: PeaceKind }
   | { kind: 'pactSigned'; until: number }
@@ -33,7 +34,7 @@ export const WAR_COST = 1000;
 export const PACT_COST = 1500;
 export const PEACE_MIN_MONTHS = 6;
 export const TRIBUTE_PERCENT = 10;
-export const TRIBUTE_MIN_FOOD = 10;
+export const TRIBUTE_MIN_FOOD = 100;
 export const SUBDUE_TRIBUTE_MONTHS = 24;
 const TRUCE_MONTHS = 24;
 const PACT_MONTHS = 120;
@@ -52,8 +53,8 @@ export function tributeFood(
   const production = eco.provinces.reduce((sum, province) =>
     sum + report(world, province, eco.season, 0, false, eco.unrest).produce.food, 0);
   // Food is stored in hundredths (100 = 1 unit). 10% = percent/100, so multiply by percent and divide by 100.
-  // Round to whole hundredths (whole food units).
-  const whole = Math.round(production * percent / 100);
+  // Round to whole food units (multiples of 100 hundredths).
+  const whole = Math.round(production * percent / 10000) * 100;
   return Math.max(minimum, whole);
 }
 
@@ -220,19 +221,37 @@ function imposeTribute<T extends RelationState>(state: T, tribe: Tribe, payer: S
   return update(state, next, [{ kind: 'tributeStarts', tick, tribe: tribe.id, ...tribute }]);
 }
 
+export type TributeOutlook = 'accept' | 'mayRefuse' | 'refuse';
+
+/** Deterministic outcome of a demand made this month: the action uses the very same draws. */
+function tributeDecision(state: DiplomacyState, tribe: Tribe): { accept: boolean; war: boolean } {
+  const { eco } = state;
+  const [own, other] = powerPair(eco, tribe, state.armies);
+  if (own > 0 && own * 2 >= other * 3
+    && createRng(`${eco.seed}:tribute-accept:${eco.monthsRun}:${tribe.id}`).int(0, 100) < 60) {
+    return { accept: true, war: false };
+  }
+  return { accept: false, war: createRng(`${eco.seed}:tribute-refusal:${eco.monthsRun}:${tribe.id}`).int(0, 1) === 0 };
+}
+
+/** accept: they pay; refuse: they refuse and war follows; mayRefuse: they refuse but no war follows. */
+export function tributeOutlook(state: DiplomacyState, id: number): TributeOutlook {
+  const tribe = metTribe(state, id);
+  if (!tribe) return 'refuse';
+  const { accept, war } = tributeDecision(state, tribe);
+  return accept ? 'accept' : war ? 'refuse' : 'mayRefuse';
+}
+
 export function demandTribute<T extends RelationState>(state: T, id: number): T | RelationError {
   const error = tributeError(state, id);
   if (error) return error;
   const tribe = metTribe(state, id)!;
-  const { eco } = state;
-  const [own, other] = powerPair(eco, tribe, state.armies);
-  if (own > 0 && own * 2 >= other * 3) {
-    const acceptRoll = createRng(`${eco.seed}:tribute-accept:${eco.monthsRun}:${id}`).int(0, 100);
-    if (acceptRoll < 60) return imposeTribute(state, tribe, 'tribe');
-  }
-  const next = update(state, changeAttitude(tribe, -15, 'tribute', eco.monthsRun), []);
-  const warRoll = createRng(`${eco.seed}:tribute-refusal:${eco.monthsRun}:${id}`).int(0, 1);
-  return warRoll === 0 ? beginWar(next, id, 'tribe') : next;
+  const { eco, tick = 0 } = state;
+  const { accept, war } = tributeDecision(state, tribe);
+  if (accept) return imposeTribute(state, tribe, 'tribe');
+  const next = update(state, changeAttitude(tribe, -15, 'tribute', eco.monthsRun),
+    [{ kind: 'tributeRefused', tick, tribe: id }]);
+  return war ? beginWar(next, id, 'tribe') : next;
 }
 
 /** Resolve against the live offer, never a stale dialog for another tribe. */

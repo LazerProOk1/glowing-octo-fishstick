@@ -171,7 +171,7 @@ describe('armyRowModel & ArmyPanel', () => {
     const gathering: Army = { ...staying, gatherDays: 12 };
     const gatheringEco = { ...eco, returningWarriors: [{ province: 0, warriors: 10, daysLeft: 8 }] };
     const gatherRow = armyRowModel({ eco: gatheringEco, tribes: [], armies: [gathering], world }, gathering, null, null);
-    expect(gatherRow.gatheringText).toBe('Собирается (12 из 20 дн.)');
+    expect(gatherRow.gatheringText).toBe('Собирается · готов через 12 дн.');
     expect(gatherRow.returningText).toBe('Воины возвращаются (8 из 20 дн.)');
   });
 
@@ -320,11 +320,13 @@ describe('battle report modal, journal, toasts & chronicle', () => {
     expect(model.winnerText).toBe('Племя «Велгоры»');
     expect(model.terrainText).toBe('холмы · переправа через реку');
     expect(model.reasons).toEqual([
-      'Переправа через реку (−20 %).',
-      'Усталость в чужой земле.',
+      'Их было в 2,2 раза больше.',
       'Враг держал холмы (+25 %).',
-      'Их было вдвое больше.',
+      'Наша переправа через реку (−20 %).',
+      'Наше войско устало в чужой земле.',
     ]);
+    expect(model.whyOurs).toEqual(['Наша переправа через реку (−20 %).', 'Наше войско устало в чужой земле.']);
+    expect(model.whyTheirs).toEqual(['Их было в 2,2 раза больше.', 'Враг держал холмы (+25 %).']);
   });
 
   it('accepts the old flat reason list and shows it under «У нас»', () => {
@@ -333,9 +335,8 @@ describe('battle report modal, journal, toasts & chronicle', () => {
       report: { ...battleEvent.report, reasons: ['terrainHills', 'riverCrossing'] },
     } as unknown as typeof battleEvent;
     const model = battleReportModel(legacy, seed, [tribe]);
-    expect(model.reasons).toHaveLength(2);
     expect(model.whyOurs).toHaveLength(2);
-    expect(model.whyTheirs).toEqual([]);
+    expect(model.whyTheirs).toEqual(['Их было в 2,2 раза больше.']);
   });
 
   it('auto-opens the first battle and every lost battle, but not later wins', () => {

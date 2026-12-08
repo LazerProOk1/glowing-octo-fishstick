@@ -139,7 +139,7 @@ function validProvince(v: unknown): boolean {
 }
 
 const RELATION_EVENT_KINDS: readonly string[] = [
-  'warDeclared', 'raid', 'peaceMade', 'pactSigned', 'tributeStarts', 'tributeEnds', 'allianceFormed', 'tribeWar',
+  'warDeclared', 'tributeRefused', 'raid', 'peaceMade', 'pactSigned', 'tributeStarts', 'tributeEnds', 'allianceFormed', 'tribeWar',
 ] satisfies RelationEvent['kind'][];
 const SIDES = ['player', 'tribe'];
 const PEACE_KINDS = ['white', 'tribute'] satisfies PeaceKind[];
@@ -151,6 +151,7 @@ function validRelationEvent(v: Obj): boolean {
   const other = (): boolean => validTribeId(v.other) && v.other !== v.tribe;
   switch (v.kind) {
     case 'warDeclared': return fields('by') && oneOf(SIDES, v.by);
+    case 'tributeRefused': return fields();
     case 'raid': return fields('by', 'raids', 'people', 'food') && oneOf(SIDES, v.by)
       && isNonnegativeInt(v.raids) && v.raids >= 1 && v.raids <= 3 && isNonnegativeInt(v.people) && isNonnegativeInt(v.food);
     case 'peaceMade': return fields('peaceKind') && oneOf(PEACE_KINDS, v.peaceKind);

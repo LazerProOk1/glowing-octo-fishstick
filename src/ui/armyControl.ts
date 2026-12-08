@@ -1,9 +1,9 @@
 import {
-  DISBAND_RETURN_DAYS, GATHER_DAYS, MAX_PLAYER_ARMIES, MIN_RECRUIT_POP, OCCUPY_DAYS, RECRUIT_SIZES, WOOD_PER_WARRIOR,
-  disbandError, marchError, pathDays, recruitError,
+  DISBAND_RETURN_DAYS, MAX_PLAYER_ARMIES, MIN_RECRUIT_POP, OCCUPY_DAYS, RECRUIT_SIZES, WOOD_PER_WARRIOR,
+  armyNumber, disbandError, marchError, mergeError, pathDays, recruitError,
   type Army, type ArmyState, type DisbandError, type MarchError, type RecruitError, type RecruitSize,
 } from '../game/armies';
-import type { BattleReason } from '../game/battles';
+import { battleReasonLines } from './battleReasons';
 import { dateOfTick } from '../game/calendar';
 import type { Economy, FallenTribe } from '../game/economy';
 import type { GameEvent } from '../game/events';
@@ -61,6 +61,7 @@ export function armyTaskText(state: ArmyState, army: Army): string {
     return t('army.task.defend');
   }
   if (army.task === 'home') {
+    if (army.path.length === 0 && state.eco.provinces.some((p) => p.id === army.province)) return t('army.task.atHome');
     if (army.path.length > 0 && army.target !== null) {
       const days = pathDays(state, army.id, army.target) ?? army.daysLeft;
       return t('army.task.homeDays').replace('{n}', String(days));
@@ -100,6 +101,8 @@ export interface ArmyRowModel {
   reasons: string[];
   gatheringText: string | null;
   returningText: string | null;
+  canMerge: boolean;
+  mergeProvince: number;
 }
 
 export function armyRowModel(
@@ -124,9 +127,10 @@ export function armyRowModel(
     if (disbandReason) reasons.push(disbandReason);
   }
 
-  const gatheringText = (army.gatherDays ?? 0) > 0
-    ? t('army.gathering').replace('{done}', String(army.gatherDays!)).replace('{total}', String(GATHER_DAYS))
-    : null;
+  const gathering = (army.gatherDays ?? 0) > 0;
+  const gatheringText = gathering ? t('army.gathering').replace('{n}', String(army.gatherDays)) : null;
+  const gatherReason = gathering ? t('army.marchGathering').replace('{n}', String(army.gatherDays)) : null;
+  if (gatherReason && !battleReason) reasons.push(`${t('army.btn.march')}: ${gatherReason.toLowerCase()}`);
 
   const returning = state.eco.returningWarriors?.find((r) => r.province === army.province);
   const returningText = returning
@@ -135,23 +139,25 @@ export function armyRowModel(
 
   return {
     id: army.id,
-    name: t('army.name').replace('{n}', String(army.id)),
+    name: t('army.name').replace('{n}', String(armyNumber(army))),
     warriors: warriorsText(army.warriors),
     location: t('army.location').replace('{name}', provinceName(state.world.params.seed, army.province)),
     taskText: armyTaskText(state, army),
     inBattle,
-    occupyText: army.occupyDays > 0
+    occupyText: army.occupyDays > 0 && !inOwn
       ? t('army.occupy').replace('{done}', String(army.occupyDays)).replace('{total}', String(OCCUPY_DAYS))
       : null,
     occupyRatio: Math.min(1, army.occupyDays / OCCUPY_DAYS),
     selected: selectedArmyId === army.id,
     defend: { disabled: inBattle, pressed: army.task === 'defend', reason: battleReason },
-    march: { disabled: inBattle, pressed: orderingArmyId === army.id, reason: battleReason },
+    march: { disabled: inBattle || gathering, pressed: orderingArmyId === army.id, reason: battleReason ?? gatherReason },
     home: { disabled: inBattle || (inOwn && !isMarching), pressed: army.task === 'home' && !inOwn, reason: homeReason },
     disband: { disabled: disbandErr !== null, pressed: false, reason: disbandReason },
     reasons,
     gatheringText,
     returningText,
+    canMerge: army.owner === 1 && mergeError(state, army.province) === null,
+    mergeProvince: army.province,
   };
 }
 
@@ -270,20 +276,6 @@ function capitalizeSentence(text: string): string {
   return first.endsWith('.') ? first : `${first}.`;
 }
 
-function modalReasonSentence(reason: BattleReason, won: boolean, isDefender: boolean): string {
-  const role = won && isDefender ? 'defWin' : !won && !isDefender ? 'attLose' : 'other';
-  switch (reason) {
-    case 'terrainHills': return capitalizeSentence(t(`battle.reason.terrainHills.${role}`));
-    case 'terrainMountains': return capitalizeSentence(t(`battle.reason.terrainMountains.${role}`));
-    case 'terrainForest': return capitalizeSentence(t(`battle.reason.terrainForest.${role}`));
-    case 'terrainJungle': return capitalizeSentence(t(`battle.reason.terrainJungle.${role}`));
-    case 'riverCrossing': return capitalizeSentence(t('battle.reason.riverCrossing'));
-    case 'outnumbered': return capitalizeSentence(t('battle.reason.outnumbered'));
-    case 'outnumbering': return capitalizeSentence(t('battle.reason.outnumbering'));
-    case 'attrition': return capitalizeSentence(t('battle.modal.attrition'));
-  }
-}
-
 export function battleReportModel(
   event: BattleEndedEvent,
   seed: string,
@@ -325,15 +317,9 @@ export function battleReportModel(
     ? t('battle.winnerUs')
     : t('battle.winnerTribe').replace('{tribe}', tribeNameById(tribes, report.winner, seed, fallen));
 
-  // Old saves carry one flat reason list; new reports split it by side (from the player's view).
-  const legacy = Array.isArray(report.reasons) ? (report.reasons as readonly BattleReason[]) : null;
-  const reasonsList = legacy ?? [...report.reasons.ours, ...report.reasons.theirs];
-  const splitReasons = legacy
-    ? { ours: legacy.map((r) => modalReasonSentence(r, won, isDefender)), theirs: [] as string[] }
-    : {
-        ours: report.reasons.ours.map((r) => modalReasonSentence(r, won, isDefender)),
-        theirs: report.reasons.theirs.map((r) => modalReasonSentence(r, won, !isDefender)),
-      };
+  const lines = battleReasonLines(report);
+  const whyOurs = lines.ours.map(capitalizeSentence);
+  const whyTheirs = lines.theirs.map(capitalizeSentence);
 
   return {
     title: t(won ? 'battle.title.win' : 'battle.title.lose').replace('{name}', provName),
@@ -343,8 +329,8 @@ export function battleReportModel(
     winnerText,
     terrainText,
     whyTitle: t('battle.whyTitle'),
-    reasons: reasonsList.map((r) => modalReasonSentence(r, won, isDefender)),
-    whyOurs: splitReasons.ours,
-    whyTheirs: splitReasons.theirs,
+    reasons: lines.all.map(capitalizeSentence),
+    whyOurs,
+    whyTheirs,
   };
 }

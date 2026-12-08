@@ -42,9 +42,7 @@ export function tribeNameById(
 }
 
 export function formatRelationFood(food: number): string {
-  const whole = formatInt(food / 100);
-  const rest = food % 100;
-  return rest === 0 ? whole : `${whole},${String(rest).padStart(2, '0').replace(/0$/, '')}`;
+  return formatInt(Math.round(food / 100));
 }
 
 export function formatMonthYear(monthsRun: number): string {

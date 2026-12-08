@@ -1,4 +1,4 @@
-import { marchArmy, type Army, type ArmyState, type RecruitSize } from '../game/armies';
+import { marchArmy, mergeArmies, type Army, type ArmyState, type RecruitSize } from '../game/armies';
 import type { Clock } from '../game/clock';
 import type { Economy } from '../game/economy';
 import { ownersArray } from '../game/owners';
@@ -230,6 +230,18 @@ export class ArmyController {
     if (!ctx?.armies.some((army) => army.id === id && army.owner === 1 && army.battle === null)) return;
     this.host.armyRender.selectArmy(id);
     this.host.setOrder({ kind: 'army', id });
+  };
+
+  merge = (province: number): void => {
+    const ctx = this.host.getContext();
+    if (!ctx) return;
+    const res = mergeArmies(ctx, province);
+    if (typeof res === 'string') return;
+    const selected = this.host.armyRender.selectedArmy;
+    if (selected !== null && !res.armies.some((army) => army.id === selected)) this.host.armyRender.selectArmy(null);
+    this.host.setArmies(res.armies as Army[]);
+    this.refresh();
+    this.draw();
   };
 
   disband = (id: number): void => {

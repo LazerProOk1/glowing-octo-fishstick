@@ -13,7 +13,8 @@ import {
 } from '../game/diplomacy';
 import { totalPop, type Economy } from '../game/economy';
 import { relationOf } from '../game/relations';
-import { armyWarriorsByOwner, dangerWord, strength, strengthHundredths, type DangerWord } from '../game/strength';
+import { fillText } from '../game/choices';
+import { armyWarriorsByOwner, dangerWord, levy, strength, strengthHundredths, type DangerWord } from '../game/strength';
 import type { Relation, Tribe } from '../game/tribes';
 import { formatInt, t } from '../i18n/ru';
 import type { World } from '../sim/world/types';
@@ -56,6 +57,7 @@ export interface TribeCardModel {
   tribeStrength: number;
   dangerWord: DangerWord;
   dangerLabel: string;
+  forceText: string;
   attitude: number;
   attitudeWord: AttitudeWord;
   attitudeLabel: string;
@@ -164,7 +166,9 @@ export function tribeCardModel(
   const counts = warriorsByOwner ?? (armies && armies.length > 0 ? armyWarriorsByOwner(armies) : undefined);
   const ownStrength = strength(eco, counts?.get(1) ?? 0);
   const tribeStr = strength(tribe.eco, counts?.get(tribe.id) ?? 0);
-  const danger = dangerWord(tribeStr, ownStrength);
+  const field = counts?.get(tribe.id) ?? 0;
+  const levyCount = levy(tribe.eco);
+  const danger = dangerWord(strength(tribe.eco, field + levyCount), ownStrength);
 
   return {
     id: tribe.id,
@@ -177,6 +181,7 @@ export function tribeCardModel(
     tribeStrength: Math.round(tribeStr),
     dangerWord: danger,
     dangerLabel: t(`danger.${danger}`),
+    forceText: fillText(t('tribe.force'), { field: formatInt(field), levy: formatInt(levyCount) }),
     attitude,
     attitudeWord: word,
     attitudeLabel: t(`attitude.${word}`),

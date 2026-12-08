@@ -2,7 +2,7 @@ import type { Army } from '../game/armies';
 import { fillText } from '../game/choices';
 import type { Economy } from '../game/economy';
 import {
-  pactError, PEACE_MIN_MONTHS, peaceError, relationOf, tributeError, warError,
+  pactError, PEACE_MIN_MONTHS, peaceError, relationOf, tributeError, tributeOutlook, warError,
   type PeaceKind, type RelationError,
 } from '../game/relations';
 import { armyWarriorsByOwner, strength, strengthHundredths } from '../game/strength';
@@ -49,6 +49,10 @@ export interface TribeWindowModel {
   peaceWhite: RelationActionModel;
   peaceTribute: RelationActionModel;
 }
+
+const TRIBUTE_NOTE = {
+  accept: 'act.tributeAccept', mayRefuse: 'act.tributeMayRefuse', refuse: 'act.tributeRefuse',
+} as const;
 
 function relationBlocker(error: RelationError | null): string | null {
   switch (error) {
@@ -147,7 +151,7 @@ export function tribeWindowModel(
       chips: [],
       disabled: tErr !== null,
       reason: relationBlocker(tErr),
-      note: tErr === null ? t(ownH > 0 && ownH * 2 >= otherH * 3 ? 'act.tributeLikely' : 'act.tributeRisk') : null,
+      note: tErr === null ? t(TRIBUTE_NOTE[tributeOutlook(state, tribe.id)]) : null,
     },
     war: {
       label: t('act.war'),

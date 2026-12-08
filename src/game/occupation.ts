@@ -205,7 +205,7 @@ export function stepOccupation(input: StepOccupationInput): StepOccupationResult
   return { eco, tribes, armies, battles };
 }
 
-export function stepReturningWarriors(eco: Economy): Economy {
+export function stepReturningWarriors(eco: Economy, tick = 0): Economy {
   const list = eco.returningWarriors;
   if (!list || list.length === 0) return eco;
   const ownIds = new Set(eco.provinces.map((p) => p.id));
@@ -225,7 +225,9 @@ export function stepReturningWarriors(eco: Economy): Economy {
       const add = arrived.get(p.id);
       return add ? { ...p, pop: p.pop + add } : p;
     });
-  return { ...eco, provinces, returningWarriors: remaining };
+  const events: GameEvent[] = [...arrived].map(([province, warriors]) => (
+    { kind: 'warriorsReturned', tick, province, warriors }));
+  return pushEvents({ ...eco, provinces, returningWarriors: remaining }, events);
 }
 
 /**
@@ -320,7 +322,7 @@ const validOwnerId = (v: unknown): v is number => v === 1 || validTribeId(v);
 const ARMY_TASKS = ['defend', 'march', 'home'];
 
 export const ARMY_EVENT_KINDS: readonly string[] = [
-  'battleStarted', 'battleEnded', 'provinceCaptured', 'provinceLost', 'tribeDestroyed',
+  'battleStarted', 'battleEnded', 'provinceCaptured', 'provinceLost', 'tribeDestroyed', 'warriorsReturned',
 ];
 
 function validSideReport(v: unknown): boolean {
@@ -363,6 +365,8 @@ export function validArmyEvent(v: Obj): boolean {
       && isNonnegInt(v.province) && validOwnerId(v.from);
     case 'provinceLost': return onlyKeys(v, ['kind', 'tick', 'province', 'by'])
       && isNonnegInt(v.province) && validOwnerId(v.by);
+    case 'warriorsReturned': return onlyKeys(v, ['kind', 'tick', 'province', 'warriors'])
+      && isNonnegInt(v.province) && isNonnegInt(v.warriors) && v.warriors >= 1;
     case 'tribeDestroyed': return onlyKeys(v, ['kind', 'tick', 'tribe', 'by'])
       && validTribeId(v.tribe) && validOwnerId(v.by);
     default: return false;
@@ -376,8 +380,9 @@ export function validReturningWarriors(v: unknown): v is ReturningWarriors {
 }
 
 export function validArmyRecord(v: unknown): v is Army {
-  return isObj(v) && onlyKeys(v, ['id', 'owner', 'province', 'warriors', 'startWarriors', 'task', 'target', 'path', 'daysLeft', 'battle', 'occupyDays', 'gatherDays', 'attrition'])
-    && isNonnegInt(v.id) && v.id >= 1 && validOwnerId(v.owner) && isNonnegInt(v.province)
+  return isObj(v) && onlyKeys(v, ['id', 'num', 'owner', 'province', 'warriors', 'startWarriors', 'task', 'target', 'path', 'daysLeft', 'battle', 'occupyDays', 'gatherDays', 'attrition'])
+    && isNonnegInt(v.id) && v.id >= 1 && (v.num === undefined || (isNonnegInt(v.num) && v.num >= 1))
+    && validOwnerId(v.owner) && isNonnegInt(v.province)
     && isNonnegInt(v.warriors) && v.warriors >= 1 && isNonnegInt(v.startWarriors) && v.startWarriors >= 1
     && oneOf(ARMY_TASKS, v.task) && (v.target === null || isNonnegInt(v.target))
     && Array.isArray(v.path) && v.path.every(isNonnegInt) && isNonnegInt(v.daysLeft)

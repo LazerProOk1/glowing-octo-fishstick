@@ -103,6 +103,7 @@ export class NeighboursPanel {
       if (headActions.childElementCount > 0) head.append(headActions);
       const metaParts = [card.provincesText, card.peopleText, ...(card.distanceText ? [card.distanceText] : [])];
       const meta = el('p', 'neighbours__meta ui-num', `${metaParts.join(' · ')} · `);
+      meta.append(el('span', undefined, `${card.forceText} · `));
       meta.append(el('span', `neighbours__danger neighbours__danger--${card.dangerWord}`, card.dangerLabel));
       if (card.distanceTitle) meta.title = card.distanceTitle;
       item.append(

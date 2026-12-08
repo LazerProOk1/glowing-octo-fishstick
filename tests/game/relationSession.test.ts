@@ -45,9 +45,9 @@ describe('relation choices in the session', () => {
     expect(performChoice(eco, tribes, world, tick, 0)).toMatchObject({
       eco: { pending: null, food: eco.food, events: [
         { kind: 'peaceMade', tick, tribe: 2, peaceKind: 'tribute' },
-        { kind: 'tributeStarts', tick, tribe: 2, payer: 'player', food: 46, until: 72 },
+        { kind: 'tributeStarts', tick, tribe: 2, payer: 'player', food: 100, until: 72 },
       ] },
-      tribes: [{ relation: 'truce', truceUntil: 60, tribute: { payer: 'player', food: 46, until: 72 } }],
+      tribes: [{ relation: 'truce', truceUntil: 60, tribute: { payer: 'player', food: 100, until: 72 } }],
     });
   });
 
@@ -80,7 +80,7 @@ describe('relation choices in the session', () => {
     expect(model.options).toMatchObject([
       { enabled: true, effects: [
         { text: 'Перемирие на 24 мес.', tone: 'positive' },
-        { text: 'Платим 0,46 еды в месяц · 36 мес.', tone: 'negative' },
+        { text: 'Платим 1 еды в месяц · 36 мес.', tone: 'negative' },
       ] },
       { enabled: true, effects: [{ text: 'Война продолжится', tone: 'negative' }] },
     ]);
@@ -101,10 +101,10 @@ describe('relation events in the interface', () => {
 
   it('distinguishes incoming and outgoing raids', () => {
     expect(row(incoming)).toMatchObject({ tone: 'warning',
-      text: 'Набеги племени «Камыши»: 2 · убито или уведено: 3 чел. · потеряно 12,5 еды',
+      text: 'Набеги племени «Камыши»: 2 · убито или уведено: 3 чел. · потеряно 13 еды',
     });
     expect(row(outgoing)).toMatchObject({ tone: 'neutral',
-      text: 'Наши набеги на «Камыши»: 2 · у противника убито или взято в плен: 3 чел. · потеряно 12,5 еды',
+      text: 'Наши набеги на «Камыши»: 2 · у противника убито или взято в плен: 3 чел. · потеряно 13 еды',
     });
   });
 

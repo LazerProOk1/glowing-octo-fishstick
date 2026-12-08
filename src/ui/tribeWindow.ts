@@ -104,7 +104,7 @@ export class TribeWindow {
 
     const stats = el('dl', 'tribe-window__stats');
     const strRow = el('div', 'tribe-window__stat');
-    const strVal = el('dd', 'ui-num', `${model.strengthText} · ${model.ownStrengthText}`);
+    const strVal = el('dd', 'ui-num', `${model.card.forceText} · ${model.strengthText} · ${model.ownStrengthText}`);
     if (model.card.dangerWord === 'muchStronger' || model.card.dangerWord === 'stronger') {
       strVal.classList.add('tribe-window__value--warning');
     }

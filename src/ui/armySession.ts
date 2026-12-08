@@ -73,7 +73,7 @@ export interface ArmyStepResult {
 export function stepArmyDay(input: ArmyStepInput): ArmyStepResult {
   const { world, tick, newMonth, tribes } = input;
   let { eco, armies, battles } = input;
-  eco = stepReturningWarriors(eco);
+  eco = stepReturningWarriors(eco, tick);
   if (armies.length === 0 && battles.length === 0) {
     return input.stats ? { eco, tribes, armies, battles, stats: input.stats } : { eco, tribes, armies, battles };
   }

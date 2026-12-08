@@ -169,7 +169,7 @@ describe('army pathing, movement legality, tasks and attrition', () => {
     for (const tribe of [peaceTribe, truceTribe, pactTribe]) {
       const s: ArmyState = { eco: newEconomy(world, [0]), tribes: [tribe], armies: [baseArmy], world };
       expect(marchError(s, 1, 1)).toBe('notAllowed');
-      expect(marchError(s, 1, 2)).toBe('unreachable');
+      expect(marchError(s, 1, 2)).toBe('blocked');
     }
 
     const warState: ArmyState = { eco: newEconomy(world, [0]), tribes: [warTribe], armies: [baseArmy], world };

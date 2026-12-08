@@ -30,6 +30,7 @@ export interface SidePanelHandlers {
   onArmyMarch?(id: number): void;
   onArmyHome?(id: number): void;
   onArmyDisband?(id: number): void;
+  onArmyMerge?(province: number): void;
   onArmyShow?(id: number): void;
   onBattle?(event: BattleEndedEvent): void;
   onFeast(): void;
@@ -88,6 +89,7 @@ export class SidePanels {
       onMarch: (id) => handlers.onArmyMarch?.(id),
       onHome: (id) => handlers.onArmyHome?.(id),
       onDisband: (id) => handlers.onArmyDisband?.(id),
+      onMerge: (province) => handlers.onArmyMerge?.(province),
       onShow: (id) => handlers.onArmyShow?.(id),
     };
     this.armiesPanel = new ArmyPanel(this.section('armies'), armyHandlers);

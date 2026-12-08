@@ -75,7 +75,7 @@ describe('tribeWindowModel', () => {
     expect(model.relation).toBe('truce');
     expect(model.relationText).toBe('Перемирие до марта 2998 г. до н. э.');
     expect(model.pactText).toBe('Договор о ненападении до марта 2997 г. до н. э.');
-    expect(model.tributeText).toBe('Платят нам: 12,5 еды/мес. (до сентября 2998 г. до н. э.)');
+    expect(model.tributeText).toBe('Платят нам: 13 еды/мес. (до сентября 2998 г. до н. э.)');
     expect(model.tributeTone).toBe('positive');
     expect(model.memory).toEqual([
       { text: '+10 заключён мир · в этом месяце', tone: 'positive' },
