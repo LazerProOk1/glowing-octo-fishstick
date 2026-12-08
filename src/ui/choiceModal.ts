@@ -20,6 +20,8 @@ export interface ChoiceOption {
   /** The same effect split into coloured parts. */
   effects: EffectPart[];
   enabled: boolean;
+  /** Index sent to the resolver when it differs from the position in the list. */
+  pick?: number;
   /** Why the option is disabled. */
   reason: string | null;
 }
@@ -98,6 +100,28 @@ function relationChoiceModel(
     });
   } else if (demand || pending.peaceKind === 'tribute') {
     effects.push({ text: t('choice.fx.tribute.unknown'), tone: demand ? 'negative' : 'neutral' });
+  }
+  const also = pending.alsoPeace ?? [];
+  if (!demand && also.length > 0) {
+    const names = [pending.tribe, ...also.map(({ tribe }) => tribe)].map((tribeId) => tribeId === undefined
+      ? vars.tribe ?? '' : tribeNameById(tribes, tribeId, eco.seed));
+    const peaceFx: EffectPart[] = [{ text: t('choice.fx.truce'), tone: 'positive' }];
+    return {
+      title: t('choice.peaceOffer'),
+      flavour: fillText(t('choice.flavourNeighbour'), vars),
+      text: fillText(t('choice.peaceOffer.many.text'), { tribes: names.map((n) => `«${n}»`).join(', ') }),
+      options: [
+        ...names.map((name, i) => ({
+          ...relationOption('choice.peaceOffer.0', peaceFx),
+          name: fillText(t('choice.peaceOffer.with'), { tribe: name }),
+          pick: i === 0 ? 0 : i + 1,
+        })),
+        {
+          ...relationOption('choice.peaceOffer.many.decline', [{ text: t('choice.fx.warContinues'), tone: 'negative' }]),
+          pick: 1,
+        },
+      ],
+    };
   }
   return {
     title: t(`choice.${id}`),
@@ -187,7 +211,7 @@ export class ChoiceModal {
       button.append(el('span', 'choice-modal__name', option.name), effects);
       if (option.reason) button.append(el('span', 'choice-modal__reason', option.reason));
       button.addEventListener('click', () => {
-        if (!button.disabled) this.onPick(index);
+        if (!button.disabled) this.onPick(model.options[index]?.pick ?? index);
       });
       return button;
     });

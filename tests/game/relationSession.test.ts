@@ -128,3 +128,15 @@ describe('relation events in the interface', () => {
     expect(logEntries(events, seed, 'nature', tribes)).toEqual([]);
   });
 });
+
+describe('merged peace offers', () => {
+  it('lets the player pick peace with the second tribe only', () => {
+    const { eco, tribes } = setup('peaceOffer');
+    const other = { ...makeTribe(3, 'Тростники'), relation: 'war' as const, warSince: 30 };
+    const merged = { ...eco, pending: { ...eco.pending!, peaceKind: 'white' as const, alsoPeace: [{ tribe: 3, peaceKind: 'white' as const }] } };
+    const result = performChoice(merged, [...tribes, other], world, tick, 2)!;
+    expect(result.eco.pending).toBeNull();
+    expect(result.tribes.map(({ relation }) => relation)).toEqual(['war', 'truce']);
+    expect(performChoice(merged, [...tribes, other], world, tick, 3)).toBeNull();
+  });
+});

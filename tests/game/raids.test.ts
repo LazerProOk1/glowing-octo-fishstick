@@ -109,6 +109,16 @@ describe('monthly relations', () => {
       .toMatchObject({ id: 'peaceOffer', peaceKind: 'tribute', tribe: 2, month: 6, tick: 180 });
   });
 
+  it('merges same-month peace offers from several tribes into one pending choice', () => {
+    const world = tiny([[1, 2], [0], [0]]);
+    const eco = { ...newEconomy(world, [0]), monthsRun: 12 };
+    const a = tribe(world, 2, [1], 90, { relation: 'war', warSince: 0 });
+    const b = tribe(world, 3, [2], 90, { relation: 'war', warSince: 0 });
+    const next = stepRelations({ eco, tribes: [a, b] }, world);
+    expect(next.eco.pending).toMatchObject({ id: 'peaceOffer', tribe: 2, alsoPeace: [{ tribe: 3, peaceKind: 'white' }] });
+    expect(next.tribes.every(({ lastOfferMonth }) => lastOfferMonth === 12)).toBe(true);
+  });
+
   it('offers tribute peace when the player is weaker and waits twelve months for white peace at parity', () => {
     const world = tiny([[1], [0]]);
     const eco = { ...newEconomy(world, [0]), monthsRun: 6 };

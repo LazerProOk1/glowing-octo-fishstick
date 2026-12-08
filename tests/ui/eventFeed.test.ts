@@ -107,6 +107,14 @@ class TestElement {
   }
 }
 
+describe('newToasts order', () => {
+  it('sorts toasts by in-game date', () => {
+    const late: GameEvent = { kind: 'famine', tick: 400, deaths: 1 };
+    const early: GameEvent = { kind: 'famine', tick: 380, deaths: 2 };
+    expect(newToasts([], [late, early])).toEqual([early, late]);
+  });
+});
+
 describe('newToasts', () => {
   it('keeps only new important events, at most three', () => {
     const famine: GameEvent = { kind: 'famine', tick: 1, deaths: 2 };

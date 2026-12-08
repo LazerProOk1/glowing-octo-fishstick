@@ -188,9 +188,11 @@ const validDefectorCount = (v: unknown): boolean => isInt(v) && v >= 8 && v <= 1
 function validPending(v: unknown): boolean {
   if (v === null) return true;
   if (!isObj(v) || (v.province !== null && !isInt(v.province)) || !isInt(v.tick)) return false;
-  if (isRelationChoice(v.id)) return onlyKeys(v, ['id', 'province', 'tick', 'tribe', 'month', 'peaceKind'])
+  if (isRelationChoice(v.id)) return onlyKeys(v, ['id', 'province', 'tick', 'tribe', 'month', 'peaceKind', 'alsoPeace'])
     && v.province === null && validTribeId(v.tribe) && isNonnegativeInt(v.tick) && isNonnegativeInt(v.month)
-    && (v.peaceKind === undefined || (v.id === 'peaceOffer' && oneOf(PEACE_KINDS, v.peaceKind)));
+    && (v.peaceKind === undefined || (v.id === 'peaceOffer' && oneOf(PEACE_KINDS, v.peaceKind)))
+    && (v.alsoPeace === undefined || (v.id === 'peaceOffer' && Array.isArray(v.alsoPeace) && v.alsoPeace.length <= 16
+      && v.alsoPeace.every((o) => isObj(o) && onlyKeys(o, ['tribe', 'peaceKind']) && validTribeId(o.tribe) && oneOf(PEACE_KINDS, o.peaceKind))));
   if (v.peaceKind !== undefined) return false;
   if (isNeighbourChoiceId(v.id)) {
     if (!validTribeId(v.tribe) || !isNonnegativeInt(v.tick) || !isNonnegativeInt(v.month)) return false;
@@ -350,6 +352,7 @@ export function validSaveNeighboursForWorld(save: GameSave, world: World): boole
       const tribe = pending.tribe === undefined ? undefined : byId.get(pending.tribe);
       if (!tribe?.met || pending.month !== monthsRun) return false;
       if (pending.id === 'peaceOffer' && tribe.relation !== 'war') return false;
+      if (pending.alsoPeace?.some((o) => byId.get(o.tribe)?.met !== true)) return false;
       if (pending.id === 'tributeDemand' && (tribe.relation === 'war' || tribe.relation === 'truce' || tribe.tribute)) return false;
     }
     if (pending && isNeighbourChoiceId(pending.id)) {

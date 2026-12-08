@@ -232,6 +232,7 @@ function offerChoice(
   if (eco.pending !== null || (eco.pendingContacts?.length ?? 0) > 0) return eco;
   const month = eco.monthsRun;
   const player = powers.get(PLAYER)!;
+  const peace: { tribe: number; peaceKind: PeaceKind }[] = [];
   for (const tribe of tribes.values()) {
     const { id, met, lastOfferMonth, relation, warSince, tribute, attitude } = tribe;
     if (!met || (lastOfferMonth !== undefined && month - lastOfferMonth < OFFER_COOLDOWN)) continue;
@@ -242,12 +243,23 @@ function offerChoice(
         ? 'tribute' : warMonths >= 12 || power < player ? 'white' : undefined;
       if (!peaceKind) continue;
       tribes.set(id, { ...tribe, lastOfferMonth: month });
-      return { ...eco, pending: { id: 'peaceOffer', province: null, tick, tribe: id, month, peaceKind } };
+      peace.push({ tribe: id, peaceKind });
+      continue;
     }
-    if (!safeFromWar(tribe, month) && !tribute && attitude < 0 && power > 0 && power * 2 >= player * 3) {
+    if (peace.length === 0 && !safeFromWar(tribe, month) && !tribute && attitude < 0 && power > 0 && power * 2 >= player * 3) {
       tribes.set(id, { ...tribe, lastOfferMonth: month });
       return { ...eco, pending: { id: 'tributeDemand', province: null, tick, tribe: id, month } };
     }
+  }
+  const [first, ...rest] = peace;
+  if (first) {
+    return {
+      ...eco,
+      pending: {
+        id: 'peaceOffer', province: null, tick, tribe: first.tribe, month, peaceKind: first.peaceKind,
+        ...(rest.length > 0 ? { alsoPeace: rest } : {}),
+      },
+    };
   }
   return eco;
 }

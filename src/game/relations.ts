@@ -241,15 +241,21 @@ export function resolveRelationChoice<T extends RelationState>(
 ): T {
   const { eco } = state;
   const pending = eco.pending;
-  if (pending?.id !== id || pending.tribe !== tribeId || (index !== 0 && index !== 1)) return state;
+  const extras = id === 'peaceOffer' ? pending?.alsoPeace ?? [] : [];
+  if (pending?.id !== id || pending.tribe !== tribeId || !Number.isInteger(index) || index < 0 || index > 1 + extras.length) {
+    return state;
+  }
   const next = { ...state, eco: { ...eco, pending: null } };
   const tribe = metTribe(state, tribeId);
   if (!tribe) return next;
   if (id === 'peaceOffer') {
-    if (index === 1 || tribe.relation !== 'war' || warMonths(tribe, eco.monthsRun) < PEACE_MIN_MONTHS) return next;
-    const kind = pending.peaceKind ?? 'white';
-    const payer = kind === 'tribute' ? weakerPayer(eco, tribe, state.armies) : undefined;
-    return kind === 'white' || payer ? makePeace(next, tribe, kind, payer) : next;
+    if (index === 1) return next;
+    const extra = index >= 2 ? extras[index - 2] : undefined;
+    const target = extra ? metTribe(state, extra.tribe) : tribe;
+    if (!target || target.relation !== 'war' || warMonths(target, eco.monthsRun) < PEACE_MIN_MONTHS) return next;
+    const kind = extra ? extra.peaceKind : pending.peaceKind ?? 'white';
+    const payer = kind === 'tribute' ? weakerPayer(eco, target, state.armies) : undefined;
+    return kind === 'white' || payer ? makePeace(next, target, kind, payer) : next;
   }
   if (demandError(tribe, eco.monthsRun)) return next;
   return index === 0 ? imposeTribute(next, tribe, 'player') : beginWar(next, tribeId, 'tribe');

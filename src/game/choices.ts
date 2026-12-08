@@ -52,6 +52,8 @@ export interface PendingChoice {
   settleWay?: Way | null;
   settleSlots?: number;
   peaceKind?: PeaceKind;
+  /** Further peace offers made in the same month; picked with option index 2 + position. */
+  alsoPeace?: { tribe: number; peaceKind: PeaceKind }[];
 }
 
 /** What a choice may depend on beyond the economy. */

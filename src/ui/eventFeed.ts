@@ -296,10 +296,11 @@ export function newToasts(
   previous: readonly GameEvent[], events: readonly GameEvent[], near: (province: number) => boolean = () => true,
 ): GameEvent[] {
   const seen = new Set(previous);
+  // Array.prototype.sort is stable, so same-tick events keep their log order.
   return events.filter((event) => !seen.has(event) && (
     (isKeyEvent(event) && (event.kind !== 'found' || near(event.province)))
     || (event.kind === 'battleStarted' && near(event.province))
-  )).slice(-MAX_TOASTS);
+  )).sort((a, b) => a.tick - b.tick).slice(-MAX_TOASTS);
 }
 
 function createRow({ date, text, tone, icon: iconName }: EventRow, onClick?: () => void): HTMLLIElement {
