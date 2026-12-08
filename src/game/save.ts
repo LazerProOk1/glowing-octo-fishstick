@@ -11,9 +11,11 @@ import { GOALS } from './goals';
 import {
   ARMY_EVENT_KINDS, validArmiesForWorld, validArmyEvent, validArmyRecord, validBattleRecord, validFallenTribe,
 } from './occupation';
+import { validOutcome, validOutcomeEvent, type GameOutcome } from './outcome';
 import type { PeaceKind, RelationChoiceId, RelationEvent } from './relations';
 import type { Scouts } from './scouts';
 import { SETTLER_POP, settlerDays, type Settlers } from './settlers';
+import { newStats, validStats, type GameStats } from './stats';
 import { MAX_ATTITUDE_MEMORY, MEMORY_REASONS, type Tribe } from './tribes';
 import { defaultWay } from './ways';
 
@@ -25,7 +27,8 @@ import { defaultWay } from './ways';
 // 7: Adds neighbour choices, grudge, per-tribe cooldowns and reservations.
 // 8: Adds war, treaties, tribute, AI relations and attitude memory.
 // 9: Adds armies, active battles, capture memory, fallen tribes and army/battle events.
-export const SAVE_VERSION = 9;
+// 10: Adds GameStats (`stats`) and decided GameOutcome (`outcome`).
+export const SAVE_VERSION = 10;
 
 function relationDefaults(): Pick<Tribe, 'relation' | 'wars' | 'allies' | 'memory' | 'warEnds'> {
   return { relation: 'peace', wars: [], allies: [], memory: [], warEnds: {} };
@@ -45,6 +48,8 @@ export interface GameSave {
   tribes: Tribe[] | null;
   armies: Army[];
   battles: Battle[];
+  stats: GameStats;
+  outcome: GameOutcome | null;
 }
 
 /** What the session hands to serializeGame (the clock is reduced to tick and speed). */
@@ -58,6 +63,8 @@ export interface GameSnapshot {
   tribes: Tribe[];
   armies?: Army[];
   battles?: Battle[];
+  stats?: GameStats;
+  outcome?: GameOutcome | null;
 }
 
 const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
@@ -101,9 +108,8 @@ function tribeForSave(tribe: Tribe): Tribe {
 export function serializeGame(state: GameSnapshot): string {
   const save: GameSave = {
     ...state, version: SAVE_VERSION, eco: economyForSave(state.eco), vis: encodeBase64(state.vis),
-    tribes: state.tribes.map(tribeForSave),
-    armies: state.armies ?? [],
-    battles: state.battles ?? [],
+    tribes: state.tribes.map(tribeForSave), armies: state.armies ?? [], battles: state.battles ?? [],
+    stats: state.stats ?? newStats(state.eco, 0), outcome: state.outcome ?? null,
   };
   return JSON.stringify(save);
 }
@@ -166,6 +172,7 @@ function validEvent(v: unknown): v is GameEvent {
   if (!isObj(v) || !isStr(v.kind) || !isInt(v.tick)) return false;
   if (RELATION_EVENT_KINDS.includes(v.kind)) return validRelationEvent(v);
   if (ARMY_EVENT_KINDS.includes(v.kind)) return validArmyEvent(v);
+  if (v.kind === 'victory' || v.kind === 'defeat') return validOutcomeEvent(v);
   if (!Object.values(v).every((x) => isNum(x) || isStr(x))) return false;
   // Keep the legacy journal shape compatible, but do not accept a neighbour choice as a domestic one.
   if (v.kind !== 'neighbourChoice') return v.kind !== 'choiceMade' || (!isNeighbourChoiceId(v.choice) && !isRelationChoice(v.choice));
@@ -372,26 +379,17 @@ export function validSaveNeighboursForWorld(save: GameSave, world: World): boole
 
 function migrateV2(eco: unknown): unknown {
   if (!isObj(eco) || !Array.isArray(eco.provinces)) return eco;
-  const provinces = eco.provinces.map((province: unknown) => {
-    if (!isObj(province)) return province;
-    const migrated = { ...province };
+  const provinces = eco.provinces.map((p: unknown) => {
+    if (!isObj(p)) return p;
+    const migrated = { ...p };
     delete migrated.moved;
     return migrated;
   });
   return { ...eco, provinces, unrest: false, lastFeastMonth: -12 };
 }
-
-function migrateToV6Eco(eco: unknown): unknown {
-  return isObj(eco) ? { unrestMonths: 0, pendingContacts: [], ...eco } : eco;
-}
-
-function migrateToV6Tribe(tribe: unknown): unknown {
-  return isObj(tribe) ? { lastTradeMonth: -99, ...tribe, eco: migrateToV6Eco(tribe.eco) } : tribe;
-}
-
-function migrateToV8Tribe(tribe: unknown): unknown {
-  return isObj(tribe) ? { ...relationDefaults(), grudge: 0, ...tribe } : tribe;
-}
+const migrateToV6Eco = (eco: unknown): unknown => isObj(eco) ? { unrestMonths: 0, pendingContacts: [], ...eco } : eco;
+const migrateToV6Tribe = (tribe: unknown): unknown => isObj(tribe) ? { lastTradeMonth: -99, ...tribe, eco: migrateToV6Eco(tribe.eco) } : tribe;
+const migrateToV8Tribe = (tribe: unknown): unknown => isObj(tribe) ? { ...relationDefaults(), grudge: 0, ...tribe } : tribe;
 
 /** Never throws: null for bad JSON, a wrong version or a wrong shape. */
 export function parseGame(text: string): GameSave | null {
@@ -436,8 +434,11 @@ export function parseGame(text: string): GameSave | null {
     battles = raw.battles;
   }
   if (decodeBase64(vis) === null) return null;
+  const stats = version >= 10 ? (validStats(raw.stats) ? raw.stats : null) : newStats(eco, 0);
+  const outcome = version >= 10 ? (validOutcome(raw.outcome) ? raw.outcome : undefined) : null;
+  if (stats === null || outcome === undefined) return null;
   return {
     version: SAVE_VERSION, worldKey, clock: { tick: clock.tick, speed: clock.speed },
-    eco, vis, scouts, settlers, tribes, armies, battles,
+    eco, vis, scouts, settlers, tribes, armies, battles, stats, outcome,
   };
 }

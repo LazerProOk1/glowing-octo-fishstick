@@ -7,6 +7,7 @@ import {
 import { stepBattles, type Battle } from '../game/battles';
 import { pushEvents, type Economy } from '../game/economy';
 import { stepOccupation } from '../game/occupation';
+import { updateStats, type GameStats } from '../game/stats';
 import type { Tribe } from '../game/tribes';
 import type { World } from '../sim/world/types';
 
@@ -24,10 +25,14 @@ export interface PlayerArmyContext {
 }
 
 export function recruitPlayerArmy(
-  ctx: PlayerArmyContext, province: number, size: RecruitSize,
-): { eco: Economy; armies: Army[] } | null {
+  ctx: PlayerArmyContext, province: number, size: RecruitSize, stats?: GameStats,
+): { eco: Economy; armies: Army[]; stats?: GameStats } | null {
   const res = recruitArmy(ctx, province, size);
-  return typeof res === 'string' ? null : { eco: res.eco, armies: res.armies };
+  return typeof res === 'string' ? null : {
+    eco: res.eco,
+    armies: res.armies,
+    ...(stats ? { stats: updateStats(stats, ctx.eco.events, res.eco) } : {}),
+  };
 }
 
 export function taskPlayerArmy(ctx: PlayerArmyContext, id: number, task: 'defend' | 'home'): Army[] {
@@ -35,10 +40,14 @@ export function taskPlayerArmy(ctx: PlayerArmyContext, id: number, task: 'defend
 }
 
 export function disbandPlayerArmy(
-  ctx: PlayerArmyContext, id: number,
-): { eco: Economy; armies: Army[] } | null {
+  ctx: PlayerArmyContext, id: number, stats?: GameStats,
+): { eco: Economy; armies: Army[]; stats?: GameStats } | null {
   const res = disbandArmy(ctx, id);
-  return typeof res === 'string' ? null : { eco: res.eco, armies: res.armies };
+  return typeof res === 'string' ? null : {
+    eco: res.eco,
+    armies: res.armies,
+    ...(stats ? { stats: updateStats(stats, ctx.eco.events, res.eco) } : {}),
+  };
 }
 
 export interface ArmyStepInput {
@@ -49,6 +58,7 @@ export interface ArmyStepInput {
   world: World;
   tick: number;
   newMonth: boolean;
+  stats?: GameStats;
 }
 
 export interface ArmyStepResult {
@@ -56,13 +66,16 @@ export interface ArmyStepResult {
   tribes: Tribe[];
   armies: Army[];
   battles: Battle[];
+  stats?: GameStats;
 }
 
 /** One game day of armies: reconcile peace changes, move, fight battles, occupy provinces, apply attrition. */
 export function stepArmyDay(input: ArmyStepInput): ArmyStepResult {
   const { world, tick, newMonth, tribes } = input;
   let { eco, armies, battles } = input;
-  if (armies.length === 0 && battles.length === 0) return { eco, tribes, armies, battles };
+  if (armies.length === 0 && battles.length === 0) {
+    return input.stats ? { eco, tribes, armies, battles, stats: input.stats } : { eco, tribes, armies, battles };
+  }
   const owners = ownersFromState(eco, tribes, world.provinces.length);
   const ownSets = buildOwnSets(eco, tribes);
   const warCheck = buildWarCheck(tribes);
@@ -92,5 +105,7 @@ export function stepArmyDay(input: ArmyStepInput): ArmyStepResult {
   if (fought.events.length > 0) eco = pushEvents(eco, fought.events);
 
   const occupied = stepOccupation({ eco, tribes, armies, battles, owners, warCheck, tick });
-  return occupied;
+  return input.stats
+    ? { ...occupied, stats: updateStats(input.stats, input.eco.events, occupied.eco) }
+    : occupied;
 }

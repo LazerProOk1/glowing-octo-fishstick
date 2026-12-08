@@ -4,6 +4,7 @@ import { newEconomy, stepEconomy } from '../../src/game/economy';
 import {
   decodeBase64, encodeBase64, parseGame, SAVE_VERSION, serializeGame, validTribesForWorld, type GameSnapshot,
 } from '../../src/game/save';
+import { newStats } from '../../src/game/stats';
 import { hireScout, newScouts, orderScout, stepScouts } from '../../src/game/scouts';
 import { sendSettlers, settlerDays } from '../../src/game/settlers';
 import { startVisibility, updateVisibility } from '../../src/game/visibility';
@@ -169,7 +170,10 @@ describe('save round trip', () => {
     const state = played();
     expect(parseGame(serializeGame({ ...state, tribes: [] }))?.tribes).toEqual([]);
     const v4 = { ...legacyPayload(state), version: 4 };
-    expect(parseGame(JSON.stringify(v4))).toEqual({ ...v4, version: SAVE_VERSION, tribes: null, armies: [], battles: [] });
+    expect(parseGame(JSON.stringify(v4))).toEqual({
+      ...v4, version: SAVE_VERSION, tribes: null, armies: [], battles: [],
+      stats: newStats(state.eco, 0), outcome: null,
+    });
   });
 
   it('migrates v3 single settler group or null into the settlers list', () => {
@@ -177,6 +181,7 @@ describe('save round trip', () => {
     const v3WithGroup = { ...legacyPayload(state), version: 3, settlers: state.settlers[0]! };
     expect(parseGame(JSON.stringify(v3WithGroup))).toEqual({
       ...legacyPayload(state), version: SAVE_VERSION, tribes: null, armies: [], battles: [],
+      stats: newStats(state.eco, 0), outcome: null,
     });
     const v3Empty = { ...v3WithGroup, settlers: null };
     expect(parseGame(JSON.stringify(v3Empty))?.settlers).toEqual([]);
@@ -198,7 +203,43 @@ describe('save round trip', () => {
     expect(parseGame(JSON.stringify(previous))).toEqual({
       ...previous, version: SAVE_VERSION, eco: { ...previous.eco, unrest: false, lastFeastMonth: -12 },
       settlers: state.settlers, tribes: null, armies: [], battles: [],
+      stats: newStats(state.eco, 0), outcome: null,
     });
+  });
+
+  it('round-trips v10 stats, outcome and victory/defeat journal events and rejects malformed ones', () => {
+    const state = played();
+    const stats = {
+      startTick: 0, peakPop: 420, peakProvinces: 9, battlesWon: 4, battlesLost: 1,
+      provincesCaptured: 3, provincesLost: 1, tribesDestroyed: 2, tribesMet: 5,
+      wars: 3, tributesReceived: 12000, choicesMade: 7,
+    };
+    const outcome = { kind: 'victory' as const, reason: 'land' as const };
+    state.eco = {
+      ...state.eco,
+      events: [
+        ...state.eco.events,
+        { kind: 'victory', tick: 90, reason: 'land' },
+        { kind: 'defeat', tick: 95, reason: 'scattered' },
+      ],
+    };
+    const parsed = parseGame(serializeGame({ ...state, stats, outcome }));
+    expect(parsed?.version).toBe(SAVE_VERSION);
+    expect(parsed?.stats).toEqual(stats);
+    expect(parsed?.outcome).toEqual(outcome);
+    expect(parsed?.eco.events.slice(-2)).toEqual(state.eco.events.slice(-2));
+
+    const badStats = JSON.parse(serializeGame({ ...state, stats, outcome })) as Record<string, unknown>;
+    (badStats.stats as Record<string, unknown>).wars = -1;
+    expect(parseGame(JSON.stringify(badStats))).toBeNull();
+
+    const badOutcome = JSON.parse(serializeGame({ ...state, stats, outcome })) as Record<string, unknown>;
+    badOutcome.outcome = { kind: 'victory', reason: 'invalid' };
+    expect(parseGame(JSON.stringify(badOutcome))).toBeNull();
+
+    const badEvent = JSON.parse(serializeGame({ ...state, stats, outcome })) as Record<string, unknown>;
+    ((badEvent.eco as Record<string, unknown>).events as unknown[]).push({ kind: 'victory', tick: 90, reason: 'bogus' });
+    expect(parseGame(JSON.stringify(badEvent))).toBeNull();
   });
 });
 

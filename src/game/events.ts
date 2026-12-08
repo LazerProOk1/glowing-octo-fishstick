@@ -3,6 +3,7 @@ import type { BuildingId } from './buildings';
 import type { ChoiceId, NeighbourChoiceId } from './choices';
 import type { FindId } from './finds';
 import type { GoalId } from './goals';
+import type { DefeatReason, VictoryReason } from './outcome';
 import type { RelationEvent } from './relations';
 
 export type GameEvent =
@@ -31,6 +32,8 @@ export type GameEvent =
   | { kind: 'provinceCaptured'; tick: number; province: number; from: number }
   | { kind: 'provinceLost'; tick: number; province: number; by: number }
   | { kind: 'tribeDestroyed'; tick: number; tribe: number; by: number }
+  | { kind: 'victory'; tick: number; reason: VictoryReason }
+  | { kind: 'defeat'; tick: number; reason: DefeatReason }
   | RelationEvent;
 
 export const MAX_EVENTS = 50;

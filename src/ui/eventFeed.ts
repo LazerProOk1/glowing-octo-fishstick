@@ -236,6 +236,10 @@ function eventMessage(
         text: fillText(t('event.tribeDestroyed'), { tribe: name(event.tribe) }),
         tone: 'neutral', icon: 'authority',
       };
+    case 'victory':
+      return { text: t(`event.victory.${event.reason}`), tone: 'neutral', icon: 'goals' };
+    case 'defeat':
+      return { text: t(`event.defeat.${event.reason}`), tone: 'warning', icon: 'authority' };
   }
 }
 
@@ -259,6 +263,7 @@ export function eventLines(
 const TOAST_KINDS: ReadonlySet<GameEvent['kind']> = new Set<GameEvent['kind']>([
   'famine', 'disease', 'found', 'settled', 'settleFailed', 'goalDone', 'townGrew', 'mapExplored',
   'metTribe', 'seceded', 'raid', 'battleEnded', 'provinceCaptured', 'provinceLost', 'tribeDestroyed',
+  'victory', 'defeat',
 ]);
 
 export function isKeyEventKind(kind: GameEvent['kind']): boolean {

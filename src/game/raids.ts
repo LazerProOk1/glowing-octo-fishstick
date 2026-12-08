@@ -98,7 +98,7 @@ function payTribute(
 function formAlliances(tribes: Map<number, Tribe>, powers: ReadonlyMap<number, number>, tick: number, events: RelationEvent[]): void {
   const met = [...tribes.values()].filter((tribe) => tribe.met).map(({ id }) => id);
   const player = powers.get(PLAYER)!;
-  if (player === 0 || met.some((id) => player * 10 < powers.get(id)! * 13)) return;
+  if (player === 0 || met.some((id) => player * 10 < powers.get(id)! * 20)) return;
   for (const a of met) {
     for (const b of met) {
       if (a >= b) continue;

@@ -5,13 +5,16 @@ import type { Battle } from '../game/battles';
 import { rollChoice } from '../game/choices';
 import { checkContacts, nextQueuedContact, stepAttitude } from '../game/diplomacy';
 import { pushEvents, stepEconomy, type Economy } from '../game/economy';
+import type { GameEvent } from '../game/events';
 import { discoverFinds } from '../game/finds';
 import { rollNeighbourChoice } from '../game/neighbourEvents';
 import { ownersArray } from '../game/owners';
+import { gameOutcome, type GameOutcome } from '../game/outcome';
 import { stepRelations } from '../game/raids';
 import { scoutEyes, stepScouts, type Scouts } from '../game/scouts';
 import { stepSecession } from '../game/secession';
 import { stepSettlers, type Settlers } from '../game/settlers';
+import { newStats, tributeReceivedFromStep, updateStats, type GameStats } from '../game/stats';
 import { armyWarriorsByOwner } from '../game/strength';
 import type { Tribe } from '../game/tribes';
 import { sameVisibility, updateVisibility } from '../game/visibility';
@@ -27,13 +30,26 @@ export interface DayState {
   tribes?: Tribe[];
   armies?: Army[];
   battles?: Battle[];
+  stats?: GameStats;
+  outcome?: GameOutcome | null;
 }
+
+export type SteppedDayState = DayState & {
+  tribes: Tribe[];
+  armies: Army[];
+  battles: Battle[];
+  stats: GameStats;
+  outcome: GameOutcome | null;
+};
 
 /** One game day: process the player first, then advance the neighbours. */
 export function stepDay(
   state: DayState, world: World, tick: number,
-): DayState & { tribes: Tribe[]; armies: Army[]; battles: Battle[] } {
+): SteppedDayState {
   let { eco, vis, scouts, settlers, tribes = [], armies = [], battles = [] } = state;
+  let stats = state.stats ?? newStats(eco, Math.max(0, tick - 1));
+  let outcome: GameOutcome | null = state.outcome ?? null;
+  const prevEvents = eco.events;
   const previousTribes = tribes;
   const month = eco.monthsRun;
   const playerWarriors = armies.length > 0 ? (armyWarriorsByOwner(armies).get(1) ?? 0) : 0;
@@ -79,8 +95,13 @@ export function stepDay(
     if (contacted.vis !== vis) eco = discoverFinds(eco, world, contacted.vis, tick);
     vis = contacted.vis;
   }
+  let tributesReceived = 0;
   if (newMonth) {
-    if (tribes.length > 0) ({ eco, tribes } = stepRelations({ eco, tribes, tick, armies }, world));
+    if (tribes.length > 0) {
+      const beforeRelations = tribes;
+      ({ eco, tribes } = stepRelations({ eco, tribes, tick, armies }, world));
+      tributesReceived = tributeReceivedFromStep(beforeRelations, tribes, eco.monthsRun);
+    }
     eco = rollNeighbourChoice(eco, tribes, world, tick, settlers.map(({ target }) => target));
     eco = rollChoice(eco, { world, tick, scouts: scouts.list.length });
   }
@@ -98,13 +119,31 @@ export function stepDay(
   if (newMonth && tribes.length > 0) {
     ({ tribes, armies } = stepArmyAi({ eco, tribes, armies, world }));
   }
-  return { eco, vis, scouts, settlers, tribes, armies, battles };
+  stats = updateStats(stats, prevEvents, eco, { tributesReceived });
+  if (newMonth && outcome === null) {
+    const decided = gameOutcome({ eco, tribes, world });
+    if (decided !== null) {
+      outcome = decided;
+      const event: GameEvent = decided.kind === 'victory'
+        ? { kind: 'victory', tick, reason: decided.reason }
+        : { kind: 'defeat', tick, reason: decided.reason };
+      eco = pushEvents(eco, [event]);
+    }
+  }
+  return { eco, vis, scouts, settlers, tribes, armies, battles, stats, outcome };
 }
 
 export function stepDays(
   state: DayState, world: World, startTick: number, ticks: number,
-): DayState & { tribes: Tribe[]; armies: Army[]; battles: Battle[] } {
-  let day = { ...state, tribes: state.tribes ?? [], armies: state.armies ?? [], battles: state.battles ?? [] };
+): SteppedDayState {
+  let day: SteppedDayState = {
+    ...state,
+    tribes: state.tribes ?? [],
+    armies: state.armies ?? [],
+    battles: state.battles ?? [],
+    stats: state.stats ?? newStats(state.eco, startTick),
+    outcome: state.outcome ?? null,
+  };
   for (let i = 1; i <= ticks; i++) day = stepDay(day, world, startTick + i);
   return day;
 }

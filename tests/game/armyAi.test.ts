@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BASE_BIOMES } from '../../src/content/packs/base/biomes';
 import { marchArmy, recruitArmy, type Army } from '../../src/game/armies';
-import { stepArmyAi } from '../../src/game/armyAi';
+import { PEACE_WARRIOR_PERCENT, stepArmyAi, WAR_WARRIOR_PERCENT } from '../../src/game/armyAi';
 import { newEconomy, totalPop } from '../../src/game/economy';
 import { declareWar, WAR_COST } from '../../src/game/relations';
 import { newScouts } from '../../src/game/scouts';
@@ -52,7 +52,7 @@ function makeTribe(world: World, id: number, provinces: number[], overrides: Par
 }
 
 describe('AI army decisions', () => {
-  it('recruits up to 20% pop across at most 2 armies in biggest province at war, and disbands to 5% at peace', () => {
+  it(`recruits up to ${WAR_WARRIOR_PERCENT}% pop across at most 2 armies in biggest province at war, and disbands to ${PEACE_WARRIOR_PERCENT}% at peace`, () => {
     const world = graphWorld([[1], [0, 2], [1, 3], [2]]);
     const eco = newEconomy(world, [0]);
     const tribe = makeTribe(world, 2, [2, 3], { relation: 'war' });
@@ -60,20 +60,21 @@ describe('AI army decisions', () => {
     tribe.eco.provinces[1]!.pop = 50;
     tribe.eco.wood = 5000;
 
-    // 20% of 150 = 30 warriors, split into at most 2 armies in province 2 (biggest).
+    // WAR_WARRIOR_PERCENT of 150 warriors, split into at most 2 armies in province 2 (biggest).
+    const expectedWar = Math.floor(150 * WAR_WARRIOR_PERCENT / 100);
     const warStep = stepArmyAi({ eco, tribes: [tribe], armies: [], world });
     const aiArmies = warStep.armies.filter((a) => a.owner === 2);
     expect(aiArmies.length).toBeGreaterThanOrEqual(1);
     expect(aiArmies.length).toBeLessThanOrEqual(2);
     expect(aiArmies.every((a) => a.province === 2)).toBe(true);
-    expect(aiArmies.reduce((sum, a) => sum + a.warriors, 0)).toBe(30);
+    expect(aiArmies.reduce((sum, a) => sum + a.warriors, 0)).toBe(expectedWar);
 
-    // At peace, disbands excess back down to 5% of pop.
+    // At peace, disbands excess back down to PEACE_WARRIOR_PERCENT of pop.
     const peaceTribe: Tribe = { ...warStep.tribes[0]!, relation: 'peace' };
     const peaceStep = stepArmyAi({ eco, tribes: [peaceTribe], armies: warStep.armies, world });
     const popNow = totalPop(peaceStep.tribes[0]!.eco);
     const leftWarriors = peaceStep.armies.reduce((sum, a) => sum + a.warriors, 0);
-    expect(leftWarriors).toBeLessThanOrEqual(Math.floor(popNow * 5 / 100) + 1);
+    expect(leftWarriors).toBeLessThanOrEqual(Math.floor(popNow * PEACE_WARRIOR_PERCENT / 100) + 1);
   });
 
   it('targets weakest enemy army within 6 steps, prefers undefended player provinces, and retreats when outnumbered 2x', () => {

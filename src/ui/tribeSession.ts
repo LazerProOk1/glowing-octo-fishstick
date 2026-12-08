@@ -7,6 +7,7 @@ import {
   declareWar, demandTribute, offerPeace, proposePact, resolveRelationChoice, type PeaceKind,
 } from '../game/relations';
 import { validSaveNeighboursForWorld, validTribesForWorld, type GameSave } from '../game/save';
+import { updateStats, type GameStats } from '../game/stats';
 import { spawnTribes, tribeName, type Tribe } from '../game/tribes';
 import { isVisible } from '../game/visibility';
 import { formatInt, formatYear, MONTHS_GENITIVE, t } from '../i18n/ru';
@@ -54,46 +55,49 @@ export function formatMonthYear(monthsRun: number): string {
   return `${MONTHS_GENITIVE[month - 1] ?? ''} ${formatYear({ year })}`;
 }
 
+function withDiplomacyStats(
+  result: { eco: Economy; tribes: Tribe[] } | string,
+  prevEco: Economy,
+  stats?: GameStats,
+): { eco: Economy; tribes: Tribe[]; stats?: GameStats } | null {
+  if (typeof result === 'string') return null;
+  return stats ? { ...result, stats: updateStats(stats, prevEco.events, result.eco) } : result;
+}
+
 export function performGift(
-  eco: Economy, tribes: Tribe[], tick: number, tribeId: number, kind: GiftKind,
-): { eco: Economy; tribes: Tribe[] } | null {
-  const result = giveGift({ eco, tribes, tick }, tribeId, kind);
-  return typeof result === 'string' ? null : result;
+  eco: Economy, tribes: Tribe[], tick: number, tribeId: number, kind: GiftKind, stats?: GameStats,
+): { eco: Economy; tribes: Tribe[]; stats?: GameStats } | null {
+  return withDiplomacyStats(giveGift({ eco, tribes, tick }, tribeId, kind), eco, stats);
 }
 
 export function performTrade(
-  eco: Economy, tribes: Tribe[], tick: number, tribeId: number, get: TradeGet,
-): { eco: Economy; tribes: Tribe[] } | null {
-  const result = trade({ eco, tribes, tick }, tribeId, 'food', get);
-  return typeof result === 'string' ? null : result;
+  eco: Economy, tribes: Tribe[], tick: number, tribeId: number, get: TradeGet, stats?: GameStats,
+): { eco: Economy; tribes: Tribe[]; stats?: GameStats } | null {
+  return withDiplomacyStats(trade({ eco, tribes, tick }, tribeId, 'food', get), eco, stats);
 }
 
 export function performWar(
-  eco: Economy, tribes: Tribe[], tick: number, tribeId: number,
-): { eco: Economy; tribes: Tribe[] } | null {
-  const result = declareWar({ eco, tribes, tick }, tribeId);
-  return typeof result === 'string' ? null : result;
+  eco: Economy, tribes: Tribe[], tick: number, tribeId: number, stats?: GameStats,
+): { eco: Economy; tribes: Tribe[]; stats?: GameStats } | null {
+  return withDiplomacyStats(declareWar({ eco, tribes, tick }, tribeId), eco, stats);
 }
 
 export function performPeace(
-  eco: Economy, tribes: Tribe[], world: World, tick: number, tribeId: number, kind: PeaceKind,
-): { eco: Economy; tribes: Tribe[] } | null {
-  const result = offerPeace({ eco, tribes, world, tick }, tribeId, kind);
-  return typeof result === 'string' ? null : result;
+  eco: Economy, tribes: Tribe[], world: World, tick: number, tribeId: number, kind: PeaceKind, stats?: GameStats,
+): { eco: Economy; tribes: Tribe[]; stats?: GameStats } | null {
+  return withDiplomacyStats(offerPeace({ eco, tribes, world, tick }, tribeId, kind), eco, stats);
 }
 
 export function performPact(
-  eco: Economy, tribes: Tribe[], tick: number, tribeId: number,
-): { eco: Economy; tribes: Tribe[] } | null {
-  const result = proposePact({ eco, tribes, tick }, tribeId);
-  return typeof result === 'string' ? null : result;
+  eco: Economy, tribes: Tribe[], tick: number, tribeId: number, stats?: GameStats,
+): { eco: Economy; tribes: Tribe[]; stats?: GameStats } | null {
+  return withDiplomacyStats(proposePact({ eco, tribes, tick }, tribeId), eco, stats);
 }
 
 export function performTribute(
-  eco: Economy, tribes: Tribe[], world: World, tick: number, tribeId: number,
-): { eco: Economy; tribes: Tribe[] } | null {
-  const result = demandTribute({ eco, tribes, world, tick }, tribeId);
-  return typeof result === 'string' ? null : result;
+  eco: Economy, tribes: Tribe[], world: World, tick: number, tribeId: number, stats?: GameStats,
+): { eco: Economy; tribes: Tribe[]; stats?: GameStats } | null {
+  return withDiplomacyStats(demandTribute({ eco, tribes, world, tick }, tribeId), eco, stats);
 }
 
 export function tribeDiplomacyHandlers(
@@ -113,15 +117,25 @@ export function tribeDiplomacyHandlers(
 
 /** All decisions commit player stocks and neighbour state together. */
 export function performChoice(
-  eco: Economy, tribes: Tribe[], world: World, tick: number, index: number,
-): { eco: Economy; tribes: Tribe[] } | null {
+  eco: Economy, tribes: Tribe[], world: World, tick: number, index: number, stats?: GameStats,
+): { eco: Economy; tribes: Tribe[]; stats?: GameStats } | null {
   const { pending } = eco;
   if (pending === null) return null;
   if (pending.id === 'peaceOffer' || pending.id === 'tributeDemand') {
     if (pending.tribe === undefined) return null;
     const result = resolveRelationChoice({ eco, tribes, world, tick }, pending.id, pending.tribe, index);
-    return result.eco.pending === null ? { eco: result.eco, tribes: result.tribes } : null;
+    if (result.eco.pending !== null) return null;
+    return {
+      eco: result.eco,
+      tribes: result.tribes,
+      ...(stats ? { stats: updateStats(stats, eco.events, result.eco, { choicesMade: 1 }) } : {}),
+    };
   }
   const updated = resolveChoice(eco, world, index, tick);
-  return typeof updated === 'string' ? null : { eco: updated, tribes: applyContactChoice(tribes, pending, index) };
+  if (typeof updated === 'string') return null;
+  return {
+    eco: updated,
+    tribes: applyContactChoice(tribes, pending, index),
+    ...(stats ? { stats: updateStats(stats, eco.events, updated) } : {}),
+  };
 }

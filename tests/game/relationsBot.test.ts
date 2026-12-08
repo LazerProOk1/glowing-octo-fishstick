@@ -8,6 +8,7 @@ import { declareWar, demandTribute, relationOf, WAR_COST } from '../../src/game/
 import { newScouts } from '../../src/game/scouts';
 import { canSendSettlers, sendSettlers, settleTargetError } from '../../src/game/settlers';
 import { pickStartGroup } from '../../src/game/start';
+import { newStats } from '../../src/game/stats';
 import { strength } from '../../src/game/strength';
 import { spawnTribes } from '../../src/game/tribes';
 import { startVisibility } from '../../src/game/visibility';
@@ -66,10 +67,11 @@ function negotiate(
 
 function play(world: World) {
   const start = pickStartGroup(world);
+  const eco = newEconomy(world, start);
   let state: ReturnType<typeof stepDay> = {
-    eco: newEconomy(world, start), tribes: spawnTribes(world, start),
+    eco, tribes: spawnTribes(world, start),
     scouts: newScouts(), settlers: [], vis: startVisibility(world, start),
-    armies: [], battles: [],
+    armies: [], battles: [], stats: newStats(eco, 0), outcome: null,
   };
   const summary = { aiAiWars: 0, playerWars: 0, playerRaids: 0, raidsOnPlayer: 0, tributeAgreements: 0, choices: 0 };
   const years: object[] = [];

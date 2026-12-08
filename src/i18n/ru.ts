@@ -6,6 +6,7 @@ import { ruSettle } from './ruSettle';
 import { ruRound2 } from './ruRound2';
 import { ruRelations } from './ruRelations';
 import { ruArmies } from './ruArmies';
+import { ruOutcome } from './ruOutcome';
 
 /** All UI strings. No Cyrillic in literals in src/ui/*.ts — only t(key). */
 export const ru = {
@@ -17,6 +18,7 @@ export const ru = {
   ...ruNeighboursUi,
   ...ruRelations,
   ...ruArmies,
+  ...ruOutcome,
   'app.title': 'Стратегия поселения',
 
   'loading.title': 'Генерация мира',

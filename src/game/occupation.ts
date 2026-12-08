@@ -161,7 +161,7 @@ export function stepOccupation(input: StepOccupationInput): StepOccupationResult
         const fallen: FallenTribe = {
           id: loser.id,
           name: loser.name,
-          ...(loser.origin !== undefined ? { origin: loser.origin } : {}),
+          origin: loser.origin ?? province,
         };
         const existingFallen = eco.fallenTribes ?? [];
         const fallenTribes = existingFallen.some((f) => f.id === loser.id)
