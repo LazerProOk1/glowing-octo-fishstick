@@ -1,3 +1,4 @@
+import type { Army } from '../game/armies';
 import type { Economy } from '../game/economy';
 import type { Tribe } from '../game/tribes';
 import { t, type RuKey } from '../i18n/ru';
@@ -26,7 +27,7 @@ export class NeighboursPanel {
   private readonly empty = el('p', 'side-panel__empty', t('neighbours.empty'));
   private readonly chips = new Map<NeighboursSort, HTMLButtonElement>();
   private sort: NeighboursSort = 'nearest';
-  private last: { eco: Economy; tribes: readonly Tribe[]; world?: World } | null = null;
+  private last: { eco: Economy; tribes: readonly Tribe[]; world?: World; armies?: readonly Army[] } | null = null;
 
   constructor(private readonly handlers: NeighboursHandlers) {
     this.sortBar.setAttribute('role', 'group');
@@ -48,8 +49,8 @@ export class NeighboursPanel {
     this.element.append(this.sortBar, this.empty, this.list);
   }
 
-  update(eco: Economy, tribes: readonly Tribe[], world?: World): void {
-    this.last = { eco, tribes, world };
+  update(eco: Economy, tribes: readonly Tribe[], world?: World, armies?: readonly Army[]): void {
+    this.last = { eco, tribes, world, armies };
     this.render();
   }
 
@@ -63,10 +64,10 @@ export class NeighboursPanel {
 
   private render(): void {
     if (!this.last) return;
-    const { eco, tribes, world } = this.last;
+    const { eco, tribes, world, armies } = this.last;
     for (const [id, chip] of this.chips) chip.setAttribute('aria-pressed', String(id === this.sort));
     const active = (document.activeElement as { dataset?: { tribeAction?: string } } | null)?.dataset?.tribeAction;
-    const cards = neighboursListModel(eco, tribes, world, this.sort);
+    const cards = neighboursListModel(eco, tribes, world, this.sort, armies);
     this.sortBar.hidden = cards.length === 0;
     this.empty.hidden = cards.length > 0;
     this.list.hidden = cards.length === 0;

@@ -1,3 +1,4 @@
+import type { Army } from '../game/armies';
 import type { Economy } from '../game/economy';
 import type { Tribe } from '../game/tribes';
 import { t } from '../i18n/ru';
@@ -30,7 +31,7 @@ export class TribeWindow {
   private readonly root = el('div', 'tribe-window');
   private readonly card = el('section', 'tribe-window__card ui-panel');
   private tribeId: number | null = null;
-  private last: { eco: Economy; tribes: readonly Tribe[]; world?: World } | null = null;
+  private last: { eco: Economy; tribes: readonly Tribe[]; world?: World; armies?: readonly Army[] } | null = null;
 
   constructor(parent: HTMLElement, private readonly handlers: TribeWindowHandlers) {
     this.root.hidden = true;
@@ -49,16 +50,16 @@ export class TribeWindow {
     return this.tribeId;
   }
 
-  open(tribeId: number, eco: Economy, tribes: readonly Tribe[], world?: World): void {
+  open(tribeId: number, eco: Economy, tribes: readonly Tribe[], world?: World, armies?: readonly Army[]): void {
     const fresh = this.tribeId !== tribeId;
     this.tribeId = tribeId;
-    this.last = { eco, tribes, world };
+    this.last = { eco, tribes, world, armies };
     this.render();
     if (fresh && !this.root.hidden) this.card.focus({ preventScroll: true });
   }
 
-  update(eco: Economy, tribes: readonly Tribe[], world?: World): void {
-    this.last = { eco, tribes, world };
+  update(eco: Economy, tribes: readonly Tribe[], world?: World, armies?: readonly Army[]): void {
+    this.last = { eco, tribes, world, armies };
     if (this.tribeId !== null) this.render();
   }
 
@@ -83,7 +84,7 @@ export class TribeWindow {
       return;
     }
     const active = (document.activeElement as { dataset?: { tribeAction?: string } } | null)?.dataset?.tribeAction;
-    const model = tribeWindowModel(last.eco, tribe, last.world);
+    const model = tribeWindowModel(last.eco, tribe, last.world, last.armies);
     this.root.hidden = false;
 
     const closeBtn = el('button', 'ui-button tribe-window__close', '×');

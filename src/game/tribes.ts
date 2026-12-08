@@ -49,6 +49,10 @@ export interface Tribe {
   /** AI wars' scheduled end months by opposing tribe id. */
   warEnds?: Record<number, number>;
   lastOfferMonth?: number;
+  /** Extra population growth rate in percent (e.g. 20 = +20%). */
+  growthBonus?: number;
+  /** Total months of tribute paid to the player since last war. */
+  tributeMonths?: number;
 }
 
 export function clampAttitude(attitude: number): number {
@@ -69,6 +73,8 @@ const NEAR_PLAYER_DISTANCE = 6;
 const TRIBE_DISTANCE = 4;
 const CORE_POP = 60;
 const VILLAGE_POP = 30;
+const NEAR_POPS = [100, 60, 60] as const;
+export const NEAR_RIVAL_GROWTH_BONUS = 20;
 const MAX_TRIBES = 20;
 // Like province names, ethnonyms are transliterated in Cyrillic code point order.
 const ALPHABET = 'abvgde-zijklmnoprstu-------y';
@@ -145,7 +151,11 @@ function startQuality(world: World, id: number, pop: number): number {
   return Math.floor(annualFood / 4) - summer.eat + 2 * summer.produce.wood + summer.cap;
 }
 
-interface StartCandidate { core: number; village: number; quality: number; tie: number; near: boolean }
+interface StartCandidate { core: number; village: number; third?: number; quality: number; tie: number; near: boolean }
+
+function candidateProvinces({ core, village, third }: Pick<StartCandidate, 'core' | 'village' | 'third'>): number[] {
+  return third === undefined ? [core, village] : [core, village, third];
+}
 
 /** Try the best close starts first, but backtrack if one crowds out the rest. */
 function closeStarts(
@@ -160,9 +170,14 @@ function closeStarts(
     rings.set(id, nearby);
     return nearby;
   };
-  const fits = ({ core, village }: StartCandidate, other: StartCandidate): boolean =>
-    !ring(core).has(other.core) && !ring(core).has(other.village)
-      && !ring(village).has(other.core) && !ring(village).has(other.village);
+  const fits = (a: StartCandidate, b: StartCandidate): boolean => {
+    const psA = candidateProvinces(a);
+    const psB = candidateProvinces(b);
+    return psA.every((pA) => {
+      const rA = ring(pA);
+      return psB.every((pB) => !rA.has(pB));
+    });
+  };
   const chosen: StartCandidate[] = [];
   let best: StartCandidate[] = [];
   const search = (start: number): boolean => {
@@ -200,41 +215,75 @@ export function spawnTribes(world: World, playerIds: readonly number[]): Tribe[]
   landWithin(world, playerIds, NEAR_PLAYER_DISTANCE, (id) => { near[id] = 1; });
   const eligible = land.filter(({ id }) => !blocked[id] && landmass[id]! >= MIN_LANDMASS);
   const villages = new Map(eligible.map(({ id }) => [id, startQuality(world, id, VILLAGE_POP)]));
+  const nearVillages = new Map(eligible.map(({ id }) => [id, startQuality(world, id, NEAR_POPS[1])]));
+  const nearThirds = new Map(eligible.map(({ id }) => [id, startQuality(world, id, NEAR_POPS[2])]));
   const candidates: StartCandidate[] = [];
+  const nearCandidates: StartCandidate[] = [];
   const { seed } = world.params;
   const rng = createRng(`${seed}:tribe-spawn`);
   for (const { id: core, neighbors } of eligible) {
     const coreQuality = startQuality(world, core, CORE_POP);
-    if (coreQuality < 0) continue;
+    if (coreQuality >= 0) {
+      for (const village of neighbors) {
+        const villageQuality = villages.get(village) ?? -1;
+        if (villageQuality < 0) continue;
+        candidates.push({
+          core, village, quality: coreQuality + villageQuality, tie: rng.int(0, 1_000_000),
+          near: near[core] === 1 || near[village] === 1,
+        });
+      }
+    }
+    const nearCoreQuality = startQuality(world, core, NEAR_POPS[0]);
+    if (nearCoreQuality < 0) continue;
     for (const village of neighbors) {
-      const villageQuality = villages.get(village) ?? -1;
-      if (villageQuality < 0) continue;
-      candidates.push({
-        core, village, quality: coreQuality + villageQuality, tie: rng.int(0, 1_000_000),
-        near: near[core] === 1 || near[village] === 1,
-      });
+      const nvQuality = nearVillages.get(village) ?? -1;
+      if (nvQuality < 0) continue;
+      const thirds: { id: number; quality: number }[] = [];
+      for (const third of [...neighbors, ...world.provinces[village]!.neighbors]) {
+        if (third === core || third === village) continue;
+        if (near[core] !== 1 && near[village] !== 1 && near[third] !== 1) continue;
+        const ntQuality = nearThirds.get(third) ?? -1;
+        if (ntQuality < 0) continue;
+        if (!thirds.some((entry) => entry.id === third)) thirds.push({ id: third, quality: ntQuality });
+      }
+      thirds.sort((a, b) => b.quality - a.quality || a.id - b.id);
+      for (const third of thirds) {
+        nearCandidates.push({
+          core, village, third: third.id, quality: nearCoreQuality + nvQuality + third.quality,
+          tie: rng.int(0, 1_000_000), near: true,
+        });
+      }
     }
   }
   candidates.sort((a, b) => b.quality - a.quality || a.tie - b.tie);
+  nearCandidates.sort((a, b) => b.quality - a.quality || a.tie - b.tie);
 
   const tribes: Tribe[] = [];
   const nearTarget = world.params.options.size === 'small' ? 2 : 3;
   const checked = new Map<StartCandidate, Economy | null>();
   const checkedEconomy = (candidate: StartCandidate): Economy | null => {
     if (checked.has(candidate)) return checked.get(candidate) ?? null;
-    const { core, village } = candidate;
-    const eco = newEconomy(world, [core, village]);
-    eco.provinces = [startingProvince(world, core, CORE_POP), startingProvince(world, village, VILLAGE_POP)];
+    const provinces = candidateProvinces(candidate);
+    const pops = candidate.third === undefined ? [CORE_POP, VILLAGE_POP] : NEAR_POPS;
+    const total = pops.reduce((s, p) => s + p, 0);
+    const eco = newEconomy(world, provinces);
+    eco.provinces = provinces.map((id, i) => startingProvince(world, id, pops[i]!));
     const food = foodProjection(eco, world, 0);
-    const safe = food.length >= 12 && food.every((stock) => stock > (CORE_POP + VILLAGE_POP) * FOOD_PER_PERSON);
+    const safe = food.length >= 12 && food.every((stock) => stock > total * FOOD_PER_PERSON);
     if (candidate.near) checked.set(candidate, safe ? eco : null);
     return safe ? eco : null;
   };
-  const nearby = closeStarts(world, candidates.filter(({ near: isNear }) => isNear), nearTarget,
-    (candidate) => checkedEconomy(candidate) !== null);
+  const nearby = closeStarts(
+    world,
+    [...nearCandidates, ...candidates.filter(({ near: isNear }) => isNear)],
+    nearTarget,
+    (candidate) => checkedEconomy(candidate) !== null,
+  );
+  const nearSet = new Set(nearby);
+  let rivalAssigned = false;
   for (const candidate of [...nearby, ...candidates.filter(({ near: isNear }) => !isNear)]) {
-    const { core, village } = candidate;
-    if (blocked[core] || blocked[village]) continue;
+    const provinces = candidateProvinces(candidate);
+    if (provinces.some((id) => blocked[id])) continue;
     const eco = checkedEconomy(candidate);
     if (!eco) continue;
     const colour = tribes.length;
@@ -244,9 +293,11 @@ export function spawnTribes(world: World, playerIds: readonly number[]): Tribe[]
       id, name: tribeName(seed, colour), colour, eco, settlers: [], kin: false, parent: null,
       attitude: 0, grudge: 0, met: false, lastGiftMonth: -99, lastTradeMonth: -99,
       relation: 'peace', wars: [], allies: [], memory: [], warEnds: {},
+      ...(!rivalAssigned && nearSet.has(candidate) ? { growthBonus: NEAR_RIVAL_GROWTH_BONUS } : {}),
     });
+    if (nearSet.has(candidate)) rivalAssigned = true;
     if (tribes.length === target) break;
-    landWithin(world, [core, village], TRIBE_DISTANCE - 1, block);
+    landWithin(world, provinces, TRIBE_DISTANCE - 1, block);
   }
   return tribes;
 }

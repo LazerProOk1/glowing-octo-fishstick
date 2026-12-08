@@ -1,7 +1,9 @@
-import { OCCUPY_DAYS, type Army } from './armies';
+import { DISBAND_RETURN_DAYS, GATHER_DAYS, OCCUPY_DAYS, type Army, type ReturningWarriors } from './armies';
 import { BATTLE_REASONS, BATTLE_TERRAINS, type Battle } from './battles';
+import { dateOfTick } from './calendar';
 import { pushEvents, type Economy, type FallenTribe } from './economy';
 import type { GameEvent } from './events';
+import { seasonOfMonth } from './seasons';
 import { changeAttitude, type Tribe } from './tribes';
 import type { World } from '../sim/world/types';
 
@@ -101,10 +103,12 @@ export function stepOccupation(input: StepOccupationInput): StepOccupationResult
       movedProvince = eco.provinces.find((p) => p.id === province) ?? null;
       if (movedProvince) {
         const pending = eco.pending?.province === province ? null : eco.pending;
+        const returningWarriors = eco.returningWarriors?.filter((r) => r.province !== province);
         eco = {
           ...eco,
           provinces: eco.provinces.filter((p) => p.id !== province),
           pending,
+          ...(returningWarriors !== undefined ? { returningWarriors } : {}),
         };
       }
     } else {
@@ -201,9 +205,33 @@ export function stepOccupation(input: StepOccupationInput): StepOccupationResult
   return { eco, tribes, armies, battles };
 }
 
+export function stepReturningWarriors(eco: Economy): Economy {
+  const list = eco.returningWarriors;
+  if (!list || list.length === 0) return eco;
+  const ownIds = new Set(eco.provinces.map((p) => p.id));
+  const arrived = new Map<number, number>();
+  const remaining: ReturningWarriors[] = [];
+  for (const entry of list) {
+    if (!ownIds.has(entry.province)) continue;
+    if (entry.daysLeft <= 1) {
+      arrived.set(entry.province, (arrived.get(entry.province) ?? 0) + entry.warriors);
+    } else {
+      remaining.push({ ...entry, daysLeft: entry.daysLeft - 1 });
+    }
+  }
+  const provinces = arrived.size === 0
+    ? eco.provinces
+    : eco.provinces.map((p) => {
+      const add = arrived.get(p.id);
+      return add ? { ...p, pop: p.pop + add } : p;
+    });
+  return { ...eco, provinces, returningWarriors: remaining };
+}
+
 /**
- * Attrition:
- * - In enemy or free land: -1% warriors every 30 days (min 1 when > 20).
+ * Attrition (foreign/free land only; never on own land):
+ * - Periodic every 30 days: -1% warriors (min 1 when > 20).
+ * - Winter monthly tick: -2% warriors (min 1 when > 20) only in foreign/free land.
  * - Food shortage of the owner (food <= 0 on monthly tick): -3% per month.
  */
 export function stepArmyAttrition(
@@ -213,9 +241,13 @@ export function stepArmyAttrition(
   tribes: readonly Tribe[],
   tick: number,
   newMonth: boolean,
-): { armies: Army[]; attritionProvinces: Set<number> } {
+): { armies: Army[]; attritionProvinces: Set<number>; attritionOwners: Map<number, Set<number>> } {
   const periodic = tick > 0 && tick % 30 === 0;
-  if (!periodic && !newMonth) return { armies: inputArmies as Army[], attritionProvinces: new Set() };
+  const winterMonth = newMonth && seasonOfMonth(dateOfTick(tick).month) === 'winter';
+  const hasFlaggedHome = inputArmies.some((a) => a.attrition && a.battle === null && (owners[a.province] ?? 0) === a.owner);
+  if (!periodic && !newMonth && !hasFlaggedHome) {
+    return { armies: inputArmies as Army[], attritionProvinces: new Set(), attritionOwners: new Map() };
+  }
 
   const hungryOwners = new Set<number>();
   if (newMonth) {
@@ -224,30 +256,49 @@ export function stepArmyAttrition(
       if (tribe.eco.food <= 0) hungryOwners.add(tribe.id);
     }
   }
-  if (!periodic && hungryOwners.size === 0) {
-    return { armies: inputArmies as Army[], attritionProvinces: new Set() };
+  if (!periodic && !winterMonth && hungryOwners.size === 0 && !hasFlaggedHome) {
+    return { armies: inputArmies as Army[], attritionProvinces: new Set(), attritionOwners: new Map() };
   }
 
   const attritionProvinces = new Set<number>();
+  const attritionOwners = new Map<number, Set<number>>();
   const armies: Army[] = [];
   for (const army of inputArmies) {
-    let warriors = army.warriors;
     const provOwner = owners[army.province] ?? 0;
-    if (periodic && provOwner !== army.owner && warriors > 20) {
-      const loss = Math.max(1, Math.floor(warriors / 100));
-      warriors = Math.max(0, warriors - loss);
-      attritionProvinces.add(army.province);
+    if (provOwner === army.owner) {
+      // No attrition on own land.
+      if (army.attrition && army.battle === null) {
+        const rested = { ...army };
+        delete rested.attrition;
+        armies.push(rested);
+      } else {
+        armies.push(army);
+      }
+      continue;
+    }
+    let warriors = army.warriors;
+    if (periodic && warriors > 20) {
+      warriors = Math.max(0, warriors - Math.max(1, Math.floor(warriors / 100)));
+    }
+    // Winter attrition only in foreign/free land (provOwner !== army.owner, already checked above).
+    if (winterMonth && warriors > 20) {
+      warriors = Math.max(0, warriors - Math.max(1, Math.floor(warriors * 2 / 100)));
     }
     if (newMonth && hungryOwners.has(army.owner) && warriors > 0) {
-      const loss = Math.ceil(warriors * 3 / 100);
-      warriors = Math.max(0, warriors - loss);
+      warriors = Math.max(0, warriors - Math.ceil(warriors * 3 / 100));
+    }
+    const suffered = warriors < army.warriors;
+    if (suffered) {
       attritionProvinces.add(army.province);
+      let set = attritionOwners.get(army.province);
+      if (!set) { set = new Set(); attritionOwners.set(army.province, set); }
+      set.add(army.owner);
     }
     if (warriors > 0) {
-      armies.push(warriors === army.warriors ? army : { ...army, warriors });
+      armies.push(!suffered ? army : { ...army, warriors, attrition: true });
     }
   }
-  return { armies, attritionProvinces };
+  return { armies, attritionProvinces, attritionOwners };
 }
 
 export function validFallenTribe(v: unknown): boolean {
@@ -277,12 +328,28 @@ function validSideReport(v: unknown): boolean {
     && validOwnerId(v.owner) && isNonnegInt(v.start) && isNonnegInt(v.end);
 }
 
+function validReasonList(v: unknown): boolean {
+  return Array.isArray(v) && v.length <= 3 && v.every((r) => oneOf(BATTLE_REASONS, r));
+}
+
 function validBattleReport(v: unknown): boolean {
   return isObj(v) && onlyKeys(v, ['province', 'attacker', 'defender', 'winner', 'terrain', 'river', 'ratio', 'reasons'])
     && isNonnegInt(v.province) && validSideReport(v.attacker) && validSideReport(v.defender)
     && validOwnerId(v.winner) && oneOf(BATTLE_TERRAINS, v.terrain) && typeof v.river === 'boolean'
-    && isNonnegInt(v.ratio) && Array.isArray(v.reasons) && v.reasons.length <= 3
-    && v.reasons.every((r) => oneOf(BATTLE_REASONS, r));
+    && isNonnegInt(v.ratio) && isObj(v.reasons) && onlyKeys(v.reasons, ['ours', 'theirs'])
+    && validReasonList(v.reasons.ours) && validReasonList(v.reasons.theirs);
+}
+
+export function migrateArmyEvent(v: unknown): unknown {
+  if (!isObj(v) || v.kind !== 'battleEnded' || !isObj(v.report) || !Array.isArray(v.report.reasons)) return v;
+  const isDef = isObj(v.report.defender) && v.report.defender.owner === 1;
+  const ours: unknown[] = [];
+  const theirs: unknown[] = [];
+  for (const r of v.report.reasons) {
+    if (r === 'outnumbering' || (r === 'riverCrossing' && !isDef) || (typeof r === 'string' && r.startsWith('terrain') && isDef)) ours.push(r);
+    else theirs.push(r);
+  }
+  return { ...v, report: { ...v.report, reasons: { ours, theirs } } };
 }
 
 export function validArmyEvent(v: Obj): boolean {
@@ -302,24 +369,34 @@ export function validArmyEvent(v: Obj): boolean {
   }
 }
 
+export function validReturningWarriors(v: unknown): v is ReturningWarriors {
+  return isObj(v) && onlyKeys(v, ['province', 'warriors', 'daysLeft'])
+    && isNonnegInt(v.province) && isNonnegInt(v.warriors) && v.warriors >= 1
+    && isNonnegInt(v.daysLeft) && v.daysLeft >= 1 && v.daysLeft <= DISBAND_RETURN_DAYS;
+}
+
 export function validArmyRecord(v: unknown): v is Army {
-  return isObj(v) && onlyKeys(v, ['id', 'owner', 'province', 'warriors', 'startWarriors', 'task', 'target', 'path', 'daysLeft', 'battle', 'occupyDays'])
+  return isObj(v) && onlyKeys(v, ['id', 'owner', 'province', 'warriors', 'startWarriors', 'task', 'target', 'path', 'daysLeft', 'battle', 'occupyDays', 'gatherDays', 'attrition'])
     && isNonnegInt(v.id) && v.id >= 1 && validOwnerId(v.owner) && isNonnegInt(v.province)
     && isNonnegInt(v.warriors) && v.warriors >= 1 && isNonnegInt(v.startWarriors) && v.startWarriors >= 1
     && oneOf(ARMY_TASKS, v.task) && (v.target === null || isNonnegInt(v.target))
     && Array.isArray(v.path) && v.path.every(isNonnegInt) && isNonnegInt(v.daysLeft)
     && (v.battle === null || (isNonnegInt(v.battle) && v.battle >= 1))
-    && isNonnegInt(v.occupyDays) && v.occupyDays <= OCCUPY_DAYS;
+    && isNonnegInt(v.occupyDays) && v.occupyDays <= OCCUPY_DAYS
+    && (v.gatherDays === undefined || (isNonnegInt(v.gatherDays) && v.gatherDays <= GATHER_DAYS))
+    && (v.attrition === undefined || typeof v.attrition === 'boolean');
 }
 
 export function validBattleRecord(v: unknown): v is Battle {
   const side = (s: unknown) => isObj(s) && onlyKeys(s, ['owner', 'startWarriors'])
     && validOwnerId(s.owner) && isNonnegInt(s.startWarriors) && s.startWarriors >= 1;
-  return isObj(v) && onlyKeys(v, ['id', 'province', 'attacker', 'defender', 'days', 'river', 'terrain', 'hadAttrition'])
+  return isObj(v) && onlyKeys(v, ['id', 'province', 'attacker', 'defender', 'days', 'river', 'terrain', 'hadAttrition', 'attAttrition', 'defAttrition'])
     && isNonnegInt(v.id) && v.id >= 1 && isNonnegInt(v.province)
     && side(v.attacker) && side(v.defender)
     && isNonnegInt(v.days) && typeof v.river === 'boolean' && oneOf(BATTLE_TERRAINS, v.terrain)
-    && typeof v.hadAttrition === 'boolean';
+    && typeof v.hadAttrition === 'boolean'
+    && (v.attAttrition === undefined || typeof v.attAttrition === 'boolean')
+    && (v.defAttrition === undefined || typeof v.defAttrition === 'boolean');
 }
 
 export function validArmiesForWorld(

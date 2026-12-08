@@ -34,8 +34,8 @@ describe('eventLines', () => {
       { kind: 'townGrew', tick: 3, province: 7, tier: 3 },
     ], seed).map(({ text, tone, icon }) => [text, tone, icon])).toEqual([
       [`«${name}»: болезнь, умерло 8 чел.`, 'warning', 'disease'],
-      [`${name} стал деревней`, 'neutral', 'town'],
-      [`${name} стал городом`, 'neutral', 'town'],
+      [`${name} — теперь деревня`, 'neutral', 'town'],
+      [`${name} — теперь город`, 'neutral', 'town'],
     ]);
   });
 

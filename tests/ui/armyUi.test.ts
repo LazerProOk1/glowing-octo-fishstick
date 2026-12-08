@@ -8,6 +8,7 @@ import { t } from '../../src/i18n/ru';
 import { defaultParams } from '../../src/sim/world/params';
 import type { Province, World } from '../../src/sim/world/types';
 import { armyMarchTarget, armyRowModel, battleReportModel, recruitPanelModel } from '../../src/ui/armyControl';
+import { battleToAutoOpen, newPlayerBattles } from '../../src/ui/battleAuto';
 import { ArmyPanel } from '../../src/ui/armyPanel';
 import { BattleModal } from '../../src/ui/battleModal';
 import { chronicleLines } from '../../src/ui/chronicleModel';
@@ -161,11 +162,22 @@ describe('armyRowModel & ArmyPanel', () => {
     expect(fightRow.home.disabled).toBe(true);
     expect(fightRow.disband.disabled).toBe(true);
     expect(fightRow.reasons).toEqual(['Отряд сейчас в бою']);
+
+    const staying: Army = { ...marching, province: 0, task: 'defend', path: [], target: null, daysLeft: 0 };
+    const homeRow = armyRowModel({ eco, tribes: [], armies: [staying], world }, staying, null, null);
+    expect(homeRow.home.disabled).toBe(true);
+    expect(homeRow.home.reason).toBe(t('army.err.alreadyHome'));
+
+    const gathering: Army = { ...staying, gatherDays: 12 };
+    const gatheringEco = { ...eco, returningWarriors: [{ province: 0, warriors: 10, daysLeft: 8 }] };
+    const gatherRow = armyRowModel({ eco: gatheringEco, tribes: [], armies: [gathering], world }, gathering, null, null);
+    expect(gatherRow.gatheringText).toBe('Собирается (12 из 20 дн.)');
+    expect(gatherRow.returningText).toBe('Воины возвращаются (8 из 20 дн.)');
   });
 
   it('renders army rows and dispatches task/march/disband callbacks', () => {
     const { root, parent } = mount();
-    const handlers = { onDefend: vi.fn(), onMarch: vi.fn(), onHome: vi.fn(), onDisband: vi.fn() };
+    const handlers = { onDefend: vi.fn(), onMarch: vi.fn(), onHome: vi.fn(), onDisband: vi.fn(), onShow: vi.fn() };
     const panel = new ArmyPanel(parent, handlers);
     const card = root.children[0]!;
     const army: Army = {
@@ -176,15 +188,18 @@ describe('armyRowModel & ArmyPanel', () => {
     const row = card.children[0]!;
     expect(row.classes.has('army-panel__row--selected')).toBe(true);
     const actions = row.children[4]!;
-    const [defendBtn, marchBtn, homeBtn, disbandBtn] = actions.children;
+    const [defendBtn, marchBtn, homeBtn, disbandBtn, showBtn] = actions.children;
     expect(homeBtn!.disabled).toBe(true);
     expect(disbandBtn!.disabled).toBe(false);
+    expect(showBtn!.textContent).toBe('К отряду');
     defendBtn!.trigger('click');
     marchBtn!.trigger('click');
     disbandBtn!.trigger('click');
+    showBtn!.trigger('click');
     expect(handlers.onDefend).toHaveBeenCalledWith(3);
     expect(handlers.onMarch).toHaveBeenCalledWith(3);
     expect(handlers.onDisband).toHaveBeenCalledWith(3);
+    expect(handlers.onShow).toHaveBeenCalledWith(3);
   });
 });
 
@@ -252,7 +267,10 @@ describe('province card recruitment', () => {
       id, owner: 1, province: 0, warriors: 10, startWarriors: 10,
       task: 'defend', target: null, path: [], daysLeft: 0, battle: null, occupyDays: 0,
     }));
-    expect(recruitPanelModel(eco, armies, 0).reason).toBe('Войск: 3 из 3');
+    const full = recruitPanelModel(eco, armies, 0);
+    expect(full.reason).toBe('Войск: 3 из 3');
+    expect(full.limitText).toBe('Войск 3 из 3 — распустите отряд');
+    expect(recruitPanelModel(eco, [], 0).limitText).toBeNull();
   });
 
   it('renders recruit chips on own province card and triggers onRecruit', () => {
@@ -289,7 +307,7 @@ describe('battle report modal, journal, toasts & chronicle', () => {
       terrain: 'hills',
       river: true,
       ratio: 217,
-      reasons: ['terrainHills', 'riverCrossing', 'outnumbered', 'attrition'] as unknown as Extract<GameEvent, { kind: 'battleEnded' }>['report']['reasons'],
+      reasons: { ours: ['riverCrossing', 'attrition'], theirs: ['terrainHills', 'outnumbered'] },
     },
   };
 
@@ -302,11 +320,32 @@ describe('battle report modal, journal, toasts & chronicle', () => {
     expect(model.winnerText).toBe('Племя «Велгоры»');
     expect(model.terrainText).toBe('холмы · переправа через реку');
     expect(model.reasons).toEqual([
-      'Враг держал холмы (+25 %).',
       'Переправа через реку (−20 %).',
-      'Их было вдвое больше.',
       'Усталость в чужой земле.',
+      'Враг держал холмы (+25 %).',
+      'Их было вдвое больше.',
     ]);
+  });
+
+  it('accepts the old flat reason list and shows it under «У нас»', () => {
+    const legacy = {
+      ...battleEvent,
+      report: { ...battleEvent.report, reasons: ['terrainHills', 'riverCrossing'] },
+    } as unknown as typeof battleEvent;
+    const model = battleReportModel(legacy, seed, [tribe]);
+    expect(model.reasons).toHaveLength(2);
+    expect(model.whyOurs).toHaveLength(2);
+    expect(model.whyTheirs).toEqual([]);
+  });
+
+  it('auto-opens the first battle and every lost battle, but not later wins', () => {
+    const won = { ...battleEvent, report: { ...battleEvent.report, winner: 1 } };
+    expect(newPlayerBattles([], [battleEvent])).toEqual([battleEvent]);
+    expect(newPlayerBattles([battleEvent], [battleEvent])).toEqual([]);
+    expect(battleToAutoOpen([won], false)).toBe(won);
+    expect(battleToAutoOpen([won], true)).toBeNull();
+    expect(battleToAutoOpen([battleEvent], true)).toBe(battleEvent);
+    expect(battleToAutoOpen([], true)).toBeNull();
   });
 
   it('opens BattleModal from clicking a battleEnded journal row or toast', () => {

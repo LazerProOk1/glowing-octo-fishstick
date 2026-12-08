@@ -49,6 +49,43 @@ export function fullLabelZoom(cells: number, provinces: number): number {
 
 type Label = { text: Text; own: boolean };
 
+/** Province id under a world point in cells (the hover pick); null — none. */
+export type ProvincePick = (x: number, y: number) => number | null;
+export type LabelFit = { ax: number; ay: number; offset: number };
+/** Search radius (cells) for a label point inside the province when its centre cell is not picked as it. */
+const ANCHOR_RADIUS = 40;
+
+/** The province's own interior label point (cell units): the centre if the hover pick agrees, else the nearest picked point. */
+export function findAnchor(pick: ProvincePick, id: number, cx: number, cy: number): { x: number; y: number } | null {
+  const x0 = cx + 0.5;
+  const y0 = cy + 0.5;
+  if (pick(x0, y0) === id) return { x: x0, y: y0 };
+  for (let r = 1; r <= ANCHOR_RADIUS; r++) {
+    for (let k = 0; k < 16; k++) {
+      const a = (k / 16) * Math.PI * 2;
+      const x = x0 + Math.cos(a) * r;
+      const y = y0 + Math.sin(a) * r;
+      if (pick(x, y) === id) return { x, y };
+    }
+  }
+  return null;
+}
+
+/**
+ * Screen offset (px) of the label top below the anchor so the whole box (centre and both ends at mid height)
+ * stays on the province under the pick; shrinks the offset to 0, then null — it does not fit, drop the label.
+ */
+export function fitLabelOffset(
+  pick: ProvincePick, id: number, ax: number, ay: number, zoom: number, halfW: number,
+): number | null {
+  for (const offset of [OFFSET_PX, OFFSET_PX / 2, 0]) {
+    const my = ay + (offset + LABEL_H / 2) / zoom;
+    const hw = halfW / zoom;
+    if (pick(ax, my) === id && pick(ax - hw, my) === id && pick(ax + hw, my) === id) return offset;
+  }
+  return null;
+}
+
 /** Screen px kept free between two label boxes side by side, so neighbouring names never read as one word. */
 export const LABEL_GAP_PX = 10;
 
@@ -92,6 +129,9 @@ export class LabelLayer {
   private view: { cam: Camera; width: number; height: number } | null = null;
   private pending = false;
   private destroyed = false;
+  private pick: ProvincePick | null = null;
+  private anchors = new Map<number, { x: number; y: number } | null>();
+  private fits = new Map<number, { zoom: number; chars: number; offset: number | null }>();
 
   constructor() {
     this.container.eventMode = 'none';
@@ -104,8 +144,18 @@ export class LabelLayer {
     }
   }
 
+  /** Hover pick used to keep every label on its own province; without it labels sit at the province centre. */
+  setPicker(pick: ProvincePick | null): void {
+    this.pick = pick;
+    this.anchors.clear();
+    this.fits.clear();
+    this.refresh();
+  }
+
   setWorld(world: World | null): void {
     this.world = world;
+    this.anchors.clear();
+    this.fits.clear();
     this.own = new Set();
     this.vis = null;
     this.fullZoom = world ? fullLabelZoom(world.w * world.h, world.provinces.length) : 1;
@@ -147,6 +197,25 @@ export class LabelLayer {
     this.world = this.vis = null;
   }
 
+  private anchor(id: number, c: { x: number; y: number }): { x: number; y: number } | null {
+    if (!this.pick) return { x: c.x + 0.5, y: c.y + 0.5 };
+    let a = this.anchors.get(id);
+    if (a === undefined) {
+      a = findAnchor(this.pick, id, c.x, c.y);
+      this.anchors.set(id, a);
+    }
+    return a;
+  }
+
+  private offsetFor(id: number, a: { x: number; y: number }, zoom: number, chars: number, halfW: number): number | null {
+    if (!this.pick) return OFFSET_PX;
+    const hit = this.fits.get(id);
+    if (hit && hit.zoom === zoom && hit.chars === chars) return hit.offset;
+    const offset = fitLabelOffset(this.pick, id, a.x, a.y, zoom, halfW);
+    this.fits.set(id, { zoom, chars, offset });
+    return offset;
+  }
+
   private clear(): void {
     for (const { text } of this.labels.values()) text.destroy();
     this.labels.clear();
@@ -164,15 +233,19 @@ export class LabelLayer {
     const consider = (id: number, own: boolean): void => {
       const p = world.provinces[id];
       if (!p?.isLand) return;
-      const sx = (p.center.x + 0.5 - cam.x) * cam.zoom + width / 2;
-      const sy = (p.center.y + 0.5 - cam.y) * cam.zoom + height / 2;
+      const a = this.anchor(id, p.center);
+      if (!a) return;
+      const sx = (a.x - cam.x) * cam.zoom + width / 2;
+      const sy = (a.y - cam.y) * cam.zoom + height / 2;
       if (sx < -MARGIN_PX || sx > width + MARGIN_PX || sy < -MARGIN_PX || sy > height + MARGIN_PX) return;
       const name = provinceName(world.params.seed, id).toUpperCase();
       const half = (name.length * CHAR_PX) / 2;
+      const offset = this.offsetFor(id, a, cam.zoom, name.length, half);
+      if (offset === null) return;
       // Own names show in full; other names fade with zoom. Any name yields to already placed labels.
       const alpha = own ? 1 : fade * exploredFade(Math.sqrt(p.cellCount) * cam.zoom, 2 * half * SPAN_PER_WIDTH);
       if (alpha <= 0) return;
-      const top = sy + OFFSET_PX;
+      const top = sy + offset;
       if (!boxes.place(sx - half, top, sx + half, top + LABEL_H)) return;
       let label = this.labels.get(id);
       if (label && label.own !== own) {
@@ -190,13 +263,14 @@ export class LabelLayer {
           style: own ? this.styles.own : this.styles.other,
         });
         text.anchor.set(0.5, 0);
-        text.position.set(p.center.x + 0.5, p.center.y + 0.5);
+        text.position.set(a.x, a.y);
         this.container.addChild(text);
         label = { text, own };
         this.labels.set(id, label);
       }
       label.text.scale.set(1 / cam.zoom);
-      label.text.pivot.set(0, -OFFSET_PX);
+      label.text.position.set(a.x, a.y);
+      label.text.pivot.set(0, -offset);
       label.text.alpha = INK_ALPHA * alpha;
       shown.add(id);
     };

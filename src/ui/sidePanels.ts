@@ -30,6 +30,7 @@ export interface SidePanelHandlers {
   onArmyMarch?(id: number): void;
   onArmyHome?(id: number): void;
   onArmyDisband?(id: number): void;
+  onArmyShow?(id: number): void;
   onBattle?(event: BattleEndedEvent): void;
   onFeast(): void;
   onGift(tribeId: number, kind: GiftKind): void;
@@ -87,6 +88,7 @@ export class SidePanels {
       onMarch: (id) => handlers.onArmyMarch?.(id),
       onHome: (id) => handlers.onArmyHome?.(id),
       onDisband: (id) => handlers.onArmyDisband?.(id),
+      onShow: (id) => handlers.onArmyShow?.(id),
     };
     this.armiesPanel = new ArmyPanel(this.section('armies'), armyHandlers);
     this.neighbours = new NeighboursPanel({
@@ -185,6 +187,8 @@ export class SidePanels {
         this.selectedArmyId,
         this.armyMarchHint,
       );
+    } else if (this.data && this.opened === 'neighbours') {
+      this.neighbours.update(this.data.eco, this.tribes, this.data.world, this.armyList);
     }
   }
 
@@ -230,7 +234,7 @@ export class SidePanels {
         this.armyMarchHint,
       );
     }
-    else if (opened === 'neighbours') this.neighbours.update(eco, this.tribes, world);
+    else if (opened === 'neighbours') this.neighbours.update(eco, this.tribes, world, this.armyList);
     else if (opened === 'chronicle') this.chronicle.update(eco, world, this.tribes);
     else if (opened === 'journal') this.journal.update(eco.events, eco.seed, this.tribes);
   }

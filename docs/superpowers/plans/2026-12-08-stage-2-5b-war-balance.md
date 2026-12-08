@@ -26,3 +26,10 @@ Playtest (warlord, 2026-12-08): won 12/12 battles 10:1, destroyed 3 tribes in mo
 ## C. Render (src/render)
 1. Province labels must sit inside their own province (use the province's label point/pole of inaccessibility, clamp the offset under the town icon so it never crosses into a neighbour).
 2. Captured provinces: town icons update immediately for the new owner (own towns and tribe towns).
+
+## B+ (newcomer playtest additions)
+7. Map hover tooltip and click must resolve the same province (settler/march modes picked a different province than the tooltip named): use one pick for both and highlight the hovered target.
+8. Trade buttons: show «у них нет камня/дерева» as the first reason, before attitude, so players don't gift in vain.
+9. «Туна стал деревней» → gender-neutral phrasing («Туна — теперь деревня») for all province-name sentences with past-tense verbs.
+10. Several AI peace offers in one month → one modal listing them (accept/decline each).
+11. Tribe palette: exclude colours close to the player's red-brown (#a5523f) — render (palette in src/render/tribeColours.ts).

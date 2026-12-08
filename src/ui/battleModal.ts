@@ -82,12 +82,24 @@ export class BattleModal {
     facts.append(winnerRow, terrainRow);
 
     const whyHead = el('h3', 'battle-modal__subhead ui-label', model.whyTitle);
-    const whyBody = model.reasons.length === 0
+    const whyBody = model.whyOurs.length === 0 && model.whyTheirs.length === 0
       ? el('p', 'battle-modal__why-empty', t('battle.whyNone'))
       : (() => {
-        const list = el('ul', 'battle-modal__reasons');
-        for (const reason of model.reasons) list.append(el('li', 'battle-modal__reason', reason));
-        return list;
+        const wrap = el('div', 'battle-modal__why-columns');
+        const oursCol = el('div', 'battle-modal__why-col');
+        const oursHead = el('h4', 'battle-modal__why-col-head', t('battle.whyOurs'));
+        const oursList = el('ul', 'battle-modal__reasons');
+        for (const reason of model.whyOurs) oursList.append(el('li', 'battle-modal__reason', reason));
+        oursCol.append(oursHead, oursList);
+
+        const theirsCol = el('div', 'battle-modal__why-col');
+        const theirsHead = el('h4', 'battle-modal__why-col-head', t('battle.whyTheirs'));
+        const theirsList = el('ul', 'battle-modal__reasons');
+        for (const reason of model.whyTheirs) theirsList.append(el('li', 'battle-modal__reason', reason));
+        theirsCol.append(theirsHead, theirsList);
+
+        wrap.append(oursCol, theirsCol);
+        return wrap;
       })();
 
     this.card.replaceChildren(head, sides, facts, whyHead, whyBody);

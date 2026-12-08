@@ -23,6 +23,7 @@ export type GameEvent =
   | { kind: 'choiceMade'; tick: number; choice: ChoiceId; option: number }
   | { kind: 'neighbourChoice'; tick: number; choice: NeighbourChoiceId; option: number; tribe: number; province?: number; people?: number }
   | { kind: 'metTribe'; tick: number; tribe: number }
+  | { kind: 'tribeRumours'; tick: number; tribe: number; province: number }
   | { kind: 'unrestWarning'; tick: number }
   | { kind: 'seceded'; tick: number; tribe: number; province: number }
   | { kind: 'giftGiven'; tick: number; tribe: number; resource: 'food' | 'wood' }

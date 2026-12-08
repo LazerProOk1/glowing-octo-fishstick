@@ -9,6 +9,7 @@ export const BATTLE_REASONS = [
   'terrainHills',
   'terrainMountains',
   'terrainForest',
+  'terrainJungle',
   'riverCrossing',
   'outnumbered',
   'outnumbering',
@@ -32,12 +33,19 @@ export interface Battle {
   river: boolean;
   terrain: BattleTerrain;
   hadAttrition: boolean;
+  attAttrition?: boolean;
+  defAttrition?: boolean;
 }
 
 export interface BattleSideReport {
   owner: number;
   start: number;
   end: number;
+}
+
+export interface BattleReasons {
+  ours: BattleReason[];
+  theirs: BattleReason[];
 }
 
 export interface BattleReport {
@@ -48,7 +56,7 @@ export interface BattleReport {
   terrain: BattleTerrain;
   river: boolean;
   ratio: number;
-  reasons: BattleReason[];
+  reasons: BattleReasons;
 }
 
 export function battleTerrain(world: World, provinceId: number): BattleTerrain {
@@ -119,36 +127,48 @@ function nearestOwnProvince(
   return [...ownSet].sort((a, b) => a - b)[0] ?? null;
 }
 
-function buildReasons(
-  battle: Battle,
-  attackerEnd: number,
-  defenderEnd: number,
-  winner: number,
-): BattleReason[] {
+function buildReasons(battle: Battle, winner: number): BattleReasons {
   const perspective = (battle.attacker.owner === 1 || battle.defender.owner === 1) ? 1 : winner;
   const isDefender = perspective === battle.defender.owner;
-  const candidates: { reason: BattleReason; weight: number }[] = [];
+  const ours: { reason: BattleReason; weight: number }[] = [];
+  const theirs: { reason: BattleReason; weight: number }[] = [];
 
-  if (battle.terrain === 'mountains') candidates.push({ reason: 'terrainMountains', weight: 50 });
-  else if (battle.terrain === 'hills') candidates.push({ reason: 'terrainHills', weight: 25 });
-  else if (battle.terrain === 'forest' || battle.terrain === 'jungle') candidates.push({ reason: 'terrainForest', weight: 10 });
-
-  if (battle.river) candidates.push({ reason: 'riverCrossing', weight: 20 });
-
-  const ownStart = isDefender ? battle.defender.startWarriors : battle.attacker.startWarriors;
-  const enemyStart = isDefender ? battle.attacker.startWarriors : battle.defender.startWarriors;
-  if (enemyStart >= 2 * ownStart && ownStart > 0) {
-    candidates.push({ reason: 'outnumbered', weight: 40 });
-  } else if (ownStart >= 2 * enemyStart && enemyStart > 0) {
-    candidates.push({ reason: 'outnumbering', weight: 40 });
+  const terrainReason: { reason: BattleReason; weight: number } | null =
+    battle.terrain === 'mountains' ? { reason: 'terrainMountains', weight: 50 }
+    : battle.terrain === 'hills' ? { reason: 'terrainHills', weight: 25 }
+    : battle.terrain === 'jungle' ? { reason: 'terrainJungle', weight: 10 }
+    : battle.terrain === 'forest' ? { reason: 'terrainForest', weight: 10 }
+    : null;
+  if (terrainReason) {
+    (isDefender ? ours : theirs).push(terrainReason);
   }
 
-  if (battle.hadAttrition || attackerEnd < 0 || defenderEnd < 0) {
-    candidates.push({ reason: 'attrition', weight: 15 });
+  if (battle.river) {
+    (isDefender ? theirs : ours).push({ reason: 'riverCrossing', weight: 20 });
   }
 
-  candidates.sort((a, b) => b.weight - a.weight);
-  return candidates.slice(0, 3).map(({ reason }) => reason);
+  const ourStart = isDefender ? battle.defender.startWarriors : battle.attacker.startWarriors;
+  const theirStart = isDefender ? battle.attacker.startWarriors : battle.defender.startWarriors;
+  if (ourStart >= 2 * theirStart && theirStart > 0) {
+    ours.push({ reason: 'outnumbering', weight: 40 });
+  } else if (theirStart >= 2 * ourStart && ourStart > 0) {
+    theirs.push({ reason: 'outnumbered', weight: 40 });
+  }
+
+  const ourAttrition = isDefender ? (battle.defAttrition ?? false) : (battle.attAttrition ?? false);
+  const theirAttrition = isDefender ? (battle.attAttrition ?? false) : (battle.defAttrition ?? false);
+  if (ourAttrition) ours.push({ reason: 'attrition', weight: 15 });
+  if (theirAttrition) theirs.push({ reason: 'attrition', weight: 15 });
+  if (!ourAttrition && !theirAttrition && battle.hadAttrition && battle.attAttrition === undefined && battle.defAttrition === undefined) {
+    ours.push({ reason: 'attrition', weight: 15 });
+  }
+
+  ours.sort((a, b) => b.weight - a.weight);
+  theirs.sort((a, b) => b.weight - a.weight);
+  return {
+    ours: ours.slice(0, 3).map(({ reason }) => reason),
+    theirs: theirs.slice(0, 3).map(({ reason }) => reason),
+  };
 }
 
 export interface StepBattlesInput {
@@ -162,6 +182,7 @@ export interface StepBattlesInput {
   arrivedFrom: ReadonlyMap<number, number>;
   tick: number;
   attritionProvinces: ReadonlySet<number>;
+  attritionOwners?: ReadonlyMap<number, ReadonlySet<number>>;
 }
 
 export interface StepBattlesResult {
@@ -171,7 +192,7 @@ export interface StepBattlesResult {
 }
 
 export function stepBattles(input: StepBattlesInput): StepBattlesResult {
-  const { world, owners, ownSets, warCheck, arrivedFrom, tick, attritionProvinces } = input;
+  const { world, owners, ownSets, warCheck, arrivedFrom, tick, attritionProvinces, attritionOwners } = input;
   let armies = input.armies.map((army) => ({ ...army }));
   const battles = input.battles.map((battle) => ({
     ...battle,
@@ -202,6 +223,7 @@ export function stepBattles(input: StepBattlesInput): StepBattlesResult {
         if (army.battle !== null) continue;
         if (army.owner === existing.attacker.owner) {
           existing.attacker.startWarriors += army.warriors;
+          if (army.attrition) { existing.attAttrition = true; existing.hadAttrition = true; }
           armies[idx] = { ...army, battle: existing.id, occupyDays: 0 };
           const prev = arrivedFrom.get(army.id);
           if (prev !== undefined && existing.days < 3 && isRiverEdge(world, prev, province)) {
@@ -209,6 +231,7 @@ export function stepBattles(input: StepBattlesInput): StepBattlesResult {
           }
         } else if (army.owner === existing.defender.owner) {
           existing.defender.startWarriors += army.warriors;
+          if (army.attrition) { existing.defAttrition = true; existing.hadAttrition = true; }
           armies[idx] = { ...army, battle: existing.id, occupyDays: 0 };
         }
       }
@@ -265,7 +288,9 @@ export function stepBattles(input: StepBattlesInput): StepBattlesResult {
     });
     const battleId = nextBattleId++;
     const terrain = battleTerrain(world, province);
-    const enteredDepleted = [...defIndices, ...attIndices].some((idx) => armies[idx]!.warriors < armies[idx]!.startWarriors);
+    const provAttr = attritionOwners?.get(province);
+    const attAttrition = attIndices.some((idx) => armies[idx]!.attrition === true) || (provAttr?.has(attackerOwner) ?? false);
+    const defAttrition = defIndices.some((idx) => armies[idx]!.attrition === true) || (provAttr?.has(defenderOwner) ?? false);
     const battle: Battle = {
       id: battleId,
       province,
@@ -274,7 +299,9 @@ export function stepBattles(input: StepBattlesInput): StepBattlesResult {
       days: 0,
       river,
       terrain,
-      hadAttrition: enteredDepleted || attritionProvinces.has(province),
+      hadAttrition: attAttrition || defAttrition || attritionProvinces.has(province),
+      attAttrition,
+      defAttrition,
     };
     battles.push(battle);
     activeByProvince.set(province, battle);
@@ -290,7 +317,10 @@ export function stepBattles(input: StepBattlesInput): StepBattlesResult {
   // Resolve one day for each active battle.
   const remainingBattles: Battle[] = [];
   for (const battle of battles) {
-    if (attritionProvinces.has(battle.province)) battle.hadAttrition = true;
+    const provAttr = attritionOwners?.get(battle.province);
+    if (provAttr?.has(battle.attacker.owner)) battle.attAttrition = true;
+    if (provAttr?.has(battle.defender.owner)) battle.defAttrition = true;
+    if (battle.attAttrition || battle.defAttrition || attritionProvinces.has(battle.province)) battle.hadAttrition = true;
     const attIndices: number[] = [];
     const defIndices: number[] = [];
     for (let i = 0; i < armies.length; i++) {
@@ -373,7 +403,7 @@ export function stepBattles(input: StepBattlesInput): StepBattlesResult {
       if (afterLoss === 0 || retreatTarget === null) {
         armies[idx] = { ...army, warriors: 0, battle: null };
       } else {
-        armies[idx] = {
+        const retreated: Army = {
           ...army,
           province: retreatTarget,
           warriors: afterLoss,
@@ -384,6 +414,8 @@ export function stepBattles(input: StepBattlesInput): StepBattlesResult {
           battle: null,
           occupyDays: 0,
         };
+        delete retreated.gatherDays;
+        armies[idx] = retreated;
       }
     }
 
@@ -402,7 +434,7 @@ export function stepBattles(input: StepBattlesInput): StepBattlesResult {
         terrain: battle.terrain,
         river: battle.river,
         ratio: loserStart > 0 ? Math.round(winnerStart * 100 / loserStart) : 100,
-        reasons: buildReasons(battle, attEnd, defEnd, winnerOwner),
+        reasons: buildReasons(battle, winnerOwner),
       };
       events.push({ kind: 'battleEnded', tick, province: battle.province, enemy, report });
     }

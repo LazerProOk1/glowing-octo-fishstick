@@ -17,6 +17,7 @@ import type { MapView } from '../render/MapView';
 import type { World } from '../sim/world/types';
 import type { BattleEndedEvent } from './armyControl';
 import { ArmyRender } from './armyRender';
+import { BattleAuto } from './battleAuto';
 import { BattleModal } from './battleModal';
 import { ChoiceModal } from './choiceModal';
 import { el } from './dom';
@@ -29,9 +30,7 @@ import { clearSave } from './saveStore';
 import { changeClock, hireAutoScout, provinceCenter, ScoutPreview, scoutHireError } from './scoutControl';
 import { SessionOutcome } from './sessionOutcome';
 import { stepDays } from './sessionStep';
-import {
-  ArmyController, drawSessionUnits, orderHintText, resetUnitOverlays, resolveOrderClick, type Order,
-} from './sessionUnits';
+import { ArmyController, drawSessionUnits, orderHintText, resetUnitOverlays, resolveOrderClick, type Order } from './sessionUnits';
 import { resetSessionViews, setSessionVisible, syncEconomyViews, syncWorldOverlays } from './sessionView';
 import { SettleMode, SettlePreview } from './settlerControl';
 import { SidePanels } from './sidePanels';
@@ -41,8 +40,7 @@ import { syncTribeView, warOwnerIds } from './tribeRender';
 import { performChoice, restoreTribes, tribeDiplomacyHandlers } from './tribeSession';
 import { TribeWindow } from './tribeWindow';
 
-const FLIGHT_MS = 0;
-const PROVINCE_FLIGHT_MS = 600;
+const FLIGHT_MS = 0, PROVINCE_FLIGHT_MS = 600;
 
 export interface FlyTarget { flyToProvinces?(ids: readonly number[]): void; }
 
@@ -54,6 +52,7 @@ export class GameSession {
   private readonly side: SidePanels;
   private readonly choiceModal: ChoiceModal;
   private readonly battleModal: BattleModal;
+  private readonly battleAuto = new BattleAuto();
   private readonly tribeWindow: TribeWindow;
   private readonly outcomes: SessionOutcome;
   private readonly preview = new ScoutPreview();
@@ -80,10 +79,8 @@ export class GameSession {
   private shownFinds: readonly number[] | null = null;
 
   constructor(
-    parent: HTMLElement,
-    private readonly view: MapView,
-    private readonly tooltip: ProvinceTooltip,
-    private readonly onFogOff: (off: boolean) => void,
+    parent: HTMLElement, private readonly view: MapView,
+    private readonly tooltip: ProvinceTooltip, private readonly onFogOff: (off: boolean) => void,
   ) {
     this.bar = new TopBar(parent, {
       setSpeed: (i) => this.setSpeed(i), togglePause: () => this.togglePause(),
@@ -95,13 +92,10 @@ export class GameSession {
     this.hud = new Hud(parent, () => this.side.show('chronicle'), this.openBattle);
     this.choiceModal = new ChoiceModal(parent, this.pick);
     this.battleModal = new BattleModal(parent);
-    const diplomacy = tribeDiplomacyHandlers(
-      (run) => {
-        const res = this.eco && this.world && this.clock ? run(this.eco, this.tribes, this.world, this.clock.tick) : null;
-        if (res) this.commitDiplomacy(res);
-      },
-      this.openTribe,
-    );
+    const diplomacy = tribeDiplomacyHandlers((run) => {
+      const res = this.eco && this.world && this.clock ? run(this.eco, this.tribes, this.world, this.clock.tick, this.armies) : null;
+      if (res) this.commitDiplomacy(res);
+    }, this.openTribe);
     this.tribeWindow = new TribeWindow(parent, diplomacy);
     this.outcomes = new SessionOutcome(parent, {
       context: () => this.eco && this.world && this.clock ? { eco: this.eco, tribes: this.tribes, world: this.world, tick: this.clock.tick } : null,
@@ -113,6 +107,7 @@ export class GameSession {
       onProvince: this.flyToProvince, onLead: this.lead, onAuto: this.toggleScoutAuto,
       onArmyDefend: (id) => this.armyCtrl.setTask(id, 'defend'), onArmyMarch: (id) => this.armyCtrl.march(id),
       onArmyHome: (id) => this.armyCtrl.setTask(id, 'home'), onArmyDisband: (id) => this.armyCtrl.disband(id),
+      onArmyShow: this.flyToArmy,
       onBattle: this.openBattle, onFeast: this.feast, ...diplomacy,
       onShowTribe: this.flyToTribe, onOpen: () => this.selectProvince(null),
     });
@@ -126,14 +121,14 @@ export class GameSession {
       side: this.side,
     });
     this.panel = new ProvincePanel(parent, () => {
-      if (this.order?.kind === 'settlers') this.setOrder(null);
-      this.selectProvince(null);
+      if (this.order?.kind === 'settlers') this.setOrder(null); this.selectProvince(null);
     }, this.build, this.hire, this.beginSettling, this.changeWay, diplomacy, this.armyCtrl.recruit);
     onPageLeave(this.autosave);
     this.view.onProvinceClick(this.onProvinceClick);
     this.view.onScoutClick(this.lead);
     this.view.onArmyClick(this.armyCtrl.select);
     this.view.onHover((id) => { this.hovered = id; if (this.order !== null) this.drawUnits(); });
+    this.tooltip.setResolver((x, y) => this.view.provinceAtClient(x, y));
     parent.addEventListener('contextmenu', (e) => { if (this.order !== null) { e.preventDefault(); this.setOrder(null); } });
   }
 
@@ -149,8 +144,7 @@ export class GameSession {
     if (save && this.restore(save)) return save.clock.tick;
     const group = pickStartGroup(world);
     this.tribes = spawnTribes(world, group);
-    const vis = startVisibility(world, group);
-    this.clock = newClock();
+    const vis = startVisibility(world, group); this.clock = newClock();
     const eco = discoverFinds(newEconomy(world, group), world, vis, 0);
     this.outcomes.begin(eco, 0);
     this.mountWorld(group, vis, eco, 0, group);
@@ -178,6 +172,7 @@ export class GameSession {
     this.tribes = tribes;
     this.armies = save.armies;
     this.battles = save.battles;
+    this.battleAuto.markSeen(save.eco.events);
     const speed = Math.min(Math.max(save.clock.speed, 0), SPEEDS.length - 1);
     this.clock = { ...newClock(), tick: save.clock.tick, speed };
     this.outcomes.begin(save.eco, save.clock.tick, save);
@@ -190,8 +185,7 @@ export class GameSession {
 
   private mountWorld(ids: readonly number[], vis: Uint8Array, eco: Economy, tick: number, focus: readonly number[]): void {
     this.vis = vis;
-    this.view.setOwnProvinces(ids);
-    this.view.setVisibility(vis);
+    this.view.setOwnProvinces(ids); this.view.setVisibility(vis);
     this.setFogOff(false);
     const to = this.view.startView(focus);
     if (to) this.view.flyTo(to.cell, to.zoom, FLIGHT_MS);
@@ -205,12 +199,8 @@ export class GameSession {
 
   /** A new world is being built: the old game is gone. */
   reset(): void {
-    this.worldKey = null;
-    this.clock = null;
-    this.world = null;
-    this.eco = null;
-    this.shownFinds = null;
-    this.vis = null;
+    this.worldKey = null; this.clock = null; this.world = null; this.eco = null;
+    this.shownFinds = null; this.vis = null;
     this.outcomes.reset();
     resetSessionViews(this.view, this.tooltip, this.hud, this.choiceModal, this.battleModal, this.tribeWindow);
     this.clearUnits();
@@ -245,7 +235,7 @@ export class GameSession {
     else if (synced.tribesChanged) {
       this.side.updateTribes(this.tribes);
       this.bar.updateWars(this.tribes, updated.monthsRun, world.params.seed);
-      this.tribeWindow.update(updated, this.tribes, world);
+      this.tribeWindow.update(updated, this.tribes, world, this.armies);
       if (this.selection !== null) this.selectProvince(this.selection);
     }
     const scoutsChanged = this.scouts.list.some((scout, index) => scout !== before.list[index]);
@@ -253,11 +243,15 @@ export class GameSession {
     const moving = next.clock.carryMs !== clock.carryMs
       && (this.settlers.length > 0 || this.scouts.list.some((scout) => scout.next !== null));
     if (scoutsChanged) this.refreshScoutPanel();
-    if (armiesChanged) this.armyCtrl.refresh();
+    if (armiesChanged) {
+      this.armyCtrl.refresh();
+      if (updated === eco && !synced.tribesChanged) this.tribeWindow.update(updated, this.tribes, world, this.armies);
+    }
     const previewChanged = (synced.visChanged || synced.tribesChanged) && this.order?.kind === 'settlers' && updated === eco;
     if (scoutsChanged || this.settlers !== beforeSettlers || moving || previewChanged) this.drawUnits();
     this.armyCtrl.draw();
     this.outcomes.update(day.stats, day.outcome);
+    this.battleAuto.update(eco.events, updated.events, (battle) => { if (!this.outcomes.isOpen) this.openBattle(battle); });
     if (updated.monthsRun !== eco.monthsRun) { this.hud.watchScouts(this.scouts, next.clock.tick); this.autosave(); }
   }
 
@@ -276,7 +270,9 @@ export class GameSession {
     this.refreshEconomy(result.eco);
     this.autosave();
   }
-  private readonly openTribe = (id: number): void => { if (this.eco && this.world) this.tribeWindow.open(id, this.eco, this.tribes, this.world); };
+  private readonly openTribe = (id: number): void => {
+    if (this.eco && this.world) this.tribeWindow.open(id, this.eco, this.tribes, this.world, this.armies);
+  };
   private readonly openBattle = (event: BattleEndedEvent): void => {
     if (this.eco) this.battleModal.open(event, this.eco.seed, this.tribes, this.eco.fallenTribes);
   };
@@ -295,8 +291,7 @@ export class GameSession {
   slower = (): void => this.change((c) => ({ ...slower(c), paused: false }));
 
   setFogOff(off: boolean): void {
-    this.fogOff = off;
-    this.view.setFogEnabled(!off);
+    this.fogOff = off; this.view.setFogEnabled(!off);
     this.tooltip.setVisibility(off ? null : this.vis);
     this.onFogOff(off);
   }
@@ -307,7 +302,7 @@ export class GameSession {
     this.eco = eco;
     const synced = syncEconomyViews(
       { view: this.view, hud: this.hud, bar: this.bar, side: this.side, tribeWindow: this.tribeWindow, choiceModal: this.choiceModal, tooltip: this.tooltip },
-      eco, this.world, this.clock, this.settlers, this.tribes, this.shownFinds,
+      eco, this.world, this.clock, this.settlers, this.tribes, this.shownFinds, this.armies,
     );
     this.shownFinds = synced.shownFinds;
     this.clock = synced.clock;
@@ -317,7 +312,7 @@ export class GameSession {
 
   private readonly pick = (index: number): void => {
     if (!this.world || !this.eco || !this.clock) return;
-    const result = performChoice(this.eco, this.tribes, this.world, this.clock.tick, index);
+    const result = performChoice(this.eco, this.tribes, this.world, this.clock.tick, index, undefined, this.armies);
     if (result) this.commitDiplomacy(result);
   };
 
@@ -340,6 +335,10 @@ export class GameSession {
     this.quietMap();
     this.selectProvince(id);
     this.view.reveal(provinceCenter(this.world, id), PROVINCE_FLIGHT_MS, this.panel.coverRight());
+  };
+  private readonly flyToArmy = (id: number): void => {
+    const army = this.armies.find((entry) => entry.owner === 1 && entry.id === id);
+    if (army && this.world) { this.quietMap(); this.view.reveal(provinceCenter(this.world, army.province), PROVINCE_FLIGHT_MS, this.panel.coverRight()); }
   };
   private readonly flyToTribe = (ids: readonly number[]): void => {
     if (ids.length > 0) { this.quietMap(); (this.view as FlyTarget).flyToProvinces?.(ids); }
@@ -424,6 +423,7 @@ export class GameSession {
     this.armies = [];
     this.battles = [];
     this.armyCtrl.marchHint = null;
+    this.battleAuto.reset();
     this.mapOwners = null;
     this.order = null;
     this.hovered = null;

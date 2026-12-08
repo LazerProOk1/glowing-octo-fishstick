@@ -10,6 +10,7 @@ export interface ArmyPanelHandlers {
   onMarch(id: number): void;
   onHome(id: number): void;
   onDisband(id: number): void;
+  onShow(id: number): void;
 }
 
 interface ArmyRow {
@@ -26,6 +27,8 @@ interface ArmyRow {
   home: HTMLButtonElement;
   disband: HTMLButtonElement;
   reasons: HTMLElement;
+  gatheringText: HTMLElement;
+  returningText: HTMLElement;
 }
 
 function actionButton(label: string, handler: () => void): HTMLButtonElement {
@@ -98,6 +101,12 @@ export class ArmyPanel {
       const reasonsText = model.reasons.join(' · ');
       row.reasons.textContent = reasonsText;
       row.reasons.hidden = model.reasons.length === 0;
+
+      row.gatheringText.textContent = model.gatheringText ?? '';
+      row.gatheringText.hidden = model.gatheringText === null;
+
+      row.returningText.textContent = model.returningText ?? '';
+      row.returningText.hidden = model.returningText === null;
     }
 
     const orderingActive = orderingArmyId !== null && this.rows.has(orderingArmyId);
@@ -143,18 +152,25 @@ export class ArmyPanel {
     const march = actionButton(t('army.btn.march'), () => this.handlers.onMarch(id));
     const home = actionButton(t('army.btn.home'), () => this.handlers.onHome(id));
     const disband = actionButton(t('army.btn.disband'), () => this.handlers.onDisband(id));
+    const show = actionButton(t('army.toArmy'), () => this.handlers.onShow(id));
 
     const actions = el('div', 'army-panel__actions');
-    actions.append(defend, march, home, disband);
+    actions.append(defend, march, home, disband, show);
 
     const reasons = el('p', 'army-panel__reasons');
     reasons.hidden = true;
 
-    root.append(head, location, task, occupyWrap, actions, reasons);
+    const gatheringText = el('p', 'army-panel__gathering ui-num');
+    gatheringText.hidden = true;
+
+    const returningText = el('p', 'army-panel__returning ui-num');
+    returningText.hidden = true;
+
+    root.append(head, location, task, occupyWrap, actions, reasons, gatheringText, returningText);
     this.root.insertBefore(root, this.hint);
     const row: ArmyRow = {
       root, warriors, badge, location, task, occupyWrap, occupyText, occupyFill,
-      defend, march, home, disband, reasons,
+      defend, march, home, disband, reasons, gatheringText, returningText,
     };
     this.rows.set(id, row);
     return row;

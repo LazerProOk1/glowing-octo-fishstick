@@ -45,9 +45,9 @@ describe('relation choices in the session', () => {
     expect(performChoice(eco, tribes, world, tick, 0)).toMatchObject({
       eco: { pending: null, food: eco.food, events: [
         { kind: 'peaceMade', tick, tribe: 2, peaceKind: 'tribute' },
-        { kind: 'tributeStarts', tick, tribe: 2, payer: 'player', food: 1000, until: 72 },
+        { kind: 'tributeStarts', tick, tribe: 2, payer: 'player', food: 46, until: 72 },
       ] },
-      tribes: [{ relation: 'truce', truceUntil: 60, tribute: { payer: 'player', food: 1000, until: 72 } }],
+      tribes: [{ relation: 'truce', truceUntil: 60, tribute: { payer: 'player', food: 46, until: 72 } }],
     });
   });
 
@@ -80,7 +80,7 @@ describe('relation choices in the session', () => {
     expect(model.options).toMatchObject([
       { enabled: true, effects: [
         { text: 'Перемирие на 24 мес.', tone: 'positive' },
-        { text: 'Платим 10 еды в месяц · 36 мес.', tone: 'negative' },
+        { text: 'Платим 0,46 еды в месяц · 36 мес.', tone: 'negative' },
       ] },
       { enabled: true, effects: [{ text: 'Война продолжится', tone: 'negative' }] },
     ]);

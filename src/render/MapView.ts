@@ -184,6 +184,7 @@ export class MapView {
     this.owners = { w: world.w, h: world.h, land: bake.provinceRG, sea: bake.provinceSeaRG, surface: bake.surface };
     this.worldU[0] = world.w;
     this.worldU[1] = world.h;
+    this.labels.setPicker((x, y) => this.provinceAt({ x, y }));
     const owners = this.owners;
     this.rivers.setRivers(world.rivers, (x, y) => coastAt(owners, x, y));
     this.setProvinceTexture(world);
@@ -203,7 +204,7 @@ export class MapView {
 
   setTowns(towns: readonly { province: number; pop: number }[]): void { this.units.setTowns(towns); }
   /** Town icons of foreign tribes (explored provinces only; the caller filters), in tribe colours. */
-  setTribeTowns(towns: readonly TribeTown[]): void { this.units.tribeTowns.setTowns(this.world, towns); }
+  setTribeTowns(towns: readonly TribeTown[]): void { this.units.setTribeTowns(towns); }
   setScouts(tokens: readonly ScoutToken[]): void { this.units.scouts.setScouts(tokens); }
   setScoutPaths(paths: readonly ScoutPath[]): void { this.units.scouts.setPaths(paths); }
   setFinds(list: readonly FindMarker[]): void { this.units.finds.setFinds(list); }

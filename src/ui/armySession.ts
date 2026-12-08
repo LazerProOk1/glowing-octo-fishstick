@@ -1,7 +1,7 @@
 import {
-  armyViews, buildOwnSets, buildWarCheck, disbandArmy, disbandError, marchArmy, marchError,
+  armyViews, buildAllyCheck, buildOwnSets, buildWarCheck, disbandArmy, disbandError, marchArmy, marchError,
   ownersFromState, pathDays, reconcileArmies, recruitArmy, recruitError, setArmyTask, stepArmies,
-  stepArmyAttrition, type Army, type ArmyState, type ArmyTask, type ArmyView, type DisbandError,
+  stepArmyAttrition, stepReturningWarriors, type Army, type ArmyState, type ArmyTask, type ArmyView, type DisbandError,
   type MarchError, type RecruitError, type RecruitSize,
 } from '../game/armies';
 import { stepBattles, type Battle } from '../game/battles';
@@ -73,16 +73,18 @@ export interface ArmyStepResult {
 export function stepArmyDay(input: ArmyStepInput): ArmyStepResult {
   const { world, tick, newMonth, tribes } = input;
   let { eco, armies, battles } = input;
+  eco = stepReturningWarriors(eco);
   if (armies.length === 0 && battles.length === 0) {
     return input.stats ? { eco, tribes, armies, battles, stats: input.stats } : { eco, tribes, armies, battles };
   }
   const owners = ownersFromState(eco, tribes, world.provinces.length);
   const ownSets = buildOwnSets(eco, tribes);
   const warCheck = buildWarCheck(tribes);
+  const allyCheck = buildAllyCheck(tribes);
 
-  ({ armies, battles } = reconcileArmies(armies, battles, world, owners, ownSets, warCheck));
+  ({ armies, battles } = reconcileArmies(armies, battles, world, owners, ownSets, warCheck, allyCheck));
 
-  const moved = stepArmies(armies, world, owners, ownSets, warCheck);
+  const moved = stepArmies(armies, world, owners, ownSets, warCheck, allyCheck);
   armies = moved.armies;
 
   const attr = stepArmyAttrition(armies, owners, eco, tribes, tick, newMonth);
@@ -99,6 +101,7 @@ export function stepArmyDay(input: ArmyStepInput): ArmyStepResult {
     arrivedFrom: moved.arrivedFrom,
     tick,
     attritionProvinces: attr.attritionProvinces,
+    attritionOwners: attr.attritionOwners,
   });
   armies = fought.armies;
   battles = fought.battles;

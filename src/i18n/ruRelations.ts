@@ -13,6 +13,7 @@ export const ruRelations = {
   'event.allianceFormed': 'Племена «{tribe}» и «{other}» заключили союз против нас',
   'event.tribeWar': 'Племя «{tribe}» объявило войну племени «{other}»',
   'event.tribePeace': 'Племена «{tribe}» и «{other}» заключили мир',
+  'event.tribeRumours': 'Слухи о племени «{tribe}»: известна земля «{name}»',
   'choice.flavourNeighbour': 'Переговоры с соседями · {season}',
   'choice.unknownNeighbour': 'Соседи',
   'choice.peaceOffer': 'Предложение мира',

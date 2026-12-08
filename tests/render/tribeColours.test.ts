@@ -29,13 +29,14 @@ describe('tribe colours', () => {
     }
   });
 
-  it('is muted (no neon) and mid-tone, and away from the player colour', () => {
+  it('is muted (no neon) and mid-tone, and away from the player brick #a5523f', () => {
     for (const c of TRIBE_COLOURS) {
       const [l, a, b] = lab(c);
       expect(l).toBeGreaterThan(40);
       expect(l).toBeLessThan(66);
       expect(Math.hypot(a, b)).toBeLessThanOrEqual(40);
-      expect(dE(c, 0x96463a)).toBeGreaterThan(15);
+      // The player's own provinces are #a5523f; tribes must never read as the player's colour.
+      expect(dE(c, 0xa5523f)).toBeGreaterThan(23);
     }
   });
 

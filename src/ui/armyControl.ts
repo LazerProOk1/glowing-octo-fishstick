@@ -1,5 +1,5 @@
 import {
-  MAX_PLAYER_ARMIES, MIN_RECRUIT_POP, OCCUPY_DAYS, RECRUIT_SIZES, WOOD_PER_WARRIOR,
+  DISBAND_RETURN_DAYS, GATHER_DAYS, MAX_PLAYER_ARMIES, MIN_RECRUIT_POP, OCCUPY_DAYS, RECRUIT_SIZES, WOOD_PER_WARRIOR,
   disbandError, marchError, pathDays, recruitError,
   type Army, type ArmyState, type DisbandError, type MarchError, type RecruitError, type RecruitSize,
 } from '../game/armies';
@@ -98,6 +98,8 @@ export interface ArmyRowModel {
   home: ArmyActionState;
   disband: ArmyActionState;
   reasons: string[];
+  gatheringText: string | null;
+  returningText: string | null;
 }
 
 export function armyRowModel(
@@ -110,7 +112,8 @@ export function armyRowModel(
   const inOwn = state.eco.provinces.some((p) => p.id === army.province);
   const disbandErr = disbandError(state, army.id);
   const disbandReason = disbandErr ? disbandErrorText(disbandErr) : null;
-  const homeReason = inBattle ? t('army.err.inBattle') : inOwn ? t('army.err.alreadyHome') : null;
+  const isMarching = army.task === 'march' && army.target !== null && army.path.length > 0;
+  const homeReason = inBattle ? t('army.err.inBattle') : (inOwn && !isMarching) ? t('army.err.alreadyHome') : null;
   const battleReason = inBattle ? t('army.err.inBattle') : null;
 
   const reasons: string[] = [];
@@ -120,6 +123,15 @@ export function armyRowModel(
     if (homeReason) reasons.push(`${t('army.btn.home')}: ${homeReason.toLowerCase()}`);
     if (disbandReason) reasons.push(disbandReason);
   }
+
+  const gatheringText = (army.gatherDays ?? 0) > 0
+    ? t('army.gathering').replace('{done}', String(army.gatherDays!)).replace('{total}', String(GATHER_DAYS))
+    : null;
+
+  const returning = state.eco.returningWarriors?.find((r) => r.province === army.province);
+  const returningText = returning
+    ? t('army.returning').replace('{done}', String(returning.daysLeft)).replace('{total}', String(DISBAND_RETURN_DAYS))
+    : null;
 
   return {
     id: army.id,
@@ -135,9 +147,11 @@ export function armyRowModel(
     selected: selectedArmyId === army.id,
     defend: { disabled: inBattle, pressed: army.task === 'defend', reason: battleReason },
     march: { disabled: inBattle, pressed: orderingArmyId === army.id, reason: battleReason },
-    home: { disabled: inBattle || inOwn, pressed: army.task === 'home' && !inOwn, reason: homeReason },
+    home: { disabled: inBattle || (inOwn && !isMarching), pressed: army.task === 'home' && !inOwn, reason: homeReason },
     disband: { disabled: disbandErr !== null, pressed: false, reason: disbandReason },
     reasons,
+    gatheringText,
+    returningText,
   };
 }
 
@@ -169,6 +183,7 @@ export interface RecruitChipModel {
 export interface RecruitPanelModel {
   chips: RecruitChipModel[];
   reason: string | null;
+  limitText: string | null;
 }
 
 export function recruitPanelModel(eco: Economy, armies: readonly Army[], province: number): RecruitPanelModel {
@@ -219,7 +234,12 @@ export function recruitPanelModel(eco: Economy, armies: readonly Army[], provinc
     }
   }
 
-  return { chips, reason };
+  const currentArmies = armies.filter((a) => a.owner === 1).length;
+  const limitText = currentArmies >= MAX_PLAYER_ARMIES
+    ? t('army.limitText').replace('{current}', String(currentArmies)).replace('{max}', String(MAX_PLAYER_ARMIES))
+    : null;
+
+  return { chips, reason, limitText };
 }
 
 export interface BattleSideView {
@@ -240,6 +260,8 @@ export interface BattleModalModel {
   terrainText: string;
   whyTitle: string;
   reasons: string[];
+  whyOurs: string[];
+  whyTheirs: string[];
 }
 
 function capitalizeSentence(text: string): string {
@@ -254,6 +276,7 @@ function modalReasonSentence(reason: BattleReason, won: boolean, isDefender: boo
     case 'terrainHills': return capitalizeSentence(t(`battle.reason.terrainHills.${role}`));
     case 'terrainMountains': return capitalizeSentence(t(`battle.reason.terrainMountains.${role}`));
     case 'terrainForest': return capitalizeSentence(t(`battle.reason.terrainForest.${role}`));
+    case 'terrainJungle': return capitalizeSentence(t(`battle.reason.terrainJungle.${role}`));
     case 'riverCrossing': return capitalizeSentence(t('battle.reason.riverCrossing'));
     case 'outnumbered': return capitalizeSentence(t('battle.reason.outnumbered'));
     case 'outnumbering': return capitalizeSentence(t('battle.reason.outnumbering'));
@@ -302,6 +325,16 @@ export function battleReportModel(
     ? t('battle.winnerUs')
     : t('battle.winnerTribe').replace('{tribe}', tribeNameById(tribes, report.winner, seed, fallen));
 
+  // Old saves carry one flat reason list; new reports split it by side (from the player's view).
+  const legacy = Array.isArray(report.reasons) ? (report.reasons as readonly BattleReason[]) : null;
+  const reasonsList = legacy ?? [...report.reasons.ours, ...report.reasons.theirs];
+  const splitReasons = legacy
+    ? { ours: legacy.map((r) => modalReasonSentence(r, won, isDefender)), theirs: [] as string[] }
+    : {
+        ours: report.reasons.ours.map((r) => modalReasonSentence(r, won, isDefender)),
+        theirs: report.reasons.theirs.map((r) => modalReasonSentence(r, won, !isDefender)),
+      };
+
   return {
     title: t(won ? 'battle.title.win' : 'battle.title.lose').replace('{name}', provName),
     flavour: fillText(t('battle.flavour'), { name: provName, date }),
@@ -310,6 +343,8 @@ export function battleReportModel(
     winnerText,
     terrainText,
     whyTitle: t('battle.whyTitle'),
-    reasons: report.reasons.map((r) => modalReasonSentence(r, won, isDefender)),
+    reasons: reasonsList.map((r) => modalReasonSentence(r, won, isDefender)),
+    whyOurs: splitReasons.ours,
+    whyTheirs: splitReasons.theirs,
   };
 }

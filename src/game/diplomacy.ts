@@ -40,6 +40,7 @@ const MAX_BORDER_LOSS = 3;
 const GRUDGE_DECAY_MONTHS = 6;
 const STRENGTH_GRUDGE = 15;
 const GIFT_GRUDGE_RELIEF = 2;
+export const RUMOUR_MONTHS = 6;
 
 export { clampAttitude } from './tribes';
 
@@ -119,8 +120,42 @@ export function checkContacts(
     const nextId = queue.shift()!;
     pending = { id: 'firstContact', province: null, tick, tribe: nextId };
   }
-  const nextEco = pushEvents({ ...eco, pending, pendingContacts: queue }, events);
+  const nextEco = pushEvents({ ...eco, pending, pendingContacts: queue, lastContactMonth: eco.monthsRun }, events);
   return { eco: nextEco, tribes: nextTribes, vis: nextVis };
+}
+
+/** Reveal one UNKNOWN province of an unmet tribe as EXPLORED and emit `tribeRumours`. */
+export function revealTribeRumours(
+  eco: Economy, tribes: readonly Tribe[], vis: Uint8Array, world: World, tick: number,
+): { eco: Economy; vis: Uint8Array } {
+  const unmet = tribes.filter((tribe) => !tribe.met && tribe.eco.provinces.some(({ id }) => !isVisible(vis, id)));
+  if (unmet.length === 0) return { eco, vis };
+  const completelyHidden = unmet.filter((tribe) => tribe.eco.provinces.every(({ id }) => !isVisible(vis, id)));
+  const pool = completelyHidden.length > 0 ? completelyHidden : unmet;
+  const origin = eco.provinces[0]?.id;
+  const originCenter = origin !== undefined ? world.provinces[origin]?.center : undefined;
+
+  let best: { tribe: number; province: number; dist: number } | null = null;
+  for (const tribe of pool) {
+    for (const { id } of tribe.eco.provinces) {
+      if (isVisible(vis, id)) continue;
+      const center = world.provinces[id]?.center;
+      const dist = originCenter && center
+        ? (center.x - originCenter.x) * (center.x - originCenter.x) + (center.y - originCenter.y) * (center.y - originCenter.y)
+        : id;
+      if (!best || dist < best.dist || (dist === best.dist && (tribe.id < best.tribe || (tribe.id === best.tribe && id < best.province)))) {
+        best = { tribe: tribe.id, province: id, dist };
+      }
+    }
+  }
+  if (!best) return { eco, vis };
+  const nextVis = vis.slice();
+  nextVis[best.province] = EXPLORED;
+  const nextEco = pushEvents(
+    { ...eco, lastContactMonth: eco.monthsRun },
+    [{ kind: 'tribeRumours', tick, tribe: best.tribe, province: best.province }],
+  );
+  return { eco: nextEco, vis: nextVis };
 }
 
 export function nextQueuedContact(eco: Economy, tick: number): Economy {

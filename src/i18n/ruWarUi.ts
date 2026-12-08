@@ -1,0 +1,17 @@
+export const ruWarUi = {
+  'army.limitText': 'Войск {current} из {max} — распустите отряд',
+  'army.gathering': 'Собирается ({done} из {total} дн.)',
+  'army.returning': 'Воины возвращаются ({done} из {total} дн.)',
+  'battle.whyOurs': 'У нас',
+  'battle.whyTheirs': 'У них',
+  'victory.provinces': '{own} из {total} провинций ({percent} %)',
+  'victory.minProvinces': 'нужно не меньше 15',
+  'army.toArmy': 'К отряду',
+  'trade.noStoneFirst': 'у них нет камня',
+  'trade.noWoodFirst': 'у них нет дерева',
+  'event.townGrew': '{name} — теперь деревня',
+  'event.cityGrew': '{name} — теперь город',
+  'peaceOffer.multiple': 'Предложения мира',
+  'peaceOffer.accept': 'Принять',
+  'peaceOffer.decline': 'Отклонить',
+} as const satisfies Record<string, string>;

@@ -255,7 +255,9 @@ export class ProvincePanel {
     }
     this.recruitReason.textContent = model.reason ?? '';
     this.recruitReason.hidden = model.reason === null;
-    this.recruitRoot.replaceChildren(title, rowEl, this.recruitReason);
+    const limitEl = el('p', 'province-panel__secondary', model.limitText ?? '');
+    limitEl.hidden = model.limitText === null;
+    this.recruitRoot.replaceChildren(title, rowEl, this.recruitReason, limitEl);
   }
 
   private showOwned(

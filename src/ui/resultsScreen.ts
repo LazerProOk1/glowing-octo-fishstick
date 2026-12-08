@@ -59,12 +59,23 @@ export class ResultsScreen {
       actions.append(go);
     }
 
-    this.card.replaceChildren(
+    const children = [
       head,
       el('h3', 'results__subhead ui-label', t('results.statsTitle')), grid,
       el('h3', 'results__subhead ui-label', t('results.summaryTitle')), summary,
       actions,
-    );
+    ];
+
+    if (model.victoryText) {
+      const victoryBlock = el('div', 'results__victory');
+      victoryBlock.append(el('p', 'results__victory-text ui-num', model.victoryText));
+      if (model.victoryNote) {
+        victoryBlock.append(el('p', 'results__victory-note', model.victoryNote));
+      }
+      children.splice(1, 0, victoryBlock);
+    }
+
+    this.card.replaceChildren(...children);
     this.root.hidden = false;
     this.card.focus({ preventScroll: true });
   }

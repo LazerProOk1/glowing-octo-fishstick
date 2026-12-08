@@ -68,6 +68,7 @@ export function lineLabel(line: BreakdownLine): string {
     case 'starve': return t('bd.starve');
     case 'movedIn': return t('bd.movedIn');
     case 'movedOut': return t('bd.movedOut');
+    case 'distantVillages': return t('bd.distantVillages');
     default: return line.key;
   }
 }

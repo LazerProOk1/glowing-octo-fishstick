@@ -16,7 +16,7 @@ const progress = (patch: Partial<VictoryProgress> = {}): VictoryProgress => ({
 const battle = (tick: number, lossA: number, lossD: number, winner: number): GameEvent => {
   const report: BattleReport = {
     province: 7, attacker: { owner: 1, start: 100, end: 100 - lossA }, defender: { owner: 2, start: 80, end: 80 - lossD },
-    winner, terrain: 'plains', river: false, ratio: 1, reasons: [],
+    winner, terrain: 'plains', river: false, ratio: 1, reasons: { ours: [], theirs: [] },
   };
   return { kind: 'battleEnded', tick, province: 7, enemy: 2, report };
 };

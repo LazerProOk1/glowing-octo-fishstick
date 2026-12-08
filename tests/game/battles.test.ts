@@ -151,7 +151,10 @@ describe('battles math, terrain, river, break and reports', () => {
     expect(endEvent?.kind).toBe('battleEnded');
     if (endEvent?.kind !== 'battleEnded') throw new Error('expected battleEnded');
     expect(endEvent.report.winner).toBe(2);
-    expect(endEvent.report.reasons).toEqual(['outnumbered', 'terrainHills', 'riverCrossing']);
+    expect(endEvent.report.reasons).toEqual({
+      ours: ['riverCrossing'],
+      theirs: ['outnumbered', 'terrainHills'],
+    });
 
     const row = eventRow(endEvent, world.params.seed, [tribe]);
     expect(row.text).toContain('Поражение');

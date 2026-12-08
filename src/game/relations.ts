@@ -32,9 +32,13 @@ export interface RelationState extends DiplomacyState {
 export const WAR_COST = 1000;
 export const PACT_COST = 1500;
 export const PEACE_MIN_MONTHS = 6;
+export const TRIBUTE_PERCENT = 10;
+export const TRIBUTE_MIN_FOOD = 10;
+export const SUBDUE_TRIBUTE_MONTHS = 24;
 const TRUCE_MONTHS = 24;
 const PACT_MONTHS = 120;
 const PEACE_TRIBUTE_MONTHS = 36;
+const PEACE_TRIBUTE_PERCENT = 5;
 const DEMAND_TRIBUTE_MONTHS = 24;
 
 export function relationOf(tribe: Tribe, month: number): Relation {
@@ -42,10 +46,15 @@ export function relationOf(tribe: Tribe, month: number): Relation {
   return (tribe.truceUntil ?? 0) > month ? 'truce' : 'peace';
 }
 
-export function tributeFood(eco: Economy, world: World, percent: number, minimum = 0): number {
+export function tributeFood(
+  eco: Economy, world: World, percent = TRIBUTE_PERCENT, minimum = TRIBUTE_MIN_FOOD,
+): number {
   const production = eco.provinces.reduce((sum, province) =>
     sum + report(world, province, eco.season, 0, false, eco.unrest).produce.food, 0);
-  return Math.max(minimum, Math.floor(production * percent / 100));
+  // Food is stored in hundredths (100 = 1 unit). 10% = percent/100, so multiply by percent and divide by 100.
+  // Round to whole hundredths (whole food units).
+  const whole = Math.round(production * percent / 100);
+  return Math.max(minimum, whole);
 }
 
 function metTribe(state: DiplomacyState, id: number): Tribe | undefined {
@@ -94,6 +103,7 @@ export function beginWar<T extends DiplomacyState>(state: T, id: number, by: Sid
   delete next.truceUntil;
   delete next.pactUntil;
   delete next.tribute;
+  delete next.tributeMonths;
   delete next.lastOfferMonth;
   const events: RelationEvent[] = [{ kind: 'warDeclared', tick, tribe: id, by }];
   if (tribe.tribute && tribe.tribute.until > month) {
@@ -154,9 +164,10 @@ function makePeace<T extends RelationState>(state: T, tribe: Tribe, kind: PeaceK
   const events: RelationEvent[] = [{ kind: 'peaceMade', tick, tribe: tribe.id, peaceKind: kind }];
   if (payer) {
     next.tribute = {
-      payer, food: tributeFood(payer === 'player' ? eco : tribe.eco, world, 5, 1000),
+      payer, food: tributeFood(payer === 'player' ? eco : tribe.eco, world, PEACE_TRIBUTE_PERCENT, TRIBUTE_MIN_FOOD),
       until: month + PEACE_TRIBUTE_MONTHS,
     };
+    if (payer === 'player') delete next.tributeMonths;
     events.push({ kind: 'tributeStarts', tick, tribe: tribe.id, ...next.tribute });
   }
   return update(state, next, events);
@@ -201,10 +212,11 @@ export function tributeError(state: DiplomacyState, id: number): RelationError |
 function imposeTribute<T extends RelationState>(state: T, tribe: Tribe, payer: Side): T {
   const { eco, tick = 0, world } = state;
   const tribute: Tribute = {
-    payer, food: tributeFood(payer === 'player' ? eco : tribe.eco, world, 3),
+    payer, food: tributeFood(payer === 'player' ? eco : tribe.eco, world, TRIBUTE_PERCENT, TRIBUTE_MIN_FOOD),
     until: eco.monthsRun + DEMAND_TRIBUTE_MONTHS,
   };
-  const next = { ...changeAttitude(tribe, payer === 'tribe' ? -25 : 0, 'tribute', eco.monthsRun), tribute };
+  const next: Tribe = { ...changeAttitude(tribe, payer === 'tribe' ? -25 : 0, 'tribute', eco.monthsRun), tribute };
+  if (payer === 'player') delete next.tributeMonths;
   return update(state, next, [{ kind: 'tributeStarts', tick, tribe: tribe.id, ...tribute }]);
 }
 
@@ -214,10 +226,13 @@ export function demandTribute<T extends RelationState>(state: T, id: number): T 
   const tribe = metTribe(state, id)!;
   const { eco } = state;
   const [own, other] = powerPair(eco, tribe, state.armies);
-  if (own > 0 && own * 2 >= other * 3) return imposeTribute(state, tribe, 'tribe');
+  if (own > 0 && own * 2 >= other * 3) {
+    const acceptRoll = createRng(`${eco.seed}:tribute-accept:${eco.monthsRun}:${id}`).int(0, 100);
+    if (acceptRoll < 60) return imposeTribute(state, tribe, 'tribe');
+  }
   const next = update(state, changeAttitude(tribe, -15, 'tribute', eco.monthsRun), []);
-  const draw = createRng(`${eco.seed}:tribute-refusal:${eco.monthsRun}:${id}`).int(0, 2);
-  return other * 10 > own * 7 && draw === 0 ? beginWar(next, id, 'tribe') : next;
+  const warRoll = createRng(`${eco.seed}:tribute-refusal:${eco.monthsRun}:${id}`).int(0, 1);
+  return warRoll === 0 ? beginWar(next, id, 'tribe') : next;
 }
 
 /** Resolve against the live offer, never a stale dialog for another tribe. */

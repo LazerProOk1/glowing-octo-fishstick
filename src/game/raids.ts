@@ -78,7 +78,8 @@ function expireAgreements(
 
 function payTribute(
   tribes: readonly Tribe[], before: ReadonlyMap<number, Tribe>, economies: Map<number, Economy>, month: number,
-): void {
+): Set<number> {
+  const paidToPlayer = new Set<number>();
   for (const tribe of tribes) {
     // The agreement is signed after a monthly step, and its last payment clears it on the expiry step.
     const final = before.get(tribe.id)?.tribute;
@@ -92,7 +93,9 @@ function payTribute(
     if (paid === 0) continue;
     economies.set(from, { ...payer, food: payer.food - paid });
     economies.set(to, receiveFood(receiver, paid));
+    if (tribute.payer === 'tribe') paidToPlayer.add(tribe.id);
   }
+  return paidToPlayer;
 }
 
 function formAlliances(tribes: Map<number, Tribe>, powers: ReadonlyMap<number, number>, tick: number, events: RelationEvent[]): void {
@@ -295,7 +298,7 @@ export function stepRelations(state: DiplomacyState, world: World): { eco: Econo
   );
   economies.set(PLAYER, afterDeclarations.eco);
   for (const tribe of afterDeclarations.tribes) tribes.set(tribe.id, tribe);
-  payTribute(afterDeclarations.tribes, before, economies, month);
+  const paidToPlayer = payTribute(afterDeclarations.tribes, before, economies, month);
   resolveRaids(borders, tribes, economies, powers, rng.fork(String(month)), tick, events, armyNearbyZones(state.armies, world));
   let eco = economies.get(PLAYER)!;
   if (afterDeclarations.tribes.some(({ relation }) => relation === 'war')) {
@@ -305,7 +308,13 @@ export function stepRelations(state: DiplomacyState, world: World): { eco: Econo
     eco: pushEvents(eco, events),
     tribes: afterDeclarations.tribes.map((tribe) => {
       const next = economies.get(tribe.id)!;
-      return next === tribe.eco ? tribe : { ...tribe, eco: next };
+      const paid = paidToPlayer.has(tribe.id);
+      if (next === tribe.eco && !paid) return tribe;
+      return {
+        ...tribe,
+        eco: next,
+        ...(paid ? { tributeMonths: (tribe.tributeMonths ?? 0) + 1 } : {}),
+      };
     }),
   };
 }

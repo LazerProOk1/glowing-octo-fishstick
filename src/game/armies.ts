@@ -1,23 +1,31 @@
 import type { World } from '../sim/world/types';
 import {
-  areAtWar, armyStepDays, buildOwnSets, buildWarCheck, canArmyEnter, canEnterWith, findArmyPath,
+  areAtWar, armyStepDays, buildAllyCheck, buildOwnSets, buildWarCheck, canArmyEnter, canEnterWith, findArmyPath,
   landStepsWithin, ownersFromState, pathTravelDays, routeHome,
 } from './armyPath';
 import type { Battle } from './battles';
 import type { Economy } from './economy';
 import type { Tribe } from './tribes';
 
-export { areAtWar, buildOwnSets, buildWarCheck, canArmyEnter, canEnterWith, ownersFromState };
-export { stepArmyAttrition } from './occupation';
+export { areAtWar, buildAllyCheck, buildOwnSets, buildWarCheck, canArmyEnter, canEnterWith, ownersFromState };
+export { stepArmyAttrition, stepReturningWarriors } from './occupation';
 
 export const MAX_PLAYER_ARMIES = 3;
 export const MIN_RECRUIT_POP = 30;
 export const WOOD_PER_WARRIOR = 100;
 export const OCCUPY_DAYS = 20;
+export const GATHER_DAYS = 20;
+export const DISBAND_RETURN_DAYS = 20;
 export const RECRUIT_SIZES = [10, 20, 30] as const;
 
 export type ArmyTask = 'defend' | 'march' | 'home';
 export type RecruitSize = (typeof RECRUIT_SIZES)[number];
+
+export interface ReturningWarriors {
+  province: number;
+  warriors: number;
+  daysLeft: number;
+}
 
 export interface Army {
   id: number;
@@ -32,6 +40,10 @@ export interface Army {
   daysLeft: number;
   battle: number | null;
   occupyDays: number;
+  /** Days remaining before a newly recruited army can move. */
+  gatherDays?: number;
+  /** True if the army suffered attrition away from own land. */
+  attrition?: boolean;
 }
 
 export interface ArmyState {
@@ -56,11 +68,13 @@ export interface ArmyView {
   battle: number | null;
   /** 0..1 occupation progress in enemy land. */
   occupyProgress: number;
+  gathering?: boolean;
+  gatherDays?: number;
 }
 
 export type RecruitError = 'notOwn' | 'noPeople' | 'noWood' | 'limit';
 export type DisbandError = 'notFound' | 'inBattle' | 'notOwn';
-export type MarchError = 'notFound' | 'inBattle' | 'notLand' | 'notAllowed' | 'unreachable';
+export type MarchError = 'notFound' | 'inBattle' | 'gathering' | 'notLand' | 'notAllowed' | 'unreachable';
 
 export function nextArmyId(armies: readonly Pick<Army, 'id'>[]): number {
   let maxId = 0;
@@ -68,11 +82,7 @@ export function nextArmyId(armies: readonly Pick<Army, 'id'>[]): number {
   return maxId + 1;
 }
 
-export function recruitError(
-  state: Pick<ArmyState, 'eco' | 'armies'>,
-  province: number,
-  size: RecruitSize,
-): RecruitError | null {
+export function recruitError(state: Pick<ArmyState, 'eco' | 'armies'>, province: number, size: RecruitSize): RecruitError | null {
   const owned = state.eco.provinces.find((entry) => entry.id === province);
   if (!owned) return 'notOwn';
   if (owned.pop < MIN_RECRUIT_POP || owned.pop < size) return 'noPeople';
@@ -106,14 +116,12 @@ export function recruitArmy<T extends ArmyState>(
     daysLeft: 0,
     battle: null,
     occupyDays: 0,
+    gatherDays: GATHER_DAYS,
   };
   return { ...state, eco: nextEco, armies: [...state.armies, army] };
 }
 
-export function disbandError(
-  state: Pick<ArmyState, 'eco' | 'armies'>,
-  armyId: number,
-): DisbandError | null {
+export function disbandError(state: Pick<ArmyState, 'eco' | 'armies'>, armyId: number): DisbandError | null {
   const army = state.armies.find((entry) => entry.id === armyId && entry.owner === 1);
   if (!army) return 'notFound';
   if (army.battle !== null) return 'inBattle';
@@ -128,11 +136,11 @@ export function disbandArmy<T extends ArmyState>(
   const error = disbandError(state, armyId);
   if (error !== null) return error;
   const army = state.armies.find((entry) => entry.id === armyId && entry.owner === 1)!;
-  const nextEco: Economy = {
-    ...state.eco,
-    provinces: state.eco.provinces.map((entry) =>
-      entry.id === army.province ? { ...entry, pop: entry.pop + army.warriors } : entry),
-  };
+  const returningWarriors: ReturningWarriors[] = [
+    ...(state.eco.returningWarriors ?? []),
+    { province: army.province, warriors: army.warriors, daysLeft: DISBAND_RETURN_DAYS },
+  ];
+  const nextEco: Economy = { ...state.eco, returningWarriors };
   return {
     ...state,
     eco: nextEco,
@@ -156,6 +164,7 @@ export function marchError(state: ArmyState, armyId: number, target: number): Ma
   const army = state.armies.find((entry) => entry.id === armyId && entry.owner === 1);
   if (!army) return 'notFound';
   if (army.battle !== null) return 'inBattle';
+  if ((army.gatherDays ?? 0) > 0) return 'gathering';
   const res = playerRoute(state, army, target);
   return 'error' in res ? res.error : null;
 }
@@ -164,6 +173,7 @@ export function marchArmy<T extends ArmyState>(state: T, armyId: number, target:
   const army = state.armies.find((entry) => entry.id === armyId && entry.owner === 1);
   if (!army) return 'notFound';
   if (army.battle !== null) return 'inBattle';
+  if ((army.gatherDays ?? 0) > 0) return 'gathering';
   const res = playerRoute(state, army, target);
   if ('error' in res) return res.error;
   const { route } = res;
@@ -204,7 +214,7 @@ export function applyTaskRoute(army: Army, route: number[], task: ArmyTask, worl
 
 export function setArmyTask<T extends ArmyState>(state: T, armyId: number, task: 'defend' | 'home'): T {
   const army = state.armies.find((entry) => entry.id === armyId && entry.owner === 1);
-  if (!army || army.battle !== null) return state;
+  if (!army || army.battle !== null || (army.gatherDays ?? 0) > 0) return state;
   if (task === 'defend') {
     const updated: Army = { ...army, task: 'defend', target: null, path: [], daysLeft: 0 };
     return { ...state, armies: state.armies.map((entry) => (entry.id === armyId ? updated : entry)) };
@@ -251,6 +261,8 @@ export function armyViews(state: Pick<ArmyState, 'armies' | 'world'>): ArmyView[
       progress,
       battle: army.battle,
       occupyProgress: Math.min(1, army.occupyDays / OCCUPY_DAYS),
+      gathering: (army.gatherDays ?? 0) > 0,
+      gatherDays: army.gatherDays ?? 0,
     };
   });
 }
@@ -263,6 +275,7 @@ export function reconcileArmies(
   owners: Int16Array,
   ownSets: ReadonlyMap<number, ReadonlySet<number>>,
   warCheck: (a: number, b: number) => boolean,
+  allyCheck?: (a: number, b: number) => boolean,
 ): { armies: Army[]; battles: Battle[] } {
   const cancelledBattles = new Set<number>();
   const keptBattles: Battle[] = [];
@@ -283,11 +296,12 @@ export function reconcileArmies(
       army = { ...army, battle: null };
     }
     const provOwner = owners[army.province] ?? 0;
-    const standingInPeace = provOwner !== 0 && provOwner !== army.owner && !warCheck(army.owner, provOwner);
+    const standingInPeace = provOwner !== 0 && provOwner !== army.owner && !warCheck(army.owner, provOwner)
+      && !(allyCheck?.(army.owner, provOwner) ?? false);
     if (standingInPeace) {
       army = { ...army, occupyDays: 0 };
       if (army.task !== 'home' || army.path.length === 0) {
-        const route = routeHome(army.province, army.owner, world, own, owners, warCheck);
+        const route = routeHome(army.province, army.owner, world, own, owners, warCheck, allyCheck);
         if (route && route.length > 0) {
           army = applyTaskRoute(army, route, 'home', world);
         } else {
@@ -296,10 +310,10 @@ export function reconcileArmies(
         }
       }
     } else if (army.battle === null && army.path.length > 0) {
-      const enter = (id: number) => canEnterWith(army.owner, id, world, owners, warCheck);
+      const enter = (id: number) => canEnterWith(army.owner, id, world, owners, warCheck, allyCheck);
       if (army.path.some((step) => !enter(step))) {
         if (army.task === 'home') {
-          const route = routeHome(army.province, army.owner, world, own, owners, warCheck) ?? [];
+          const route = routeHome(army.province, army.owner, world, own, owners, warCheck, allyCheck) ?? [];
           army = applyTaskRoute(army, route, 'home', world);
         } else if (army.target !== null && enter(army.target)) {
           const route = findArmyPath(world, army.province, army.target, enter);
@@ -321,11 +335,12 @@ function findInterceptTarget(
   world: World,
   owners: Int16Array,
   warCheck: (a: number, b: number) => boolean,
+  allyCheck?: (a: number, b: number) => boolean,
 ): number | null {
   if (threateningOwners.size === 0) return null;
   let bestProv: number | null = null;
   let bestSteps = 4;
-  const enter = (id: number) => canEnterWith(army.owner, id, world, owners, warCheck);
+  const enter = (id: number) => canEnterWith(army.owner, id, world, owners, warCheck, allyCheck);
   landStepsWithin(world, army.province, 3, enter, (id, steps) => {
     if (steps > bestSteps) return false;
     const enemies = enemyByProvince.get(id);
@@ -347,6 +362,7 @@ export function stepArmies(
   owners: Int16Array,
   ownSets: ReadonlyMap<number, ReadonlySet<number>>,
   warCheck: (a: number, b: number) => boolean,
+  allyCheck?: (a: number, b: number) => boolean,
 ): { armies: Army[]; arrivedFrom: Map<number, number> } {
   if (inputArmies.length === 0) return { armies: [], arrivedFrom: new Map() };
 
@@ -376,17 +392,24 @@ export function stepArmies(
 
   const arrivedFrom = new Map<number, number>();
   const armies = inputArmies.map((raw): Army => {
-    if (raw.battle !== null) return raw;
     let army = raw;
+    if ((army.gatherDays ?? 0) > 0) {
+      const nextGather = army.gatherDays! - 1;
+      if (nextGather > 0) return { ...army, gatherDays: nextGather };
+      army = { ...army };
+      delete army.gatherDays;
+      return army;
+    }
+    if (army.battle !== null) return army;
     const ownSet = ownSets.get(army.owner) ?? new Set<number>();
-    const enter = (id: number) => canEnterWith(army.owner, id, world, owners, warCheck);
+    const enter = (id: number) => canEnterWith(army.owner, id, world, owners, warCheck, allyCheck);
 
     if (army.task === 'home' && !ownSet.has(army.province) && army.path.length === 0) {
       const route = routeHome(army.province, army.owner, world, ownSet, owners, warCheck);
       if (route && route.length > 0) army = applyTaskRoute(army, route, 'home', world);
     } else if (army.task === 'defend') {
       const threat = ownersUnderThreat.has(army.owner)
-        ? findInterceptTarget(army, threateningByProvince, ownersUnderThreat, world, owners, warCheck)
+        ? findInterceptTarget(army, threateningByProvince, ownersUnderThreat, world, owners, warCheck, allyCheck)
         : null;
       if (threat === null || threat === army.province) {
         if (army.target !== null || army.path.length > 0) {

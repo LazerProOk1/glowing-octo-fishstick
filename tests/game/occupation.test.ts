@@ -164,7 +164,7 @@ describe('occupation, capture, tribe destruction and save v9', () => {
         terrain: 'plains',
         river: false,
         ratio: 150,
-        reasons: ['outnumbering'],
+        reasons: { ours: ['outnumbering'], theirs: [] },
       },
     });
     const snap: GameSnapshot = {

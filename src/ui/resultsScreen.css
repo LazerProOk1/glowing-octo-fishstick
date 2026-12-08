@@ -61,6 +61,26 @@
   color: var(--text-dim);
 }
 
+.results__victory {
+  padding: var(--sp-3);
+  margin: var(--sp-3) 0;
+  background: var(--bg-soft);
+  border-radius: var(--radius);
+  border: 1px solid var(--line-soft);
+}
+
+.results__victory-text {
+  margin: 0 0 var(--sp-1);
+  font-size: var(--fs-m);
+  font-weight: 700;
+}
+
+.results__victory-note {
+  margin: 0;
+  font-size: var(--fs-s);
+  color: var(--text-dim);
+}
+
 .results__subhead {
   margin: var(--sp-4) 0 var(--sp-2);
 }

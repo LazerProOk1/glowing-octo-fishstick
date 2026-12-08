@@ -62,7 +62,7 @@ function chronicleText(
     case 'found':
       return t('chronicle.found').replace('{name}', place(event.province)).replace('{find}', t(`find.${event.find}`).toLowerCase());
     case 'townGrew': {
-      const key: RuKey = event.tier === 2 ? 'chronicle.village' : 'chronicle.city';
+      const key: RuKey = event.tier === 2 ? 'event.townGrew' : 'event.cityGrew';
       return t(key).replace('{name}', place(event.province));
     }
     case 'famine':

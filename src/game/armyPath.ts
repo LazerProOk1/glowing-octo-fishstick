@@ -43,6 +43,17 @@ export function buildWarCheck(tribes: readonly Tribe[]): (a: number, b: number) 
   };
 }
 
+export function buildAllyCheck(tribes: readonly Tribe[]): (a: number, b: number) => boolean {
+  const allyMap = new Map<number, ReadonlySet<number>>();
+  for (const tribe of tribes) {
+    if (tribe.allies && tribe.allies.length > 0) allyMap.set(tribe.id, new Set(tribe.allies));
+  }
+  return (a: number, b: number): boolean => {
+    if (a === b || a === 0 || b === 0) return false;
+    return allyMap.get(a)?.has(b) === true;
+  };
+}
+
 export function areAtWar(a: number, b: number, tribes: readonly Tribe[]): boolean {
   if (a === b || a === 0 || b === 0) return false;
   if (a === 1) return tribes.some((tribe) => tribe.id === b && tribe.relation === 'war');
@@ -80,10 +91,12 @@ export function canEnterWith(
   world: World,
   owners: Int16Array,
   warCheck: (a: number, b: number) => boolean,
+  allyCheck?: (a: number, b: number) => boolean,
 ): boolean {
   if (!world.provinces[provinceId]?.isLand) return false;
   const provOwner = owners[provinceId] ?? 0;
-  return provOwner === 0 || provOwner === owner || warCheck(owner, provOwner);
+  return provOwner === 0 || provOwner === owner || warCheck(owner, provOwner)
+    || (allyCheck ? allyCheck(owner, provOwner) : false);
 }
 
 export function canArmyEnter(
@@ -223,9 +236,10 @@ export function routeHome(
   ownSet: ReadonlySet<number>,
   owners: Int16Array,
   warCheck: (a: number, b: number) => boolean,
+  allyCheck?: (a: number, b: number) => boolean,
 ): number[] | null {
   if (ownSet.size === 0 || ownSet.has(province)) return [];
-  const enter = (id: number) => canEnterWith(owner, id, world, owners, warCheck);
+  const enter = (id: number) => canEnterWith(owner, id, world, owners, warCheck, allyCheck);
   return findArmyPath(world, province, (id) => ownSet.has(id), enter)
     ?? findArmyPath(world, province, (id) => ownSet.has(id), (id) => world.provinces[id]?.isLand === true);
 }

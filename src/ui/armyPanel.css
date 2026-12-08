@@ -38,10 +38,18 @@
 .army-panel__status,
 .army-panel__occupy-text,
 .army-panel__reasons,
+.army-panel__gathering,
+.army-panel__returning,
 .army-panel__hint,
 .army-panel__empty,
 .army-panel__howto {
   margin: 0;
+}
+
+.army-panel__gathering,
+.army-panel__returning {
+  color: var(--text-dim);
+  font-size: var(--fs-s);
 }
 
 .army-panel__name {

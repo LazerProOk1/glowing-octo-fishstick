@@ -1,10 +1,11 @@
+import type { Army } from '../game/armies';
 import { fillText } from '../game/choices';
 import type { Economy } from '../game/economy';
 import {
   pactError, PEACE_MIN_MONTHS, peaceError, relationOf, tributeError, warError,
   type PeaceKind, type RelationError,
 } from '../game/relations';
-import { strength, strengthHundredths } from '../game/strength';
+import { armyWarriorsByOwner, strength, strengthHundredths } from '../game/strength';
 import type { Relation, Tribe } from '../game/tribes';
 import { formatInt, t } from '../i18n/ru';
 import type { World } from '../sim/world/types';
@@ -70,16 +71,19 @@ function peaceBlocker(error: RelationError | null, kind: PeaceKind, warMonths: n
   return relationBlocker(error);
 }
 
-export function tribeWindowModel(eco: Economy, tribe: Tribe, world?: World): TribeWindowModel {
-  const card = tribeCardModel(eco, tribe, world);
+export function tribeWindowModel(
+  eco: Economy, tribe: Tribe, world?: World, armies?: readonly Army[],
+): TribeWindowModel {
+  const warriorsByOwner = armies && armies.length > 0 ? armyWarriorsByOwner(armies) : undefined;
+  const card = tribeCardModel(eco, tribe, world, undefined, armies, warriorsByOwner);
   const month = eco.monthsRun;
   const relation = relationOf(tribe, month);
   const warMonths = Math.max(0, month - (tribe.warSince ?? month));
-  const ownStr = strength(eco);
-  const tribeStr = strength(tribe.eco);
-  const ownH = strengthHundredths(eco);
-  const otherH = strengthHundredths(tribe.eco);
-  const state = { eco, tribes: [tribe] };
+  const ownStr = strength(eco, warriorsByOwner?.get(1) ?? 0);
+  const tribeStr = strength(tribe.eco, warriorsByOwner?.get(tribe.id) ?? 0);
+  const ownH = strengthHundredths(eco, warriorsByOwner?.get(1) ?? 0);
+  const otherH = strengthHundredths(tribe.eco, warriorsByOwner?.get(tribe.id) ?? 0);
+  const state = { eco, tribes: [tribe], ...(armies ? { armies } : {}) };
 
   const relationText = relation === 'war'
     ? t('relation.warMonths').replace('{n}', formatInt(warMonths))

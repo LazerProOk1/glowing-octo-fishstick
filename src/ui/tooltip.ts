@@ -119,7 +119,10 @@ export class ProvinceTooltip {
       return;
     }
     const biomes = this.world?.biomes ?? [];
-    if (this.vis && !isVisible(this.vis, p.id)) {
+    const tribe = p.isLand && this.world
+      ? this.tribes.find((entry) => entry.met && entry.eco.provinces.some((prov) => prov.id === p.id))
+      : undefined;
+    if (this.vis && !isVisible(this.vis, p.id) && !tribe) {
       const f = fogInfo(p, biomes);
       this.titleEl.textContent = f.title;
       this.tribeEl.textContent = '';
@@ -129,9 +132,6 @@ export class ProvinceTooltip {
     } else {
       // Land gets its generated name; water is just «Море» / «Озеро» (an id means nothing to a player).
       this.titleEl.textContent = p.isLand && this.world ? provinceName(this.world.params.seed, p.id) : t(p.water === 'lake' ? 'tip.lakeTitle' : 'tip.seaTitle');
-      const tribe = p.isLand && this.world
-        ? this.tribes.find((entry) => entry.met && entry.eco.provinces.some((prov) => prov.id === p.id))
-        : undefined;
       if (tribe && this.world) {
         this.tribeEl.textContent = t('tooltip.tribe')
           .replace('{tribe}', tribeDisplayName(tribe, this.world.params.seed))

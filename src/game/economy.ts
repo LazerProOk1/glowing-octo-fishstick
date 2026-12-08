@@ -1,6 +1,7 @@
 import type { Way } from '../content/biomes/types';
 import { createRng } from '../sim/rng';
 import type { World } from '../sim/world/types';
+import type { ReturningWarriors } from './armies';
 import { buildingDef, expandSlots, slotCount, type BuildingId } from './buildings';
 import { dateOfTick } from './calendar';
 import type { ChoiceMonths, PendingChoice } from './choices';
@@ -78,6 +79,10 @@ export interface Economy {
   lastChoiceMonth: ChoiceMonths;
   /** Destroyed tribes kept in memory for journal event names. */
   fallenTribes?: FallenTribe[];
+  /** Disbanded warriors returning to their province over 20 days. */
+  returningWarriors?: ReturningWarriors[];
+  /** `monthsRun` when the player last met a tribe or heard rumours. */
+  lastContactMonth?: number;
 }
 
 export interface ProvinceReport {
@@ -302,14 +307,14 @@ export function foodForecast(eco: Economy, world: World, tick: number): number {
 
 /** One month of a province's population: starvation losses, growth, then overcrowding. */
 export function monthlyPop(
-  start: number, carry: number, cap: number, fed: boolean, wellFed = false,
+  start: number, carry: number, cap: number, fed: boolean, wellFed = false, growthBonus = 0,
 ): { pop: number; carry: number; growth: number; crowd: number } {
   let pop = start;
   let rest = carry;
   let growth = 0;
   if (fed && pop < cap) {
     // Full growth up to half the cap, then easing linearly to 0 at the cap.
-    const total = growthNumerator(pop, cap, wellFed) + carry;
+    const total = Math.floor(growthNumerator(pop, cap, wellFed) * (100 + growthBonus) / 100) + carry;
     const divisor = 1000 * cap;
     growth = Math.floor(total / divisor);
     pop += growth;
@@ -369,7 +374,7 @@ function townTier(pop: number): 1 | 2 | 3 {
 
 /** Runs on day 1 after tick 0, using the season of the month that just started. */
 export function stepEconomy(
-  eco: Economy, world: World, tick: number, player = true, armyWarriors = 0,
+  eco: Economy, world: World, tick: number, player = true, armyWarriors = 0, growthBonus = 0,
 ): Economy {
   if (tick <= 0) return eco;
   const { day, month } = dateOfTick(tick);
@@ -404,7 +409,7 @@ export function stepEconomy(
     const { id, settling = 0, retrain = 0 } = province;
     let { pop, carry } = province;
     const { cap } = reports[i]!;
-    ({ pop, carry } = monthlyPop(pop - losses[i]!, carry, cap, food > 0, wellFed));
+    ({ pop, carry } = monthlyPop(pop - losses[i]!, carry, cap, food > 0, wellFed, growthBonus));
 
     const chance = diseaseChance(pop, cap, season, cold);
     const draw = createRng(`${eco.seed}#d#${eco.monthsRun}#${id}`).int(0, 1000);

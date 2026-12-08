@@ -1,3 +1,4 @@
+import type { Army } from '../game/armies';
 import { START_YEAR } from '../game/calendar';
 import { resolveChoice } from '../game/choices';
 import { applyContactChoice, giveGift, trade, type GiftKind, type TradeGet } from '../game/diplomacy';
@@ -77,15 +78,16 @@ export function performTrade(
 }
 
 export function performWar(
-  eco: Economy, tribes: Tribe[], tick: number, tribeId: number, stats?: GameStats,
+  eco: Economy, tribes: Tribe[], tick: number, tribeId: number, stats?: GameStats, armies?: readonly Army[],
 ): { eco: Economy; tribes: Tribe[]; stats?: GameStats } | null {
-  return withDiplomacyStats(declareWar({ eco, tribes, tick }, tribeId), eco, stats);
+  return withDiplomacyStats(declareWar({ eco, tribes, tick, ...(armies ? { armies } : {}) }, tribeId), eco, stats);
 }
 
 export function performPeace(
-  eco: Economy, tribes: Tribe[], world: World, tick: number, tribeId: number, kind: PeaceKind, stats?: GameStats,
+  eco: Economy, tribes: Tribe[], world: World, tick: number, tribeId: number, kind: PeaceKind,
+  stats?: GameStats, armies?: readonly Army[],
 ): { eco: Economy; tribes: Tribe[]; stats?: GameStats } | null {
-  return withDiplomacyStats(offerPeace({ eco, tribes, world, tick }, tribeId, kind), eco, stats);
+  return withDiplomacyStats(offerPeace({ eco, tribes, world, tick, ...(armies ? { armies } : {}) }, tribeId, kind), eco, stats);
 }
 
 export function performPact(
@@ -95,35 +97,39 @@ export function performPact(
 }
 
 export function performTribute(
-  eco: Economy, tribes: Tribe[], world: World, tick: number, tribeId: number, stats?: GameStats,
+  eco: Economy, tribes: Tribe[], world: World, tick: number, tribeId: number,
+  stats?: GameStats, armies?: readonly Army[],
 ): { eco: Economy; tribes: Tribe[]; stats?: GameStats } | null {
-  return withDiplomacyStats(demandTribute({ eco, tribes, world, tick }, tribeId), eco, stats);
+  return withDiplomacyStats(demandTribute({ eco, tribes, world, tick, ...(armies ? { armies } : {}) }, tribeId), eco, stats);
 }
 
 export function tribeDiplomacyHandlers(
-  run: (fn: (eco: Economy, tribes: Tribe[], world: World, tick: number) => { eco: Economy; tribes: Tribe[] } | null) => void,
+  run: (fn: (eco: Economy, tribes: Tribe[], world: World, tick: number, armies?: readonly Army[]) => { eco: Economy; tribes: Tribe[] } | null) => void,
   onOpenTribe: (tribeId: number) => void,
 ): TribeWindowHandlers {
   return {
     onGift: (id, kind) => run((eco, tribes, _w, tick) => performGift(eco, tribes, tick, id, kind)),
     onTrade: (id, get) => run((eco, tribes, _w, tick) => performTrade(eco, tribes, tick, id, get)),
     onPact: (id) => run((eco, tribes, _w, tick) => performPact(eco, tribes, tick, id)),
-    onTribute: (id) => run((eco, tribes, world, tick) => performTribute(eco, tribes, world, tick, id)),
-    onWar: (id) => run((eco, tribes, _w, tick) => performWar(eco, tribes, tick, id)),
-    onPeace: (id, kind) => run((eco, tribes, world, tick) => performPeace(eco, tribes, world, tick, id, kind)),
+    onTribute: (id) => run((eco, tribes, world, tick, armies) => performTribute(eco, tribes, world, tick, id, undefined, armies)),
+    onWar: (id) => run((eco, tribes, _w, tick, armies) => performWar(eco, tribes, tick, id, undefined, armies)),
+    onPeace: (id, kind) => run((eco, tribes, world, tick, armies) => performPeace(eco, tribes, world, tick, id, kind, undefined, armies)),
     onOpenTribe,
   };
 }
 
 /** All decisions commit player stocks and neighbour state together. */
 export function performChoice(
-  eco: Economy, tribes: Tribe[], world: World, tick: number, index: number, stats?: GameStats,
+  eco: Economy, tribes: Tribe[], world: World, tick: number, index: number,
+  stats?: GameStats, armies?: readonly Army[],
 ): { eco: Economy; tribes: Tribe[]; stats?: GameStats } | null {
   const { pending } = eco;
   if (pending === null) return null;
   if (pending.id === 'peaceOffer' || pending.id === 'tributeDemand') {
     if (pending.tribe === undefined) return null;
-    const result = resolveRelationChoice({ eco, tribes, world, tick }, pending.id, pending.tribe, index);
+    const result = resolveRelationChoice(
+      { eco, tribes, world, tick, ...(armies ? { armies } : {}) }, pending.id, pending.tribe, index,
+    );
     if (result.eco.pending !== null) return null;
     return {
       eco: result.eco,

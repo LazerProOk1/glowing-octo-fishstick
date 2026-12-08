@@ -81,7 +81,7 @@ export function stepTribes(
   }
   const moved = tribes.map((tribe) => {
     const economy = monthly
-      ? stepEconomy(tribe.eco, world, tick, false, warriorsByOwner?.get(tribe.id) ?? 0)
+      ? stepEconomy(tribe.eco, world, tick, false, warriorsByOwner?.get(tribe.id) ?? 0, tribe.growthBonus ?? 0)
       : tribe.eco;
     if (tribe.settlers.length === 0) return monthly ? { ...tribe, eco: economy } : tribe;
     const known = startVisibility(world, economy.provinces.map(({ id }) => id));

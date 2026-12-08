@@ -102,7 +102,8 @@ describe('victoryProgress and gameOutcome', () => {
     const progress = victoryProgress({ eco: tiny, tribes: [], world });
     expect(progress.ownLand).toBe(MIN_OWN_LAND - 1);
     expect(progress.totalLand).toBe(MIN_OWN_LAND - 1);
-    expect(progress.landShare).toBe(0);
+    // victoryProgress always computes landShare (not floored to 0), but gameOutcome checks MIN_OWN_LAND.
+    expect(progress.landShare).toBe(1000);
     expect(gameOutcome({ eco: tiny, tribes: [], world })).toBeNull();
   });
 
@@ -116,7 +117,7 @@ describe('victoryProgress and gameOutcome', () => {
         { id: 4, name: 'FallenIsland', origin: 25 },
       ],
     };
-    const tributary = makeTribe(world, 3, [10, 11], { tribute: { payer: 'tribe', food: 400, until: 20 } });
+    const tributary = makeTribe(world, 3, [10, 11], { tribute: { payer: 'tribe', food: 400, until: 20 }, tributeMonths: 24 });
     const islandFree = makeTribe(world, 5, [21, 22]); // another landmass, free -> does not block
 
     const progress = victoryProgress({ eco, tribes: [tributary, islandFree], world });
@@ -158,7 +159,7 @@ describe('GameStats and sessionStep outcome integration', () => {
       terrain: 'plains' as const,
       river: false,
       ratio: 200,
-      reasons: ['outnumbering' as const],
+      reasons: { ours: ['outnumbering' as const], theirs: [] },
     };
     const nextEco = {
       ...eco,

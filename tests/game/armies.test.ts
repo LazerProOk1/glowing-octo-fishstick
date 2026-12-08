@@ -99,11 +99,12 @@ describe('army recruitment, disband, food and strength', () => {
     expect(recruitError({ ...state, eco: { ...state.eco, wood: 900 }, armies: [] }, 0, 10)).toBe('noWood');
     expect(recruitError(state, 99, 10)).toBe('notOwn');
 
-    // Disband returns warriors to own province pop.
+    // Disband returns warriors to own province pop after 20 days (returningWarriors list).
     const disbanded = disbandArmy(state, state.armies[0]!.id);
     if (typeof disbanded === 'string') throw new Error(disbanded);
     expect(disbanded.armies).toHaveLength(2);
-    expect(disbanded.eco.provinces[0]!.pop).toBe(80); // 90 - 30 - 10 + 30
+    expect(disbanded.eco.provinces[0]!.pop).toBe(50); // 90 - 30 - 10 (warriors not yet returned)
+    expect(disbanded.eco.returningWarriors).toEqual([{ province: 0, warriors: 30, daysLeft: 20 }]);
     expect(disbandError(disbanded, 999)).toBe('notFound');
 
     // Cannot disband in non-own province or during battle.
@@ -239,8 +240,9 @@ describe('army pathing, movement legality, tasks and attrition', () => {
     expect(attr30.armies[0]!.warriors).toBe(24); // min 1 when > 20
     expect(attr30.armies[1]!.warriors).toBe(20); // <= 20 takes 0 periodic attrition
 
+    // Food shortage attrition only on foreign/free land (not own land).
     const hungry = stepArmyAttrition([
-      { id: 1, owner: 1, province: 0, warriors: 100, startWarriors: 100, task: 'defend', target: null, path: [], daysLeft: 0, battle: null, occupyDays: 0 },
+      { id: 1, owner: 1, province: 2, warriors: 100, startWarriors: 100, task: 'defend', target: null, path: [], daysLeft: 0, battle: null, occupyDays: 0 },
     ], owners, { ...eco, food: 0 }, [enemy], 31, true);
     expect(hungry.armies[0]!.warriors).toBe(97); // -3% on food shortage
 

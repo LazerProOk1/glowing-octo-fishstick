@@ -28,6 +28,8 @@ export interface ResultsModel {
   years: string;
   stats: ResultsStat[];
   summary: string[];
+  victoryText: string | null;
+  victoryNote: string | null;
 }
 
 export interface ResultsContext {
@@ -129,6 +131,15 @@ export function chronicleSummary(
 export function resultsModel(outcome: GameOutcome, ctx: ResultsContext): ResultsModel {
   const { eco, tribes, stats, progress, tick } = ctx;
   const victory = outcome.kind === 'victory';
+  const ownLand = progress.ownLand ?? eco.provinces.length;
+  const totalLand = progress.totalLand ?? 0;
+  const percent = totalLand > 0 ? Math.round((ownLand / totalLand) * 100) : 0;
+  const victoryText = t('victory.provinces')
+    .replace('{own}', String(ownLand))
+    .replace('{total}', String(totalLand))
+    .replace('{percent}', String(percent));
+  const victoryNote = ownLand < 15 ? t('victory.minProvinces') : null;
+
   return {
     victory,
     title: t(victory ? 'results.victory' : 'results.defeat'),
@@ -143,5 +154,7 @@ export function resultsModel(outcome: GameOutcome, ctx: ResultsContext): Results
       { label: t('results.stat.wars'), value: formatInt(stats.wars) },
     ],
     summary: chronicleSummary(eco.events, eco.seed, tribes, eco.fallenTribes),
+    victoryText,
+    victoryNote,
   };
 }

@@ -176,6 +176,24 @@
   font-size: var(--fs-s);
 }
 
+.battle-modal__why-columns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--sp-3);
+}
+
+.battle-modal__why-col {
+  display: flex;
+  flex-direction: column;
+}
+
+.battle-modal__why-col-head {
+  margin: 0 0 var(--sp-1);
+  font-size: var(--fs-s);
+  font-weight: 700;
+  color: var(--text-dim);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .battle-modal,
   .battle-modal__card {

@@ -36,6 +36,7 @@ export const ruArmies = {
 
   'army.marchErr.notFound': 'Отряд не найден',
   'army.marchErr.inBattle': 'Отряд сейчас в бою',
+  'army.marchErr.gathering': 'Отряд ещё собирается',
   'army.marchErr.notLand': 'Войско идёт только по суше',
   'army.marchErr.notAllowed': 'Нельзя войти на землю племени без войны',
   'army.marchErr.unreachable': 'Нет пути по суше через доступные земли',
@@ -64,6 +65,9 @@ export const ruArmies = {
   'battle.reason.terrainForest.defWin': 'наш лес (+10 %)',
   'battle.reason.terrainForest.attLose': 'враг держал лес (+10 %)',
   'battle.reason.terrainForest.other': 'лес (+10 %)',
+  'battle.reason.terrainJungle.defWin': 'наши джунгли (+10 %)',
+  'battle.reason.terrainJungle.attLose': 'враг держал джунгли (+10 %)',
+  'battle.reason.terrainJungle.other': 'джунгли (+10 %)',
   'battle.reason.riverCrossing': 'переправа через реку (−20 %)',
   'battle.reason.outnumbered': 'их было вдвое больше',
   'battle.reason.outnumbering': 'нас было вдвое больше',

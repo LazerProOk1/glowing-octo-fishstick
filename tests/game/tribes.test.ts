@@ -35,14 +35,22 @@ describe('spawnTribes', { timeout: 60_000 }, () => {
 
       const tooClose = landWithin(world, playerIds, 3);
       const near = landWithin(world, playerIds, 6);
-      expect(tribes.filter(({ eco }) => eco.provinces.some(({ id }) => near.has(id))))
-        .toHaveLength(nearCount);
+      const nearTribes = tribes.filter(({ eco }) => eco.provinces.some(({ id }) => near.has(id)));
+      expect(nearTribes).toHaveLength(nearCount);
+      expect(nearTribes.every((t) => t.eco.provinces.length >= 2)).toBe(true);
+      expect(nearTribes.some((t) => t.growthBonus === 20)).toBe(true);
       for (const [i, tribe] of tribes.entries()) {
         expect(tribe).toMatchObject({
           id: i + 2, colour: i, kin: false, met: false, grudge: 0, settlers: [], lastGiftMonth: -99,
         });
         const { provinces } = tribe.eco;
-        expect(provinces.map(({ pop }) => pop)).toEqual([60, 30]);
+        const pops = provinces.map(({ pop }) => pop);
+        const total = pops.reduce((s, p) => s + p, 0);
+        if (provinces.length === 3) {
+          expect(pops).toEqual([100, 60, 60]);
+        } else {
+          expect(pops).toEqual([60, 30]);
+        }
         const [core, village] = provinces.map(({ id }) => id);
         expect(world.provinces[core!]!.neighbors).toContain(village);
         expect(landWithin(world, [core!], Infinity).size).toBeGreaterThanOrEqual(25);
@@ -50,10 +58,10 @@ describe('spawnTribes', { timeout: 60_000 }, () => {
           expect(world.provinces[id]!.isLand).toBe(true);
           expect(tooClose.has(id)).toBe(false);
         }
-        for (const id of landWithin(world, [core!, village!], 3)) tooClose.add(id);
+        for (const id of landWithin(world, provinces.map(({ id }) => id), 3)) tooClose.add(id);
         const projection = foodProjection(tribe.eco, world, 0);
         expect(projection).toHaveLength(12);
-        expect(Math.min(...projection)).toBeGreaterThan(FOOD_PER_PERSON * 90);
+        expect(Math.min(...projection)).toBeGreaterThan(FOOD_PER_PERSON * total);
       }
     },
   );

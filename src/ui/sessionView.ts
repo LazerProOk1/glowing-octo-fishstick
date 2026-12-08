@@ -1,3 +1,4 @@
+import type { Army } from '../game/armies';
 import type { Clock } from '../game/clock';
 import type { Economy } from '../game/economy';
 import type { Settlers } from '../game/settlers';
@@ -81,13 +82,14 @@ export function syncEconomyViews(
   settlers: readonly Settlers[],
   tribes: readonly Tribe[],
   shownFinds: readonly number[] | null,
+  armies?: readonly Army[],
 ): { shownFinds: readonly number[] | null; clock: Clock | null } {
   const tick = clock?.tick ?? 0;
   targets.view.setTowns(eco.provinces.map(({ id, pop }) => ({ province: id, pop })));
   targets.hud.update(eco, world, tick, tribes);
   targets.bar.updateWars(tribes, eco.monthsRun, world.params.seed);
   targets.side.updateEconomy(eco, world, settlers, tribes);
-  targets.tribeWindow.update(eco, tribes, world);
+  targets.tribeWindow.update(eco, tribes, world, armies);
   let nextShown = shownFinds;
   if (eco.knownFinds !== shownFinds) {
     nextShown = eco.knownFinds;

@@ -125,8 +125,9 @@ describe('tribeCardModel diplomacy actions', () => {
     lackStone.eco.stone = 1_000;
     lackStone.eco.wood = 4_000;
     const c3 = tribeCardModel(eco, lackStone);
-    expect(c3.tradeBlocker).toBeNull();
-    expect(c3.tradeStone).toMatchObject({ disabled: true, blocker: 'У племени не хватает камня' });
+    // The missing resource comes first, before attitude/cooldown: otherwise players gift in vain.
+    expect(c3.tradeBlocker).toBe('у них нет камня');
+    expect(c3.tradeStone).toMatchObject({ disabled: true, blocker: 'у них нет камня' });
     expect(c3.tradeWood).toMatchObject({ disabled: false, blocker: null });
   });
 });

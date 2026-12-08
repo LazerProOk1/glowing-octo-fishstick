@@ -3,7 +3,7 @@ import type { Army } from '../game/armies';
 import { stepArmyAi } from '../game/armyAi';
 import type { Battle } from '../game/battles';
 import { rollChoice } from '../game/choices';
-import { checkContacts, nextQueuedContact, stepAttitude } from '../game/diplomacy';
+import { checkContacts, nextQueuedContact, revealTribeRumours, RUMOUR_MONTHS, stepAttitude } from '../game/diplomacy';
 import { pushEvents, stepEconomy, type Economy } from '../game/economy';
 import type { GameEvent } from '../game/events';
 import { discoverFinds } from '../game/finds';
@@ -95,6 +95,14 @@ export function stepDay(
     if (contacted.vis !== vis) eco = discoverFinds(eco, world, contacted.vis, tick);
     vis = contacted.vis;
   }
+  if (newMonth && tribes.length > 0 && eco.monthsRun - (eco.lastContactMonth ?? 0) >= RUMOUR_MONTHS) {
+    const rumours = revealTribeRumours(eco, tribes, vis, world, tick);
+    eco = rumours.eco;
+    if (rumours.vis !== vis) {
+      eco = discoverFinds(eco, world, rumours.vis, tick);
+      vis = rumours.vis;
+    }
+  }
   let tributesReceived = 0;
   if (newMonth) {
     if (tribes.length > 0) {
@@ -105,8 +113,9 @@ export function stepDay(
     eco = rollNeighbourChoice(eco, tribes, world, tick, settlers.map(({ target }) => target));
     eco = rollChoice(eco, { world, tick, scouts: scouts.list.length });
   }
-  if (tick > 0 && (armies.length > 0 || battles.length > 0)) {
+  if (tick > 0 && (armies.length > 0 || battles.length > 0 || (eco.returningWarriors?.length ?? 0) > 0)) {
     const beforeProvinces = eco.provinces.length;
+    const beforeArmyEvents = new Set(eco.events);
     ({ eco, tribes, armies, battles } = stepArmyDay({ eco, tribes, armies, battles, world, tick, newMonth }));
     if (eco.provinces.length !== beforeProvinces) {
       const own = new Set(eco.provinces.map(({ id }) => id));
@@ -115,8 +124,21 @@ export function stepDay(
       if (!sameVisibility(vis, seen)) eco = discoverFinds(eco, world, seen, tick);
       vis = seen;
     }
+    const destroyedByPlayer = eco.events.some(
+      (e) => !beforeArmyEvents.has(e) && e.kind === 'tribeDestroyed' && e.by === 1,
+    );
+    if (destroyedByPlayer && tribes.length > 0) {
+      const rumours = revealTribeRumours(eco, tribes, vis, world, tick);
+      eco = rumours.eco;
+      if (rumours.vis !== vis) {
+        eco = discoverFinds(eco, world, rumours.vis, tick);
+        vis = rumours.vis;
+      }
+    }
   }
-  if (newMonth && tribes.length > 0) {
+  const warDeclaredNow = !newMonth && tribes.length > 0
+    && eco.events.some((e) => e.kind === 'warDeclared' && e.tick >= tick - 1 && e.tick <= tick);
+  if ((newMonth || warDeclaredNow) && tribes.length > 0) {
     ({ tribes, armies } = stepArmyAi({ eco, tribes, armies, world }));
   }
   stats = updateStats(stats, prevEvents, eco, { tributesReceived });

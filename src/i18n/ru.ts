@@ -7,6 +7,7 @@ import { ruRound2 } from './ruRound2';
 import { ruRelations } from './ruRelations';
 import { ruArmies } from './ruArmies';
 import { ruOutcome } from './ruOutcome';
+import { ruWarUi } from './ruWarUi';
 
 /** All UI strings. No Cyrillic in literals in src/ui/*.ts — only t(key). */
 export const ru = {
@@ -19,6 +20,7 @@ export const ru = {
   ...ruRelations,
   ...ruArmies,
   ...ruOutcome,
+  ...ruWarUi,
   'app.title': 'Стратегия поселения',
 
   'loading.title': 'Генерация мира',
@@ -118,8 +120,8 @@ export const ru = {
   'event.builtM': '{name}: построен {building}',
   'event.builtN': '{name}: построено {building}',
   'event.builtPlural': '{name}: построены {building}',
-  'event.village': '{name} стал деревней',
-  'event.city': '{name} стал городом',
+  'event.village': '{name} — теперь деревня',
+  'event.city': '{name} — теперь город',
   'event.scoutHired': '«{name}»: нанят разведчик',
   'event.scoutArrived': 'Разведчик дошёл до «{name}»',
   'event.mapExplored': 'Разведчик исследовал всю доступную сушу',

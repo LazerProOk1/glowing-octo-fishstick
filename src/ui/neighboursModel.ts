@@ -1,3 +1,4 @@
+import type { Army } from '../game/armies';
 import {
   attitudeWord,
   clampAttitude,
@@ -12,7 +13,7 @@ import {
 } from '../game/diplomacy';
 import { totalPop, type Economy } from '../game/economy';
 import { relationOf } from '../game/relations';
-import { dangerWord, strength, strengthHundredths, type DangerWord } from '../game/strength';
+import { armyWarriorsByOwner, dangerWord, strength, strengthHundredths, type DangerWord } from '../game/strength';
 import type { Relation, Tribe } from '../game/tribes';
 import { formatInt, t } from '../i18n/ru';
 import type { World } from '../sim/world/types';
@@ -127,6 +128,7 @@ export function approxTribePop(pop: number): number {
 
 export function tribeCardModel(
   eco: Economy, tribe: Tribe, world?: World, distances?: ReadonlyMap<number, number> | null,
+  armies?: readonly Army[], warriorsByOwner?: ReadonlyMap<number, number>,
 ): TribeCardModel {
   const state = { eco, tribes: [tribe] };
   const attitude = clampAttitude(tribe.attitude);
@@ -137,13 +139,16 @@ export function tribeCardModel(
   const woodErr = giftError(state, tribe.id, 'wood');
 
   const waitTrade = tradeWait(eco, tribe);
-  const tradeBlocker = attitude < TRADE_MIN_ATTITUDE
+  const stoneErr = tradeError(state, tribe.id, 'food', 'stone');
+  const woodTradeErr = tradeError(state, tribe.id, 'food', 'wood');
+  const noStone = stoneErr === 'theyLack' ? t('trade.noStoneFirst') : null;
+  const noWood = woodTradeErr === 'theyLack' ? t('trade.noWoodFirst') : null;
+  const firstResourceBlocker = noStone ?? noWood;
+  const tradeBlocker = firstResourceBlocker ?? (attitude < TRADE_MIN_ATTITUDE
     ? t('neighbours.tradeNotFriendly')
     : waitTrade > 0
       ? t('neighbours.tradeCooldown').replace('{n}', String(waitTrade))
-      : null;
-  const stoneErr = tradeError(state, tribe.id, 'food', 'stone');
-  const woodTradeErr = tradeError(state, tribe.id, 'food', 'wood');
+      : null);
   const provinceIds = tribe.eco.provinces.map(({ id }) => id);
   const provincesCount = provinceIds.length;
   const popApprox = approxTribePop(totalPop(tribe.eco));
@@ -156,8 +161,9 @@ export function tribeCardModel(
   const relation = relationOf(tribe, eco.monthsRun);
   const warMonths = relation === 'war' ? Math.max(0, eco.monthsRun - (tribe.warSince ?? eco.monthsRun)) : null;
   const hasPact = (tribe.pactUntil ?? 0) > eco.monthsRun;
-  const ownStrength = strength(eco);
-  const tribeStr = strength(tribe.eco);
+  const counts = warriorsByOwner ?? (armies && armies.length > 0 ? armyWarriorsByOwner(armies) : undefined);
+  const ownStrength = strength(eco, counts?.get(1) ?? 0);
+  const tribeStr = strength(tribe.eco, counts?.get(tribe.id) ?? 0);
   const danger = dangerWord(tribeStr, ownStrength);
 
   return {
@@ -204,28 +210,29 @@ export function tribeCardModel(
     tradeStone: {
       label: t('neighbours.tradeStone'),
       disabled: stoneErr !== null,
-      blocker: stoneErr === 'theyLack' ? t('neighbours.tradeNoStone') : null,
+      blocker: noStone ?? (stoneErr !== null && stoneErr !== 'theyLack' ? t('neighbours.tradeNoStone') : null),
     },
     tradeWood: {
       label: t('neighbours.tradeWood'),
       disabled: woodTradeErr !== null,
-      blocker: woodTradeErr === 'theyLack' ? t('neighbours.tradeNoWood') : null,
+      blocker: noWood ?? (woodTradeErr !== null && woodTradeErr !== 'theyLack' ? t('neighbours.tradeNoWood') : null),
     },
     tradeBlocker,
   };
 }
 
 export function neighboursListModel(
-  eco: Economy, tribes: readonly Tribe[], world?: World, sort: NeighboursSort = 'nearest',
+  eco: Economy, tribes: readonly Tribe[], world?: World, sort: NeighboursSort = 'nearest', armies?: readonly Army[],
 ): TribeCardModel[] {
   const capital = eco.provinces[0]?.id;
   const distances = world && capital !== undefined ? capitalDistances(world, capital) : null;
+  const warriorsByOwner = armies && armies.length > 0 ? armyWarriorsByOwner(armies) : undefined;
   return tribes
     .filter((tribe) => tribe.met)
     .map((tribe) => ({
       pop: totalPop(tribe.eco),
-      strength: strengthHundredths(tribe.eco),
-      card: tribeCardModel(eco, tribe, world, distances),
+      strength: strengthHundredths(tribe.eco, warriorsByOwner?.get(tribe.id) ?? 0),
+      card: tribeCardModel(eco, tribe, world, distances, armies, warriorsByOwner),
     }))
     .sort((a, b) => {
       if (sort === 'attitude') return b.card.attitude - a.card.attitude || a.card.id - b.card.id;

@@ -39,6 +39,7 @@ function battleReasonText(reason: BattleReason, won: boolean, isDefender: boolea
     case 'terrainHills': return t(`battle.reason.terrainHills.${role}`);
     case 'terrainMountains': return t(`battle.reason.terrainMountains.${role}`);
     case 'terrainForest': return t(`battle.reason.terrainForest.${role}`);
+    case 'terrainJungle': return t(`battle.reason.terrainJungle.${role}`);
     case 'riverCrossing': return t('battle.reason.riverCrossing');
     case 'outnumbered': return t('battle.reason.outnumbered');
     case 'outnumbering': return t('battle.reason.outnumbering');
@@ -53,7 +54,8 @@ export function formatBattleReport(report: BattleReport): {
   const won = report.winner === 1;
   const ours = isDefender ? report.defender : report.attacker;
   const theirs = isDefender ? report.attacker : report.defender;
-  const list = report.reasons.map((r) => battleReasonText(r, won, isDefender)).join(', ');
+  const raw = Array.isArray(report.reasons) ? report.reasons : [...report.reasons.ours, ...report.reasons.theirs];
+  const list = raw.map((r) => battleReasonText(r, won, isDefender)).join(', ');
   const reasons = list.length > 0
     ? t(won ? 'battle.reason.winPrefix' : 'battle.reason.losePrefix').replace('{list}', list)
     : '';
@@ -134,6 +136,12 @@ function eventMessage(
     case 'metTribe':
       return {
         text: t('event.metTribe').replace('{tribe}', tribeNameById(tribes, event.tribe, seed)),
+        tone: 'neutral',
+        icon: 'explore',
+      };
+    case 'tribeRumours':
+      return {
+        text: fillText(t('event.tribeRumours'), { tribe: name(event.tribe), name: provinceName(seed, event.province) }),
         tone: 'neutral',
         icon: 'explore',
       };
@@ -262,7 +270,7 @@ export function eventLines(
 /** Only these pop up; everything else stays in the economy's event log. */
 const TOAST_KINDS: ReadonlySet<GameEvent['kind']> = new Set<GameEvent['kind']>([
   'famine', 'disease', 'found', 'settled', 'settleFailed', 'goalDone', 'townGrew', 'mapExplored',
-  'metTribe', 'seceded', 'raid', 'battleEnded', 'provinceCaptured', 'provinceLost', 'tribeDestroyed',
+  'metTribe', 'tribeRumours', 'seceded', 'raid', 'battleEnded', 'provinceCaptured', 'provinceLost', 'tribeDestroyed',
   'victory', 'defeat',
 ]);
 
