@@ -27,13 +27,9 @@ import { MAP_FRAGMENT, MAP_VERTEX } from './mapShader';
 import { PROVINCE_FLAGS, ProvinceData, WEBGL2_MIN_TEXTURE_SIZE } from './provinceData';
 import { FogLayer } from './fogLayer';
 import { RiverLayer } from './riverLayer';
-import { FindLayer, type FindMarker } from './findLayer';
-import { ScoutLayer, type ScoutPath, type ScoutToken } from './scoutLayer';
-import { TownLayer } from './townLayer';
-import { TribeTownLayer, type TribeTown } from './tribeTownLayer';
 import { LabelLayer } from './labelLayer';
-import { TribeLabelLayer, type TribeLabel } from './tribeLabelLayer';
-import { installTribeDebug } from './debugTribes';
+import { MapUnits, type ArmyViewLike, type FindMarker, type ScoutPath, type ScoutToken, type TribeLabel, type TribeTown } from './mapViewUnits';
+import { installMapDebug } from './debugArmies';
 import { coastAt, pickProvince, type ProvinceMaps } from './softProvince';
 import {
   createAtlasPlaceholder,
@@ -52,13 +48,8 @@ export class MapView {
   private readonly shader: Shader;
   private readonly mesh: Mesh<MeshGeometry, Shader>;
   private readonly rivers = new RiverLayer();
-  private readonly towns = new TownLayer();
-  private readonly tribeTowns = new TribeTownLayer();
   private readonly labels = new LabelLayer();
-  private readonly tribeLabels = new TribeLabelLayer();
-  private ownIds: readonly number[] = [];
-  private readonly scouts = new ScoutLayer();
-  private readonly finds = new FindLayer();
+  private readonly units = new MapUnits();
   private readonly uniforms: UniformGroup;
   private readonly camU = new Float32Array(4);
   private readonly viewU = new Float32Array(2);
@@ -83,7 +74,6 @@ export class MapView {
   private hovered: number | null = null;
   private readonly hoverListeners = new Set<(id: number | null) => void>();
   private readonly clickListeners = new Set<(id: number | null) => void>();
-  private readonly scoutClickListeners = new Set<(id: number) => void>();
   private readonly flight = new CameraFlight();
   private readonly input: MapInput;
   private provinceClicksOnly = false;
@@ -111,7 +101,8 @@ export class MapView {
     this.mesh = new Mesh<MeshGeometry, Shader>({ geometry: this.geometry, shader: this.shader });
     this.fog = new FogLayer(this.shader, this.uniforms, this.rivers.container, this.maxTextureSize, app.renderer);
     this.mesh.visible = false;
-    this.root.addChild(this.mesh, this.rivers.container, this.tribeTowns.container, this.towns.container, this.tribeLabels.container, this.labels.container, this.finds.container, this.scouts.container);
+    this.root.addChild(this.mesh, this.rivers.container);
+    this.units.mount(this.root, this.labels.container);
     app.stage.addChild(this.root);
 
     this.input = new MapInput({
@@ -127,18 +118,14 @@ export class MapView {
       provinceAt: (p) => this.provinceAt(p),
       setHoveredProvince: (id) => this.setHoveredProvince(id),
       onClick: (p) => {
-        const scout = this.provinceClicksOnly ? null : this.scouts.hit(p.x, p.y, this.cam.zoom);
-        if (scout !== null) {
-          for (const cb of this.scoutClickListeners) cb(scout);
-          return;
-        }
+        if (!this.provinceClicksOnly && this.units.click(p, this.cam.zoom)) return;
         const id = this.provinceAt(p);
         for (const cb of this.clickListeners) cb(id);
       },
     });
     app.renderer.on('resize', this.onResize);
     app.ticker.add(this.flushProvinceData);
-    if (import.meta.env.DEV) installTribeDebug(this, () => this.world, () => this.ownIds);
+    if (import.meta.env.DEV) installMapDebug(this, () => this.world, () => this.units.ownIds);
 
     loadAtlas()
       .then((source) => {
@@ -190,11 +177,8 @@ export class MapView {
       this.cam = { x: world.w / 2, y: world.h / 2, zoom: minZoom(width, height, this.map) };
     }
     this.textures = next;
-    this.towns.setTowns(null, []);
-    this.tribeTowns.setTowns(null, []);
     this.labels.setWorld(world);
-    this.tribeLabels.setWorld(world);
-    this.scouts.clear();
+    this.units.setWorld(world);
     this.setOrdering(false);
     this.world = world;
     this.owners = { w: world.w, h: world.h, land: bake.provinceRG, sea: bake.provinceSeaRG, surface: bake.surface };
@@ -217,12 +201,19 @@ export class MapView {
     this.uniforms.update();
   }
 
-  setTowns(towns: readonly { province: number; pop: number }[]): void { this.towns.setTowns(this.world, towns); }
+  setTowns(towns: readonly { province: number; pop: number }[]): void { this.units.setTowns(towns); }
   /** Town icons of foreign tribes (explored provinces only; the caller filters), in tribe colours. */
-  setTribeTowns(towns: readonly TribeTown[]): void { this.tribeTowns.setTowns(this.world, towns); }
-  setScouts(tokens: readonly ScoutToken[]): void { this.scouts.setScouts(tokens); }
-  setScoutPaths(paths: readonly ScoutPath[]): void { this.scouts.setPaths(paths); }
-  setFinds(list: readonly FindMarker[]): void { this.finds.setFinds(list); }
+  setTribeTowns(towns: readonly TribeTown[]): void { this.units.tribeTowns.setTowns(this.world, towns); }
+  setScouts(tokens: readonly ScoutToken[]): void { this.units.scouts.setScouts(tokens); }
+  setScoutPaths(paths: readonly ScoutPath[]): void { this.units.scouts.setPaths(paths); }
+  setFinds(list: readonly FindMarker[]): void { this.units.finds.setFinds(list); }
+  /** Armies (game ArmyView[]); fog: AI armies only on provinces VISIBLE now — the caller filters. */
+  setArmies(views: readonly ArmyViewLike[], colours: (owner: number) => number, selected: number | null): void { this.units.setArmies(views, colours, selected); }
+  /** Dashed order arrow from the selected army along these provinces; null hides it. */
+  setArmyPath(path: readonly number[] | null): void { this.units.setArmyPath(path); }
+  /** Army under a client (CSS) point, null when none. */
+  armyAt(clientX: number, clientY: number): number | null { return this.units.armyAt(this.input.toWorld(clientX, clientY), this.cam.zoom); }
+  onArmyClick(cb: (id: number) => void): () => void { return this.units.onArmyClick(cb); }
   setOrdering(on: boolean, provinceClicksOnly = false): void {
     this.provinceClicksOnly = on && provinceClicksOnly;
     this.input.setOrdering(on);
@@ -300,15 +291,14 @@ export class MapView {
     const own = [...ids];
     this.fog.setOwnProvinces(own);
     this.labels.setOwnProvinces(own);
-    this.tribeLabels.setOwnProvinces(own);
-    this.ownIds = own;
+    this.units.setOwnProvinces(own);
   }
 
   /** Owner index per province (0 none, 1 player, 2..255 tribe; authoritative), colours by owner index, met tribes' names. */
   setProvinceOwners(owners: ArrayLike<number>): void { this.fog.setOwners(owners); }
   setOwnerColours(colours: readonly number[]): void { this.fog.setOwnerColours(colours); }
   setWarOwners(ownerIds: readonly number[]): void { this.fog.setWarOwners(ownerIds); }
-  setTribeLabels(labels: readonly TribeLabel[]): void { this.tribeLabels.set(labels); }
+  setTribeLabels(labels: readonly TribeLabel[]): void { this.units.tribeLabels.set(labels); }
 
   /** Settler mode: valid targets washed in the player ink, other foreign land dimmed; null clears. */
   setSettleMarks(marks: Uint8Array | null): void { this.fog.setMarks(marks); }
@@ -355,10 +345,7 @@ export class MapView {
     return () => this.clickListeners.delete(cb);
   }
 
-  onScoutClick(cb: (id: number) => void): () => void {
-    this.scoutClickListeners.add(cb);
-    return () => this.scoutClickListeners.delete(cb);
-  }
+  onScoutClick(cb: (id: number) => void): () => void { return this.units.onScoutClick(cb); }
 
   /** Honest frame benchmark (see benchmarkFrames). */
   benchmark(frames = 120): FrameStats | null { return benchmarkFrames(this.app, frames); }
@@ -368,18 +355,13 @@ export class MapView {
     this.destroyed = true;
     this.hoverListeners.clear();
     this.clickListeners.clear();
-    this.scoutClickListeners.clear();
     this.input.destroy();
     this.app.renderer.off('resize', this.onResize);
     this.app.ticker.remove(this.flushProvinceData);
     this.root.removeFromParent();
     this.rivers.destroy();
-    this.towns.destroy();
-    this.tribeTowns.destroy();
     this.labels.destroy();
-    this.tribeLabels.destroy();
-    this.scouts.destroy();
-    this.finds.destroy();
+    this.units.destroy();
     this.mesh.destroy();
     this.geometry.destroy();
     this.fog.destroy();
@@ -423,6 +405,7 @@ export class MapView {
     if (range && this.provSource) this.provSource.update(range.start, range.end);
     this.fog.flush(this.app.ticker.deltaMS);
     this.labels.flush();
+    this.units.tick(this.app.ticker.deltaMS);
     const cam = this.flight.step(this.app.ticker.deltaMS);
     if (cam) {
       this.cam = cam;
@@ -443,13 +426,11 @@ export class MapView {
     this.viewU[0] = width;
     this.viewU[1] = height;
     this.uniforms.update();
-    for (const layer of [this.rivers, this.towns, this.tribeTowns, this.finds, this.scouts]) {
-      layer.container.scale.set(zoom);
-      layer.container.position.set(width / 2 - x * zoom, height / 2 - y * zoom);
-      layer.update(zoom);
-    }
+    this.rivers.container.scale.set(zoom);
+    this.rivers.container.position.set(width / 2 - x * zoom, height / 2 - y * zoom);
+    this.rivers.update(zoom);
+    this.units.sync(this.cam, width, height);
     this.labels.sync(this.cam, width, height);
-    this.tribeLabels.sync(this.cam, width, height);
   }
 
   /** CPU pick mirrors the shader's softSide, so the picked province is the highlighted one. */

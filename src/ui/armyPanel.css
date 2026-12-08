@@ -1,0 +1,140 @@
+.army-panel__row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  padding: var(--sp-2) 0;
+}
+
+.army-panel__row + .army-panel__row {
+  border-top: 1px solid var(--line-soft);
+}
+
+.army-panel__row--selected {
+  padding-left: var(--sp-2);
+  border-left: 2px solid var(--accent);
+}
+
+.army-panel__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+}
+
+.army-panel__title-wrap {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+.army-panel__icon {
+  color: var(--accent);
+  font-size: 20px;
+}
+
+.army-panel__name,
+.army-panel__meta,
+.army-panel__status,
+.army-panel__occupy-text,
+.army-panel__reasons,
+.army-panel__hint,
+.army-panel__empty,
+.army-panel__howto {
+  margin: 0;
+}
+
+.army-panel__name {
+  font-size: var(--fs-m);
+}
+
+.army-panel__warriors {
+  color: var(--text-dim);
+  font-size: var(--fs-s);
+}
+
+.army-panel__badge {
+  padding: 1px var(--sp-2);
+  border: 1px solid var(--warning);
+  border-radius: var(--radius-sm);
+  color: var(--warning);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.army-panel__meta,
+.army-panel__status {
+  color: var(--text-dim);
+  font-size: var(--fs-s);
+}
+
+.army-panel__occupy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 2px;
+}
+
+.army-panel__occupy-text {
+  color: var(--accent);
+  font-size: var(--fs-xs);
+}
+
+.army-panel__progress {
+  height: 3px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--line);
+}
+
+.army-panel__progress-fill {
+  height: 100%;
+  background: var(--accent);
+}
+
+.army-panel__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1);
+  margin-top: var(--sp-1);
+}
+
+.army-panel .army-panel__button {
+  padding: var(--sp-1) var(--sp-2);
+  font-size: var(--fs-s);
+}
+
+.army-panel__button:disabled {
+  color: var(--text-faint);
+  border-color: var(--line-soft);
+  cursor: not-allowed;
+}
+
+.army-panel__button[aria-pressed='true'] {
+  color: var(--accent);
+  border-color: currentColor;
+}
+
+.army-panel__reasons {
+  color: var(--text-faint);
+  font-size: var(--fs-xs);
+}
+
+.army-panel__hint {
+  padding: var(--sp-2) 0;
+  color: var(--accent);
+  font-size: var(--fs-s);
+}
+
+.army-panel__empty {
+  padding: var(--sp-1) 0 var(--sp-2);
+  color: var(--text-dim);
+}
+
+.army-panel__howto {
+  padding-top: var(--sp-2);
+  border-top: 1px solid var(--line-soft);
+  color: var(--text-faint);
+  font-size: var(--fs-s);
+}

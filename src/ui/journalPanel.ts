@@ -1,10 +1,11 @@
 import type { GameEvent } from '../game/events';
 import type { Tribe } from '../game/tribes';
 import { t, type RuKey } from '../i18n/ru';
+import type { BattleEndedEvent } from './armyControl';
 import { el } from './dom';
 import type { EventRow } from './eventFeed';
 import { icon } from './icons';
-import { LOG_FILTERS, logEntries, type LogFilter } from './logModel';
+import { LOG_FILTERS, logEntries, logEntryItems, type LogEntryItem, type LogFilter } from './logModel';
 
 export type JournalFilter = LogFilter | 'neighbours';
 
@@ -30,6 +31,13 @@ export function journalEntries(
   return logEntries(events.filter(isNeighbourEvent), seed, 'all', tribes);
 }
 
+function journalEntryItems(
+  events: readonly GameEvent[], seed: string, filter: JournalFilter, tribes?: readonly Tribe[],
+): LogEntryItem[] {
+  if (filter !== 'neighbours') return logEntryItems(events, seed, filter, tribes);
+  return logEntryItems(events.filter(isNeighbourEvent), seed, 'all', tribes);
+}
+
 /** «Журнал»: every event, newest first, with filter chips. */
 export class JournalPanel {
   readonly element = el('div', 'journal');
@@ -38,7 +46,7 @@ export class JournalPanel {
   private filter: JournalFilter = 'all';
   private last: { events: readonly GameEvent[]; seed: string; tribes?: readonly Tribe[] } = { events: [], seed: '' };
 
-  constructor() {
+  constructor(private readonly onBattle?: (event: BattleEndedEvent) => void) {
     const bar = el('div', 'journal__filters');
     bar.setAttribute('role', 'group');
     bar.setAttribute('aria-label', t('log.filters'));
@@ -61,10 +69,25 @@ export class JournalPanel {
   update(events: readonly GameEvent[], seed: string, tribes?: readonly Tribe[]): void {
     this.last = { events, seed, tribes };
     for (const [id, chip] of this.chips) chip.setAttribute('aria-pressed', String(id === this.filter));
-    const rows = journalEntries(events, seed, this.filter, tribes).map(({ date, text, tone, icon: name }) => {
+    const rows = journalEntryItems(events, seed, this.filter, tribes).map(({ row: { date, text, tone, icon: name }, battle }) => {
       const row = el('li', `journal__row journal__row--${tone}`);
       const body = el('div', 'journal__body');
       body.append(el('div', 'journal__date', date), el('div', 'journal__text', text));
+      if (battle && this.onBattle) {
+        const open = (): void => this.onBattle?.(battle);
+        row.classList.add('journal__row--clickable');
+        row.setAttribute('role', 'button');
+        row.tabIndex = 0;
+        row.title = t('battle.openHint');
+        row.addEventListener('click', open);
+        row.addEventListener('keydown', (event) => {
+          if (event.code === 'Space' || event.code === 'Enter') {
+            event.preventDefault();
+            event.stopPropagation();
+            open();
+          }
+        });
+      }
       row.append(icon(name, 'journal__icon'), body);
       return row;
     });

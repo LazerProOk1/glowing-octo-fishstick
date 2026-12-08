@@ -1,11 +1,13 @@
 import { dateOfTick } from '../game/calendar';
-import type { Economy } from '../game/economy';
+import type { Economy, FallenTribe } from '../game/economy';
 import type { GameEvent } from '../game/events';
 import { activeGoals, goalProgress, goalReward, GOALS, type GoalId } from '../game/goals';
 import { provinceName } from '../game/names';
 import { seasonOfMonth } from '../game/seasons';
+import type { Tribe } from '../game/tribes';
 import { formatYear, t, type RuKey } from '../i18n/ru';
 import { digestFinds, digestText } from './findDigest';
+import { tribeNameById } from './tribeSession';
 import type { World } from '../sim/world/types';
 
 export interface GoalView {
@@ -50,7 +52,9 @@ export function chronicleDate(tick: number): string {
   return t('chronicle.date').replace('{season}', season.charAt(0).toUpperCase() + season.slice(1)).replace('{year}', formatYear({ year }));
 }
 
-function chronicleText(event: GameEvent, seed: string): string | null {
+function chronicleText(
+  event: GameEvent, seed: string, tribes?: readonly Tribe[], fallen?: readonly FallenTribe[],
+): string | null {
   const place = (province: number): string => provinceName(seed, province);
   switch (event.kind) {
     case 'settled':
@@ -65,21 +69,25 @@ function chronicleText(event: GameEvent, seed: string): string | null {
       return t('chronicle.famine').replace('{n}', String(event.deaths));
     case 'goalDone':
       return t('chronicle.goalDone').replace('{goal}', t(`goal.${event.goal}`).toLowerCase());
+    case 'tribeDestroyed':
+      return t('chronicle.tribeDestroyed').replace('{tribe}', tribeNameById(tribes, event.tribe, seed, fallen));
     default:
       return null;
   }
 }
 
 /**
- * Dated chronicle lines of the tribe, newest first: settled, found, town growth, famine, goals done.
+ * Dated chronicle lines of the tribe, newest first: settled, found, town growth, famine, goals done, tribe destroyed.
  * Several finds of one month make one line.
  */
-export function chronicleLines(events: readonly GameEvent[], seed: string): ChronicleLine[] {
+export function chronicleLines(
+  events: readonly GameEvent[], seed: string, tribes?: readonly Tribe[], fallen?: readonly FallenTribe[],
+): ChronicleLine[] {
   const lines: ChronicleLine[] = [];
   const items = digestFinds(events);
   for (let i = items.length - 1; i >= 0; i--) {
     const event = items[i]!;
-    const text = event.kind === 'findDigest' ? `${digestText(event)}.` : chronicleText(event, seed);
+    const text = event.kind === 'findDigest' ? `${digestText(event)}.` : chronicleText(event, seed, tribes, fallen);
     if (text === null) continue;
     const date = chronicleDate(event.tick);
     lines.push({ date, text, line: t('chronicle.line').replace('{date}', date).replace('{text}', text) });

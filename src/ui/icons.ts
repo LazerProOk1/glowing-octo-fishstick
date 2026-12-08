@@ -35,7 +35,8 @@ export type IconName =
   | 'find-obsidian'
   | 'goals'
   | 'choice'
-  | 'users-three';
+  | 'users-three'
+  | 'sword';
 
 export const ICON_URLS: Record<IconName, string> = {
   population: new URL('../../assets/icons/population.svg', import.meta.url).href,
@@ -72,6 +73,7 @@ export const ICON_URLS: Record<IconName, string> = {
   'goals': new URL('../../assets/icons/goals.svg', import.meta.url).href,
   'choice': new URL('../../assets/icons/choice.svg', import.meta.url).href,
   'users-three': new URL('../../assets/icons/users-three.svg', import.meta.url).href,
+  'sword': new URL('../../assets/icons/sword.svg', import.meta.url).href,
 };
 
 export function icon(name: IconName | 'shrine', cls = ''): HTMLElement {

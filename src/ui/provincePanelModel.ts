@@ -1,3 +1,4 @@
+import type { Army } from '../game/armies';
 import { provinceBreakdown } from '../game/breakdown';
 import { growthTenths, isWellFed, provinceReport, WATER_CAPACITY, type Economy } from '../game/economy';
 import { findsOf } from '../game/finds';
@@ -8,6 +9,7 @@ import { isVisible } from '../game/visibility';
 import { t, translate } from '../i18n/ru';
 import type { World } from '../sim/world/types';
 import { scoutBlocker, scoutChips, settleChips } from './actionChips';
+import { recruitPanelModel } from './armyControl';
 import { sectionCard } from './breakdownModel';
 import { buildingSlotModel, buildMenuModel } from './buildMenu';
 import { settleFacts } from './settlerControl';
@@ -127,7 +129,7 @@ function townTierInfo(pop: number): { label: string; card: TooltipCard } {
 /** Only visible land provinces have a panel; only owned ones show economic details. */
 export function provincePanelModel(
   world: World, eco: Economy, vis: Uint8Array, id: number | null, hireError: HireError | null = null, tick = 0,
-  tribes: readonly Tribe[] = [],
+  tribes: readonly Tribe[] = [], armies: readonly Army[] = [],
 ) {
   if (id === null || !isVisible(vis, id)) return null;
   const province = world.provinces[id];
@@ -166,6 +168,7 @@ export function provincePanelModel(
   return {
     ...location,
     hire: { chips: scoutChips(eco, id), blocker: scoutBlocker(hireError), disabled: hireError !== null },
+    recruit: recruitPanelModel(eco, armies, id),
     construction: {
       province: id,
       settleChips: settleChips(eco, id),

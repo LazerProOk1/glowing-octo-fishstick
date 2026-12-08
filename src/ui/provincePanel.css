@@ -124,6 +124,53 @@
   margin-top: var(--sp-2);
 }
 
+.province-panel__recruit-head {
+  margin-bottom: var(--sp-1);
+}
+
+.province-panel__recruit-chips {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--sp-1);
+}
+
+.province-panel .province-panel__recruit-chip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: var(--sp-1) var(--sp-1);
+  line-height: 1.2;
+}
+
+.province-panel__recruit-chip:disabled {
+  color: var(--text-faint);
+  background: transparent;
+  cursor: not-allowed;
+}
+
+.province-panel__recruit-size {
+  font-weight: 700;
+}
+
+.province-panel__recruit-cost {
+  color: var(--text-dim);
+  font-size: var(--fs-xs);
+  white-space: nowrap;
+}
+
+.province-panel__recruit-chip:disabled .province-panel__recruit-cost {
+  color: var(--text-faint);
+}
+
+.province-panel__recruit-chip:disabled .action-chip--short {
+  color: var(--warning);
+}
+
+.province-panel__recruit-sep {
+  color: var(--text-faint);
+}
+
 .topbar:has(> .settle-hint:not([hidden])) {
   z-index: 16;
   overflow: visible;

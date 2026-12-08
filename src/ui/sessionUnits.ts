@@ -1,7 +1,8 @@
+import { marchArmy, type Army, type ArmyState, type RecruitSize } from '../game/armies';
 import type { Clock } from '../game/clock';
 import type { Economy } from '../game/economy';
 import { ownersArray } from '../game/owners';
-import type { Scouts } from '../game/scouts';
+import { orderScout, type Scouts } from '../game/scouts';
 import { sendSettlers, type Settlers } from '../game/settlers';
 import type { Tribe } from '../game/tribes';
 import { isVisible } from '../game/visibility';
@@ -9,12 +10,81 @@ import { t } from '../i18n/ru';
 import type { MapView } from '../render/MapView';
 import type { ScoutPath } from '../render/scoutLayer';
 import type { World } from '../sim/world/types';
+import { armyMarchTarget, marchErrorText } from './armyControl';
+import type { ArmyRender } from './armyRender';
+import { disbandPlayerArmy, recruitPlayerArmy, taskPlayerArmy } from './armySession';
 import { dayFraction, ScoutPreview, scoutTokens } from './scoutControl';
-import { SettleMode, SettlePreview, settlerMarker } from './settlerControl';
+import { settleHint, SettleMode, SettlePreview, settlerMarker } from './settlerControl';
+import type { SidePanels } from './sidePanels';
 import type { ProvinceTooltip } from './tooltip';
 import { isKnownTribeLand, tribeNameById } from './tribeSession';
 
-export type Order = { kind: 'scout'; id: number } | { kind: 'settlers'; home: number };
+export type Order = { kind: 'scout'; id: number } | { kind: 'settlers'; home: number } | { kind: 'army'; id: number };
+
+export function orderHintText(order: Order | null): string | null {
+  if (order?.kind === 'settlers') return settleHint(order.home);
+  if (order?.kind === 'army') return t('army.marchHint');
+  return null;
+}
+
+export function tryMarchArmy(
+  state: ArmyState,
+  armyId: number,
+  target: number,
+): { armies: Army[] } | { error: string } {
+  const res = marchArmy(state, armyId, target);
+  return typeof res === 'string' ? { error: marchErrorText(res) } : { armies: res.armies as Army[] };
+}
+
+export interface OrderClickInput {
+  order: Order;
+  target: number;
+  world: World;
+  eco: Economy | null;
+  vis: Uint8Array | null;
+  clock: Clock | null;
+  scouts: Scouts;
+  settlers: readonly Settlers[];
+  tribes: readonly Tribe[];
+  armies: readonly Army[];
+  settleMode: SettleMode;
+}
+
+export type OrderClickOutcome =
+  | { kind: 'ignore' }
+  | { kind: 'hint'; text: string }
+  | { kind: 'done'; eco?: Economy; scouts?: Scouts; settlers?: Settlers[]; armies?: Army[] };
+
+export function resolveOrderClick(input: OrderClickInput): OrderClickOutcome {
+  const { order, target, world, eco, vis, clock, scouts, settlers, tribes, armies, settleMode } = input;
+  if (order.kind === 'settlers') {
+    if (!eco || !vis || !clock) return { kind: 'ignore' };
+    const result = trySendSettlers(eco, world, vis, settlers, tribes, order.home, target, clock.tick, settleMode);
+    return result ? { kind: 'done', eco: result.eco, settlers: result.groups } : { kind: 'ignore' };
+  }
+  if (order.kind === 'army') {
+    if (!eco) return { kind: 'ignore' };
+    const res = tryMarchArmy({ eco, tribes, armies, world }, order.id, target);
+    return 'error' in res ? { kind: 'hint', text: res.error } : { kind: 'done', armies: res.armies };
+  }
+  if (!world.provinces[target]?.isLand) return { kind: 'ignore' };
+  const nextScouts = orderScout(scouts, world, order.id, target);
+  return { kind: 'done', ...(nextScouts ? { scouts: nextScouts } : {}) };
+}
+
+export function armyOrderHover(
+  state: ArmyState,
+  armyId: number,
+  hovered: number | null,
+): { hintText: string | null; tooltipInfo: string | null } {
+  if (hovered === null) return { hintText: null, tooltipInfo: null };
+  const target = armyMarchTarget(state, armyId, hovered);
+  if (target.kind === 'here') return { hintText: null, tooltipInfo: t('army.marchHere') };
+  if (target.kind === 'valid') {
+    return { hintText: null, tooltipInfo: t('army.marchDays').replace('{n}', String(target.days)) };
+  }
+  return { hintText: target.text, tooltipInfo: target.text };
+}
 
 export function trySendSettlers(
   eco: Economy,
@@ -67,6 +137,7 @@ export interface DrawUnitsInput {
   scouts: Scouts;
   settlers: readonly Settlers[];
   tribes: readonly Tribe[];
+  armies?: readonly Army[];
   order: Order | null;
   hovered: number | null;
   owners: Int16Array | null;
@@ -78,9 +149,9 @@ export interface DrawUnitsInput {
 }
 
 export function drawSessionUnits({
-  clock, world, eco, vis, scouts, settlers, tribes, order, hovered, owners,
+  clock, world, eco, vis, scouts, settlers, tribes, armies = [], order, hovered, owners,
   preview, settlePreview, settleMode, view, tooltip,
-}: DrawUnitsInput): void {
+}: DrawUnitsInput): string | null {
   const fraction = dayFraction(clock);
   const paths: ScoutPath[] = [];
   const selected = order?.kind === 'scout' ? order.id : null;
@@ -96,7 +167,95 @@ export function drawSessionUnits({
     ? settlePreview.target(world, eco, vis, settlers, order.home, hovered) : null;
   if (target && 'points' in target) paths.push({ points: target.points, preview: true });
   const home = order?.kind === 'settlers' ? order.home : null;
-  tooltip.setOrderInfo(target ? hovered : null, settleMode.update(view, world, eco, vis, home, hovered, target, owners ?? undefined));
+  const settleInfo = settleMode.update(view, world, eco, vis, home, hovered, target, owners ?? undefined);
+  let armyHint: string | null = null;
+  if (order?.kind === 'army' && eco) {
+    const hover = armyOrderHover({ eco, tribes, armies, world }, order.id, hovered);
+    armyHint = hover.hintText;
+    tooltip.setOrderInfo(hovered, hover.tooltipInfo);
+  } else {
+    tooltip.setOrderInfo(target ? hovered : null, settleInfo);
+  }
   view.setScouts(tokens);
   view.setScoutPaths(paths);
+  return armyHint;
+}
+
+export interface ArmyHost {
+  getContext(): { eco: Economy; tribes: Tribe[]; armies: Army[]; world: World } | null;
+  getDraw(): { clock: Clock; world: World; armies: Army[]; vis: Uint8Array | null; tribes: Tribe[]; fogOff: boolean } | null;
+  getOrder(): Order | null;
+  setOrder(order: Order | null): void;
+  setArmies(armies: Army[], eco?: Economy): void;
+  armyRender: ArmyRender;
+  side: SidePanels;
+}
+
+export class ArmyController {
+  marchHint: string | null = null;
+
+  constructor(private readonly host: ArmyHost) {}
+
+  select = (id: number): void => {
+    const ctx = this.host.getContext();
+    if (!ctx?.armies.some((army) => army.id === id && army.owner === 1)) return;
+    this.host.armyRender.selectArmy(id);
+    this.host.side.show('armies');
+    this.refresh();
+    this.draw();
+  };
+
+  recruit = (province: number, size: RecruitSize): void => {
+    const ctx = this.host.getContext();
+    const res = ctx ? recruitPlayerArmy(ctx, province, size) : null;
+    if (!res) return;
+    this.host.setArmies(res.armies, res.eco);
+    this.refresh();
+    this.draw();
+  };
+
+  setTask(id: number, task: 'defend' | 'home'): void {
+    const ctx = this.host.getContext();
+    if (!ctx) return;
+    this.host.setArmies(taskPlayerArmy(ctx, id, task));
+    const order = this.host.getOrder();
+    if (order?.kind === 'army' && order.id === id) this.host.setOrder(null);
+    else { this.refresh(); this.draw(); }
+  }
+
+  march = (id: number): void => {
+    const order = this.host.getOrder();
+    if (order?.kind === 'army' && order.id === id) { this.host.setOrder(null); return; }
+    const ctx = this.host.getContext();
+    if (!ctx?.armies.some((army) => army.id === id && army.owner === 1 && army.battle === null)) return;
+    this.host.armyRender.selectArmy(id);
+    this.host.setOrder({ kind: 'army', id });
+  };
+
+  disband = (id: number): void => {
+    const ctx = this.host.getContext();
+    const res = ctx ? disbandPlayerArmy(ctx, id) : null;
+    if (!res) return;
+    if (this.host.armyRender.selectedArmy === id) this.host.armyRender.selectArmy(null);
+    const order = this.host.getOrder();
+    this.host.setArmies(res.armies, res.eco);
+    if (order?.kind === 'army' && order.id === id) this.host.setOrder(null);
+    else { this.refresh(); this.draw(); }
+  };
+
+  refresh(): void {
+    const ctx = this.host.getContext();
+    const order = this.host.getOrder();
+    this.host.side.updateArmies(
+      ctx?.armies ?? [],
+      order?.kind === 'army' ? order.id : null,
+      this.host.armyRender.selectedArmy,
+      this.marchHint,
+    );
+  }
+
+  draw(): void {
+    const d = this.host.getDraw();
+    if (d) this.host.armyRender.draw(d.world, d.clock, d.armies, d.vis, d.tribes, d.fogOff);
+  }
 }

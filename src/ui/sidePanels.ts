@@ -1,3 +1,4 @@
+import type { Army } from '../game/armies';
 import type { GiftKind, TradeGet } from '../game/diplomacy';
 import type { Economy } from '../game/economy';
 import type { GameEvent } from '../game/events';
@@ -6,6 +7,8 @@ import type { Settlers } from '../game/settlers';
 import type { Tribe } from '../game/tribes';
 import { t } from '../i18n/ru';
 import type { World } from '../sim/world/types';
+import type { BattleEndedEvent } from './armyControl';
+import { ArmyPanel, type ArmyPanelHandlers } from './armyPanel';
 import { ChroniclePanel } from './chroniclePanel';
 import { goalsSummary } from './chronicleModel';
 import { el } from './dom';
@@ -23,6 +26,11 @@ export interface SidePanelHandlers {
   onProvince(id: number): void;
   onLead(id: number): void;
   onAuto(id: number): void;
+  onArmyDefend?(id: number): void;
+  onArmyMarch?(id: number): void;
+  onArmyHome?(id: number): void;
+  onArmyDisband?(id: number): void;
+  onBattle?(event: BattleEndedEvent): void;
   onFeast(): void;
   onGift(tribeId: number, kind: GiftKind): void;
   onTrade(tribeId: number, get: TradeGet): void;
@@ -43,12 +51,17 @@ export class SidePanels {
   private readonly sections = new Map<MenuId, HTMLElement>();
   private readonly list: ProvinceListPanel;
   private readonly scouts: ScoutPanel;
+  private readonly armiesPanel: ArmyPanel;
   private readonly neighbours: NeighboursPanel;
   private readonly chronicle: ChroniclePanel;
-  private readonly journal = new JournalPanel();
+  private readonly journal: JournalPanel;
   private opened: MenuId | null = null;
   private data: { eco: Economy; world: World; settlers: readonly Settlers[] } | null = null;
   private tribes: readonly Tribe[] = [];
+  private armyList: readonly Army[] = [];
+  private orderingArmyId: number | null = null;
+  private selectedArmyId: number | null = null;
+  private armyMarchHint: string | null = null;
   private scoutCount = 0;
   /** Last event the player has seen in the journal; undefined until the first update of a game. */
   private seen: GameEvent | null | undefined;
@@ -66,8 +79,16 @@ export class SidePanels {
       this.root.append(section);
     }
     this.chronicle = new ChroniclePanel(handlers.onFeast);
+    this.journal = new JournalPanel(handlers.onBattle);
     this.list = new ProvinceListPanel((id) => this.handlers.onProvince(id));
     this.scouts = new ScoutPanel(this.section('scouts'), handlers.onLead, handlers.onAuto);
+    const armyHandlers: ArmyPanelHandlers = {
+      onDefend: (id) => handlers.onArmyDefend?.(id),
+      onMarch: (id) => handlers.onArmyMarch?.(id),
+      onHome: (id) => handlers.onArmyHome?.(id),
+      onDisband: (id) => handlers.onArmyDisband?.(id),
+    };
+    this.armiesPanel = new ArmyPanel(this.section('armies'), armyHandlers);
     this.neighbours = new NeighboursPanel({
       onGift: handlers.onGift,
       onTrade: handlers.onTrade,
@@ -147,15 +168,40 @@ export class SidePanels {
     this.refreshBadges();
   }
 
+  updateArmies(
+    armies: readonly Army[],
+    orderingArmyId: number | null,
+    selectedArmyId: number | null,
+    marchHint: string | null = null,
+  ): void {
+    this.armyList = armies;
+    this.orderingArmyId = orderingArmyId;
+    this.selectedArmyId = selectedArmyId;
+    this.armyMarchHint = marchHint;
+    if (this.data && this.opened === 'armies') {
+      this.armiesPanel.update(
+        { eco: this.data.eco, tribes: this.tribes, armies: this.armyList, world: this.data.world },
+        this.orderingArmyId,
+        this.selectedArmyId,
+        this.armyMarchHint,
+      );
+    }
+  }
+
   /** A new game or world: nothing is open, nothing is unread. */
   clear(): void {
     this.close();
     this.data = null;
     this.tribes = [];
+    this.armyList = [];
+    this.orderingArmyId = null;
+    this.selectedArmyId = null;
+    this.armyMarchHint = null;
     this.seen = undefined;
     this.seenTribes = undefined;
     this.scoutCount = 0;
     this.scouts.clear();
+    this.armiesPanel.clear();
     this.neighbours.clear();
   }
 
@@ -176,8 +222,16 @@ export class SidePanels {
     }
     this.refreshBadges();
     if (opened === 'provinces') this.list.update(world, eco, settlers);
+    else if (opened === 'armies') {
+      this.armiesPanel.update(
+        { eco, tribes: this.tribes, armies: this.armyList, world },
+        this.orderingArmyId,
+        this.selectedArmyId,
+        this.armyMarchHint,
+      );
+    }
     else if (opened === 'neighbours') this.neighbours.update(eco, this.tribes, world);
-    else if (opened === 'chronicle') this.chronicle.update(eco, world);
+    else if (opened === 'chronicle') this.chronicle.update(eco, world, this.tribes);
     else if (opened === 'journal') this.journal.update(eco.events, eco.seed, this.tribes);
   }
 

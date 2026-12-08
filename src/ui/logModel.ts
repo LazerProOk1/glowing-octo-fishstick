@@ -3,6 +3,7 @@ import type { FallenTribe } from '../game/economy';
 import type { GameEvent } from '../game/events';
 import type { Tribe } from '../game/tribes';
 import { formatDate, type RuKey } from '../i18n/ru';
+import type { BattleEndedEvent } from './armyControl';
 import { eventRow, isKeyEvent, isKeyEventKind, type EventRow } from './eventFeed';
 import { digestFinds, digestText, type LogItem } from './findDigest';
 
@@ -34,10 +35,25 @@ function itemRow(item: LogItem, seed: string, tribes?: readonly Tribe[], fallen?
   };
 }
 
+export interface LogEntryItem {
+  row: EventRow;
+  battle?: BattleEndedEvent;
+}
+
+/** Log rows with optional battle report link, newest first. */
+export function logEntryItems(
+  events: readonly GameEvent[], seed: string, filter: LogFilter, tribes?: readonly Tribe[], fallen?: readonly FallenTribe[],
+): LogEntryItem[] {
+  const items = digestFinds(events.filter((event) => filter === 'key' ? isKeyEvent(event) : matchesFilter(event.kind, filter)));
+  return items.reverse().map((item) => ({
+    row: itemRow(item, seed, tribes, fallen),
+    ...(item.kind === 'battleEnded' ? { battle: item } : {}),
+  }));
+}
+
 /** Log rows, newest first (events are stored oldest first); a month's finds share one row. */
 export function logEntries(
   events: readonly GameEvent[], seed: string, filter: LogFilter, tribes?: readonly Tribe[], fallen?: readonly FallenTribe[],
 ): EventRow[] {
-  const items = digestFinds(events.filter((event) => filter === 'key' ? isKeyEvent(event) : matchesFilter(event.kind, filter)));
-  return items.reverse().map((item) => itemRow(item, seed, tribes, fallen));
+  return logEntryItems(events, seed, filter, tribes, fallen).map(({ row }) => row);
 }

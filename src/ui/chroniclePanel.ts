@@ -1,5 +1,6 @@
 import type { Economy } from '../game/economy';
 import { FEAST_AUTHORITY } from '../game/feast';
+import type { Tribe } from '../game/tribes';
 import { t } from '../i18n/ru';
 import type { World } from '../sim/world/types';
 import { ActionBlock } from './actionBlock';
@@ -17,7 +18,7 @@ export class ChroniclePanel {
     this.feast = new ActionBlock(t('feast.button'), onFeast);
   }
 
-  update(eco: Economy, world: World): void {
+  update(eco: Economy, world: World, tribes?: readonly Tribe[]): void {
     const blocker = feastBlocker(eco);
     const chips = feastChips(eco);
     this.feast.update(chips, blocker, blocker !== null || chips.some(({ short }) => short));
@@ -38,7 +39,7 @@ export class ChroniclePanel {
       item.append(head, el('p', 'chronicle__text', goal.text), bar, el('p', 'chronicle__reward', goal.reward));
       goals.append(item);
     }
-    const lines = chronicleLines(eco.events, eco.seed);
+    const lines = chronicleLines(eco.events, eco.seed, tribes, eco.fallenTribes);
     const history = el('ol', 'chronicle__history');
     for (const { line } of lines) history.append(el('li', 'chronicle__line', line));
     if (lines.length === 0) history.append(el('li', 'side-panel__empty', t('chronicle.empty')));

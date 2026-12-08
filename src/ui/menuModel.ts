@@ -2,7 +2,7 @@ import type { GameEvent } from '../game/events';
 import type { RuKey } from '../i18n/ru';
 import type { IconName } from './icons';
 
-export type MenuId = 'provinces' | 'scouts' | 'neighbours' | 'chronicle' | 'journal';
+export type MenuId = 'provinces' | 'scouts' | 'armies' | 'neighbours' | 'chronicle' | 'journal';
 
 export interface MenuItem {
   id: MenuId;
@@ -18,6 +18,7 @@ export interface MenuItem {
 export const MENU_ITEMS: readonly MenuItem[] = [
   { id: 'provinces', code: 'KeyP', icon: 'town', name: 'menu.provinces', key: 'menu.provinces.key', hint: 'menu.provinces.hint', hotkeyName: 'key.menuProvinces' },
   { id: 'scouts', code: 'KeyR', icon: 'scout', name: 'menu.scouts', key: 'menu.scouts.key', hint: 'menu.scouts.hint', hotkeyName: 'key.menuScouts' },
+  { id: 'armies', code: 'KeyB', icon: 'sword', name: 'menu.armies', key: 'menu.armies.key', hint: 'menu.armies.hint', hotkeyName: 'key.menuArmies' },
   { id: 'neighbours', code: 'KeyC', icon: 'users-three', name: 'menu.neighbours', key: 'menu.neighbours.key', hint: 'menu.neighbours.hint', hotkeyName: 'key.menuNeighbours' },
   { id: 'chronicle', code: 'KeyL', icon: 'goals', name: 'menu.chronicle', key: 'menu.chronicle.key', hint: 'menu.chronicle.hint', hotkeyName: 'key.menuChronicle' },
   { id: 'journal', code: 'KeyJ', icon: 'journal', name: 'menu.journal', key: 'menu.journal.key', hint: 'menu.journal.hint', hotkeyName: 'key.menuJournal' },
@@ -39,7 +40,7 @@ export interface BadgeInput {
  */
 export function menuBadges({ unread, unseenTribes = 0 }: BadgeInput): Record<MenuId, string | null> {
   const count = (n: number): string | null => (n <= 0 ? null : n > BADGE_CAP ? `${BADGE_CAP}+` : String(n));
-  return { provinces: null, scouts: null, neighbours: count(unseenTribes), chronicle: null, journal: count(unread) };
+  return { provinces: null, scouts: null, armies: null, neighbours: count(unseenTribes), chronicle: null, journal: count(unread) };
 }
 
 /** Events after `lastSeen`; all of them when it has already scrolled out of the log, none when null. */

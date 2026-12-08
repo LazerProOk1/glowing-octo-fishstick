@@ -7,6 +7,7 @@ import type { GameEvent } from '../game/events';
 import { provinceName } from '../game/names';
 import type { Tribe } from '../game/tribes';
 import { formatDate, formatInt, t } from '../i18n/ru';
+import type { BattleEndedEvent } from './armyControl';
 import { el } from './dom';
 import { icon, type IconName } from './icons';
 import { formatRelationFood, tribeNameById } from './tribeSession';
@@ -265,29 +266,48 @@ export function isKeyEventKind(kind: GameEvent['kind']): boolean {
 }
 
 export function isKeyEvent(event: GameEvent): boolean {
-  return isKeyEventKind(event.kind) && (event.kind !== 'raid' || event.by === 'tribe');
+  if (!isKeyEventKind(event.kind)) return false;
+  if (event.kind === 'raid') return event.by === 'tribe';
+  if (event.kind === 'battleEnded') return event.report.attacker.owner === 1 || event.report.defender.owner === 1;
+  return true;
 }
 
 export const TOAST_MS = 8000;
 export const MAX_TOASTS = 3;
 
 /**
- * Events of `events` that are new since `previous` and worth a toast, oldest first. A find pops up
- * only when `near` says it lies next to the tribe's land; the rest wait in the journal.
+ * Events of `events` that are new since `previous` and worth a toast, oldest first. A find or
+ * started battle pops up only when `near` says it lies next to the tribe's land; the rest wait in the journal.
  */
 export function newToasts(
   previous: readonly GameEvent[], events: readonly GameEvent[], near: (province: number) => boolean = () => true,
 ): GameEvent[] {
   const seen = new Set(previous);
-  return events.filter((event) => !seen.has(event) && isKeyEvent(event)
-    && (event.kind !== 'found' || near(event.province))).slice(-MAX_TOASTS);
+  return events.filter((event) => !seen.has(event) && (
+    (isKeyEvent(event) && (event.kind !== 'found' || near(event.province)))
+    || (event.kind === 'battleStarted' && near(event.province))
+  )).slice(-MAX_TOASTS);
 }
 
-function createRow({ date, text, tone, icon: iconName }: EventRow): HTMLLIElement {
+function createRow({ date, text, tone, icon: iconName }: EventRow, onClick?: () => void): HTMLLIElement {
   const row = el('li', `event-feed__row event-feed__row--${tone}`);
   const body = el('div', 'event-feed__body');
   body.append(el('div', 'event-feed__date', date), el('div', 'event-feed__message', text));
   row.append(icon(iconName, `event-feed__icon event-feed__icon--${iconName}`), body);
+  if (onClick) {
+    row.classList.add('event-feed__row--clickable');
+    row.setAttribute('role', 'button');
+    row.tabIndex = 0;
+    row.title = t('battle.openHint');
+    row.addEventListener('click', onClick);
+    row.addEventListener('keydown', (event) => {
+      if (event.code === 'Space' || event.code === 'Enter') {
+        event.preventDefault();
+        event.stopPropagation();
+        onClick();
+      }
+    });
+  }
   return row;
 }
 
@@ -303,7 +323,7 @@ export class EventFeed {
   private events: readonly GameEvent[] | undefined;
   private seed: string | undefined;
 
-  constructor(parent: HTMLElement) {
+  constructor(parent: HTMLElement, private readonly onBattle?: (event: BattleEndedEvent) => void) {
     this.root.hidden = true;
     this.root.setAttribute('aria-live', 'polite');
     parent.append(this.root);
@@ -320,7 +340,10 @@ export class EventFeed {
       for (const toast of this.toasts) this.drop(toast);
       return;
     }
-    for (const event of newToasts(previous, events, near)) this.push(createRow(eventRow(event, seed, tribes)));
+    for (const event of newToasts(previous, events, near)) {
+      const click = event.kind === 'battleEnded' && this.onBattle ? () => this.onBattle?.(event) : undefined;
+      this.push(createRow(eventRow(event, seed, tribes), click));
+    }
   }
 
   /** A toast that is not a stored event (e.g. a scout waiting for orders). */

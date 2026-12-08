@@ -1,0 +1,184 @@
+.battle-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 32;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--sp-3);
+  box-sizing: border-box;
+  background: rgba(14, 12, 9, 0.5);
+  animation: ui-fade var(--t-panel) ease-out;
+}
+
+.battle-modal[hidden] {
+  display: none;
+}
+
+.battle-modal__card {
+  display: flex;
+  flex-direction: column;
+  width: min(var(--modal-w), 100%);
+  max-height: 100%;
+  padding: var(--sp-4) var(--sp-5);
+  overflow: auto;
+  border-radius: var(--radius-panel);
+  box-shadow: var(--frame), var(--shadow);
+  animation: ui-rise var(--t-panel) var(--ease-out);
+}
+
+.battle-modal__card:focus {
+  outline: none;
+}
+
+.battle-modal__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--sp-3);
+}
+
+.battle-modal__title-wrap {
+  min-width: 0;
+}
+
+.battle-modal__flavour {
+  margin: 0;
+}
+
+.battle-modal__title {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin: var(--sp-1) 0 0;
+  font-size: var(--fs-l);
+  line-height: 1.25;
+  color: var(--text);
+}
+
+.battle-modal__title--lose {
+  color: var(--warning);
+}
+
+.battle-modal__icon {
+  color: var(--accent);
+  font-size: 20px;
+}
+
+.battle-modal__title--lose .battle-modal__icon {
+  color: var(--warning);
+}
+
+.battle-modal__close {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  font-size: 18px;
+  line-height: 1;
+}
+
+.battle-modal__sides {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  margin-top: var(--sp-3);
+  padding: var(--sp-2) 0;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.battle-modal__side {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  padding: 2px var(--sp-2);
+  border-left: 2px solid transparent;
+}
+
+.battle-modal__side--winner {
+  border-left-color: var(--accent);
+}
+
+.battle-modal__side-who {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+.battle-modal__side-name {
+  font-weight: 700;
+}
+
+.battle-modal__side-role {
+  color: var(--text-dim);
+  font-size: var(--fs-s);
+}
+
+.battle-modal__side-count {
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.battle-modal__facts {
+  margin: var(--sp-3) 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+
+.battle-modal__fact {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--sp-3);
+}
+
+.battle-modal__fact dt {
+  color: var(--text-dim);
+}
+
+.battle-modal__fact dd {
+  margin: 0;
+  text-align: right;
+}
+
+.battle-modal__winner--us {
+  color: var(--positive);
+  font-weight: 700;
+}
+
+.battle-modal__winner--them {
+  color: var(--warning);
+  font-weight: 700;
+}
+
+.battle-modal__subhead {
+  margin: var(--sp-3) 0 var(--sp-1);
+  padding-top: var(--sp-2);
+  border-top: 1px solid var(--line-soft);
+}
+
+.battle-modal__reasons {
+  margin: 0;
+  padding-left: var(--sp-4);
+  color: var(--text);
+}
+
+.battle-modal__reason + .battle-modal__reason {
+  margin-top: var(--sp-1);
+}
+
+.battle-modal__why-empty {
+  margin: 0;
+  color: var(--text-dim);
+  font-size: var(--fs-s);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .battle-modal,
+  .battle-modal__card {
+    animation: none;
+  }
+}

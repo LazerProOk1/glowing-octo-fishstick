@@ -4,6 +4,7 @@ import type { Scouts } from '../game/scouts';
 import type { Tribe } from '../game/tribes';
 import { formatDate, t } from '../i18n/ru';
 import type { World } from '../sim/world/types';
+import type { BattleEndedEvent } from './armyControl';
 import { EventFeed } from './eventFeed';
 import { GoalTracker } from './goalTracker';
 import { ResourceBar } from './resourceBar';
@@ -42,10 +43,10 @@ export class Hud {
   /** Tick before which no idle-scout toast is shown again; null while no scout is idle. */
   private remindAt: number | null = null;
 
-  constructor(parent: HTMLElement, onGoals: () => void) {
+  constructor(parent: HTMLElement, onGoals: () => void, onBattle?: (event: BattleEndedEvent) => void) {
     this.resources = new ResourceBar(parent);
     this.tracker = new GoalTracker(parent, onGoals);
-    this.feed = new EventFeed(parent);
+    this.feed = new EventFeed(parent, onBattle);
   }
 
   /** What the left column must stay below. */

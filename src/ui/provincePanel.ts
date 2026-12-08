@@ -1,4 +1,5 @@
 import type { Way } from '../content/biomes/types';
+import type { RecruitSize } from '../game/armies';
 import type { BuildingId } from '../game/buildings';
 import type { SettleError } from '../game/settlers';
 import { t } from '../i18n/ru';
@@ -62,6 +63,9 @@ export class ProvincePanel {
   private readonly tribeHead = el('div', 'province-panel__tribe');
   private readonly details = el('div', 'province-panel__details');
   private readonly menu = el('div', 'build-menu');
+  private readonly recruitRoot = el('div', 'province-panel__action province-panel__recruit');
+  private readonly recruitButtons: HTMLButtonElement[] = [];
+  private readonly recruitReason = el('p', 'province-panel__secondary');
   private readonly hire: ActionBlock;
   private readonly settle: ActionBlock;
   private readonly picker: WayPicker;
@@ -77,6 +81,7 @@ export class ProvincePanel {
     onSettle: (province: number) => void,
     onWay: (province: number, way: Way) => void = () => {},
     private readonly diplomacy: DiplomacyHandlers = NOOP_DIPLOMACY,
+    private readonly onRecruit: (province: number, size: RecruitSize) => void = () => {},
   ) {
     const close = el('button', 'ui-button province-panel__close', '×');
     close.type = 'button';
@@ -87,6 +92,8 @@ export class ProvincePanel {
     this.root.hidden = true;
     this.menu.hidden = true;
     this.menu.setAttribute('role', 'group');
+    this.recruitRoot.hidden = true;
+    this.recruitReason.hidden = true;
     this.hire = new ActionBlock(t('scout.hire'), () => {
       if (this.construction) onHire(this.construction.province);
     });
@@ -105,7 +112,7 @@ export class ProvincePanel {
     this.tribeHead.hidden = true;
     this.place.append(this.placeText, this.tierEl);
     this.head.append(this.name, close, this.place, this.tribeHead);
-    this.root.append(this.head, this.details, this.menu, this.hire.root, this.settle.root);
+    this.root.append(this.head, this.details, this.menu, this.recruitRoot, this.hire.root, this.settle.root);
     parent.append(this.root);
   }
 
@@ -120,13 +127,16 @@ export class ProvincePanel {
       this.dismissMenu();
     }
     const focusedTrigger = this.triggers.findIndex((button) => button === document.activeElement);
+    const focusedRecruit = this.recruitButtons.findIndex((button) => button === document.activeElement);
     const focusedTribeAction = (document.activeElement as { dataset?: { tribeAction?: string } } | null)?.dataset?.tribeAction;
     this.construction = construction;
     this.triggers = [];
+    this.recruitButtons.length = 0;
     this.root.hidden = model === null;
     if (!model) {
       this.tribeHead.hidden = true;
       this.tribeHead.replaceChildren();
+      this.recruitRoot.hidden = true;
       this.tierCard = null;
       this.tierTip.refresh();
       hideRichTooltip();
@@ -135,6 +145,7 @@ export class ProvincePanel {
 
     this.root.setAttribute('aria-label', model.name);
     this.name.textContent = model.name;
+    this.recruitRoot.hidden = !('recruit' in model);
     this.hire.root.hidden = !('hire' in model);
     this.root.className = 'construction' in model
       ? 'province-panel province-panel--own'
@@ -151,9 +162,13 @@ export class ProvincePanel {
       this.tierCard = model.owned.tier.card;
       this.tierTip.refresh();
       this.showOwned(model.owned, model.construction.slots, model.find);
+      this.showRecruit(model.construction.province, model.recruit);
       const { chips, blocker, disabled } = model.hire;
       this.hire.update(chips, blocker, disabled);
-      if (sameProvince) this.triggers[focusedTrigger]?.focus({ preventScroll: true });
+      if (sameProvince) {
+        this.triggers[focusedTrigger]?.focus({ preventScroll: true });
+        this.recruitButtons[focusedRecruit]?.focus({ preventScroll: true });
+      }
       if (this.openSlot !== null) this.showMenu(this.openSlot);
     } else if ('foreign' in model) {
       this.placeText.textContent = model.place;
@@ -211,6 +226,36 @@ export class ProvincePanel {
     this.settle.root.hidden = home === null || construction === null || home !== construction.province;
     if (this.settle.root.hidden || construction === null) return;
     this.settle.update(construction.settleChips, settleBlocker(error), error !== null);
+  }
+
+  private showRecruit(
+    province: number,
+    model: NonNullable<Extract<PanelModel, { recruit: object }>>['recruit'],
+  ): void {
+    const title = el('div', 'province-panel__recruit-head ui-label', t('army.recruitTitle'));
+    const rowEl = el('div', 'province-panel__recruit-chips');
+    for (const chip of model.chips) {
+      const btn = el('button', 'ui-button province-panel__recruit-chip');
+      btn.type = 'button';
+      btn.disabled = chip.disabled;
+      btn.title = chip.reason ?? '';
+      btn.setAttribute('aria-label', t('army.recruitLabel').replace('{n}', String(chip.size)));
+      const sizeEl = el('span', 'province-panel__recruit-size ui-num', chip.label);
+      const costEl = el('span', 'province-panel__recruit-cost ui-num');
+      const popSpan = el('span', chip.popShort ? 'action-chip--short' : undefined, t('act.people').replace('{n}', String(chip.size)));
+      const woodSpan = el('span', chip.woodShort ? 'action-chip--short' : undefined, t('act.wood').replace('{n}', String(chip.size)));
+      costEl.append(popSpan, el('span', 'province-panel__recruit-sep', ' · '), woodSpan);
+      btn.append(sizeEl, costEl);
+      attachRichTooltip(btn, () => chip.card);
+      btn.addEventListener('click', () => {
+        if (!btn.disabled) this.onRecruit(province, chip.size);
+      });
+      this.recruitButtons.push(btn);
+      rowEl.append(btn);
+    }
+    this.recruitReason.textContent = model.reason ?? '';
+    this.recruitReason.hidden = model.reason === null;
+    this.recruitRoot.replaceChildren(title, rowEl, this.recruitReason);
   }
 
   private showOwned(

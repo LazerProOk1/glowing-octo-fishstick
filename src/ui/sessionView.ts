@@ -1,0 +1,104 @@
+import type { Clock } from '../game/clock';
+import type { Economy } from '../game/economy';
+import type { Settlers } from '../game/settlers';
+import type { Tribe } from '../game/tribes';
+import { sameVisibility } from '../game/visibility';
+import type { MapView } from '../render/MapView';
+import type { World } from '../sim/world/types';
+import type { BattleModal } from './battleModal';
+import type { ChoiceModal } from './choiceModal';
+import { findMarkers, knownFindNames } from './findModel';
+import type { Hud } from './hud';
+import type { SidePanels } from './sidePanels';
+import type { TopBar } from './topBar';
+import type { ProvinceTooltip } from './tooltip';
+import { sameProvinceIds, syncTribeView } from './tribeRender';
+import type { TribeWindow } from './tribeWindow';
+
+export function setSessionVisible(bar: TopBar, hud: Hud, side: SidePanels, on: boolean): void {
+  bar.setVisible(on);
+  hud.setVisible(on);
+  side.setVisible(on);
+}
+
+export function resetSessionViews(
+  view: MapView, tooltip: ProvinceTooltip, hud: Hud, choiceModal: ChoiceModal, battleModal: BattleModal, tribeWindow: TribeWindow,
+): void {
+  hud.reset();
+  choiceModal.clear();
+  battleModal.close();
+  tribeWindow.close();
+  view.setTowns([]);
+  view.setFinds([]);
+  view.setTribeLabels([]);
+  view.setWarOwners([]);
+  tooltip.setFinds(new Map());
+  tooltip.setTribes([]);
+}
+
+export function syncWorldOverlays(
+  view: MapView,
+  tooltip: ProvinceTooltip,
+  world: World,
+  eco: Economy,
+  updated: Economy,
+  tribes: readonly Tribe[],
+  beforeTribes: readonly Tribe[],
+  vis: Uint8Array,
+  nextVis: Uint8Array,
+  fogOff: boolean,
+  owners: Int16Array | null,
+): { owners: Int16Array | null; visChanged: boolean; tribesChanged: boolean } {
+  const ownChanged = !sameProvinceIds(eco.provinces, updated.provinces);
+  if (ownChanged) view.setOwnProvinces(updated.provinces.map(({ id }) => id));
+  const visChanged = !sameVisibility(vis, nextVis);
+  if (visChanged) {
+    view.setVisibility(nextVis);
+    if (!fogOff) tooltip.setVisibility(nextVis);
+  }
+  const tribesChanged = tribes !== beforeTribes;
+  const nextOwners = (ownChanged || visChanged || tribesChanged)
+    ? syncTribeView(view, updated, tribes, nextVis, world.params.seed, tribes.length !== beforeTribes.length, tooltip)
+    : owners;
+  return { owners: nextOwners, visChanged, tribesChanged };
+}
+
+export interface EconomyViewTargets {
+  view: MapView;
+  hud: Hud;
+  bar: TopBar;
+  side: SidePanels;
+  tribeWindow: TribeWindow;
+  choiceModal: ChoiceModal;
+  tooltip: ProvinceTooltip;
+}
+
+export function syncEconomyViews(
+  targets: EconomyViewTargets,
+  eco: Economy,
+  world: World,
+  clock: Clock | null,
+  settlers: readonly Settlers[],
+  tribes: readonly Tribe[],
+  shownFinds: readonly number[] | null,
+): { shownFinds: readonly number[] | null; clock: Clock | null } {
+  const tick = clock?.tick ?? 0;
+  targets.view.setTowns(eco.provinces.map(({ id, pop }) => ({ province: id, pop })));
+  targets.hud.update(eco, world, tick, tribes);
+  targets.bar.updateWars(tribes, eco.monthsRun, world.params.seed);
+  targets.side.updateEconomy(eco, world, settlers, tribes);
+  targets.tribeWindow.update(eco, tribes, world);
+  let nextShown = shownFinds;
+  if (eco.knownFinds !== shownFinds) {
+    nextShown = eco.knownFinds;
+    targets.view.setFinds(findMarkers(world, eco));
+    targets.tooltip.setFinds(knownFindNames(world, eco));
+  }
+  targets.choiceModal.update(eco, world, tick, tribes);
+  let nextClock = clock;
+  if (eco.pending !== null && clock && !clock.paused) {
+    nextClock = { ...clock, paused: true };
+    targets.bar.update(nextClock);
+  }
+  return { shownFinds: nextShown, clock: nextClock };
+}

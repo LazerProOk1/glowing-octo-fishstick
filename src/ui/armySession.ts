@@ -16,6 +16,31 @@ export {
   type RecruitSize,
 };
 
+export interface PlayerArmyContext {
+  eco: Economy;
+  tribes: Tribe[];
+  armies: Army[];
+  world: World;
+}
+
+export function recruitPlayerArmy(
+  ctx: PlayerArmyContext, province: number, size: RecruitSize,
+): { eco: Economy; armies: Army[] } | null {
+  const res = recruitArmy(ctx, province, size);
+  return typeof res === 'string' ? null : { eco: res.eco, armies: res.armies };
+}
+
+export function taskPlayerArmy(ctx: PlayerArmyContext, id: number, task: 'defend' | 'home'): Army[] {
+  return setArmyTask(ctx, id, task).armies;
+}
+
+export function disbandPlayerArmy(
+  ctx: PlayerArmyContext, id: number,
+): { eco: Economy; armies: Army[] } | null {
+  const res = disbandArmy(ctx, id);
+  return typeof res === 'string' ? null : { eco: res.eco, armies: res.armies };
+}
+
 export interface ArmyStepInput {
   eco: Economy;
   tribes: Tribe[];
