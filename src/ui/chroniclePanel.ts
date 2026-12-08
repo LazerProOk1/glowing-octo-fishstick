@@ -1,5 +1,6 @@
 import type { Economy } from '../game/economy';
 import { FEAST_AUTHORITY } from '../game/feast';
+import { victoryProgress } from '../game/outcome';
 import type { Tribe } from '../game/tribes';
 import { t } from '../i18n/ru';
 import type { World } from '../sim/world/types';
@@ -7,8 +8,41 @@ import { ActionBlock } from './actionBlock';
 import { feastBlocker, feastChips } from './actionChips';
 import { chronicleLines, goalViews } from './chronicleModel';
 import { el } from './dom';
+import { victoryPathView } from './outcomeModel';
 
-/** «Летопись»: the feast, the three current goals, then the dated chronicle of the tribe. */
+function progressBar(label: string, ratio: number): HTMLElement {
+  const bar = el('div', 'chronicle__bar');
+  bar.setAttribute('role', 'progressbar');
+  bar.setAttribute('aria-label', label);
+  bar.setAttribute('aria-valuemin', '0');
+  bar.setAttribute('aria-valuemax', '100');
+  bar.setAttribute('aria-valuenow', String(Math.round(ratio * 100)));
+  const fill = el('div', 'chronicle__fill');
+  fill.style.width = `${Math.round(ratio * 100)}%`;
+  bar.append(fill);
+  return bar;
+}
+
+/** Land share toward the goal, subdued rivals, and one line per way to win or lose. */
+function victoryPath(eco: Economy, world: World, tribes?: readonly Tribe[]): HTMLElement {
+  const view = victoryPathView(victoryProgress({ eco, world, ...(tribes ? { tribes } : {}) }));
+  const root = el('div', 'chronicle__path');
+  const row = (label: string, value: string): HTMLElement => {
+    const head = el('div', 'chronicle__goal-head');
+    head.append(el('span', 'chronicle__goal-title', label), el('span', 'chronicle__progress ui-num', value));
+    return head;
+  };
+  root.append(
+    row(t('path.land'), view.landValue), progressBar(t('path.land'), view.ratio),
+    row(t('path.rivals'), view.rivalsValue),
+    el('p', 'chronicle__text', t('path.winLand')),
+    el('p', 'chronicle__text', t('path.winRivals')),
+    el('p', 'chronicle__text chronicle__path-defeat', view.defeat),
+  );
+  return root;
+}
+
+/** «Летопись»: the path to victory, the feast, the three current goals, then the dated chronicle of the tribe. */
 export class ChroniclePanel {
   readonly element = el('div', 'chronicle');
   private readonly feast: ActionBlock;
@@ -27,23 +61,17 @@ export class ChroniclePanel {
       const item = el('li', 'chronicle__goal');
       const head = el('div', 'chronicle__goal-head');
       head.append(el('span', 'chronicle__goal-title', goal.title), el('span', 'chronicle__progress ui-num', goal.progress));
-      const bar = el('div', 'chronicle__bar');
-      bar.setAttribute('role', 'progressbar');
-      bar.setAttribute('aria-label', goal.title);
-      bar.setAttribute('aria-valuemin', '0');
-      bar.setAttribute('aria-valuemax', '100');
-      bar.setAttribute('aria-valuenow', String(Math.round(goal.ratio * 100)));
-      const fill = el('div', 'chronicle__fill');
-      fill.style.width = `${Math.round(goal.ratio * 100)}%`;
-      bar.append(fill);
+      const bar = progressBar(goal.title, goal.ratio);
       item.append(head, el('p', 'chronicle__text', goal.text), bar, el('p', 'chronicle__reward', goal.reward));
       goals.append(item);
     }
+    const path = victoryPath(eco, world, tribes);
     const lines = chronicleLines(eco.events, eco.seed, tribes, eco.fallenTribes);
     const history = el('ol', 'chronicle__history');
     for (const { line } of lines) history.append(el('li', 'chronicle__line', line));
     if (lines.length === 0) history.append(el('li', 'side-panel__empty', t('chronicle.empty')));
     this.element.replaceChildren(
+      el('h3', 'ui-label side-panel__heading', t('path.title')), path,
       el('h3', 'ui-label side-panel__heading', t('feast.title')), this.feastText, this.feast.root,
       el('h3', 'ui-label side-panel__heading', t('chronicle.goals')), goals,
       el('h3', 'ui-label side-panel__heading', t('chronicle.history')), history,

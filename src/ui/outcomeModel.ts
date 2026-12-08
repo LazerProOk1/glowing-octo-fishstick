@@ -1,0 +1,147 @@
+import type { Economy, FallenTribe } from '../game/economy';
+import type { GameEvent } from '../game/events';
+import { provinceName } from '../game/names';
+import { DEFEAT_MIN_POP, type GameOutcome, type VictoryProgress } from '../game/outcome';
+import type { GameStats } from '../game/stats';
+import type { Tribe } from '../game/tribes';
+import { formatInt, t, type RuKey } from '../i18n/ru';
+import { chronicleDate } from './chronicleModel';
+import { tribeNameById } from './tribeSession';
+
+const YEAR_DAYS = 365;
+const MAX_SUMMARY = 5;
+
+export interface VictoryPathView {
+  /** Progress toward the land goal, 0..1. */
+  ratio: number;
+  landValue: string;
+  rivalsValue: string;
+  defeat: string;
+}
+
+export interface ResultsStat { label: string; value: string }
+
+export interface ResultsModel {
+  victory: boolean;
+  title: string;
+  reason: string;
+  years: string;
+  stats: ResultsStat[];
+  summary: string[];
+}
+
+export interface ResultsContext {
+  eco: Economy;
+  tribes: readonly Tribe[];
+  stats: GameStats;
+  progress: VictoryProgress;
+  tick: number;
+}
+
+/** ‰ → «12,5» (one decimal only when needed). */
+function permille(n: number): string {
+  const whole = Math.floor(n / 10);
+  const tenth = n % 10;
+  return tenth === 0 ? String(whole) : `${whole},${tenth}`;
+}
+
+export function victoryPathView(progress: VictoryProgress): VictoryPathView {
+  const { landShare, landTarget, rivalsOnLandmass, rivalsSubdued } = progress;
+  return {
+    ratio: landTarget > 0 ? Math.min(1, landShare / landTarget) : 0,
+    landValue: t('path.landValue').replace('{share}', permille(landShare)).replace('{target}', permille(landTarget)),
+    rivalsValue: rivalsOnLandmass === 0
+      ? t('path.rivalsNone')
+      : t('path.rivalsValue').replace('{done}', String(rivalsSubdued)).replace('{total}', String(rivalsOnLandmass)),
+    defeat: t('path.defeat').replace('{n}', String(DEFEAT_MIN_POP)),
+  };
+}
+
+function yearWord(n: number): string {
+  const abs = n % 100;
+  const last = abs % 10;
+  if (last === 1 && abs !== 11) return t('results.year.one');
+  if (last >= 2 && last <= 4 && (abs < 12 || abs > 14)) return t('results.year.few');
+  return t('results.year.many');
+}
+
+/** «за 37 лет», or «меньше чем за год». */
+export function yearsText(days: number): string {
+  const n = Math.floor(Math.max(0, days) / YEAR_DAYS);
+  return n === 0 ? t('results.yearsLess') : t('results.years').replace('{n}', String(n)).replace('{word}', yearWord(n));
+}
+
+function pair(a: number, b: number): string {
+  return t('results.pair').replace('{a}', formatInt(a)).replace('{b}', formatInt(b));
+}
+
+interface SummaryItem { tick: number; text: string }
+
+/**
+ * 3–5 dated lines from the journal's major events, oldest first: first contact, first war,
+ * the biggest battle by losses, the first capture (with a count), destroyed tribes.
+ * The journal keeps only recent events, so early ones may be gone.
+ */
+export function chronicleSummary(
+  events: readonly GameEvent[], seed: string, tribes?: readonly Tribe[], fallen?: readonly FallenTribe[],
+): string[] {
+  const name = (id: number): string => tribeNameById(tribes, id, seed, fallen);
+  const items: SummaryItem[] = [];
+  const met = events.find((e) => e.kind === 'metTribe');
+  if (met?.kind === 'metTribe') items.push({ tick: met.tick, text: t('results.summary.met').replace('{tribe}', name(met.tribe)) });
+  const war = events.find((e) => e.kind === 'warDeclared');
+  if (war?.kind === 'warDeclared') items.push({ tick: war.tick, text: t('results.summary.war').replace('{tribe}', name(war.tribe)) });
+  let biggest: { event: Extract<GameEvent, { kind: 'battleEnded' }>; losses: number } | null = null;
+  for (const event of events) {
+    if (event.kind !== 'battleEnded') continue;
+    const { attacker, defender } = event.report;
+    const losses = attacker.start - attacker.end + defender.start - defender.end;
+    if (biggest === null || losses > biggest.losses) biggest = { event, losses };
+  }
+  if (biggest) {
+    const key: RuKey = biggest.event.report.winner === 1 ? 'results.summary.battleWon' : 'results.summary.battleLost';
+    items.push({
+      tick: biggest.event.tick,
+      text: t(key).replace('{place}', provinceName(seed, biggest.event.province)).replace('{n}', formatInt(biggest.losses)),
+    });
+  }
+  const captures = events.filter((e) => e.kind === 'provinceCaptured');
+  const first = captures[0];
+  if (first?.kind === 'provinceCaptured') {
+    const key: RuKey = captures.length > 1 ? 'results.summary.captures' : 'results.summary.capture';
+    items.push({
+      tick: first.tick,
+      text: t(key).replace('{place}', provinceName(seed, first.province)).replace('{n}', String(captures.length)),
+    });
+  }
+  for (const event of events) {
+    if (event.kind === 'tribeDestroyed') {
+      items.push({ tick: event.tick, text: t('results.summary.destroyed').replace('{tribe}', name(event.tribe)) });
+    }
+  }
+  const lines = items
+    .sort((a, b) => a.tick - b.tick)
+    .slice(0, MAX_SUMMARY)
+    .map(({ tick, text }) => t('chronicle.line').replace('{date}', chronicleDate(tick)).replace('{text}', text));
+  return lines.length > 0 ? lines : [t('results.summary.empty')];
+}
+
+export function resultsModel(outcome: GameOutcome, ctx: ResultsContext): ResultsModel {
+  const { eco, tribes, stats, progress, tick } = ctx;
+  const victory = outcome.kind === 'victory';
+  return {
+    victory,
+    title: t(victory ? 'results.victory' : 'results.defeat'),
+    reason: t(`results.reason.${outcome.reason}`),
+    years: yearsText(tick - stats.startTick),
+    stats: [
+      { label: t('results.stat.peakPop'), value: formatInt(stats.peakPop) },
+      { label: t('results.stat.peakProvinces'), value: formatInt(stats.peakProvinces) },
+      { label: t('results.stat.battles'), value: pair(stats.battlesWon, stats.battlesLost) },
+      { label: t('results.stat.provinces'), value: pair(stats.provincesCaptured, stats.provincesLost) },
+      { label: t('results.stat.tribes'), value: pair(progress.rivalsSubdued, stats.tribesDestroyed) },
+      { label: t('results.stat.wars'), value: formatInt(stats.wars) },
+    ],
+    summary: chronicleSummary(eco.events, eco.seed, tribes, eco.fallenTribes),
+  };
+}

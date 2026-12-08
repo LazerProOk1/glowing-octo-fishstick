@@ -1,6 +1,8 @@
 import { SPEEDS, type Clock } from '../game/clock';
 import type { Economy } from '../game/economy';
-import { MAX_SCOUTS, SCOUT_FOOD, SCOUT_POP, findPath, travelDays, type HireError, type Scout, type Scouts } from '../game/scouts';
+import {
+  MAX_SCOUTS, SCOUT_FOOD, SCOUT_POP, findPath, hireScout, setScoutAuto, travelDays, type HireError, type Scout, type Scouts,
+} from '../game/scouts';
 import type { ScoutPath, ScoutToken } from '../render/scoutLayer';
 import type { World } from '../sim/world/types';
 
@@ -10,6 +12,20 @@ type Walker = Pick<Scout, 'province' | 'next' | 'progress'>;
 export function dayFraction(clock: Clock): number {
   const speed = SPEEDS[clock.speed] ?? SPEEDS[2];
   return Math.min(1, clock.carryMs * speed / 1000);
+}
+
+/** Applies a speed/pause change, keeping the in-day fraction when the speed changes. */
+export function changeClock(clock: Clock, f: (c: Clock) => Clock): Clock {
+  const next = f(clock);
+  const speed = SPEEDS[next.speed] ?? SPEEDS[2];
+  return clock.speed === next.speed ? next : { ...next, carryMs: dayFraction(clock) * 1000 / speed };
+}
+
+/** Hires a scout that explores on its own, or null when hiring is not possible. */
+export function hireAutoScout(eco: Economy, scouts: Scouts, province: number, tick: number): { eco: Economy; scouts: Scouts } | null {
+  const result = hireScout(eco, scouts, province, tick);
+  if (typeof result === 'string') return null;
+  return { eco: result.eco, scouts: setScoutAuto(result.scouts, result.scouts.nextId - 1, true) };
 }
 
 export function provinceCenter(world: World, id: number): Point {

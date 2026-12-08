@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BASE_BIOMES } from '../../src/content/packs/base/biomes';
 import { newEconomy } from '../../src/game/economy';
-import { gameOutcome, victoryProgress } from '../../src/game/outcome';
+import { gameOutcome, MIN_OWN_LAND, victoryProgress } from '../../src/game/outcome';
 import { newScouts } from '../../src/game/scouts';
 import { newStats, updateStats } from '../../src/game/stats';
 import type { Tribe } from '../../src/game/tribes';
@@ -69,30 +69,41 @@ function makeTribe(world: World, id: number, provinces: number[], overrides: Par
 }
 
 describe('victoryProgress and gameOutcome', () => {
-  it('computes landShare only on the player landmass and triggers land victory at 50%', () => {
-    // 10 main landmass provinces + 1 sea + 10 separate island provinces.
-    const world = islandWorld(10, 1, 10);
-    const eco4 = newEconomy(world, [0, 1, 2, 3]); // 4/10 = 400‰
-    const islandTribe = makeTribe(world, 2, [11, 12]);
-    const mainTribe = makeTribe(world, 3, [8, 9]);
+  it('computes landShare only on the player landmass and triggers land victory at 50% of settled land', () => {
+    // 40 main landmass provinces (some unsettled) + 1 sea + 10 separate island provinces.
+    const world = islandWorld(40, 1, 10);
+    const islandTribe = makeTribe(world, 2, [41, 42, 43, 44, 45]);
+    const mainTribe = makeTribe(world, 3, Array.from({ length: 16 }, (_, i) => 20 + i));
 
-    const p4 = victoryProgress({ eco: eco4, tribes: [islandTribe, mainTribe], world });
-    expect(p4.landShare).toBe(400);
-    expect(p4.landTarget).toBe(500);
-    expect(p4.ownLand).toBe(4);
-    expect(p4.totalLand).toBe(10);
-    expect(p4.rivalsOnLandmass).toBe(1); // islandTribe excluded
-    expect(p4.rivalsSubdued).toBe(0);
-    expect(gameOutcome({ eco: eco4, tribes: [islandTribe, mainTribe], world })).toBeNull();
+    // 15 own + 16 rival = 31 settled on landmass -> floor(15 * 1000 / 31) = 483‰ (< 500‰).
+    const eco15 = newEconomy(world, Array.from({ length: 15 }, (_, i) => i));
+    const p15 = victoryProgress({ eco: eco15, tribes: [islandTribe, mainTribe], world });
+    expect(p15.landShare).toBe(483);
+    expect(p15.landTarget).toBe(500);
+    expect(p15.ownLand).toBe(15);
+    expect(p15.totalLand).toBe(31); // islandTribe and unsettled provinces excluded
+    expect(p15.rivalsOnLandmass).toBe(1); // islandTribe excluded
+    expect(p15.rivalsSubdued).toBe(0);
+    expect(gameOutcome({ eco: eco15, tribes: [islandTribe, mainTribe], world })).toBeNull();
 
     // Even if the single rival on landmass is subdued, < 2 rivals cannot trigger subdued victory.
     const subduedSingle = { ...mainTribe, tribute: { payer: 'tribe' as const, food: 500, until: 12 } };
-    expect(gameOutcome({ eco: eco4, tribes: [islandTribe, subduedSingle], world })).toBeNull();
+    expect(gameOutcome({ eco: eco15, tribes: [islandTribe, subduedSingle], world })).toBeNull();
 
-    // 5/10 = 500‰ -> land victory.
-    const eco5 = newEconomy(world, [0, 1, 2, 3, 4]);
-    expect(victoryProgress({ eco: eco5, tribes: [islandTribe, mainTribe], world }).landShare).toBe(500);
-    expect(gameOutcome({ eco: eco5, tribes: [islandTribe, mainTribe], world })).toEqual({ kind: 'victory', reason: 'land' });
+    // 16 own + 16 rival = 32 settled -> 500‰ with >=15 own provinces -> land victory.
+    const eco16 = newEconomy(world, Array.from({ length: 16 }, (_, i) => i));
+    expect(victoryProgress({ eco: eco16, tribes: [islandTribe, mainTribe], world }).landShare).toBe(500);
+    expect(gameOutcome({ eco: eco16, tribes: [islandTribe, mainTribe], world })).toEqual({ kind: 'victory', reason: 'land' });
+  });
+
+  it('never wins by land below MIN_OWN_LAND even at 100% settled share', () => {
+    const world = islandWorld(20, 0, 0);
+    const tiny = newEconomy(world, Array.from({ length: MIN_OWN_LAND - 1 }, (_, i) => i));
+    const progress = victoryProgress({ eco: tiny, tribes: [], world });
+    expect(progress.ownLand).toBe(MIN_OWN_LAND - 1);
+    expect(progress.totalLand).toBe(MIN_OWN_LAND - 1);
+    expect(progress.landShare).toBe(0);
+    expect(gameOutcome({ eco: tiny, tribes: [], world })).toBeNull();
   });
 
   it('triggers subdued victory when all >=2 rivals on landmass are destroyed or paying tribute', () => {
@@ -201,9 +212,10 @@ describe('GameStats and sessionStep outcome integration', () => {
   });
 
   it('records outcome once on monthly stepDay, emits journal event, and lets player continue', () => {
-    const world = islandWorld(6, 0, 0);
-    const eco = newEconomy(world, [0, 1, 2]); // 3/6 = 500‰
-    const vis = startVisibility(world, [0, 1, 2]);
+    const world = islandWorld(20, 0, 0);
+    const own = Array.from({ length: MIN_OWN_LAND }, (_, i) => i);
+    const eco = newEconomy(world, own); // 15/15 settled = 1000‰ (>= MIN_OWN_LAND)
+    const vis = startVisibility(world, own);
     // Step to day 31 (month 1 boundary, tick 31 -> day 1 of month 4).
     const after = stepDays({ eco, vis, scouts: newScouts(), settlers: [], tribes: [], armies: [], battles: [] }, world, 0, 31);
     expect(after.outcome).toEqual({ kind: 'victory', reason: 'land' });

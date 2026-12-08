@@ -53,6 +53,9 @@ function landmassOf(world: World, startId: number): Set<number> {
   return seen;
 }
 
+/** Own provinces needed before the land share counts at all. */
+export const MIN_OWN_LAND = 15;
+
 export function victoryProgress(state: OutcomeState): VictoryProgress {
   const { eco, tribes = [], world } = state;
   const first = eco.provinces[0]?.id;
@@ -68,12 +71,17 @@ export function victoryProgress(state: OutcomeState): VictoryProgress {
     };
   }
   const landmass = landmassOf(world, first);
-  const totalLand = landmass.size;
   let ownLand = 0;
   for (const { id } of eco.provinces) {
     if (landmass.has(id)) ownLand += 1;
   }
-  const landShare = totalLand > 0 ? Math.floor(ownLand * 1000 / totalLand) : 0;
+  // Share of the landmass's settled land (own + every tribe's), so a huge continent stays winnable:
+  // the player wins by holding as much as all rivals there combined, with a floor of MIN_OWN_LAND.
+  let totalLand = ownLand;
+  for (const tribe of tribes) {
+    for (const { id } of tribe.eco.provinces) if (landmass.has(id)) totalLand += 1;
+  }
+  const landShare = totalLand > 0 && ownLand >= MIN_OWN_LAND ? Math.floor(ownLand * 1000 / totalLand) : 0;
 
   let rivalsOnLandmass = 0;
   let rivalsSubdued = 0;
