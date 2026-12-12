@@ -5,28 +5,20 @@ Browser strategy game: TypeScript strict, PixiJS 8 (WebGL2), Vite, Vitest, ESLin
 
 ## Where things are
 - Spec: `docs/superpowers/specs/2026-11-16-settlement-strategy-design.md`; architecture + stage-2 risks: `docs/architecture.md`
-- Plans: `docs/superpowers/plans/`; decisions and deferred minors: `docs/superpowers/stage-*-decisions.md`
+- Plans: `docs/superpowers/plans/` (done ones in `docs/archive/plans/`); decisions and deferred minors: `docs/superpowers/stage-*-decisions.md`
 - Author feedback: `docs/feedback/`; screenshots: `docs/screenshots/`
 - Code graph (local, git-ignored, whole repo, AST only): before searching code or briefing an agent on where things are, read `graphify-out/GRAPH_REPORT.md` or run `graphify query "<question>"`; still read the real files before editing. Rebuilt after each commit by a local git hook (log `~/.cache/graphify-rebuild.log`); missing or stale graph → `graphify update . --force` (free, no LLM).
 - SDD ledger (local, not in git): `.superpowers/sdd/<plan>/progress.md` with briefs and reports
 
 ## Current state (update at the end of each stage)
-Stages 1 (map) and 1.5 (feedback fixes) are closed; `stage-1-map` fast-forwarded into `main` 2026-11-20. New work starts on a fresh `stage-*` branch from `main`.
-Still to show the author: sea and river screenshots (`docs/screenshots/stage-1-5/`; look accepted by Claude via checklist).
-Next session, in order (once the author's weekly limits reset):
-1. ~~Fix all confirmed findings in `docs/reports/`~~ — done 2026-11-20 (see `docs/reports/arena-translate-review.md` §4, rulings in `stage-1-decisions.md`).
-   CI added 2026-11-20: `.github/workflows/ci.yml` (lint, types, tests, build on push to `main`/`stage-*` and PRs, ~2 min).
-2. Run `ponytail-audit` (installed as a skill; Task B of `docs/reports/deepseek-review.md`) and triage the findings together.
-3. ~~Merge `stage-1-map` into `main`~~ — done 2026-11-20.
-4. ~~Milestone 1, sub-stage 1.1 (time, start, fog)~~ — done; start with a 3-province group, time bar redesigned; `stage-1-1-time-fog` fast-forwarded into `main` 2026-12-07 (decisions: `docs/superpowers/stage-1-1-decisions.md`).
-5. ~~Sub-stages 1.2 (settlement lives: pop, food, wood, stone, seasons) and 1.3 (buildings, events, storage caps)~~ — done, in `main` 2026-12-07 (plans `docs/superpowers/plans/2026-12-07-stage-1-{2,3}-*.md`). Polish: Phosphor duotone icons (`src/ui/icons.ts`), town sprites, own-country ink border + ribbon, winter tint. Author rejected: title card, game-icons.net look.
-6. ~~1.4 Scouting and 1.5 Expansion~~ — done, in `main` 2026-12-07 (plans `docs/superpowers/plans/2026-12-07-stage-1-{4,5}-*.md`, screenshots `docs/screenshots/stage-1-{4,5}/`). Authority replaces money (no coins in 3000 BC). Brainstorm with 4 models: `docs/feedback/2026-12-07-brainstorm-summary.md`.
-7. ~~1.6a Living economy~~ — done 2026-12-07 (plan `docs/superpowers/plans/2026-12-07-stage-1-6a-living-economy.md`): absolute caps, slower growth, ways of life with seasonal curves, spoilage, food forecast, quadratic authority upkeep; century bot test `tests/game/century.test.ts`. Pixi SVG + sprite tint rendered black in headless Chrome: rasterise glyphs on a 2D canvas (`scoutLayer.ts`). Headless check: Chrome `--headless=new` + CDP (the in-app browser stops rendering when the window is covered).
-8. ~~1.6b Finds, goals, choices~~ — done 2026-12-07 (plan `docs/superpowers/plans/2026-12-07-stage-1-6b-finds-goals-events.md`, screenshots `docs/screenshots/stage-1-6b/`).
-9. ~~1.7 Interface~~ and ~~1.8 Mid-game~~ — done 2026-12-07 (plan `docs/superpowers/plans/2026-12-07-stage-1-8-midgame.md`, agent playtests `docs/feedback/2026-12-07-agent-playtest.md`; greedy balance bot `tests/game/midgameBalance.test.ts`). Agent playtest harness: headless Chrome via a persistent CDP driver (launch.sh + act.mjs in the session scratchpad).
-10. ~~Milestone 2 «Living world and war»~~ — built overnight 2026-12-08 at the author's request: 2.1 neighbours, 2.1b living neighbours, 2.2 relations (raids, peace, pact, tribute), 2.3–2.4 armies/battles/capture, 2.5 victory/defeat/results (plans `docs/superpowers/plans/2026-12-08-stage-2-*.md`; playtest log `docs/feedback/2026-12-07-agent-playtest.md`; long bot `tests/game/longGame.test.ts`).
-11. Next: author plays milestone 2 live; fix findings; then milestone 3 (eras). Older note: 1.6 milestone polish (save/load, five seeds by the visual checklist, a 15–20 minute match), then milestone 2 (neighbours). Idea liked by Claude for later: daughter tribes (brainstorm summary).
-   Code graph built 2026-11-20 (see «Where things are»).
+Author-facing overview (Russian): `docs/SPEC.md` (design digest), `docs/PLAN.md` (roadmap with statuses), `docs/PROGRESS.md` (state, open issues). Update PLAN/PROGRESS at the end of each stage; history lives there, not here.
+Milestones 0–2 are in `main` (last: 2.5b war balance, 2026-12-08). Done plans and old reports: `docs/archive/`.
+Now (2026-12-12, branch `stage-2-6-playtest`): agent playtests of milestone 2 (novice + veteran) → fix findings → author plays live → milestone 3 (eras).
+Technical notes worth keeping:
+- Agent playtests: `tools/playtest/` (headless Chrome + CDP, `launch.sh` / `act.mjs` / `stop.sh`, see its README). Reports go to `docs/feedback/`. The in-app browser stops rendering when the window is covered; use the harness.
+- Pixi SVG + sprite tint rendered black in headless Chrome: glyphs are rasterised on a 2D canvas (`scoutLayer.ts`).
+- Bot tests: `tests/game/century.test.ts`, `tests/game/midgameBalance.test.ts`, `tests/game/longGame.test.ts`.
+- Idea liked for later: daughter tribes (`docs/feedback/2026-12-07-brainstorm-summary.md`).
 
 Roadmap (2026-11-20): development goes by milestones split into sub-stages, spec §8. Each sub-stage ends polished and viewable (mechanic → polish by checklist → before/after screenshots + "what to look at" note → author notes); raw work between sub-stages is not shown. Old "stage N" names map to sub-stages at the end of spec §8.
 

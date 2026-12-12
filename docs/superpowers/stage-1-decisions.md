@@ -100,7 +100,7 @@ An extract from the working journal (subagent-driven development, 2026-11-16…1
 
 ## Reports fixes (2026-11-20)
 
-Fixes for every confirmed finding in `docs/reports/` (details: `docs/reports/arena-translate-review.md` §4). No GEN_VERSION bump; fingerprints and shader bytes unchanged.
+Fixes for every confirmed finding in `docs/archive/reports/` (details: `docs/archive/reports/arena-translate-review.md` §4). No GEN_VERSION bump; fingerprints and shader bytes unchanged.
 
 - Ruling: M4 (biome rule inlined in computeBiomes) — no change — inlined copy is the 2M-cell hot path; `tests/sim/world/biomes.test.ts` pins both copies equal — cost if wrong: a rule change edited in one place, caught by that test.
 - Ruling: docs-audit A3/A4 (historical plans cite moved files) — no change — plans are history — cost if wrong: a reader looks for a moved file once.

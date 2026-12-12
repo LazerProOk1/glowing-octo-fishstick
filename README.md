@@ -2,6 +2,8 @@
 
 Браузерная стратегия про развитие поселения (TypeScript + PixiJS). Подробный дизайн: [docs/superpowers/specs/2026-11-16-settlement-strategy-design.md](docs/superpowers/specs/2026-11-16-settlement-strategy-design.md).
 
+Коротко об игре, план и текущее состояние: [docs/SPEC.md](docs/SPEC.md), [docs/PLAN.md](docs/PLAN.md), [docs/PROGRESS.md](docs/PROGRESS.md).
+
 Устройство кода (модули, поток данных, режимы карты, горячие клавиши): [docs/architecture.md](docs/architecture.md).
 
 Клавиши: F3 — панель отладки, M — следующий режим карты.
