@@ -4,11 +4,13 @@ import { t } from '../i18n/ru';
 import type { World } from '../sim/world/types';
 import { el } from './dom';
 import { icon } from './icons';
+import { scoutOrderHint } from './scoutControl';
 import './scoutPanel.css';
 
-export function scoutStatus(world: World, scouts: Scouts, scout: Scout): string {
+export function scoutStatus(world: World, scouts: Scouts, scout: Scout, ordering = false): string {
+  if (ordering) return t('scout.manualOrdering');
   if (scout.auto) return t('scout.exploring');
-  if (scout.next === null || scout.target === null) return t('scout.waiting');
+  if (scout.next === null || scout.target === null) return t(scout.exhausted === true ? 'scout.exhausted' : 'scout.waiting');
   return t('scout.walking').replace('{name}', provinceName(world.params.seed, scout.target))
     .replace('{n}', String(daysLeft(scouts, world, scout.id)));
 }
@@ -34,7 +36,7 @@ function action(label: string, handler: () => void): HTMLButtonElement {
 export class ScoutPanel {
   private readonly root = el('div', 'scout-panel');
   private readonly rows = new Map<number, ScoutRow>();
-  private readonly hint = el('p', 'scout-panel__hint', t('scout.orderHint'));
+  private readonly hint = el('p', 'scout-panel__hint');
   private readonly empty = el('p', 'scout-panel__empty', t('scout.empty'));
 
   constructor(
@@ -56,12 +58,20 @@ export class ScoutPanel {
     }
     for (const scout of scouts.list) {
       const row = this.rows.get(scout.id) ?? this.createRow(scout.id);
-      const status = scoutStatus(world, scouts, scout);
+      const active = scout.id === ordering;
+      const status = scoutStatus(world, scouts, scout, active);
       if (row.status.textContent !== status) row.status.textContent = status;
-      row.lead.setAttribute('aria-pressed', String(scout.id === ordering));
+      const lead = t(active ? 'scout.cancelOrder' : 'scout.manualOrder');
+      if (row.lead.textContent !== lead) row.lead.textContent = lead;
+      row.lead.setAttribute('aria-pressed', String(active));
       row.auto.setAttribute('aria-pressed', String(scout.auto));
     }
-    this.hint.hidden = ordering === null || !this.rows.has(ordering);
+    const active = scouts.list.find((scout) => scout.id === ordering);
+    this.hint.hidden = !active;
+    if (active) {
+      const hint = scoutOrderHint(active.auto);
+      if (this.hint.textContent !== hint) this.hint.textContent = hint;
+    }
     this.empty.hidden = this.rows.size > 0;
   }
 
@@ -81,7 +91,7 @@ export class ScoutPanel {
     const status = el('p', 'scout-panel__status');
     details.append(el('h2', 'scout-panel__name', name), status);
 
-    const lead = action(t('scout.lead'), () => this.onLead(id));
+    const lead = action(t('scout.manualOrder'), () => this.onLead(id));
     const auto = action(t('scout.auto'), () => this.onAuto(id));
     const actions = el('div', 'scout-panel__actions');
     actions.append(lead, auto);

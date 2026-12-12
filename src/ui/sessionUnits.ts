@@ -13,7 +13,7 @@ import type { World } from '../sim/world/types';
 import { armyMarchTarget, marchErrorText } from './armyControl';
 import type { ArmyRender } from './armyRender';
 import { disbandPlayerArmy, recruitPlayerArmy, taskPlayerArmy } from './armySession';
-import { dayFraction, ScoutPreview, scoutTokens } from './scoutControl';
+import { dayFraction, ScoutPreview, scoutOrderHint, scoutTokens } from './scoutControl';
 import { settleHint, SettleMode, SettlePreview, settlerMarker } from './settlerControl';
 import type { SidePanels } from './sidePanels';
 import type { ProvinceTooltip } from './tooltip';
@@ -21,9 +21,10 @@ import { isKnownTribeLand, tribeNameById } from './tribeSession';
 
 export type Order = { kind: 'scout'; id: number } | { kind: 'settlers'; home: number } | { kind: 'army'; id: number };
 
-export function orderHintText(order: Order | null): string | null {
+export function orderHintText(order: Order | null, scouts?: Scouts): string | null {
   if (order?.kind === 'settlers') return settleHint(order.home);
   if (order?.kind === 'army') return t('army.marchHint');
+  if (order?.kind === 'scout') return scoutOrderHint(scouts?.list.find(({ id }) => id === order.id)?.auto);
   return null;
 }
 
@@ -67,9 +68,9 @@ export function resolveOrderClick(input: OrderClickInput): OrderClickOutcome {
     const res = tryMarchArmy({ eco, tribes, armies, world }, order.id, target);
     return 'error' in res ? { kind: 'hint', text: res.error } : { kind: 'done', armies: res.armies };
   }
-  if (!world.provinces[target]?.isLand) return { kind: 'ignore' };
-  const nextScouts = orderScout(scouts, world, order.id, target);
-  return { kind: 'done', ...(nextScouts ? { scouts: nextScouts } : {}) };
+  if (!vis) return { kind: 'ignore' };
+  const nextScouts = orderScout(scouts, world, order.id, target, vis);
+  return nextScouts ? { kind: 'done', scouts: nextScouts } : { kind: 'hint', text: t('scout.noKnownRoute') };
 }
 
 export function armyOrderHover(
@@ -129,6 +130,16 @@ export function resetUnitOverlays(
   view.setScoutPaths([]);
 }
 
+export function syncOrderOverlays(
+  order: Order | null, hint: HTMLElement, scouts: Scouts, preview: ScoutPreview, settlePreview: SettlePreview, view: MapView,
+): void {
+  view.setOrdering(order !== null, order !== null);
+  if (order?.kind !== 'scout') preview.clear();
+  if (order?.kind !== 'settlers') settlePreview.clear();
+  hint.textContent = orderHintText(order, scouts);
+  hint.hidden = hint.textContent === '' || hint.textContent === null;
+}
+
 export interface DrawUnitsInput {
   clock: Clock;
   world: World;
@@ -155,7 +166,7 @@ export function drawSessionUnits({
   const fraction = dayFraction(clock);
   const paths: ScoutPath[] = [];
   const selected = order?.kind === 'scout' ? order.id : null;
-  const tokens = scoutTokens(world, eco, scouts, { fraction, selected, hovered }, preview, paths);
+  const tokens = scoutTokens(world, eco, scouts, { fraction, selected, hovered, vis }, preview, paths);
   if (eco) {
     for (const group of settlers) {
       const { token, path } = settlerMarker(world, eco, group, fraction);
@@ -227,7 +238,7 @@ export class ArmyController {
     const order = this.host.getOrder();
     if (order?.kind === 'army' && order.id === id) { this.host.setOrder(null); return; }
     const ctx = this.host.getContext();
-    if (!ctx?.armies.some((army) => army.id === id && army.owner === 1 && army.battle === null)) return;
+    if (!ctx?.armies.some((army) => army.id === id && army.owner === 1 && army.battle === null && (army.gatherDays ?? 0) === 0)) return;
     this.host.armyRender.selectArmy(id);
     this.host.setOrder({ kind: 'army', id });
   };

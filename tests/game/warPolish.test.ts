@@ -2,9 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { BASE_BIOMES } from '../../src/content/packs/base/biomes';
 import { mergeArmies, recruitArmy, type Army, type ArmyState } from '../../src/game/armies';
 import { newEconomy } from '../../src/game/economy';
-import { demandTribute, tributeOutlook } from '../../src/game/relations';
+import { demandTribute, tributeError, tributeOutlook, WAR_COST } from '../../src/game/relations';
 import { stepReturningWarriors } from '../../src/game/occupation';
-import { levy } from '../../src/game/strength';
 import type { Tribe } from '../../src/game/tribes';
 import { defaultParams } from '../../src/sim/world/params';
 import type { Province, World } from '../../src/sim/world/types';
@@ -41,8 +40,19 @@ describe('tribute demand honesty', () => {
       eco.provinces[0]!.pop = 400;
       const state = { world, eco, tribes: [tribe(50)], tick: 900 };
       const outlook = tributeOutlook(state, 2);
+      const short = { ...state, eco: { ...eco, authority: WAR_COST - 1 } };
+      const before = structuredClone(short);
+      if (outlook === 'refuse') {
+        expect(tributeError(short, 2)).toBe('noAuthority');
+        expect(demandTribute(short, 2)).toBe('noAuthority');
+        expect(short).toEqual(before);
+      } else {
+        expect(tributeError(short, 2)).toBeNull();
+        expect(demandTribute(short, 2)).toMatchObject({ eco: { authority: WAR_COST - 1 } });
+      }
       const res = demandTribute(state, 2);
       if (typeof res === 'string') throw new Error(res);
+      expect(res.eco.authority).toBe(eco.authority - (outlook === 'refuse' ? WAR_COST : 0));
       const events = res.eco.events.map((e) => e.kind);
       if (outlook === 'accept') expect(res.tribes[0]!.tribute?.payer).toBe('tribe');
       else {
@@ -63,14 +73,17 @@ describe('tribute demand honesty', () => {
 });
 
 describe('strength readability', () => {
-  it('shows field warriors and the levy, and counts the levy for danger', () => {
+  it('compares ready forces and militia, not gathering armies or possible recruits', () => {
     const eco = newEconomy(world, [0]);
     eco.provinces[0]!.pop = 100;
-    const big = tribe(400);
-    expect(levy(big.eco)).toBe(100);
-    const card = tribeCardModel(eco, big, world);
-    expect(card.forceText).toBe('≈ 0 воинов в поле, до 100 по призыву');
-    expect(card.dangerWord).toBe('muchStronger');
+    const enemy = tribe(100);
+    const armies = [army(1), army(2, { owner: 2 }), army(3, { owner: 2, gatherDays: 12 })];
+    const card = tribeCardModel(eco, enemy, world, undefined, armies);
+    expect(card).toMatchObject({ tribeStrength: 21, ownStrength: 21, dangerWord: 'equal' });
+    expect(card.forceText).toContain('Готовы: 10');
+    expect(card.forceText).toContain('собираются: 10');
+    expect(card.forceText).toContain('ополчение: 10');
+    expect(card.forceText).toContain('призыв: около 5');
   });
 });
 

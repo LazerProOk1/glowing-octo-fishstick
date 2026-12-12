@@ -4,7 +4,7 @@ import type { ChoiceId, NeighbourChoiceId } from './choices';
 import type { FindId } from './finds';
 import type { GoalId } from './goals';
 import type { DefeatReason, VictoryReason } from './outcome';
-import type { RelationEvent } from './relations';
+import type { RelationChoiceId, RelationEvent } from './relations';
 
 export type GameEvent =
   | { kind: 'winterStarts' | 'springStarts'; tick: number }
@@ -20,7 +20,10 @@ export type GameEvent =
   | { kind: 'mapExplored'; tick: number }
   | { kind: 'found'; tick: number; province: number; find: FindId }
   | { kind: 'goalDone'; tick: number; goal: GoalId }
-  | { kind: 'choiceMade'; tick: number; choice: ChoiceId; option: number }
+  | {
+    kind: 'choiceMade'; tick: number; choice: Exclude<ChoiceId, NeighbourChoiceId | RelationChoiceId>;
+    option: number; tribe?: number; tribeName?: string;
+  }
   | { kind: 'neighbourChoice'; tick: number; choice: NeighbourChoiceId; option: number; tribe: number; province?: number; people?: number }
   | { kind: 'metTribe'; tick: number; tribe: number }
   | { kind: 'tribeRumours'; tick: number; tribe: number; province: number }
@@ -32,6 +35,7 @@ export type GameEvent =
   | { kind: 'battleEnded'; tick: number; province: number; enemy: number; report: BattleReport }
   | { kind: 'provinceCaptured'; tick: number; province: number; from: number }
   | { kind: 'provinceLost'; tick: number; province: number; by: number }
+  | { kind: 'occupationWarning'; tick: number; province: number; by: number }
   | { kind: 'warriorsReturned'; tick: number; province: number; warriors: number }
   | { kind: 'tribeDestroyed'; tick: number; tribe: number; by: number }
   | { kind: 'victory'; tick: number; reason: VictoryReason }

@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { BASE_BIOMES } from '../../src/content/packs/base/biomes';
+import { disbandArmy, recruitArmy, stepArmies, type Army } from '../../src/game/armies';
 import { newEconomy, stepEconomy } from '../../src/game/economy';
+import { stepReturningWarriors } from '../../src/game/occupation';
 import {
-  decodeBase64, encodeBase64, parseGame, SAVE_VERSION, serializeGame, validTribesForWorld, type GameSnapshot,
+  decodeBase64, encodeBase64, parseGame, SAVE_VERSION, serializeGame, validSaveNeighboursForWorld, validTribesForWorld, type GameSnapshot,
 } from '../../src/game/save';
 import { newStats } from '../../src/game/stats';
 import { hireScout, newScouts, orderScout, stepScouts } from '../../src/game/scouts';
@@ -74,6 +76,61 @@ describe('save round trip', () => {
   it('handles a save without settlers', () => {
     const state = { ...played(), settlers: [] };
     expect(parseGame(serializeGame(state))?.settlers).toEqual([]);
+  });
+
+  it('preserves gathering progress and lets the last disbanded army return after saving', () => {
+    const state = played();
+    const world = line(8);
+    const eco = { ...newEconomy(world, [0]), wood: 10_000 };
+    const setup = { ...state, world, eco, armies: [] as Army[], battles: [], settlers: [] };
+    const recruited = recruitArmy(setup, 0, 20);
+    if (typeof recruited === 'string') throw new Error(recruited);
+    const owners = new Int16Array(world.provinces.length);
+    owners[0] = 1;
+    const ownSets = new Map([[1, new Set([0])]]);
+    const day = (armies: typeof recruited.armies) => stepArmies(armies, world, owners, ownSets, () => false).armies;
+    const gathering = parseGame(serializeGame({ ...state, settlers: [], eco: recruited.eco, armies: day(recruited.armies) }))!;
+    expect(validSaveNeighboursForWorld(gathering, world)).toBe(true);
+    expect(gathering.armies[0]?.gatherDays).toBe(19);
+    let armies = gathering.armies;
+    for (let i = 0; i < 19; i++) armies = day(armies);
+    expect(armies[0]?.gatherDays).toBeUndefined();
+
+    const disbanded = disbandArmy({ ...recruited, eco: gathering.eco, armies: [{ ...armies[0]!, warriors: 19 }] }, 1);
+    if (typeof disbanded === 'string') throw new Error(disbanded);
+    const returning = parseGame(serializeGame({ ...state, settlers: [], armies: disbanded.armies, eco: stepReturningWarriors(disbanded.eco) }))!;
+    expect(validSaveNeighboursForWorld(returning, world)).toBe(true);
+    expect(returning.armies).toEqual([]);
+    expect(returning.eco.returningWarriors).toEqual([{ province: 0, warriors: 19, daysLeft: 19 }]);
+    let resumed = returning.eco;
+    for (let i = 0; i < 18; i++) resumed = stepReturningWarriors(resumed);
+    expect(resumed.provinces[0]?.pop).toBe(returning.eco.provinces[0]?.pop);
+    const arrived = stepReturningWarriors(resumed);
+    expect(arrived.returningWarriors).toEqual([]);
+    expect(arrived.provinces[0]?.pop).toBe(returning.eco.provinces[0]!.pop + 19);
+  });
+
+  it('keeps new and legacy first-contact journal entries', () => {
+    const state = played();
+    const events = [
+      { kind: 'choiceMade', choice: 'firstContact', tick: 30, option: 1 },
+      { kind: 'choiceMade', choice: 'firstContact', tick: 45, option: 0, tribe: 2 },
+      { kind: 'choiceMade', choice: 'firstContact', tick: 60, option: 0, tribe: 2, tribeName: 'Сувеки' },
+    ] satisfies typeof state.eco.events;
+    expect(parseGame(serializeGame({ ...state, eco: { ...state.eco, events } }))?.eco.events).toEqual(events);
+  });
+
+  it('keeps optional scout exhaustion and rejects non-boolean values', () => {
+    const state = played();
+    const scout = state.scouts.list[0]!;
+    for (const exhausted of [undefined, true, false, 'true', 1, null]) {
+      const scouts = { ...state.scouts, list: [{ ...scout, exhausted }] };
+      const parsed = parseGame(JSON.stringify({ ...JSON.parse(serializeGame(state)) as object, scouts }));
+      if (exhausted === undefined || typeof exhausted === 'boolean') {
+        expect(parsed?.scouts.list[0]?.exhausted).toBe(exhausted);
+        expect(parsed?.scouts.list[0]?.id).toBe(scout.id);
+      } else expect(parsed).toBeNull();
+    }
   });
 
   it('serializes the defaults when optional economy fields are absent', () => {
@@ -338,6 +395,16 @@ describe('parseGame rejects', () => {
       { choice: 'quarrel' }, { choice: 'marriage', option: 2 }, { choice: 'marriage', tribe: 1 },
       { choice: 'famineRequest', province: 0 }, { choice: 'borderDispute' }, { choice: 'defectors', province: 1 },
       { choice: 'defectors', province: 1, people: 10, option: 1 }, { kind: 'choiceMade', choice: 'marriage' },
+    ]) expect(parseGame(mutate((raw) => { (raw.eco as Record<string, unknown>).events = [{ ...base, ...patch }]; }))).toBeNull();
+  });
+
+  it('rejects malformed domestic and first-contact journal entries', () => {
+    const base = { kind: 'choiceMade', tick: 90, choice: 'firstContact', option: 0, tribe: 2 };
+    for (const patch of [
+      { tribe: 1 }, { tribe: 256 }, { tribe: '2' }, { choice: 'strangers' }, { choice: 'unknown', tribe: undefined },
+      { option: -1 }, { option: 0.5 }, { option: 3 }, { option: undefined }, { tick: -1 }, { province: 0 },
+      { tribeName: '' }, { tribeName: '   ' }, { tribeName: 2 }, { tribeName: null },
+      { tribe: undefined, tribeName: 'Сувеки' },
     ]) expect(parseGame(mutate((raw) => { (raw.eco as Record<string, unknown>).events = [{ ...base, ...patch }]; }))).toBeNull();
   });
 

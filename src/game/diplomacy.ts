@@ -13,7 +13,7 @@ export type GiftKind = 'food' | 'wood';
 export type GiftError = 'notMet' | 'tooSoon' | 'noFood' | 'noWood';
 export type TradeGive = 'food';
 export type TradeGet = 'stone' | 'wood';
-export type TradeError = 'notMet' | 'notFriendly' | 'tooSoon' | 'noFood' | 'theyLack';
+export type TradeError = 'notMet' | 'notFriendly' | 'tooSoon' | 'noFood' | 'theyLack' | 'noStorage';
 
 export interface DiplomacyState {
   eco: Economy;
@@ -249,12 +249,18 @@ export function tradeMaterialAmount(eco: Economy, tribe: Tribe, get: TradeGet): 
   return tribe.eco[get] >= 2 * eco[get] ? TRADE_GET_SURPLUS_MATERIAL : TRADE_GET_MATERIAL;
 }
 
+/** Actual amount stored by the buyer; the trade price and seller stock still use the full offer. */
+export function tradeMaterialGain(eco: Economy, tribe: Tribe, get: TradeGet): number {
+  return Math.max(0, Math.min(materialCap(eco) - eco[get], tradeMaterialAmount(eco, tribe, get)));
+}
+
 function checkTrade(eco: Economy, tribe: Tribe, give: TradeGive, get: TradeGet): TradeError | null {
   if (!tribe.met) return 'notMet';
   if (tribe.attitude < TRADE_MIN_ATTITUDE) return 'notFriendly';
   if (tradeWait(eco, tribe) > 0) return 'tooSoon';
   if (give === 'food' && eco.food < TRADE_GIVE_FOOD) return 'noFood';
   if (tribe.eco[get] < tradeMaterialAmount(eco, tribe, get)) return 'theyLack';
+  if (tradeMaterialGain(eco, tribe, get) === 0) return 'noStorage';
   return null;
 }
 
@@ -267,10 +273,9 @@ export function trade<T extends DiplomacyState>(
   const error = checkTrade(eco, trader, give, get);
   if (error !== null) return error;
   const amount = tradeMaterialAmount(eco, trader, get);
-  const matCap = materialCap(eco);
-  const gained = Math.max(eco[get], Math.min(matCap, eco[get] + amount));
+  const gained = tradeMaterialGain(eco, trader, get);
   const nextEco = pushEvents(
-    { ...eco, food: eco.food - TRADE_GIVE_FOOD, [get]: gained },
+    { ...eco, food: eco.food - TRADE_GIVE_FOOD, [get]: eco[get] + gained },
     [{ kind: 'tradeDone', tick, tribe: tribeId, give, get }],
   );
   const nextTribes = tribes.map((tribe) => {

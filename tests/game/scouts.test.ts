@@ -178,6 +178,20 @@ describe('scout movement', () => {
     expect(result.events).toEqual([]);
   });
 
+  it('lets a manual scout explore one frontier at a time without routing into fog', () => {
+    const world = tiny([[[1]], [[0, 2]], [[1]]]);
+    const { scouts } = hired(newEconomy(world, [0]));
+    const vis = startVisibility(world, [0]);
+    expect(vis[2]).toBe(UNKNOWN);
+    const toFrontier = orderScout(scouts, world, 1, 1, vis);
+    if (!toFrontier) throw new Error('Expected to be able to advance to the revealed frontier');
+    let current = toFrontier;
+    for (let tick = 1; tick <= 3; tick++) current = stepScouts(current, world, vis, tick).scouts;
+    const revealed = updateVisibility(world, vis, [0], scoutEyes(current));
+    expect(revealed[2]).toBe(VISIBLE);
+    expect(orderScout(current, world, 1, 2, revealed)?.list[0]).toMatchObject({ auto: false, target: 2 });
+  });
+
   it('auto changes a newly known target on arrival and finishes with exactly one mapExplored event', () => {
     const world = tiny([
       [[1]], [[0, 2]], [[1, 3]], [[2, 4]], [[3, 5]], [[4, 6], 'coast'], [[5]],
@@ -198,10 +212,42 @@ describe('scout movement', () => {
       if (tick === 4) expect(current.list[0]).toMatchObject({ province: 1, target: 4, auto: true });
     }
 
-    expect(current.list[0]).toMatchObject({ auto: false, target: null, next: null, path: [] });
+    expect(current.list[0]).toMatchObject({ auto: false, exhausted: true, target: null, next: null, path: [] });
     expect(vis[4]).not.toBe(UNKNOWN);
     expect(vis[6]).toBe(UNKNOWN); // The island across the water is unreachable.
     expect(economy.events.map(({ kind }) => kind)).toEqual(['scoutHired', 'mapExplored']);
+  });
+
+  it('does not count another scout’s claimed unknown target as exhausted', () => {
+    const world = tiny([[[1]], [[0, 2]], [[1]]]);
+    const first = hired(newEconomy(world, [0]));
+    const { scouts } = hired(first.eco, first.scouts);
+    const automatic = setScoutAuto(setScoutAuto(scouts, 1, true), 2, true);
+    const vis = startVisibility(world, [0]);
+    const result = stepScouts(automatic, world, vis, 1);
+    expect(result.scouts.list[0]?.target).toBe(2);
+    expect(result.scouts.list[1]).toMatchObject({ auto: true, next: null });
+    expect(result.scouts.list[1]?.exhausted).not.toBe(true);
+    expect(result.events).toEqual([]);
+  });
+
+  it('allows manual travel and retries auto without repeating an unchanged exhaustion event', () => {
+    const world = tiny([[[1]], [[0, 2]], [[1, 3]], [[2]]]);
+    const { scouts } = hired(newEconomy(world, [0]));
+    const vis = startVisibility(world, [0, 2]);
+    const exhausted = stepScouts(setScoutAuto(scouts, 1, true), world, vis, 1);
+    expect(exhausted.events).toEqual([{ kind: 'mapExplored', tick: 1 }]);
+    const walking = orderScout(exhausted.scouts, world, 1, 1);
+    if (!walking) throw new Error('Expected to be able to give an exhausted scout a manual order');
+    let current = walking;
+    for (let tick = 2; tick <= 4; tick++) current = stepScouts(current, world, vis, tick).scouts;
+    expect(current.list[0]).toMatchObject({ province: 1, next: null, auto: false, exhausted: true });
+
+    const retry = setScoutAuto(current, 1, true);
+    expect(stepScouts(retry, world, vis, 5).events).toEqual([]);
+    const extended = tiny([[[1]], [[0, 2]], [[1, 3]], [[2, 4]], [[3]]]);
+    expect(stepScouts(retry, extended, vis, 5).scouts.list[0])
+      .toMatchObject({ auto: true, exhausted: false, target: 4 });
   });
 });
 

@@ -1,12 +1,11 @@
 import type { Economy } from '../game/economy';
-import { FEAST_AUTHORITY } from '../game/feast';
 import { victoryProgress } from '../game/outcome';
 import type { Tribe } from '../game/tribes';
 import { t } from '../i18n/ru';
 import type { World } from '../sim/world/types';
 import { ActionBlock } from './actionBlock';
 import { feastBlocker, feastChips } from './actionChips';
-import { chronicleLines, goalViews } from './chronicleModel';
+import { chronicleLines, feastPreview, goalViews } from './chronicleModel';
 import { el } from './dom';
 import { victoryPathView } from './outcomeModel';
 
@@ -16,9 +15,10 @@ function progressBar(label: string, ratio: number): HTMLElement {
   bar.setAttribute('aria-label', label);
   bar.setAttribute('aria-valuemin', '0');
   bar.setAttribute('aria-valuemax', '100');
-  bar.setAttribute('aria-valuenow', String(Math.round(ratio * 100)));
+  const percent = Math.floor(ratio * 100);
+  bar.setAttribute('aria-valuenow', String(percent));
   const fill = el('div', 'chronicle__fill');
-  fill.style.width = `${Math.round(ratio * 100)}%`;
+  fill.style.width = `${percent}%`;
   bar.append(fill);
   return bar;
 }
@@ -33,7 +33,8 @@ function victoryPath(eco: Economy, world: World, tribes?: readonly Tribe[]): HTM
     return head;
   };
   root.append(
-    row(t('path.land'), view.landValue), progressBar(t('path.land'), view.ratio),
+    row(t('path.land'), view.landValue),
+    row(t('path.provinces'), view.provincesValue), progressBar(t('path.landProgress'), view.ratio),
     row(t('path.rivals'), view.rivalsValue),
     el('p', 'chronicle__text', t('path.winLand')),
     el('p', 'chronicle__text', t('path.winRivals')),
@@ -46,7 +47,7 @@ function victoryPath(eco: Economy, world: World, tribes?: readonly Tribe[]): HTM
 export class ChroniclePanel {
   readonly element = el('div', 'chronicle');
   private readonly feast: ActionBlock;
-  private readonly feastText = el('p', 'chronicle__text', t('feast.text').replace('{n}', String(FEAST_AUTHORITY / 100)));
+  private readonly feastText = el('p', 'chronicle__text');
 
   constructor(onFeast: () => void) {
     this.feast = new ActionBlock(t('feast.button'), onFeast);
@@ -55,6 +56,9 @@ export class ChroniclePanel {
   update(eco: Economy, world: World, tribes?: readonly Tribe[]): void {
     const blocker = feastBlocker(eco);
     const chips = feastChips(eco);
+    const preview = feastPreview(eco);
+    this.feastText.textContent = preview ?? '';
+    this.feastText.hidden = preview === null;
     this.feast.update(chips, blocker, blocker !== null || chips.some(({ short }) => short));
     const goals = el('ul', 'chronicle__goals');
     for (const goal of goalViews(eco, world)) {
@@ -71,6 +75,7 @@ export class ChroniclePanel {
     for (const { line } of lines) history.append(el('li', 'chronicle__line', line));
     if (lines.length === 0) history.append(el('li', 'side-panel__empty', t('chronicle.empty')));
     this.element.replaceChildren(
+      el('p', 'chronicle__text', t('chronicle.subtitle')),
       el('h3', 'ui-label side-panel__heading', t('path.title')), path,
       el('h3', 'ui-label side-panel__heading', t('feast.title')), this.feastText, this.feast.root,
       el('h3', 'ui-label side-panel__heading', t('chronicle.goals')), goals,

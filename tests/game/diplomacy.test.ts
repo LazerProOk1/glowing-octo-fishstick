@@ -4,9 +4,9 @@ import { MONTH_DAYS } from '../../src/game/calendar';
 import { canAfford, choiceDef, resolveChoice, rollChoice } from '../../src/game/choices';
 import {
   GIFT_FOOD, GIFT_WOOD, TRADE_GIVE_FOOD, TRADE_GET_MATERIAL,
-  applyContactChoice, attitudeWord, checkContacts, giveGift, nextQueuedContact, stepAttitude, trade,
+  applyContactChoice, attitudeWord, checkContacts, giveGift, nextQueuedContact, stepAttitude, trade, tradeError, tradeMaterialGain,
 } from '../../src/game/diplomacy';
-import { authorityCap, newEconomy, type Economy } from '../../src/game/economy';
+import { authorityCap, materialCap, newEconomy, type Economy } from '../../src/game/economy';
 import { ownersArray } from '../../src/game/owners';
 import { newScouts } from '../../src/game/scouts';
 import { changeAttitude, type Tribe } from '../../src/game/tribes';
@@ -266,6 +266,32 @@ describe('attitude', () => {
 });
 
 describe('gifts and trade', () => {
+  it('previews exactly what fits in storage without changing the existing exchange price', () => {
+    const world = graphWorld([[1], [0]]);
+    const buyer = newEconomy(world, [0]);
+    const eco = { ...buyer, food: TRADE_GIVE_FOOD, stone: materialCap(buyer) - 125 };
+    const partner = makeTribe(world, 2, [1], { met: true, attitude: 20 });
+    partner.eco.stone = TRADE_GET_MATERIAL;
+    expect(tradeMaterialGain(eco, partner, 'stone')).toBe(125);
+    expect(trade({ eco, tribes: [partner] }, 2, 'food', 'stone')).toMatchObject({
+      eco: { food: 0, stone: materialCap(buyer) },
+      tribes: [{ eco: { stone: 0 } }],
+    });
+  });
+
+  it('rejects a purchase at full storage without spending food or starting cooldown', () => {
+    const world = graphWorld([[1], [0]]);
+    const buyer = newEconomy(world, [0]);
+    const eco = { ...buyer, food: TRADE_GIVE_FOOD, stone: materialCap(buyer) };
+    const partner = makeTribe(world, 2, [1], { met: true, attitude: 20 });
+    partner.eco.stone = TRADE_GET_MATERIAL;
+    const state = { eco, tribes: [partner] };
+    const before = structuredClone(state);
+    expect(tradeError(state, 2, 'food', 'stone')).toBe('noStorage');
+    expect(trade(state, 2, 'food', 'stone')).toBe('noStorage');
+    expect(state).toEqual(before);
+  });
+
   it('handles giveGift for food and wood, cooldowns, and all errors', () => {
     const world = graphWorld([[1], [0], [3], [2]]);
     const eco = newEconomy(world, [0]);

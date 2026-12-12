@@ -16,6 +16,7 @@ export interface ArmyViewLike {
   progress: number;
   battle: number | null;
   occupyProgress: number;
+  gathering?: boolean;
 }
 
 /** One drawn army: world position plus a screen-px sideways offset when several share a province. */
@@ -25,6 +26,7 @@ export interface ArmyFigure extends Point {
   warriors: number;
   selected: boolean;
   occupy: number;
+  gathering: boolean;
   offset: number;
 }
 
@@ -85,6 +87,7 @@ export function layoutArmies(
         warriors: view.warriors,
         selected: view.id === selectedId,
         occupy: Math.max(0, Math.min(1, view.occupyProgress)),
+        gathering: view.gathering ?? false,
         offset: (i - (group.length - 1) / 2) * SPACING,
       });
     });
@@ -142,7 +145,7 @@ class Figure {
         this.glyph.visible = true;
       }).catch((error: unknown) => console.error('Failed to load the warrior glyph', error));
     }
-    const key = `${f.ink}|${f.selected ? 1 : 0}|${Math.round(f.occupy * 60)}`;
+    const key = `${f.ink}|${f.selected ? 1 : 0}|${Math.round(f.occupy * 60)}|${f.gathering ? 1 : 0}`;
     if (key !== this.key) {
       this.key = key;
       this.draw(f);
@@ -166,12 +169,20 @@ class Figure {
     this.disc.clear().circle(0, 0, RADIUS).fill({ color: PARCHMENT, alpha: 0.96 });
     this.disc.stroke({ color: f.selected ? PLAYER : f.ink, width: f.selected ? 2.5 : 1.5, alignment: 1 });
     const ring = this.ring.clear();
+    this.glyph.alpha = f.gathering ? 0.45 : 1;
+    if (f.gathering) {
+      for (let i = 0; i < 6; i++) {
+        const angle = i * Math.PI / 3;
+        const r = RADIUS + 4;
+        ring.circle(Math.cos(angle) * r, Math.sin(angle) * r, 1.4).fill({ color: f.ink });
+      }
+    }
     if (f.occupy <= 0) return;
     const r = RADIUS + 3.5;
-    ring.circle(0, 0, r).stroke({ color: INK, width: 2.5, alpha: 0.18 });
+    ring.circle(0, 0, r).stroke({ color: BATTLE, width: 3, alpha: 0.55 });
     const start = -Math.PI / 2;
     ring.moveTo(Math.cos(start) * r, Math.sin(start) * r).arc(0, 0, r, start, start + f.occupy * Math.PI * 2);
-    ring.stroke({ color: f.ink, width: 2.5, cap: 'round' });
+    ring.stroke({ color: BATTLE, width: 3.5, cap: 'round' });
   }
 }
 

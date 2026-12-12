@@ -227,6 +227,13 @@ describe('resolveChoice', () => {
     expect(resolveChoice(eco, world, 3, 1)).toBe('cannotAfford');
   });
 
+  it('records both the option and recipient of a first-contact gift', () => {
+    const eco = { ...tribe(), pending: { id: 'firstContact', province: null, tick: 119, tribe: 2 } } satisfies Economy;
+    const next = resolveChoice(eco, world, 0, 120) as Economy;
+    expect(next.food).toBe(eco.food - 4_000);
+    expect(next.events.at(-1)).toEqual({ kind: 'choiceMade', tick: 120, choice: 'firstContact', option: 0, tribe: 2 });
+  });
+
   it('applies percentage losses and authority', () => {
     const summer = pending('drought', tribe({ season: 'summer' }));
     expect(resolveChoice(summer, world, 0, 1)).toMatchObject({ authority: 500, food: 50_000 });

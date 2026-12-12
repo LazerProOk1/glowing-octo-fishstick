@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BiomeDef } from '../../src/content/biomes/types';
-import { newEconomy } from '../../src/game/economy';
+import { newEconomy, startBuilding } from '../../src/game/economy';
 import { provinceName } from '../../src/game/names';
 import type { Tribe } from '../../src/game/tribes';
 import { defaultParams } from '../../src/sim/world/params';
@@ -51,6 +51,29 @@ describe('provincePanelModel', () => {
     expect(model && 'settle' in model ? model.settle.rows.map(({ label }) => label) : [])
       .toEqual(expect.arrayContaining(['Прокормит людей', 'Камень', 'Содержание власти']));
     expect(model).not.toHaveProperty('size');
+  });
+
+  it('lists departures to explored land and keeps the adjacent 17-person settlement blocked', () => {
+    const world = tiny();
+    world.provinces = [[1], [0, 2], [1]].map((neighbors, id) => ({ ...world.provinces[0]!, id, neighbors }));
+    const economy = newEconomy(world, [0, 1]);
+    economy.provinces[1]!.pop = 17;
+    expect(provincePanelModel(world, economy, Uint8Array.of(2, 2, 1), 2)).toMatchObject({
+      departure: { target: 2, origins: [
+        { home: 0, days: 12, reason: null },
+        { home: 1, days: null, reason: 'Нужно не меньше 30 жителей' },
+      ] },
+    });
+  });
+
+  it('exposes a visible three-month countdown for a new granary', () => {
+    const world = tiny();
+    const economy = startBuilding(newEconomy(world, [0]), world, 0, 0, 'granary');
+    if (typeof economy === 'string') throw new Error(economy);
+    const model = provincePanelModel(world, economy, Uint8Array.of(2, 1), 0);
+    expect(model && 'construction' in model ? model.construction.slots[0]?.building : null).toMatchObject({
+      id: 'granary', remaining: 'ещё 3 мес.',
+    });
   });
 
   it('shows population and floors fractional positive net flows for an owned province', () => {
@@ -180,8 +203,8 @@ describe('provincePanelModel', () => {
         attitudeLabel: 'спокойны',
         giftFood: { label: 'Дар еды', disabled: false },
         giftWood: { label: 'Дар дерева', disabled: false },
-        tradeStone: { label: 'Обмен: 60 еды → 30–45 камня' },
-        tradeWood: { label: 'Обмен: 60 еды → 30–45 дерева' },
+        tradeStone: { label: 'Купить камень', chips: [{ text: '60 еды → 45 камня' }] },
+        tradeWood: { label: 'Купить дерево', chips: [{ text: '60 еды → 30 дерева' }] },
       },
     });
     expect(model).not.toHaveProperty('construction');
@@ -190,7 +213,7 @@ describe('provincePanelModel', () => {
 
     const unmet = { ...tribe, met: false };
     const neutral = provincePanelModel(world, eco, Uint8Array.of(1, 1), 1, null, 0, [unmet]);
-    expect(neutral).toMatchObject({ status: 'Ничейная земля', owned: null });
+    expect(neutral).toMatchObject({ status: 'Ничейная земля', owned: null, departure: null });
     expect(neutral).not.toHaveProperty('foreign');
   });
 });

@@ -3,7 +3,7 @@ import type { World } from '../sim/world/types';
 import type { Army } from './armies';
 import type { Battle } from './battles';
 import { BUILDINGS, slotCount } from './buildings';
-import { CHOICES, choiceDef, isNeighbourChoiceId, type PendingChoice } from './choices';
+import { CHOICES, FIRST_CONTACT_CHOICE, choiceDef, isNeighbourChoiceId, type PendingChoice } from './choices';
 import type { Clock } from './clock';
 import type { Economy } from './economy';
 import type { GameEvent } from './events';
@@ -171,9 +171,15 @@ function validEvent(v: unknown): v is GameEvent {
   if (ARMY_EVENT_KINDS.includes(v.kind)) return validArmyEvent(v);
   if (v.kind === 'tribeRumours') return onlyKeys(v, ['kind', 'tick', 'tribe', 'province']) && isNonnegativeInt(v.tick) && validTribeId(v.tribe) && isNonnegativeInt(v.province);
   if (v.kind === 'victory' || v.kind === 'defeat') return validOutcomeEvent(v);
+  if (v.kind === 'choiceMade') {
+    const def = v.choice === 'firstContact' ? FIRST_CONTACT_CHOICE : CHOICES.find(({ id }) => id === v.choice);
+    return def !== undefined && onlyKeys(v, ['kind', 'tick', 'choice', 'option', 'tribe', 'tribeName']) && isNonnegativeInt(v.tick)
+      && isNonnegativeInt(v.option) && v.option < def.options.length
+      && (v.tribe === undefined ? v.tribeName === undefined : v.choice === 'firstContact' && validTribeId(v.tribe)
+        && (v.tribeName === undefined || (isStr(v.tribeName) && v.tribeName.trim().length > 0)));
+  }
   if (!Object.values(v).every((x) => isNum(x) || isStr(x))) return false;
-  // Keep the legacy journal shape compatible, but do not accept a neighbour choice as a domestic one.
-  if (v.kind !== 'neighbourChoice') return v.kind !== 'choiceMade' || (!isNeighbourChoiceId(v.choice) && !isRelationChoice(v.choice));
+  if (v.kind !== 'neighbourChoice') return true;
   if (!isNeighbourChoiceId(v.choice) || !validTribeId(v.tribe) || !isNonnegativeInt(v.tick)
     || !isNonnegativeInt(v.option) || v.option >= choiceDef(v.choice).options.length) return false;
   switch (v.choice) {
@@ -233,7 +239,7 @@ function validEconomy(v: unknown): v is Economy {
 function validScout(v: unknown): boolean {
   return isObj(v) && isInt(v.id) && isInt(v.province) && (v.next === null || isInt(v.next))
     && isNum(v.progress) && isIntList(v.path) && (v.target === null || isInt(v.target))
-    && typeof v.auto === 'boolean';
+    && typeof v.auto === 'boolean' && (v.exhausted === undefined || typeof v.exhausted === 'boolean');
 }
 
 function validScouts(v: unknown): v is Scouts {
@@ -364,6 +370,7 @@ export function validSaveNeighboursForWorld(save: GameSave, world: World): boole
       if (pending.id === 'borderDispute' && !validSavedDispute(pending, save, world, tribe)) return false;
     }
     return events.every((event) => {
+      if (event.kind === 'choiceMade') return event.tribe === undefined || known(event.tribe);
       if (event.kind === 'neighbourChoice') return known(event.tribe) && (event.province === undefined || land(event.province));
       if (event.kind === 'tribeRumours') return known(event.tribe) && land(event.province);
       if (ARMY_EVENT_KINDS.includes(event.kind)) {

@@ -124,6 +124,10 @@ function warMonths(tribe: Tribe, month: number): number {
   return month - (tribe.warSince ?? month);
 }
 
+export function firstPeaceMonth(tribe: Tribe, month: number): number {
+  return (tribe.warSince ?? month) + PEACE_MIN_MONTHS;
+}
+
 // Compare integer hundredths to keep the exact ratio boundaries inclusive.
 function powerPair(eco: Economy, tribe: Tribe, armies?: readonly Army[]): [number, number] {
   const warriorsByOwner = armies && armies.length > 0 ? armyWarriorsByOwner(armies) : undefined;
@@ -146,7 +150,7 @@ export function peaceError(state: DiplomacyState, id: number, kind: PeaceKind): 
   if (!tribe) return 'notMet';
   if (tribe.relation !== 'war') return 'notAtWar';
   const months = warMonths(tribe, state.eco.monthsRun);
-  if (months < PEACE_MIN_MONTHS) return 'tooSoon';
+  if (state.eco.monthsRun < firstPeaceMonth(tribe, state.eco.monthsRun)) return 'tooSoon';
   const [own, other] = powerPair(state.eco, tribe, state.armies);
   if (kind === 'white') return months >= 12 || other < own ? null : 'refused';
   if (kind !== 'tribute') return 'refused';
@@ -207,7 +211,9 @@ function demandError(tribe: Tribe, month: number): RelationError | null {
 
 export function tributeError(state: DiplomacyState, id: number): RelationError | null {
   const tribe = metTribe(state, id);
-  return tribe ? demandError(tribe, state.eco.monthsRun) : 'notMet';
+  if (!tribe) return 'notMet';
+  return demandError(tribe, state.eco.monthsRun)
+    ?? (state.eco.authority < WAR_COST && tributeDecision(state, tribe).war ? 'noAuthority' : null);
 }
 
 function imposeTribute<T extends RelationState>(state: T, tribe: Tribe, payer: Side): T {
@@ -251,7 +257,8 @@ export function demandTribute<T extends RelationState>(state: T, id: number): T 
   if (accept) return imposeTribute(state, tribe, 'tribe');
   const next = update(state, changeAttitude(tribe, -15, 'tribute', eco.monthsRun),
     [{ kind: 'tributeRefused', tick, tribe: id }]);
-  return war ? beginWar(next, id, 'tribe') : next;
+  // The target still declares the war; the player pays for knowingly provoking it.
+  return war ? beginWar({ ...next, eco: { ...next.eco, authority: eco.authority - WAR_COST } }, id, 'tribe') : next;
 }
 
 /** Resolve against the live offer, never a stale dialog for another tribe. */

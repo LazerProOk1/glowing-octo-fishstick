@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { Economy } from '../../src/game/economy';
-import { pactChips, scoutBlocker, scoutChips, settleBlocker, settleChips, warChips } from '../../src/ui/actionChips';
+import { authorityCap, materialCap, type Economy } from '../../src/game/economy';
+import type { Tribe } from '../../src/game/tribes';
+import { feastBlocker, pactChips, scoutBlocker, scoutChips, settleBlocker, settleChips, tradeChips, warChips } from '../../src/ui/actionChips';
 
 const eco = (pop: number, food: number, wood: number, authority: number): Economy => ({
   provinces: [{ id: 0, pop, way: null, carry: 0, slots: [] }], food, wood, stone: 0, authority,
@@ -47,4 +48,17 @@ describe('relation chips', () => {
     expect(pactChips(eco(40, 0, 0, 900))[0]).toMatchObject({ short: true, card: { value: 'есть 9 из 15' } });
     expect(warChips(eco(40, 0, 0, 900))[0]).toMatchObject({ short: true, card: { value: 'есть 9 из 10' } });
   });
+});
+
+it('shows actual capped trade output and the food shortfall on the same chip', () => {
+  const buyer = eco(40, 5900, 0, 1000);
+  const seller = { eco: { ...buyer, stone: 4500 } } as Tribe;
+  expect(tradeChips(buyer, seller, 'stone')[0]).toMatchObject({ text: '60 еды → 45 камня', short: true });
+  expect(tradeChips({ ...buyer, food: 6000, stone: materialCap(buyer) - 125 }, seller, 'stone')[0])
+    .toMatchObject({ text: '60 еды → 1,25 камня', short: false });
+});
+
+it('shows a feast blocker at the authority cap even when the price is payable', () => {
+  const ready = eco(40, 10_000, 3_000, 0);
+  expect(feastBlocker({ ...ready, authority: authorityCap(ready) })).toBe('Власть вождя уже на пределе.');
 });

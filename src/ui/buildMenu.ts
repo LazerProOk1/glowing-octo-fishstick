@@ -58,20 +58,45 @@ export function buildMenuModel(eco: Economy, world: World, province: number, slo
   return choices;
 }
 
+export interface GranaryGuide { province: number; slot: number; kind: 'choose' | 'working' }
+
+/** Guide the player to the first granary without starting construction on their behalf. */
+export function granaryGuide(eco: Economy, world: World): GranaryGuide | null {
+  if (eco.goalsDone.includes('granary')) return null;
+  let working: GranaryGuide | null = null;
+  let ready: GranaryGuide | null = null;
+  let blocked: GranaryGuide | null = null;
+  for (const { id, slots } of eco.provinces) {
+    const granary = slots.findIndex((slot) => slot?.building === 'granary');
+    if (granary >= 0) {
+      if (slots[granary]?.monthsLeft === 0) return null;
+      working ??= { province: id, slot: granary, kind: 'working' };
+    }
+    const slot = slots.indexOf(null);
+    if (slot < 0) continue;
+    const error = canBuild(eco, world, id, slot, 'granary');
+    if (error === null) ready ??= { province: id, slot, kind: 'choose' };
+    else if (error === 'noWood' || error === 'busy') blocked ??= { province: id, slot, kind: 'choose' };
+  }
+  return working ?? ready ?? blocked;
+}
+
 export function buildingSlotModel(slot: Slot | null) {
   if (!slot) return null;
   const { building, monthsLeft } = slot;
   const name = t(`building.${building}`);
+  const remaining = monthsLeft > 0 ? t('build.left').replace('{n}', String(monthsLeft)) : null;
   return {
     id: building,
     name,
+    remaining,
     title: monthsLeft > 0
       ? t('build.remaining').replace('{n}', String(monthsLeft))
       : `${name}: ${t(`effect.${building}`)}`,
     /** Hover card: the name, how long is left (while building) and what the building does. */
     card: {
       title: name,
-      value: monthsLeft > 0 ? t('build.left').replace('{n}', String(monthsLeft)) : '',
+      value: remaining ?? '',
       rows: [],
       note: t(`effect.${building}`),
     } satisfies TooltipCard,

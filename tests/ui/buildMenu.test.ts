@@ -4,7 +4,7 @@ import { newEconomy, startBuilding, type Slot } from '../../src/game/economy';
 import { t } from '../../src/i18n/ru';
 import { defaultParams } from '../../src/sim/world/params';
 import type { World } from '../../src/sim/world/types';
-import { buildingSlotModel, buildMenuModel } from '../../src/ui/buildMenu';
+import { buildingSlotModel, buildMenuModel, granaryGuide } from '../../src/ui/buildMenu';
 
 const world = {
   params: defaultParams('construction'), provinces: [{ id: 0, cellCount: 300 }], biomes: [],
@@ -75,12 +75,41 @@ describe('buildingSlotModel', () => {
     expect(buildingSlotModel(null)).toBeNull();
     expect(buildingSlotModel(farm)).toMatchObject({ progress: 0 });
     expect(buildingSlotModel({ ...farm, monthsLeft: 1 })).toEqual({
-      id: 'farm', name: t('building.farm'), title: t('build.remaining').replace('{n}', '1'), progress: 0.5,
+      id: 'farm', name: t('building.farm'), title: t('build.remaining').replace('{n}', '1'), progress: 0.5, remaining: 'ещё 1 мес.',
       card: { title: t('building.farm'), value: 'ещё 1 мес.', rows: [], note: t('effect.farm') },
     });
     expect(buildingSlotModel({ ...farm, monthsLeft: 0 })).toEqual({
-      id: 'farm', name: t('building.farm'), title: `${t('building.farm')}: ${t('effect.farm')}`, progress: null,
+      id: 'farm', name: t('building.farm'), title: `${t('building.farm')}: ${t('effect.farm')}`, progress: null, remaining: null,
       card: { title: t('building.farm'), value: '', rows: [], note: t('effect.farm') },
     });
+  });
+});
+
+describe('granaryGuide', () => {
+  it('finds an available slot without paying, then points to the three-month countdown', () => {
+    const economy = newEconomy(world, [0]);
+    const wood = economy.wood;
+    expect(granaryGuide(economy, world)).toEqual({ province: 0, slot: 0, kind: 'choose' });
+    expect(economy.wood).toBe(wood);
+    expect(economy.provinces[0]?.slots[0]).toBeNull();
+
+    const started = startBuilding(economy, world, 0, 0, 'granary');
+    if (typeof started === 'string') throw new Error(started);
+    expect(granaryGuide(started, world)).toEqual({ province: 0, slot: 0, kind: 'working' });
+    expect(buildingSlotModel(started.provinces[0]?.slots[0] ?? null)?.remaining).toBe('ещё 3 мес.');
+    expect(granaryGuide({ ...started, goalsDone: ['granary'] }, world)).toBeNull();
+  });
+
+  it('keeps guidance available when the menu can explain a shortage', () => {
+    expect(granaryGuide({ ...newEconomy(world, [0]), wood: 0 }, world)).toEqual({ province: 0, slot: 0, kind: 'choose' });
+  });
+
+  it('prefers a place ready to build and stops when the first granary is complete', () => {
+    const two = { ...world, provinces: [...world.provinces, { ...world.provinces[0]!, id: 1 }] };
+    const economy = newEconomy(two, [0, 1]);
+    economy.provinces[0]!.slots[0] = { building: 'farm', monthsLeft: 1 };
+    expect(granaryGuide(economy, two)).toEqual({ province: 1, slot: 0, kind: 'choose' });
+    economy.provinces[0]!.slots[0] = { building: 'granary', monthsLeft: 0 };
+    expect(granaryGuide(economy, two)).toBeNull();
   });
 });

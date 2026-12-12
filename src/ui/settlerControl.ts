@@ -1,4 +1,5 @@
 import { allowedWays, authorityUpkeep, monthlyAuthority, report, type Economy } from '../game/economy';
+import { provinceName } from '../game/names';
 import { findPath } from '../game/scouts';
 import {
   canSendSettlers, settleTargetError, settlerDays, SETTLER_AUTHORITY, type SettleError, type Settlers,
@@ -8,6 +9,8 @@ import type { MapView } from '../render/MapView';
 import { MARK_DIM, MARK_VALID } from '../render/provinceState';
 import type { ScoutPath, ScoutToken } from '../render/scoutLayer';
 import type { World } from '../sim/world/types';
+import { renderChips, settleBlocker, settleChips, type Chip } from './actionChips';
+import { el } from './dom';
 import { renderCard, type CardRow, type TooltipCard } from './richTooltip';
 import { yearlyPercent } from './wayModel';
 import { provinceCenter, scoutLift, scoutPosition } from './scoutControl';
@@ -27,27 +30,96 @@ export function settleTooltip(target: SettleTarget | null): string | null {
   return 'error' in target ? t(`settle.${target.error}`) : t('settle.days').replace('{n}', String(target.days));
 }
 
-/** Recheck changing eligibility without recomputing the land route for the same hover. */
+/** Recheck changing eligibility without recomputing land routes to the same target. */
 export class SettlePreview {
-  private cached: { world: World; home: number; to: number; route: SettleTarget } | null = null;
+  private cached: { world: World; to: number; routes: Map<number, SettleTarget> } | null = null;
 
   target(world: World, eco: Economy, vis: Uint8Array, groups: readonly Settlers[], home: number, to: number): SettleTarget {
     const error = canSendSettlers(eco, groups, home) ?? settleTargetError(eco, world, vis, to);
     if (error !== null) return { error };
-    const { cached } = this;
-    if (cached?.world === world && cached.home === home && cached.to === to) return cached.route;
+    if (this.cached?.world !== world || this.cached.to !== to) this.cached = { world, to, routes: new Map() };
+    const cached = this.cached.routes.get(home);
+    if (cached) return cached;
     const path = findPath(world, home, to);
     const route: SettleTarget = path === null ? { error: 'unreachable' } : {
       points: [home, ...path].map((id) => provinceCenter(world, id)),
       days: path.reduce((days, id) => days + settlerDays(world, id), 0),
     };
-    this.cached = { world, home, to, route };
+    this.cached.routes.set(home, route);
     return route;
   }
 
   clear(): void {
     this.cached = null;
   }
+}
+
+export interface SettleDeparture {
+  target: number;
+  blocker: string | null;
+  chips: Chip[];
+  origins: { home: number; name: string; days: number | null; reason: string | null }[];
+}
+
+/** Target-first settlement; only the chosen origin is used when the player confirms. */
+export function settleDepartureModel(
+  world: World, eco: Economy, vis: Uint8Array, groups: readonly Settlers[], target: number,
+  owners?: Int16Array, preview = new SettlePreview(),
+): SettleDeparture | null {
+  const blocker = settleTargetError(eco, world, vis, target, owners);
+  if (blocker === 'owned' || blocker === 'taken' || blocker === 'unknown' || blocker === 'notLand') return null;
+  if (blocker !== null) {
+    return { target, blocker: t(blocker === 'notAdjacent' ? 'settleTarget.adjacent' : `settle.${blocker}`), chips: [], origins: [] };
+  }
+  const origins = eco.provinces.map(({ id: home }) => {
+    const route = preview.target(world, eco, vis, groups, home, target);
+    return {
+      home,
+      name: provinceName(world.params.seed, home),
+      days: 'error' in route ? null : route.days,
+      reason: 'error' in route ? settleBlocker(route.error) ?? t(`settle.${route.error}`) : null,
+    };
+  });
+  // Nearest usable origins first; blocked ones retain the province order.
+  origins.sort((a, b) => (a.days ?? Infinity) - (b.days ?? Infinity));
+  return { target, blocker: null, chips: settleChips(eco, origins[0]?.home ?? -1), origins };
+}
+
+export function renderSettleDeparture(
+  model: SettleDeparture, selected: number | null, onSelect: (home: number) => void, onSend: (home: number) => void,
+): HTMLElement {
+  const section = el('div', 'province-panel__action');
+  if (model.blocker !== null) {
+    section.append(el('p', 'province-panel__secondary', model.blocker));
+    return section;
+  }
+  const picker = el('fieldset', 'province-panel__settle-origins');
+  picker.append(el('legend', undefined, t('settleTarget.choose')));
+  const send = el('button', 'ui-button province-panel__action-button', t('settle.send'));
+  send.type = 'button';
+  let home = model.origins.find((origin) => origin.home === selected && origin.reason === null)?.home ?? null;
+  send.disabled = home === null;
+  for (const origin of model.origins) {
+    const option = el('input');
+    option.type = 'radio';
+    option.name = 'settler-origin';
+    option.value = String(origin.home);
+    option.disabled = origin.reason !== null;
+    option.checked = origin.home === home;
+    option.addEventListener('change', () => {
+      if (!option.checked || option.disabled) return;
+      home = origin.home;
+      onSelect(home);
+      send.disabled = false;
+    });
+    const detail = origin.days === null ? origin.reason : t('settleTarget.travel').replace('{n}', String(origin.days));
+    const row = el('label');
+    row.append(option, `${origin.name} — ${detail}`);
+    picker.append(row);
+  }
+  send.addEventListener('click', () => { if (home !== null) onSend(home); });
+  section.append(renderChips(model.chips), picker, send);
+  return section;
 }
 
 export function settlerMarker(world: World, eco: Economy, group: Settlers, fraction: number): {

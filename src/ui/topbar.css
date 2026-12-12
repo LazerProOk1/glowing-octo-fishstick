@@ -99,6 +99,12 @@
   width: 50px;
 }
 
+.topbar__pause-label {
+  color: var(--accent);
+  font-size: var(--fs-xs);
+  line-height: 1;
+}
+
 .topbar__pause {
   display: grid;
   place-items: center;
@@ -166,12 +172,6 @@
   font-size: var(--fs-s);
   color: var(--text-faint);
   letter-spacing: 0.04em;
-}
-
-.topbar--paused .topbar__year {
-  color: var(--accent);
-  text-transform: uppercase;
-  letter-spacing: 0.12em;
 }
 
 .topbar__progress {

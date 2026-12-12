@@ -1,6 +1,7 @@
 import { dateOfTick } from '../game/calendar';
 import type { Economy, FallenTribe } from '../game/economy';
 import type { GameEvent } from '../game/events';
+import { feastAuthorityGain } from '../game/feast';
 import { activeGoals, goalProgress, goalReward, GOALS, type GoalId } from '../game/goals';
 import { provinceName } from '../game/names';
 import { seasonOfMonth } from '../game/seasons';
@@ -27,8 +28,13 @@ export interface ChronicleLine {
   line: string;
 }
 
+export function feastPreview(eco: Economy): string | null {
+  const gain = feastAuthorityGain(eco);
+  return gain === 0 ? null : t('feast.text').replace('{n}', String(gain / 100).replace('.', ','));
+}
+
 export function goalViews(eco: Economy, world: World): GoalView[] {
-  return activeGoals(eco).map((id) => {
+  return activeGoals(eco, world).map((id) => {
     const { value, target } = goalProgress(eco, world, id);
     return {
       id,

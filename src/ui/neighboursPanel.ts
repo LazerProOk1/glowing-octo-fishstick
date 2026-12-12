@@ -6,6 +6,7 @@ import type { World } from '../sim/world/types';
 import { el } from './dom';
 import {
   neighboursListModel,
+  supplierText,
   type NeighboursHandlers,
   type NeighboursSort,
 } from './neighboursModel';
@@ -15,8 +16,8 @@ import './neighboursPanel.css';
 const SORT_OPTIONS: readonly { id: NeighboursSort; label: RuKey }[] = [
   { id: 'nearest', label: 'neighbours.sortNearest' },
   { id: 'attitude', label: 'neighbours.sortAttitude' },
+  { id: 'population', label: 'neighbours.sortPopulation' },
   { id: 'strength', label: 'neighbours.sortStrength' },
-  { id: 'danger', label: 'neighbours.sortDanger' },
 ];
 
 /** «Соседи» side panel: met tribes, sorting, distance, attitude, locate button, gifts and trade. */
@@ -24,6 +25,7 @@ export class NeighboursPanel {
   readonly element = el('div', 'neighbours');
   private readonly sortBar = el('div', 'neighbours__filters');
   private readonly list = el('ul', 'neighbours__list');
+  private readonly suppliers = el('div', 'neighbours__suppliers');
   private readonly empty = el('p', 'side-panel__empty', t('neighbours.empty'));
   private readonly chips = new Map<NeighboursSort, HTMLButtonElement>();
   private sort: NeighboursSort = 'nearest';
@@ -46,7 +48,7 @@ export class NeighboursPanel {
       this.sortBar.append(chip);
     }
     this.sortBar.hidden = true;
-    this.element.append(this.sortBar, this.empty, this.list);
+    this.element.append(this.sortBar, this.empty, this.suppliers, this.list);
   }
 
   update(eco: Economy, tribes: readonly Tribe[], world?: World, armies?: readonly Army[]): void {
@@ -60,6 +62,7 @@ export class NeighboursPanel {
     this.empty.hidden = false;
     this.list.hidden = true;
     this.list.replaceChildren();
+    this.suppliers.replaceChildren();
   }
 
   private render(): void {
@@ -71,6 +74,8 @@ export class NeighboursPanel {
     this.sortBar.hidden = cards.length === 0;
     this.empty.hidden = cards.length > 0;
     this.list.hidden = cards.length === 0;
+    this.suppliers.replaceChildren(...(['stone', 'wood'] as const).map((get) =>
+      el('p', 'neighbours__meta', supplierText(cards, get))));
     if (cards.length === 0) {
       this.list.replaceChildren();
       return;
@@ -102,13 +107,17 @@ export class NeighboursPanel {
       }
       if (headActions.childElementCount > 0) head.append(headActions);
       const metaParts = [card.provincesText, card.peopleText, ...(card.distanceText ? [card.distanceText] : [])];
-      const meta = el('p', 'neighbours__meta ui-num', `${metaParts.join(' · ')} · `);
-      meta.append(el('span', undefined, `${card.forceText} · `));
-      meta.append(el('span', `neighbours__danger neighbours__danger--${card.dangerWord}`, card.dangerLabel));
+      const meta = el('p', 'neighbours__meta ui-num', metaParts.join(' · '));
       if (card.distanceTitle) meta.title = card.distanceTitle;
+      const strength = el('p', 'neighbours__meta ui-num', `${t('tribe.strengthLabel')}: `);
+      strength.title = t('tribe.strengthHint');
+      strength.append(el('span', `neighbours__danger neighbours__danger--${card.dangerWord}`, card.strengthText));
+      strength.append(el('span', undefined, ` · ${card.ownStrengthText}`));
       item.append(
         head,
         meta,
+        strength,
+        el('p', 'neighbours__meta ui-num', card.forceText),
         renderAttitudeMeter(card),
         renderTribeActions(card, this.handlers),
       );

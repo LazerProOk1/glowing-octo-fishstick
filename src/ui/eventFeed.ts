@@ -7,7 +7,7 @@ import type { FallenTribe } from '../game/economy';
 import type { GameEvent } from '../game/events';
 import { provinceName } from '../game/names';
 import type { Tribe } from '../game/tribes';
-import { formatDate, formatInt, t } from '../i18n/ru';
+import { formatDate, formatInt, t, type RuKey } from '../i18n/ru';
 import type { BattleEndedEvent } from './armyControl';
 import { el } from './dom';
 import { icon, type IconName } from './icons';
@@ -108,8 +108,15 @@ function eventMessage(
       };
     case 'goalDone':
       return { text: t('event.goalDone').replace('{goal}', t(`goal.${event.goal}`)), tone: 'neutral', icon: 'goals' };
-    case 'choiceMade':
-      return { text: t('event.choiceMade').replace('{choice}', t(`choice.${event.choice}`)), tone: 'neutral', icon: 'choice' };
+    case 'choiceMade': {
+      const { choice, option, tribe } = event;
+      const label = choice === 'quarrel' && option === 0 ? t('event.quarrel.0') : t(`choice.${choice}.${option}` as RuKey);
+      const text = fillText(t(tribe === undefined ? 'event.choiceMade' : 'event.choiceMade.tribe'), {
+        choice: t(`choice.${choice}`), option: label,
+        tribe: tribe === undefined ? '' : tribeNameById(tribes, tribe, seed, fallen, event.tribeName),
+      });
+      return { text, tone: 'neutral', icon: 'choice' };
+    }
     case 'neighbourChoice': {
       const { choice, option, tribe, province, people } = event;
       const key = choice === 'defectors' ? 'event.defectors' : `event.${choice}.${option === 0 ? 0 : 1}` as const;
@@ -233,6 +240,11 @@ function eventMessage(
     case 'provinceLost':
       return {
         text: fillText(t('event.provinceLost'), { name: provinceName(seed, event.province), tribe: name(event.by) }),
+        tone: 'warning', icon: 'authority',
+      };
+    case 'occupationWarning':
+      return {
+        text: fillText(t('event.occupationWarning'), { name: provinceName(seed, event.province), tribe: name(event.by) }),
         tone: 'warning', icon: 'authority',
       };
     case 'tribeDestroyed':

@@ -84,6 +84,8 @@
   margin-top: 2px;
 }
 
+.army-panel__occupy[hidden] { display: none !important; }
+
 .army-panel__occupy-text {
   color: var(--accent);
   font-size: var(--fs-xs);
@@ -146,3 +148,30 @@
   color: var(--text-faint);
   font-size: var(--fs-s);
 }
+
+.army-panel__returning-list {
+  border-top: 1px solid var(--line-soft);
+  padding: var(--sp-2) 0;
+}
+
+.army-panel__returning-list h3 { margin: 0 0 var(--sp-1); }
+.army-panel__returning-list ul { margin: 0 0 var(--sp-1); padding-left: var(--sp-4); }
+
+.threat-alerts {
+  position: fixed;
+  top: 100px;
+  left: 10px;
+  z-index: 15;
+  box-sizing: border-box;
+  max-width: calc(100% - 20px);
+  padding: var(--sp-1) var(--sp-2);
+  font-size: var(--fs-xs);
+}
+
+.threat-alerts[hidden] { display: none; }
+.threat-alerts label { display: flex; align-items: center; gap: var(--sp-1); }
+.threat-alerts summary { cursor: pointer; }
+.threat-alerts__rows { display: flex; flex-wrap: wrap; gap: var(--sp-1); }
+.threat-alerts .ui-button { padding: 2px var(--sp-2); font-size: inherit; }
+.threat-alerts .ui-button, .threat-alerts__food { color: var(--warning); }
+.threat-alerts__food { margin: 0; }

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ArmyView } from '../../src/game/armies';
 import { VISIBLE, EXPLORED } from '../../src/game/visibility';
+import { layoutArmies } from '../../src/render/armyLayer';
 import { ArmyRender, armyInk, visibleArmyViews } from '../../src/ui/armyRender';
 
 const view = (id: number, owner: number, province: number): ArmyView => ({
@@ -28,6 +29,14 @@ describe('armyInk', () => {
 });
 
 describe('ArmyRender', () => {
+  it('shows gathering separately and drops the map occupation ring when the progress resets', () => {
+    const army = view(1, 1, 0);
+    const layout = (v: ArmyView) => layoutArmies({ provinces: [] }, [v], () => 0, null).figures[0];
+    expect(layout({ ...army, gathering: true })).toMatchObject({ gathering: true, occupy: 0 });
+    expect(layout({ ...army, occupyProgress: 19 / 20 })).toMatchObject({ gathering: false, occupy: 19 / 20 });
+    expect(layout(army)).toMatchObject({ gathering: false, occupy: 0 });
+  });
+
   it('drops a selection whose army is gone and clears the view', () => {
     const calls: unknown[] = [];
     const render = new ArmyRender(() => ({

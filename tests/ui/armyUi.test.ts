@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { Army } from '../../src/game/armies';
-import { newEconomy } from '../../src/game/economy';
+import { disbandArmy, recruitArmy, stepReturningWarriors, type Army } from '../../src/game/armies';
+import { foodProjection, newEconomy } from '../../src/game/economy';
 import type { GameEvent } from '../../src/game/events';
 import { provinceName } from '../../src/game/names';
 import type { Tribe } from '../../src/game/tribes';
@@ -8,6 +8,7 @@ import { t } from '../../src/i18n/ru';
 import { defaultParams } from '../../src/sim/world/params';
 import type { Province, World } from '../../src/sim/world/types';
 import { armyMarchTarget, armyRowModel, battleReportModel, recruitPanelModel } from '../../src/ui/armyControl';
+import { signedAmount } from '../../src/ui/breakdownModel';
 import { battleToAutoOpen, newPlayerBattles } from '../../src/ui/battleAuto';
 import { ArmyPanel } from '../../src/ui/armyPanel';
 import { BattleModal } from '../../src/ui/battleModal';
@@ -146,8 +147,8 @@ describe('armyRowModel & ArmyPanel', () => {
     expect(row.warriors).toBe('21 воин');
     expect(row.location).toBe(`В «${provinceName(seed, 1)}»`);
     expect(row.taskText).toBe(`Идёт к «${provinceName(seed, 2)}» · 6 дн.`);
-    expect(row.occupyText).toBe('Занятие земли: 12 из 20 дн.');
-    expect(row.occupyRatio).toBeCloseTo(0.6);
+    expect(row.occupyText).toBeNull();
+    expect(row.occupyRatio).toBe(0);
     expect(row.march.pressed).toBe(true);
     expect(row.home.disabled).toBe(false);
     expect(row.disband.disabled).toBe(true);
@@ -169,10 +170,55 @@ describe('armyRowModel & ArmyPanel', () => {
     expect(homeRow.home.reason).toBe(t('army.err.alreadyHome'));
 
     const gathering: Army = { ...staying, gatherDays: 12 };
-    const gatheringEco = { ...eco, returningWarriors: [{ province: 0, warriors: 10, daysLeft: 8 }] };
-    const gatherRow = armyRowModel({ eco: gatheringEco, tribes: [], armies: [gathering], world }, gathering, null, null);
+    const gatherRow = armyRowModel({ eco, tribes: [], armies: [gathering], world }, gathering, null, null);
     expect(gatherRow.gatheringText).toBe('Собирается · готов через 12 дн.');
-    expect(gatherRow.returningText).toBe('Воины возвращаются (8 из 20 дн.)');
+    expect(gatherRow.march.disabled).toBe(true);
+    expect(gatherRow.defend.disabled).toBe(true);
+    expect(gatherRow.home.disabled).toBe(true);
+    expect(gatherRow.disband.disabled).toBe(false);
+  });
+
+  it('clears the 19/20 bar when the province is captured', () => {
+    const { root, parent } = mount();
+    const panel = new ArmyPanel(parent, { onDefend: vi.fn(), onMarch: vi.fn(), onHome: vi.fn(), onDisband: vi.fn(), onShow: vi.fn() });
+    const occupier: Army = {
+      id: 1, owner: 1, province: 1, warriors: 19, startWarriors: 20,
+      task: 'march', target: null, path: [], daysLeft: 0, battle: null, occupyDays: 19,
+    };
+    const ctx = { eco, tribes: [makeTribe(2, 1, 'war')], armies: [occupier], world };
+    panel.update(ctx, null, null);
+    const bar = root.children[0]!.children[0]!.children[3]!;
+    expect(bar.hidden).toBe(false);
+    expect(bar.children[0]!.textContent).toBe('Занятие земли: 19 из 20 дн.');
+    panel.update({ ...ctx, eco: newEconomy(world, [0, 1]), armies: [{ ...occupier, occupyDays: 0 }] }, null, null);
+    expect(bar.hidden).toBe(true);
+    expect(bar.children[0]!.textContent).toBe('');
+    expect(bar.children[1]!.children[0]!.style.width).toBe('0%');
+  });
+
+  it('shows the last disbanded army until its 19 warriors return', () => {
+    const { root, parent } = mount();
+    const panel = new ArmyPanel(parent, { onDefend: vi.fn(), onMarch: vi.fn(), onHome: vi.fn(), onDisband: vi.fn(), onShow: vi.fn() });
+    const army: Army = {
+      id: 1, owner: 1, province: 0, warriors: 19, startWarriors: 20,
+      task: 'defend', target: null, path: [], daysLeft: 0, battle: null, occupyDays: 0,
+    };
+    const ctx = disbandArmy({ eco, tribes: [], armies: [army], world }, 1);
+    if (typeof ctx === 'string') throw new Error(ctx);
+    panel.update(ctx, null, null);
+    const returning = root.children[0]!.children.find((node) => node.className === 'army-panel__returning-list')!;
+    const line = () => returning.children[1]!.children[0]?.textContent;
+    expect(returning.hidden).toBe(false);
+    expect(line()).toBe(`19 воинов → «${provinceName(eco.seed, 0)}» · 20 дн.`);
+    let updated = ctx.eco;
+    for (let tick = 1; tick <= 19; tick++) updated = stepReturningWarriors(updated, tick);
+    panel.update({ ...ctx, eco: updated }, null, null);
+    expect(line()).toMatch(/1 дн\.$/);
+    updated = stepReturningWarriors(updated, 20);
+    panel.update({ ...ctx, eco: updated }, null, null);
+    expect(returning.hidden).toBe(true);
+    expect(line()).toBeUndefined();
+    expect(updated.provinces[0]?.pop).toBe(eco.provinces[0]!.pop + 19);
   });
 
   it('renders army rows and dispatches task/march/disband callbacks', () => {
@@ -285,8 +331,21 @@ describe('province card recruitment', () => {
     expect(recruitEl.children[0]!.textContent).toBe('Собрать войско');
     const chips = recruitEl.children[1]!.children;
     expect(chips.map((c) => c.children[0]!.textContent)).toEqual(['10', '20', '30']);
+    expect(chips[2]!.children[2]!.textContent).toContain('Еда в след. мес.');
     chips[1]!.trigger('click');
     expect(onRecruit).toHaveBeenCalledExactlyOnceWith(0, 20);
+  });
+
+  it('previews the 30-person recruitment using its actual resulting economy', () => {
+    const eco = { ...newEconomy(world, [0]), wood: 5000 };
+    const result = recruitArmy({ eco, tribes: [], armies: [], world }, 0, 30);
+    if (typeof result === 'string') throw new Error(result);
+    const before = foodProjection(eco, world, 0, 1)[0]!;
+    const after = foodProjection(result.eco, world, 0, 1, 30)[0]!;
+    expect(result.eco.provinces[0]?.pop).toBe(eco.provinces[0]!.pop - 30);
+    const chip = recruitPanelModel(eco, [], 0, world).chips.find(({ size }) => size === 30);
+    expect(chip?.forecast).toContain(signedAmount(after - before));
+    expect(chip?.card.note).toContain(t('outlook.conditional'));
   });
 });
 

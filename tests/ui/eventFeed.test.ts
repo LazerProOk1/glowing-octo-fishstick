@@ -1,8 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { GameEvent } from '../../src/game/events';
 import { provinceName } from '../../src/game/names';
+import type { Scout } from '../../src/game/scouts';
 import { tribeName } from '../../src/game/tribes';
 import { EventFeed, eventLines, newToasts, TOAST_MS } from '../../src/ui/eventFeed';
+import { IDLE_REMIND_DAYS, idleReminder, newIdleScouts } from '../../src/ui/hud';
 
 const seed = 'feed';
 const winter: GameEvent = { kind: 'winterStarts', tick: 275 };
@@ -70,6 +72,18 @@ describe('eventLines', () => {
       [`Обмен с племенем «${tName}»: еда за камень`, 'neutral'],
     ]);
   });
+
+  it('shows the specific decision, including contact with a since-fallen tribe', () => {
+    expect(eventLines([
+      { kind: 'choiceMade', tick: 1, choice: 'firstContact', option: 0, tribe: 2 },
+      { kind: 'choiceMade', tick: 2, choice: 'firstContact', option: 1 },
+      { kind: 'choiceMade', tick: 3, choice: 'quarrel', option: 0 },
+    ], seed, [], [{ id: 2, name: 'Павшие', origin: 4 }]).map(({ text }) => text)).toEqual([
+      'Встреча с племенем «Павшие» — Поднести дары',
+      'Встреча с племенем — Держаться настороже',
+      'Спор за угодья — Отдать угодья другому селению',
+    ]);
+  });
 });
 
 // Only the node operations used by the feed; the project runs its unit tests without a DOM.
@@ -129,6 +143,26 @@ describe('newToasts', () => {
     const onPlayer: GameEvent = { kind: 'raid', tick: 1, tribe: 2, by: 'tribe', raids: 1, people: 3, food: 200 };
     const byPlayer: GameEvent = { kind: 'raid', tick: 2, tribe: 2, by: 'player', raids: 2, people: 5, food: 400 };
     expect(newToasts([], [onPlayer, byPlayer])).toEqual([onPlayer]);
+  });
+
+  it('announces exploration exhaustion once and does not repeat the idle reminder for that scout', () => {
+    const scout: Scout = { id: 1, province: 0, next: null, progress: 0, path: [], target: null, auto: false };
+    const announced = new Set<number>();
+    const roster = { list: [scout], nextId: 2 };
+    expect(newIdleScouts(roster, announced)).toEqual([1]);
+    const first = idleReminder(announced.size > 0, 0, null);
+    expect(first).toEqual({ show: true, remindAt: IDLE_REMIND_DAYS });
+
+    const exhausted: GameEvent = { kind: 'mapExplored', tick: 1 };
+    expect(newToasts([], [exhausted])).toEqual([exhausted]);
+    expect(newToasts([exhausted], [exhausted])).toEqual([]);
+    newIdleScouts({ ...roster, list: [{ ...scout, exhausted: true }] }, announced);
+    const after = idleReminder(announced.size > 0, 1, first.remindAt);
+    expect(after).toEqual({ show: false, remindAt: null });
+    expect(idleReminder(announced.size > 0, IDLE_REMIND_DAYS * 2, after.remindAt).show).toBe(false);
+
+    expect(newIdleScouts({ ...roster, list: [{ ...scout, exhausted: true }, { ...scout, id: 2 }] }, announced)).toEqual([2]);
+    expect(idleReminder(announced.size > 0, IDLE_REMIND_DAYS * 2, after.remindAt).show).toBe(true);
   });
 });
 

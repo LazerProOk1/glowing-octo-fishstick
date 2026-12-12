@@ -2,14 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { BASE_BIOMES } from '../../src/content/packs/base/biomes';
 import { newEconomy } from '../../src/game/economy';
 import type { GameEvent } from '../../src/game/events';
-import type { RelationChoiceId } from '../../src/game/relations';
+import { tributeOutlook, WAR_COST, type RelationChoiceId } from '../../src/game/relations';
 import type { Tribe } from '../../src/game/tribes';
 import { defaultParams } from '../../src/sim/world/params';
 import type { Province, World } from '../../src/sim/world/types';
 import { choiceModel } from '../../src/ui/choiceModal';
 import { eventRow, newToasts } from '../../src/ui/eventFeed';
 import { logEntries } from '../../src/ui/logModel';
-import { performChoice } from '../../src/ui/tribeSession';
+import { performChoice, performTribute } from '../../src/ui/tribeSession';
 
 const seed = 'relation-session';
 const tick = 900;
@@ -39,6 +39,20 @@ function setup(id: RelationChoiceId) {
 }
 
 describe('relation choices in the session', () => {
+  it('only commits a provoked war with sufficient authority', () => {
+    const tribes = [makeTribe(2, 'Камыши')];
+    const eco = { ...newEconomy(world, [0]), authority: WAR_COST };
+    const month = Array.from({ length: 12 }, (_, i) => i).find((monthsRun) =>
+      tributeOutlook({ eco: { ...eco, monthsRun }, tribes }, 2) === 'refuse');
+    if (month === undefined) throw new Error('Expected a month with retaliation');
+    const state = { ...eco, monthsRun: month };
+    expect(performTribute({ ...state, authority: WAR_COST - 1 }, tribes, world, tick, 2)).toBeNull();
+    expect(performTribute(state, tribes, world, tick, 2)).toMatchObject({
+      eco: { authority: 0, events: [{ kind: 'tributeRefused' }, { kind: 'warDeclared', by: 'tribe' }] },
+      tribes: [{ relation: 'war' }],
+    });
+  });
+
   it('accepts tribute peace and commits the truce, payment terms and events together', () => {
     const { eco, tribes } = setup('peaceOffer');
 

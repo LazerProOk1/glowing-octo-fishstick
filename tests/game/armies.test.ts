@@ -131,6 +131,31 @@ describe('army recruitment, disband, food and strength', () => {
 });
 
 describe('army pathing, movement legality, tasks and attrition', () => {
+  it('unlocks orders only after the twentieth day of gathering', () => {
+    const world = makeWorld([[1], [0]]);
+    const eco = newEconomy(world, [0]);
+    const recruited = recruitArmy<ArmyState>({ eco, world, tribes: [], armies: [] }, 0, 20);
+    if (typeof recruited === 'string') throw new Error(recruited);
+    const owners = Int16Array.of(1, 0);
+    const ownSets = new Map([[1, new Set([0])]]);
+    const nextDay = (state: ArmyState): ArmyState => ({
+      ...state, armies: stepArmies(state.armies, world, owners, ownSets, () => false).armies,
+    });
+    let state = recruited;
+    for (let day = 0; day < 19; day++) state = nextDay(state);
+    const id = state.armies[0]!.id;
+    expect(state.armies[0]?.gatherDays).toBe(1);
+    expect(marchArmy(state, id, 1)).toBe('gathering');
+    expect(setArmyTask(state, id, 'home')).toBe(state);
+
+    state = nextDay(state);
+    expect(state.armies[0]?.gatherDays).toBeUndefined();
+    expect(setArmyTask(state, id, 'home').armies[0]?.task).toBe('home');
+    const marching = marchArmy(state, id, 1);
+    if (typeof marching === 'string') throw new Error(marching);
+    expect(marching.armies[0]?.path).toEqual([1]);
+  });
+
   it('computes exact terrain and river crossing step days', () => {
     const world = makeWorld(
       [[1], [0, 2], [1, 3], [2, 4], [3, 5], [4]],

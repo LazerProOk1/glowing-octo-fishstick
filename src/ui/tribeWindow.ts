@@ -104,12 +104,17 @@ export class TribeWindow {
 
     const stats = el('dl', 'tribe-window__stats');
     const strRow = el('div', 'tribe-window__stat');
-    const strVal = el('dd', 'ui-num', `${model.card.forceText} · ${model.strengthText} · ${model.ownStrengthText}`);
+    strRow.title = t('tribe.strengthHint');
+    const strVal = el('dd', 'ui-num', `${model.strengthText} · ${model.ownStrengthText}`);
     if (model.card.dangerWord === 'muchStronger' || model.card.dangerWord === 'stronger') {
       strVal.classList.add('tribe-window__value--warning');
     }
     strRow.append(el('dt', undefined, t('tribe.strengthLabel')), strVal);
-    stats.append(strRow);
+    const theirForces = el('div', 'tribe-window__stat');
+    theirForces.append(el('dt', undefined, t('tribe.theirForces')), el('dd', 'ui-num', model.card.forceText));
+    const ourForces = el('div', 'tribe-window__stat');
+    ourForces.append(el('dt', undefined, t('tribe.ourForces')), el('dd', 'ui-num', model.card.ownForceText));
+    stats.append(strRow, theirForces, ourForces);
 
     const relRow = el('div', 'tribe-window__stat');
     const relVal = el('dd', 'ui-num', model.relationText);
@@ -169,6 +174,7 @@ export class TribeWindow {
       diplomacyTitle,
       renderTribeActions(model.card, this.handlers),
       relationsTitle,
+      ...(model.negotiationStrengthText ? [el('p', 'tribe-window__note ui-num', model.negotiationStrengthText)] : []),
       relActions,
     );
 

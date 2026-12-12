@@ -1,5 +1,8 @@
 /** Strings of the settler mode: target hover card and click refusals. */
 export const ruSettle = {
+  'settleTarget.adjacent': 'Новая провинция должна граничить с любой вашей землёй, не обязательно с местом отправления.',
+  'settleTarget.choose': 'Выберите, откуда отправить переселенцев',
+  'settleTarget.travel': '{n} дн. в пути',
   'settleCard.title': 'Переселенцы',
   'settleCard.days': '{n} дн. пути',
   'settleCard.capacity': 'Прокормит людей',

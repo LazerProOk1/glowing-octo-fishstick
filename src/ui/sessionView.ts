@@ -2,6 +2,7 @@ import type { Army } from '../game/armies';
 import type { Clock } from '../game/clock';
 import type { Economy } from '../game/economy';
 import type { Settlers } from '../game/settlers';
+import { armyWarriorsByOwner } from '../game/strength';
 import type { Tribe } from '../game/tribes';
 import { sameVisibility } from '../game/visibility';
 import type { MapView } from '../render/MapView';
@@ -72,6 +73,7 @@ export interface EconomyViewTargets {
   tribeWindow: TribeWindow;
   choiceModal: ChoiceModal;
   tooltip: ProvinceTooltip;
+  alertVisibility?: Uint8Array | null;
 }
 
 export function syncEconomyViews(
@@ -86,7 +88,7 @@ export function syncEconomyViews(
 ): { shownFinds: readonly number[] | null; clock: Clock | null } {
   const tick = clock?.tick ?? 0;
   targets.view.setTowns(eco.provinces.map(({ id, pop }) => ({ province: id, pop })));
-  targets.hud.update(eco, world, tick, tribes);
+  targets.hud.update(eco, world, tick, tribes, armyWarriorsByOwner(armies ?? []).get(1) ?? 0);
   targets.bar.updateWars(tribes, eco.monthsRun, world.params.seed);
   targets.side.updateEconomy(eco, world, settlers, tribes);
   targets.tribeWindow.update(eco, tribes, world, armies);
@@ -100,7 +102,9 @@ export function syncEconomyViews(
   let nextClock = clock;
   if (eco.pending !== null && clock && !clock.paused) {
     nextClock = { ...clock, paused: true };
-    targets.bar.update(nextClock);
   }
+  const vis = targets.alertVisibility;
+  if (nextClock && vis) nextClock = targets.hud.threats.sync({ eco, vis, tribes, armies: armies ?? [] }, world, nextClock);
+  if (nextClock && nextClock !== clock) targets.bar.update(nextClock);
   return { shownFinds: nextShown, clock: nextClock };
 }

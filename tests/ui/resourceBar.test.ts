@@ -97,6 +97,14 @@ const provinces: Province[] = [0, 1, 2, 3].map((id) => ({
 }));
 const world = { params: defaultParams('list'), provinces, biomes: [plains] } as World;
 
+it('explains army food separately from civilian food and includes it in the balance', () => {
+  const baseline = resourceBarModel(start, world, 0).find(({ resource }) => resource === 'food');
+  const food = resourceBarModel(start, world, 0, 30).find(({ resource }) => resource === 'food');
+  expect(food?.card?.rows).toContainEqual({ label: 'Питание войска · 30 чел.', amount: '−30', tone: 'negative' });
+  expect(food?.card?.total).not.toEqual(baseline?.card?.total);
+  expect(food?.card?.note).toContain('при нынешнем населении, войске и хозяйстве');
+});
+
 describe('provinceListModel', () => {
   it('lists owned provinces in order with localized biome, capacity and current monthly net food', () => {
     const eco: Economy = { ...start, provinces: [

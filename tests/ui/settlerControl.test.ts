@@ -2,13 +2,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BASE_BIOMES } from '../../src/content/packs/base/biomes';
 import { newEconomy } from '../../src/game/economy';
 import type { SettleError } from '../../src/game/settlers';
-import { UNKNOWN, startVisibility } from '../../src/game/visibility';
+import { EXPLORED, UNKNOWN, startVisibility } from '../../src/game/visibility';
 import { t } from '../../src/i18n/ru';
 import { MARK_DIM, MARK_VALID } from '../../src/render/provinceState';
 import { defaultParams } from '../../src/sim/world/params';
 import type { Province, World } from '../../src/sim/world/types';
 import {
-  SettleMode, SettlePreview, settleCard, settleFacts, settleHint, settleMarks, settleTooltip, settlerMarker,
+  SettleMode, SettlePreview, settleCard, settleDepartureModel, settleFacts, settleHint, settleMarks, settleTooltip, settlerMarker,
 } from '../../src/ui/settlerControl';
 
 const provinces: Province[] = [[1], [0, 2, 3], [1], [1]].map((neighbors, id) => ({
@@ -86,6 +86,49 @@ describe('settler guidance', () => {
     expect(hint.textContent).toBe('Занято: Велгоры');
     vi.advanceTimersByTime(4000);
     expect(hint.textContent).toBe(t('settle.hint'));
+  });
+});
+
+describe('settleDepartureModel', () => {
+  it('blocks the adjacent 17-person settlement but previews a reachable distant departure and its costs', () => {
+    const eco = newEconomy(world, [0, 1]);
+    eco.provinces[1]!.pop = 17;
+    const vis = startVisibility(world, [0, 1]);
+    vis[2] = EXPLORED;
+    expect(settleDepartureModel(world, eco, vis, [], 2)).toMatchObject({
+      target: 2, blocker: null,
+      chips: ['15 чел.', '60 еды', '30 дерева', '10 власти'].map((text) => ({ text, short: false })),
+      origins: [
+        { home: 0, days: 16, reason: null },
+        { home: 1, days: null, reason: 'Нужно не меньше 30 жителей' },
+      ],
+    });
+    expect(eco.provinces[1]!.pop).toBe(17);
+  });
+
+  it('rejects a disconnected origin and rechecks stock even when the path is cached', () => {
+    const eco = newEconomy(world, [0, 1]);
+    const vis = startVisibility(world, [0, 1]);
+    const disconnected = { ...world, provinces: [{ ...provinces[0]!, neighbors: [] }, ...provinces.slice(1)] };
+    const preview = new SettlePreview();
+    expect(settleDepartureModel(disconnected, eco, vis, [], 2, undefined, preview)?.origins).toMatchObject([
+      { home: 1, days: 10, reason: null },
+      { home: 0, days: null, reason: t('settle.unreachable') },
+    ]);
+    expect(settleDepartureModel(disconnected, { ...eco, food: 0 }, vis, [], 2, undefined, preview)?.origins)
+      .toMatchObject([{ days: null, reason: t('settle.noFood') }, { days: null, reason: t('settle.noFood') }]);
+  });
+
+  it('explains territorial adjacency and does not offer a departure for unknown or occupied land', () => {
+    const eco = newEconomy(world, [0]);
+    const vis = startVisibility(world, [0]);
+    expect(settleDepartureModel(world, eco, vis, [], 2)).toBeNull();
+    vis[2] = EXPLORED;
+    expect(settleDepartureModel(world, eco, vis, [], 2)).toMatchObject({
+      target: 2, blocker: t('settleTarget.adjacent'), origins: [],
+    });
+    expect(settleDepartureModel(world, eco, vis, [], 1, Int16Array.of(1, 2, 0, 0))).toBeNull();
+    expect(settleDepartureModel(world, eco, vis, [], 0)).toBeNull();
   });
 });
 

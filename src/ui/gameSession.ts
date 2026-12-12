@@ -3,7 +3,7 @@ import type { Army } from '../game/armies';
 import type { Battle } from '../game/battles';
 import type { BuildingId } from '../game/buildings';
 import { winterness } from '../game/calendar';
-import { advanceClock, faster, newClock, setSpeed, slower, SPEEDS, togglePause, type Clock } from '../game/clock';
+import { faster, newClock, setSpeed, slower, SPEEDS, togglePause, type Clock } from '../game/clock';
 import { newEconomy, setWay, startBuilding, type Economy } from '../game/economy';
 import { holdFeast } from '../game/feast';
 import { discoverFinds } from '../game/finds';
@@ -11,6 +11,7 @@ import { newScouts, setScoutAuto } from '../game/scouts';
 import { canSendSettlers, type Settlers } from '../game/settlers';
 import type { GameSave, GameSnapshot } from '../game/save';
 import { pickStartGroup } from '../game/start';
+import { armyWarriorsByOwner } from '../game/strength';
 import { spawnTribes, type Tribe } from '../game/tribes';
 import { startVisibility } from '../game/visibility';
 import type { MapView } from '../render/MapView';
@@ -29,7 +30,7 @@ import { loadSave, onPageLeave, persistSnapshot, saveVisibility } from './saveCo
 import { clearSave } from './saveStore';
 import { changeClock, hireAutoScout, provinceCenter, ScoutPreview, scoutHireError } from './scoutControl';
 import { SessionOutcome } from './sessionOutcome';
-import { stepDays } from './sessionStep';
+import { stepSessionClock } from './sessionStep';
 import { ArmyController, drawSessionUnits, orderHintText, resetUnitOverlays, resolveOrderClick, type Order } from './sessionUnits';
 import { resetSessionViews, setSessionVisible, syncEconomyViews, syncWorldOverlays } from './sessionView';
 import { SettleMode, SettlePreview } from './settlerControl';
@@ -59,6 +60,7 @@ export class GameSession {
   readonly armyRender = new ArmyRender(() => this.view);
   private readonly armyCtrl: ArmyController;
   private readonly settlePreview = new SettlePreview();
+  private readonly departurePreview = new SettlePreview();
   private readonly settleHint = el('div', 'settle-hint ui-panel');
   private readonly settleMode = new SettleMode(this.settleHint);
   private clock: Clock | null = null;
@@ -89,7 +91,10 @@ export class GameSession {
     this.settleHint.hidden = true;
     this.settleHint.setAttribute('role', 'status');
     this.bar.element.append(this.settleHint);
-    this.hud = new Hud(parent, () => this.side.show('chronicle'), this.openBattle);
+    this.hud = new Hud(parent, () => this.side.show('chronicle'), this.openBattle, this.flyToProvince, (guide) => {
+      this.flyToProvince(guide.province);
+      this.panel.showGranary(guide);
+    });
     this.choiceModal = new ChoiceModal(parent, this.pick);
     this.battleModal = new BattleModal(parent);
     const diplomacy = tribeDiplomacyHandlers((run) => {
@@ -117,13 +122,16 @@ export class GameSession {
       getDraw: () => this.clock && this.world ? { clock: this.clock, world: this.world, armies: this.armies, vis: this.vis, tribes: this.tribes, fogOff: this.fogOff } : null,
       getOrder: () => this.order,
       setOrder: (order) => this.setOrder(order),
-      setArmies: (armies, eco) => { this.armies = armies; if (eco) this.refreshEconomy(eco); },
+      setArmies: this.setArmies,
       armyRender: this.armyRender,
       side: this.side,
     });
     this.panel = new ProvincePanel(parent, () => {
       if (this.order?.kind === 'settlers') this.setOrder(null); this.selectProvince(null);
-    }, this.build, this.hire, this.beginSettling, this.changeWay, diplomacy, this.armyCtrl.recruit);
+    }, this.build, this.hire, this.beginSettling, this.changeWay, diplomacy, this.armyCtrl.recruit,
+    (home, target) => {
+      if (target === this.selection) this.issueOrder({ kind: 'settlers', home }, target);
+    });
     onPageLeave(this.autosave);
     this.view.onProvinceClick(this.onProvinceClick);
     this.view.onScoutClick(this.lead);
@@ -212,15 +220,15 @@ export class GameSession {
   tick(dtMs: number): void {
     const { clock, world, eco, vis, scouts: before, settlers: beforeSettlers, tribes, armies: beforeArmies } = this;
     if (!clock || !world || !eco || !vis) return;
-    const next = advanceClock(clock, dtMs);
-    this.clock = next.clock;
-    this.bar.update(next.clock);
-    this.view.setWinter(winterness(next.clock.tick));
-
-    const day = stepDays(
+    const monitor = this.hud.threats.monitor;
+    const { day, clock: stepped } = stepSessionClock(
       { eco, vis, scouts: before, settlers: beforeSettlers, tribes, armies: beforeArmies, battles: this.battles, ...this.outcomes.state() },
-      world, clock.tick, next.ticks,
+      world, clock, dtMs, (state, tick) => monitor.check(state, world, tick) || state.eco.pending !== null
+        || (this.outcomes.outcome === null && state.outcome !== null),
     );
+    this.clock = stepped;
+    this.bar.update(stepped);
+    this.view.setWinter(winterness(stepped.tick));
     const { eco: updated, vis: visibility } = day;
     this.scouts = day.scouts;
     this.settlers = day.settlers;
@@ -239,21 +247,29 @@ export class GameSession {
       this.tribeWindow.update(updated, this.tribes, world, this.armies);
       if (this.selection !== null) this.selectProvince(this.selection);
     }
+    if (updated === eco && stepped.tick !== clock.tick) this.hud.threats.update(updated.seed);
     const scoutsChanged = this.scouts.list.some((scout, index) => scout !== before.list[index]);
     const armiesChanged = this.armies !== beforeArmies;
-    const moving = next.clock.carryMs !== clock.carryMs
+    const moving = stepped.carryMs !== clock.carryMs
       && (this.settlers.length > 0 || this.scouts.list.some((scout) => scout.next !== null));
     if (scoutsChanged) this.refreshScoutPanel();
     if (armiesChanged) {
       this.armyCtrl.refresh();
-      if (updated === eco && !synced.tribesChanged) this.tribeWindow.update(updated, this.tribes, world, this.armies);
+      if (updated === eco) {
+        const warriors = armyWarriorsByOwner(this.armies).get(1) ?? 0;
+        if (warriors !== (armyWarriorsByOwner(beforeArmies).get(1) ?? 0)) {
+          this.hud.updateStocks(updated, world, stepped.tick, warriors);
+          if (this.selection !== null) this.selectProvince(this.selection);
+        }
+        if (!synced.tribesChanged) this.tribeWindow.update(updated, this.tribes, world, this.armies);
+      }
     }
     const previewChanged = (synced.visChanged || synced.tribesChanged) && this.order?.kind === 'settlers' && updated === eco;
     if (scoutsChanged || this.settlers !== beforeSettlers || moving || previewChanged) this.drawUnits();
     this.armyCtrl.draw();
     this.outcomes.update(day.stats, day.outcome);
     this.battleAuto.update(eco.events, updated.events, (battle) => { if (!this.outcomes.isOpen) this.openBattle(battle); });
-    if (updated.monthsRun !== eco.monthsRun) { this.hud.watchScouts(this.scouts, next.clock.tick); this.autosave(); }
+    if (updated.monthsRun !== eco.monthsRun) { this.hud.watchScouts(this.scouts, stepped.tick); this.autosave(); }
   }
 
   private build = (province: number, slot: number, building: BuildingId): void => {
@@ -302,7 +318,8 @@ export class GameSession {
     if (!this.world) return;
     this.eco = eco;
     const synced = syncEconomyViews(
-      { view: this.view, hud: this.hud, bar: this.bar, side: this.side, tribeWindow: this.tribeWindow, choiceModal: this.choiceModal, tooltip: this.tooltip },
+      { view: this.view, hud: this.hud, bar: this.bar, side: this.side, tribeWindow: this.tribeWindow,
+        choiceModal: this.choiceModal, tooltip: this.tooltip, alertVisibility: this.vis },
       eco, this.world, this.clock, this.settlers, this.tribes, this.shownFinds, this.armies,
     );
     this.shownFinds = synced.shownFinds;
@@ -321,7 +338,8 @@ export class GameSession {
     if (id !== null) this.side.close();
     const { world, eco, vis } = this;
     const model = id !== null && world && eco && vis
-      ? provincePanelModel(world, eco, vis, id, scoutHireError(eco, this.scouts, id), this.clock?.tick ?? 0, this.tribes, this.armies)
+      ? provincePanelModel(world, eco, vis, id, scoutHireError(eco, this.scouts, id), this.clock?.tick ?? 0,
+        this.tribes, this.armies, this.settlers, this.departurePreview)
       : null;
     this.selection = model === null ? null : id;
     this.panel.update(model);
@@ -372,21 +390,25 @@ export class GameSession {
   };
 
   private readonly onProvinceClick = (id: number | null): void => {
-    const { world, order, eco, vis, clock, tribes } = this;
-    if (order === null) { this.selectProvince(id); return; }
-    if (!world || id === null) return;
+    if (this.order === null) this.selectProvince(id);
+    else if (id !== null) this.issueOrder(this.order, id);
+  };
+
+  private issueOrder(order: Order, target: number): void {
+    const { world, eco, vis, clock, tribes } = this;
+    if (!world) return;
     const outcome = resolveOrderClick({
-      order, target: id, world, eco, vis, clock, scouts: this.scouts,
+      order, target, world, eco, vis, clock, scouts: this.scouts,
       settlers: this.settlers, tribes, armies: this.armies, settleMode: this.settleMode,
     });
     if (outcome.kind === 'ignore') return;
     if (outcome.kind === 'hint') { this.applyArmyHint(outcome.text); return; }
     if (outcome.scouts) this.scouts = outcome.scouts;
     if (outcome.settlers) this.settlers = outcome.settlers;
-    if (outcome.armies) this.armies = outcome.armies;
+    if (outcome.armies) this.setArmies(outcome.armies);
     this.setOrder(null);
     if (outcome.eco) this.refreshEconomy(outcome.eco);
-  };
+  }
 
   private applyArmyHint(text: string): void {
     this.armyCtrl.marchHint = text;
@@ -394,6 +416,16 @@ export class GameSession {
     this.settleHint.hidden = false;
     this.armyCtrl.refresh();
   }
+
+  private readonly setArmies = (armies: Army[], eco?: Economy): void => {
+    this.armies = armies;
+    if (eco) this.refreshEconomy(eco);
+    else if (this.eco && this.world && this.vis && this.clock) {
+      const state = { eco: this.eco, vis: this.vis, tribes: this.tribes, armies };
+      const clock = this.hud.threats.sync(state, this.world, this.clock);
+      if (clock !== this.clock) { this.clock = clock; this.bar.update(clock); }
+    }
+  };
 
   private setOrder(order: Order | null): void {
     if (this.order === order) return;
@@ -418,6 +450,8 @@ export class GameSession {
   }
 
   private clearUnits(): void {
+    this.hud.threats.reset();
+    this.departurePreview.clear();
     this.scouts = newScouts();
     this.settlers = [];
     this.tribes = [];

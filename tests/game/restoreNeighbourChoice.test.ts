@@ -7,7 +7,8 @@ import { parseGame, serializeGame, type GameSnapshot } from '../../src/game/save
 import { newScouts } from '../../src/game/scouts';
 import { defaultParams } from '../../src/sim/world/params';
 import type { Province, World } from '../../src/sim/world/types';
-import { restoreTribes } from '../../src/ui/tribeSession';
+import { logEntries } from '../../src/ui/logModel';
+import { performChoice, restoreTribes } from '../../src/ui/tribeSession';
 
 const playerIds = [0, 1];
 const dispute: PendingChoice = {
@@ -109,5 +110,26 @@ describe('restoring neighbour choices', () => {
     const { snapshot, load } = fixture(defectors);
     snapshot.tribes[0]!.met = false;
     expect(load().tribes).toBeNull();
+  });
+
+  it('restores first-contact history for living or fallen tribes and accepts legacy entries', () => {
+    const { snapshot, load } = fixture();
+    const event = { kind: 'choiceMade', choice: 'firstContact', option: 0, tick: 80 } as const;
+    snapshot.eco.events = [event, { ...event, tribe: 2 }, { ...event, tribe: 3 }];
+    expect(load().tribes).toBeNull();
+    snapshot.eco.fallenTribes = [{ id: 3, name: 'Павшие', origin: 5 }];
+    expect(load().tribes).toEqual(snapshot.tribes);
+  });
+
+  it('keeps the first-contact recipient in the saved journal even when no tribe context is passed', () => {
+    const { snapshot, world, load } = fixture({ id: 'firstContact', tribe: 2, tick: 90, province: null });
+    const resolved = performChoice(snapshot.eco, snapshot.tribes, world, 90, 0);
+    if (!resolved) throw new Error('Expected the gift to be given');
+    snapshot.eco = { ...resolved.eco, fallenTribes: [{ id: 2, name: 'Сувеки', origin: 3 }] };
+    snapshot.tribes = [];
+    const { save, tribes } = load();
+    expect(tribes).toEqual([]);
+    expect(logEntries(save.eco.events, save.eco.seed, 'all', tribes ?? [])[0]?.text)
+      .toBe('Встреча с племенем «Сувеки» — Поднести дары');
   });
 });

@@ -3,11 +3,17 @@ import type { Economy } from '../game/economy';
 import {
   MAX_SCOUTS, SCOUT_FOOD, SCOUT_POP, findPath, hireScout, setScoutAuto, travelDays, type HireError, type Scout, type Scouts,
 } from '../game/scouts';
+import { isVisible } from '../game/visibility';
+import { t } from '../i18n/ru';
 import type { ScoutPath, ScoutToken } from '../render/scoutLayer';
 import type { World } from '../sim/world/types';
 
 interface Point { x: number; y: number }
 type Walker = Pick<Scout, 'province' | 'next' | 'progress'>;
+
+export function scoutOrderHint(auto = false): string {
+  return t('scout.manualHint') + (auto ? ` ${t('scout.manualAutoHint')}` : '');
+}
 
 export function dayFraction(clock: Clock): number {
   const speed = SPEEDS[clock.speed] ?? SPEEDS[2];
@@ -59,16 +65,16 @@ export function scoutHireError(eco: Economy, scouts: Scouts, province: number): 
   return null;
 }
 
-/** The line's origin moves each frame; the route changes only with the hovered or occupied province. */
+/** The line's origin moves each frame; the route also depends on the known map. */
 export class ScoutPreview {
-  private cached: { world: World; from: number; to: number; points: Point[] | null } | null = null;
+  private cached: { world: World; from: number; to: number; vis: Uint8Array; points: Point[] | null } | null = null;
 
-  route(world: World, from: number, to: number): Point[] | null {
+  route(world: World, from: number, to: number, vis: Uint8Array): Point[] | null {
     const { cached } = this;
-    if (cached?.world === world && cached.from === from && cached.to === to) return cached.points;
-    const route = findPath(world, from, to);
+    if (cached?.world === world && cached.from === from && cached.to === to && cached.vis === vis) return cached.points;
+    const route = findPath(world, from, to, vis);
     const points = route?.map((id) => provinceCenter(world, id)) ?? null;
-    this.cached = { world, from, to, points };
+    this.cached = { world, from, to, vis, points };
     return points;
   }
 
@@ -82,19 +88,23 @@ export function scoutTokens(
   world: World,
   eco: Economy | null,
   scouts: Scouts,
-  { fraction, selected, hovered }: { fraction: number; selected: number | null; hovered: number | null },
+  { fraction, selected, hovered, vis }: { fraction: number; selected: number | null; hovered: number | null; vis: Uint8Array | null },
   preview: ScoutPreview,
   paths: ScoutPath[],
 ): ScoutToken[] {
   return scouts.list.map((scout) => {
     const position = scoutPosition(world, scout, fraction);
     const isSelected = selected === scout.id;
-    if (scout.next !== null) {
-      const route = [scout.next, ...scout.path].map((id) => provinceCenter(world, id));
-      paths.push({ points: [position, ...route], preview: false });
+    if (scout.next !== null && vis) {
+      const points = [position];
+      for (const id of [scout.next, ...scout.path]) {
+        if (!isVisible(vis, id)) break;
+        points.push(provinceCenter(world, id));
+      }
+      if (points.length > 1) paths.push({ points, preview: false });
     }
-    if (isSelected && hovered !== null) {
-      const route = preview.route(world, scout.province, hovered);
+    if (isSelected && hovered !== null && vis) {
+      const route = preview.route(world, scout.province, hovered, vis);
       if (route?.length) paths.push({ points: [position, ...route], preview: true });
     }
     const lift = eco ? scoutLift(world, eco, scout, fraction) : 0;

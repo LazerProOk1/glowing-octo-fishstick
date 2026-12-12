@@ -1,13 +1,15 @@
 import { dateOfTick } from '../game/calendar';
 import type { Economy } from '../game/economy';
-import type { Scouts } from '../game/scouts';
+import { scoutNeedsOrder, type Scouts } from '../game/scouts';
 import type { Tribe } from '../game/tribes';
 import { formatDate, t } from '../i18n/ru';
 import type { World } from '../sim/world/types';
 import type { BattleEndedEvent } from './armyControl';
+import type { GranaryGuide } from './buildMenu';
 import { EventFeed } from './eventFeed';
 import { GoalTracker } from './goalTracker';
 import { ResourceBar } from './resourceBar';
+import { ThreatAlerts } from './threatAlerts';
 
 /** Game days between reminders about scouts standing without orders (about three months). */
 export const IDLE_REMIND_DAYS = 91;
@@ -20,7 +22,7 @@ export function nearOwnLand(eco: Economy, world: World): (province: number) => b
 
 /** Scouts that stand without orders and were not announced yet; `announced` is updated in place. */
 export function newIdleScouts(scouts: Scouts, announced: Set<number>): number[] {
-  const idle = scouts.list.filter(({ auto, next }) => !auto && next === null).map(({ id }) => id);
+  const idle = scouts.list.filter(scoutNeedsOrder).map(({ id }) => id);
   for (const id of announced) if (!idle.includes(id)) announced.delete(id);
   const fresh = idle.filter((id) => !announced.has(id));
   for (const id of fresh) announced.add(id);
@@ -39,30 +41,40 @@ export class Hud {
   private readonly resources: ResourceBar;
   private readonly tracker: GoalTracker;
   private readonly feed: EventFeed;
+  readonly threats: ThreatAlerts;
   private readonly idle = new Set<number>();
   /** Tick before which no idle-scout toast is shown again; null while no scout is idle. */
   private remindAt: number | null = null;
 
-  constructor(parent: HTMLElement, onGoals: () => void, onBattle?: (event: BattleEndedEvent) => void) {
+  constructor(
+    parent: HTMLElement, onGoals: () => void, onBattle: (event: BattleEndedEvent) => void,
+    onThreat: (id: number) => void, onGranary?: (guide: GranaryGuide) => void,
+  ) {
     this.resources = new ResourceBar(parent);
-    this.tracker = new GoalTracker(parent, onGoals);
+    this.tracker = new GoalTracker(parent, onGoals, onGranary);
     this.feed = new EventFeed(parent, onBattle);
+    this.threats = new ThreatAlerts(parent, [this.resources.element, this.tracker.element], onThreat);
   }
 
   /** What the left column must stay below. */
   get bars(): HTMLElement[] {
-    return [this.resources.element, this.tracker.element];
+    return [this.resources.element, this.tracker.element, this.threats.element];
   }
 
   setVisible(on: boolean): void {
     this.resources.setVisible(on);
     this.tracker.setVisible(on);
+    this.threats.element.hidden = !on;
   }
 
-  update(eco: Economy, world: World, tick: number, tribes?: readonly Tribe[]): void {
-    this.resources.update(eco, world, tick);
+  update(eco: Economy, world: World, tick: number, tribes?: readonly Tribe[], armyWarriors = 0): void {
+    this.updateStocks(eco, world, tick, armyWarriors);
     this.tracker.update(eco, world);
     this.feed.update(eco.events, eco.seed, nearOwnLand(eco, world), tribes);
+  }
+
+  updateStocks(eco: Economy, world: World, tick: number, armyWarriors: number): void {
+    this.resources.update(eco, world, tick, armyWarriors);
   }
 
   /** A toast when a scout is left without orders, repeated every ~3 months while any stays idle. */
@@ -75,6 +87,7 @@ export class Hud {
   }
 
   reset(): void {
+    this.threats.reset();
     this.feed.update([], '');
     this.idle.clear();
     this.remindAt = null;

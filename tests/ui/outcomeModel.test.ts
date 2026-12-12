@@ -30,11 +30,22 @@ describe('victoryPathView', () => {
     expect(view.defeat).toContain('20 чел.');
   });
 
-  it('caps the bar and handles a landmass without rivals', () => {
-    const view = victoryPathView(progress({ landShare: 700, rivalsOnLandmass: 0, rivalsSubdued: 0 }));
+  it('does not fill the bar at 60 % if only 3 of 15 provinces are held', () => {
+    const view = victoryPathView(progress({ landShare: 600, ownLand: 3 }));
+    expect(view.ratio).toBe(0.2);
+    expect(view.landValue).toBe('60 % из 50 %');
+    expect(view.provincesValue).toBe('3 / 15');
+  });
+
+  it('caps the bar once both conditions are met and handles a landmass without rivals', () => {
+    const view = victoryPathView(progress({ landShare: 700, ownLand: 15, rivalsOnLandmass: 0, rivalsSubdued: 0 }));
     expect(view.ratio).toBe(1);
     expect(view.landValue).toBe('70 % из 50 %');
     expect(view.rivalsValue).toBe('нет соседей');
+  });
+
+  it('keeps progress below full at 49.9 % even with the required province count', () => {
+    expect(victoryPathView(progress({ landShare: 499, ownLand: 15 })).ratio).toBeLessThan(1);
   });
 });
 

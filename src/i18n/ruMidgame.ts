@@ -3,6 +3,10 @@ export const ruMidgame = {
   'outlook.none': 'Запасов нет',
   'outlook.empty': 'Кончится в {month}',
   'outlook.lasts': 'До урожая хватит · меньше всего в {month}: {n}',
+  'outlook.conditional': 'Прогноз при нынешнем населении, войске и хозяйстве.',
+  'bd.armyEat': 'Питание войска · {people} чел.',
+  'threat.food': 'Риск голода · {forecast}',
+  'threat.pauseFood': 'Пауза при новом риске голода',
   'resource.zero': '±0',
 
   'tracker.label': 'Цели племени',

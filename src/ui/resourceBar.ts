@@ -84,11 +84,11 @@ function authorityCell(eco: Economy, population: number, breakdown: ReturnType<t
  * Stocks with their change at the next monthly update. With the world the change is the
  * projection of the hover card (the same «Итого за месяц»); without it, last month's change.
  */
-export function resourceBarModel(eco: Economy, world?: World, tick = 0): ResourceCell[] {
+export function resourceBarModel(eco: Economy, world?: World, tick = 0, armyWarriors = 0): ResourceCell[] {
   const label = t('resource.population');
   const population = totalPop(eco);
   const value = formatBarInt(population);
-  const breakdown = world ? monthBreakdown(eco, world, tick) : null;
+  const breakdown = world ? monthBreakdown(eco, world, tick, armyWarriors) : null;
   const nextMonth = dateOfTick(tick).month % 12;
   return [
     {
@@ -104,7 +104,7 @@ export function resourceBarModel(eco: Economy, world?: World, tick = 0): Resourc
       const title = (food ? t('resource.foodTitle') : t('resource.monthlyTitle'))
         .replace('{label}', label)
         .replace('{delta}', delta || '0');
-      const forecast = food && world ? foodForecastModel(eco, world, tick) : null;
+      const forecast = food && world ? foodForecastModel(eco, world, tick, armyWarriors) : null;
       const wholeAmount = Math.floor(eco[resource] / 100);
       const wholeCap = Math.floor((food ? foodCap(eco) : materialCap(eco)) / 100);
       const amount = formatBarInt(wholeAmount);
@@ -112,17 +112,24 @@ export function resourceBarModel(eco: Economy, world?: World, tick = 0): Resourc
       const cardTitle = food
         ? t('food.forecastTitle').replace('{month}', MONTHS_NOMINATIVE[nextMonth] ?? '')
         : label;
+      const forecastLines = forecast ? [...forecast.lines, t('outlook.conditional')] : null;
+      const card = breakdown
+        ? sectionCard(cardTitle, `${formatInt(wholeAmount)} / ${formatInt(wholeCap)}`, breakdown[resource], forecastLines ? { note: forecastLines.join('\n') } : {})
+        : null;
+      if (card && food && breakdown) {
+        const index = breakdown.food.lines.findIndex(({ key }) => key === 'armyEat');
+        const row = card.rows[index];
+        if (row) row.label = t('bd.armyEat').replace('{people}', formatInt(armyWarriors));
+      }
       return {
         resource,
         label,
         value: amount,
         cap,
         delta,
-        title: forecast ? [title, ...forecast.lines].join('\n') : title,
+        title: forecastLines ? [title, ...forecastLines].join('\n') : title,
         ...(forecast?.note ? { note: forecast.note } : {}),
-        card: breakdown
-          ? sectionCard(cardTitle, `${formatInt(wholeAmount)} / ${formatInt(wholeCap)}`, breakdown[resource], forecast ? { note: forecast.lines.join('\n') } : {})
-          : null,
+        card,
       };
     }),
     authorityCell(eco, population, breakdown?.authority ?? null),
@@ -140,8 +147,8 @@ export class ResourceBar {
     parent.append(this.root);
   }
 
-  update(eco: Economy, world: World, tick = 0): void {
-    const models = resourceBarModel(eco, world, tick);
+  update(eco: Economy, world: World, tick = 0, armyWarriors = 0): void {
+    const models = resourceBarModel(eco, world, tick, armyWarriors);
     this.cells.replaceChildren(...models.map(({ resource, label, value, cap, delta, note, warning, card }) => {
       let entry = this.stocks.get(resource);
       if (!entry) {

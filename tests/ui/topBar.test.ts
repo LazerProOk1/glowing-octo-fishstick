@@ -1,7 +1,34 @@
-import { describe, expect, it } from 'vitest';
-import { newClock, togglePause } from '../../src/game/clock';
+import { describe, expect, it, vi } from 'vitest';
+import { newClock, SPEEDS, togglePause } from '../../src/game/clock';
 import type { Tribe } from '../../src/game/tribes';
-import { topBarState, warPillsModel } from '../../src/ui/topBar';
+import { TopBar, topBarState, warPillsModel } from '../../src/ui/topBar';
+
+it('keeps the full date visible at all speeds and shows pause next to its button', () => {
+  const nodes: { className: string; textContent: string; hidden: boolean }[] = [];
+  vi.stubGlobal('document', { createElement: () => {
+    const node = {
+      className: '', textContent: '', hidden: false, append() {}, setAttribute() {}, addEventListener() {},
+      querySelectorAll: () => [], replaceChildren() {}, classList: { add() {}, toggle() {} }, style: { setProperty() {} },
+    };
+    nodes.push(node);
+    return node;
+  } });
+  try {
+    const bar = new TopBar(document.createElement('div'), { setSpeed() {}, togglePause() {} });
+    const find = (name: string) => nodes.find(({ className }) => className === `topbar__${name}`)!;
+    const paused = { ...newClock(), tick: 306 };
+    for (const [speed] of SPEEDS.entries()) {
+      for (const clock of [paused, togglePause(paused)]) {
+        bar.update({ ...clock, speed });
+        expect(find('daymonth').textContent).toBe('1 января');
+        expect(find('year').textContent).toBe('2999 г. до н. э.');
+        expect(find('pause-label')).toMatchObject({ textContent: 'Пауза', hidden: !clock.paused });
+      }
+    }
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
 
 describe('topBarState', () => {
   it('start: paused, speed 3, 1 March 3000 BC', () => {
@@ -40,7 +67,7 @@ describe('topBarState', () => {
 });
 
 describe('warPillsModel', () => {
-  it('shows at most 2 war pills with months and +N overflow count', () => {
+  it('shows at most 2 war pills and keeps their labels unchanged across a month boundary', () => {
     const tribe = (id: number, name: string, relation: Tribe['relation'], warSince?: number): Tribe => ({
       id, name, colour: 0, eco: {} as Tribe['eco'], settlers: [], kin: false, parent: null,
       attitude: 0, met: true, lastGiftMonth: -99, relation, warSince,
@@ -52,13 +79,15 @@ describe('warPillsModel', () => {
       tribe(3, 'Третьи', 'war', 2),
     ];
     expect(warPillsModel([tribe(5, 'Пятые', 'peace')], 10, 's')).toEqual({ pills: [], moreCount: 0, moreTribeId: null });
-    expect(warPillsModel(tribes, 10, 's')).toEqual({
+    const expected = {
       pills: [
-        { tribeId: 2, text: 'Война: Вторые · 0 мес.' },
-        { tribeId: 3, text: 'Война: Третьи · 8 мес.' },
+        { tribeId: 2, text: 'Война: Вторые' },
+        { tribeId: 3, text: 'Война: Третьи' },
       ],
       moreCount: 1,
       moreTribeId: 4,
-    });
+    };
+    expect(warPillsModel(tribes, 10, 's')).toEqual(expected);
+    expect(warPillsModel(tribes, 11, 's')).toEqual(expected);
   });
 });

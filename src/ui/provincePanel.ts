@@ -5,12 +5,13 @@ import type { SettleError } from '../game/settlers';
 import { t } from '../i18n/ru';
 import { ActionBlock } from './actionBlock';
 import { settleBlocker } from './actionChips';
-import { buildChoiceButton } from './buildMenu';
+import { buildChoiceButton, type GranaryGuide } from './buildMenu';
 import { el } from './dom';
 import { icon } from './icons';
 import type { DiplomacyHandlers } from './neighboursModel';
 import { provincePanelModel, type PanelModel } from './provincePanelModel';
 import { attachRichTooltip, hideDetachedRichTooltip, hideRichTooltip, type CardRow, type TooltipCard, type TooltipHandle } from './richTooltip';
+import { renderSettleDeparture } from './settlerControl';
 import { renderAttitudeMeter, renderTribeActions, renderTribeTitle } from './tribeActions';
 import { WayPicker } from './wayPicker';
 
@@ -72,6 +73,9 @@ export class ProvincePanel {
   private construction: Construction | null = null;
   private triggers: (HTMLButtonElement | null)[] = [];
   private openSlot: number | null = null;
+  private suggestedBuilding: BuildingId | undefined;
+  private departureTarget: number | null = null;
+  private departureHome: number | null = null;
 
   constructor(
     parent: HTMLElement,
@@ -82,6 +86,7 @@ export class ProvincePanel {
     onWay: (province: number, way: Way) => void = () => {},
     private readonly diplomacy: DiplomacyHandlers = NOOP_DIPLOMACY,
     private readonly onRecruit: (province: number, size: RecruitSize) => void = () => {},
+    private readonly onSendSettlers: (home: number, target: number) => void = () => {},
   ) {
     const close = el('button', 'ui-button province-panel__close', '×');
     close.type = 'button';
@@ -117,6 +122,9 @@ export class ProvincePanel {
   }
 
   update(model: PanelModel): void {
+    const departure = model && 'departure' in model ? model.departure : null;
+    if (this.departureTarget !== (departure?.target ?? null)) this.departureHome = null;
+    this.departureTarget = departure?.target ?? null;
     const construction = model && 'construction' in model ? model.construction : null;
     const sameProvince = this.construction?.province === construction?.province;
     if (!sameProvince) {
@@ -207,6 +215,10 @@ export class ProvincePanel {
       this.tierTip.refresh();
       this.details.replaceChildren(
         el('p', 'province-panel__secondary', model.status),
+        ...(departure ? [renderSettleDeparture(departure, this.departureHome, (home) => { this.departureHome = home; }, (home) => {
+          this.departureHome = null;
+          this.onSendSettlers(home, departure.target);
+        })] : []),
         heading(t('province.landTitle')),
         landFacts(model.settle.rows),
         ...(model.settle.note ? [el('p', 'province-panel__warning', model.settle.note)] : []),
@@ -228,6 +240,12 @@ export class ProvincePanel {
     this.settle.update(construction.settleChips, settleBlocker(error), error !== null);
   }
 
+  showGranary(guide: GranaryGuide): void {
+    if (this.construction?.province !== guide.province) return;
+    if (guide.kind === 'choose') this.showMenu(guide.slot, true, 'granary');
+    else this.details.querySelector('.province-panel__slot--working')?.scrollIntoView({ block: 'nearest' });
+  }
+
   private showRecruit(
     province: number,
     model: NonNullable<Extract<PanelModel, { recruit: object }>>['recruit'],
@@ -246,6 +264,7 @@ export class ProvincePanel {
       const woodSpan = el('span', chip.woodShort ? 'action-chip--short' : undefined, t('act.wood').replace('{n}', String(chip.size)));
       costEl.append(popSpan, el('span', 'province-panel__recruit-sep', ' · '), woodSpan);
       btn.append(sizeEl, costEl);
+      if (chip.forecast) btn.append(el('span', 'province-panel__secondary', chip.forecast));
       attachRichTooltip(btn, () => chip.card);
       btn.addEventListener('click', () => {
         if (!btn.disabled) this.onRecruit(province, chip.size);
@@ -258,6 +277,9 @@ export class ProvincePanel {
     const limitEl = el('p', 'province-panel__secondary', model.limitText ?? '');
     limitEl.hidden = model.limitText === null;
     this.recruitRoot.replaceChildren(title, rowEl, this.recruitReason, limitEl);
+    if (model.chips.some(({ forecast }) => forecast !== null)) {
+      this.recruitRoot.append(el('p', 'province-panel__secondary', t('outlook.conditional')));
+    }
   }
 
   private showOwned(
@@ -312,6 +334,7 @@ export class ProvincePanel {
           progress.style.width = `${100 * building.progress}%`;
           box.append(progress);
         }
+        if (building.remaining) box.append(el('span', 'province-panel__slot-eta ui-num', building.remaining));
         this.triggers.push(null);
         boxes.append(box);
       }
@@ -324,16 +347,17 @@ export class ProvincePanel {
       heading(t('province.work'), t('province.workHint')), workers,
       heading(t('province.monthlyNet'), t('province.monthlyHint')), monthly,
       heading(t('province.buildings')), boxes,
+      ...(slots.some(({ building }) => building?.remaining) ? [el('p', 'province-panel__secondary', t('build.resume'))] : []),
       ...(find === null ? [] : [el('p', 'province-panel__find', find)]),
     );
   }
 
   private readonly keepSpaceOnButton = (event: KeyboardEvent): void => {
     // Let Space activate the focused button instead of reaching the global pause shortcut.
-    if (event.code === 'Space' && event.target instanceof HTMLButtonElement) event.stopPropagation();
+    if (event.code === 'Space' && (event.target instanceof HTMLButtonElement || event.target instanceof HTMLInputElement)) event.stopPropagation();
   };
 
-  private showMenu(slot: number, focus = false): void {
+  private showMenu(slot: number, focus = false, suggested?: BuildingId): void {
     const construction = this.construction;
     const choices = construction?.slots[slot]?.choices;
     const trigger = this.triggers[slot];
@@ -349,13 +373,16 @@ export class ProvincePanel {
       this.triggers[this.openSlot]?.setAttribute('aria-expanded', 'false');
     }
     this.openSlot = slot;
+    if (focus) this.suggestedBuilding = suggested;
     trigger.setAttribute('aria-expanded', 'true');
     this.menu.setAttribute('aria-label', trigger.title);
     this.menu.hidden = false;
 
     const active = document.activeElement;
     const focusId = active instanceof HTMLButtonElement && this.menu.contains(active) ? active.dataset.building : undefined;
-    const buttons = choices.map((choice) => buildChoiceButton(choice, (building) => {
+    const preferred = this.suggestedBuilding;
+    const ordered = preferred ? [...choices.filter(({ id }) => id === preferred), ...choices.filter(({ id }) => id !== preferred)] : choices;
+    const buttons = ordered.map((choice) => buildChoiceButton(choice, (building) => {
       this.dismissMenu();
       this.onBuild(construction.province, slot, building);
     }));
@@ -364,7 +391,8 @@ export class ProvincePanel {
       if (focus) this.menu.scrollIntoView({ block: 'nearest' });
       const firstEnabled = buttons.find((button) => !button.disabled);
       const sameChoice = buttons.find((button) => !button.disabled && button.dataset.building === focusId);
-      (sameChoice ?? firstEnabled ?? trigger).focus({ preventScroll: true });
+      const preferredChoice = buttons.find((button) => !button.disabled && button.dataset.building === preferred);
+      (sameChoice ?? (preferred ? preferredChoice : firstEnabled) ?? trigger).focus({ preventScroll: true });
     }
   }
 
@@ -372,6 +400,7 @@ export class ProvincePanel {
     if (this.openSlot === null) return;
     const trigger = this.triggers[this.openSlot];
     this.openSlot = null;
+    this.suggestedBuilding = undefined;
     this.menu.hidden = true;
     this.menu.replaceChildren();
     hideDetachedRichTooltip();

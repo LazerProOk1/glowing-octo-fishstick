@@ -5,10 +5,10 @@ import type { GameEvent } from '../../src/game/events';
 import { provinceName } from '../../src/game/names';
 import { defaultParams } from '../../src/sim/world/params';
 import type { Province, World } from '../../src/sim/world/types';
-import { chronicleDate, chronicleLines, goalViews, goalsSummary } from '../../src/ui/chronicleModel';
+import { chronicleDate, chronicleLines, feastPreview, goalViews, goalsSummary } from '../../src/ui/chronicleModel';
 
 const provinces: Province[] = Array.from({ length: 3 }, (_, id) => ({
-  id, neighbors: [], biome: 'plains', isLand: true, water: null, center: { x: id, y: 0 },
+  id, neighbors: id === 0 ? [1] : id === 1 ? [0] : [], biome: 'plains', isLand: true, water: null, center: { x: id, y: 0 },
   cellCount: 100, coastal: false, lakeside: false,
 }));
 const world = { params: defaultParams('1'), biomes: BASE_BIOMES, provinces } as World;
@@ -17,15 +17,24 @@ const eco = (patch: Partial<Economy> = {}): Economy => ({ ...newEconomy(world, [
 describe('goalViews', () => {
   it('shows three current goals with a sentence, progress and the reward in words', () => {
     const views = goalViews(eco({ provinces: [{ id: 0, pop: 100, carry: 0, slots: [null], way: 'fields' }] }), world);
-    expect(views.map(({ id }) => id)).toEqual(['firstWinter', 'pop250', 'granary']);
-    expect(views[1]).toMatchObject({ progress: '100 / 250', ratio: 0.4, reward: '+5 власти вождя' });
+    expect(views.map(({ id }) => id)).toEqual(['granary', 'secondVillage', 'firstFind']);
+    expect(views[1]).toMatchObject({ progress: '1 / 4', ratio: 0.25, reward: '+5 власти вождя' });
     expect(views[0]?.text).toMatch(/\.$/);
   });
 
   it('moves on when goals are done and counts them', () => {
     const done = eco({ goalsDone: ['firstWinter', 'pop250'] });
-    expect(goalViews(done, world).map(({ id }) => id)).toEqual(['granary', 'feastDone', 'secondVillage']);
+    expect(goalViews(done, world).map(({ id }) => id)).toEqual(['firstFind', 'feastDone', 'pop400']);
     expect(goalsSummary(done)).toEqual({ done: 2, total: 15 });
+  });
+});
+
+describe('feastPreview', () => {
+  it('shows the exact partial gain and hides the promise at the cap', () => {
+    const eco = newEconomy(world, [0, 1, 2]);
+    expect(feastPreview({ ...eco, authority: 7_800 })).toContain('вырастет на 2.');
+    expect(feastPreview({ ...eco, authority: 7_865 })).toContain('вырастет на 1,35.');
+    expect(feastPreview({ ...eco, authority: 8_000 })).toBeNull();
   });
 });
 

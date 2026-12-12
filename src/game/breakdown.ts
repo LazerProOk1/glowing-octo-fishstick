@@ -114,7 +114,7 @@ export function provinceBreakdown(eco: Economy, world: World, id: number): Provi
 }
 
 /** Why each stock will change at the next monthly update: the same numbers `stepEconomy` applies. */
-export function monthBreakdown(eco: Economy, world: World, tick: number): MonthBreakdown {
+export function monthBreakdown(eco: Economy, world: World, tick: number, armyWarriors = 0): MonthBreakdown {
   const season = seasonOfMonth(dateOfTick(tick).month % 12 + 1);
   const rawAuthority = monthlyAuthority(eco, world);
   const unrest = rawAuthority < 0;
@@ -124,7 +124,8 @@ export function monthBreakdown(eco: Economy, world: World, tick: number): MonthB
   const spoilage = spoilagePercent(eco, world);
   const protectedFood = builtFoodCap(eco);
 
-  const { food: stored, spoiled } = monthlyFood(eco.food, reports, foodCap(eco), protectedFood, spoilage);
+  const armyFood = armyWarriors * FOOD_PER_PERSON;
+  const { food: stored, spoiled } = monthlyFood(eco.food, reports, foodCap(eco), protectedFood, spoilage, armyFood);
   const { shortfall, deaths } = famineOf(stored, population);
   const losses = starvationLosses(eco.provinces, deaths, population);
   const fed = stored > 0;
@@ -164,6 +165,7 @@ export function monthBreakdown(eco: Economy, world: World, tick: number): MonthB
   const foodLines: BreakdownLine[] = [
     ...foodBase,
     { key: 'eat', amount: -population * FOOD_PER_PERSON, detail: { people: population } },
+    { key: 'armyEat', amount: -armyFood, detail: { people: armyWarriors } },
     { key: 'spoil', amount: -spoiled, detail: { percent: spoilage, protected: Math.floor(protectedFood / 100) } },
     { key: 'unmet', amount: shortfall > 0 ? -Math.min(0, stored) : 0, detail: { people: shortfall } },
   ];

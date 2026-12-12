@@ -59,6 +59,7 @@ export function stepOccupation(input: StepOccupationInput): StepOccupationResult
   let battles = input.battles.slice();
   const { owners, warCheck, tick } = input;
   const events: GameEvent[] = [];
+  const progressing = new Set<number>();
 
   const byProvince = new Map<number, number[]>();
   for (let i = 0; i < armies.length; i++) {
@@ -77,7 +78,7 @@ export function stepOccupation(input: StepOccupationInput): StepOccupationResult
 
     const occupiers = indices.filter((idx) => {
       const army = armies[idx]!;
-      return army.warriors > 0 && army.path.length === 0 && warCheck(army.owner, defOwner);
+      return army.warriors > 0 && army.path.length === 0 && (army.gatherDays ?? 0) === 0 && warCheck(army.owner, defOwner);
     });
     if (occupiers.length === 0) continue;
 
@@ -85,9 +86,14 @@ export function stepOccupation(input: StepOccupationInput): StepOccupationResult
     const sameSide = occupiers.filter((idx) => armies[idx]!.owner === attackerOwner);
     let maxDays = 0;
     for (const idx of sameSide) {
+      progressing.add(idx);
       const nextDays = armies[idx]!.occupyDays + 1;
       armies[idx] = { ...armies[idx]!, occupyDays: nextDays };
       if (nextDays > maxDays) maxDays = nextDays;
+    }
+    // Warn when occupation is one day before capture (day 19 of 20), only for player-involved provinces.
+    if (maxDays === OCCUPY_DAYS - 1 && (defOwner === 1 || attackerOwner === 1)) {
+      events.push({ kind: 'occupationWarning', tick, province, by: attackerOwner });
     }
 
     if (maxDays < OCCUPY_DAYS) continue;
@@ -200,7 +206,8 @@ export function stepOccupation(input: StepOccupationInput): StepOccupationResult
     }
   }
 
-  armies = armies.filter((army) => army.warriors > 0);
+  armies = armies.map((army, idx) => !progressing.has(idx) && army.occupyDays > 0 ? { ...army, occupyDays: 0 } : army)
+    .filter((army) => army.warriors > 0);
   if (events.length > 0) eco = pushEvents(eco, events);
   return { eco, tribes, armies, battles };
 }
@@ -426,4 +433,3 @@ export function validArmiesForWorld(
       return true;
     });
 }
-

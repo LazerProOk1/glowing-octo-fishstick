@@ -26,6 +26,17 @@ describe('logEntries', () => {
     expect(kinds('tribe')).toHaveLength(3); // scout, settled, built
   });
 
+  it('shows the selected stranger option in the tribe journal', () => {
+    const [row] = logEntries([{ kind: 'choiceMade', tick: 2, choice: 'strangers', option: 1 }], 'seed', 'tribe');
+    expect(row?.text).toBe('Чужаки у стоянки — Обменяться');
+  });
+
+  it('prefers the known fallen tribe name over the saved first-contact name', () => {
+    const event = { kind: 'choiceMade', tick: 2, choice: 'firstContact', option: 0, tribe: 2, tribeName: 'Прежние' } as const;
+    const [row] = logEntries([event], 'seed', 'tribe', [], [{ id: 2, name: 'Павшие', origin: 1 }]);
+    expect(row?.text).toBe('Встреча с племенем «Павшие» — Поднести дары');
+  });
+
   it('puts every event kind into nature or tribe, and nature+tribe never overlap', () => {
     const all: GameEvent['kind'][] = ['winterStarts', 'springStarts', 'famine', 'disease', 'built', 'townGrew',
       'scoutHired', 'scoutArrived', 'settled', 'settleFailed', 'mapExplored', 'found', 'goalDone', 'choiceMade',

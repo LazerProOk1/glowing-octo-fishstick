@@ -1,7 +1,7 @@
 import type { Economy, FallenTribe } from '../game/economy';
 import type { GameEvent } from '../game/events';
 import { provinceName } from '../game/names';
-import { DEFEAT_MIN_POP, type GameOutcome, type VictoryProgress } from '../game/outcome';
+import { DEFEAT_MIN_POP, MIN_OWN_LAND, type GameOutcome, type VictoryProgress } from '../game/outcome';
 import type { GameStats } from '../game/stats';
 import type { Tribe } from '../game/tribes';
 import { formatInt, t, type RuKey } from '../i18n/ru';
@@ -15,6 +15,7 @@ export interface VictoryPathView {
   /** Progress toward the land goal, 0..1. */
   ratio: number;
   landValue: string;
+  provincesValue: string;
   rivalsValue: string;
   defeat: string;
 }
@@ -48,10 +49,11 @@ function permille(n: number): string {
 }
 
 export function victoryPathView(progress: VictoryProgress): VictoryPathView {
-  const { landShare, landTarget, rivalsOnLandmass, rivalsSubdued } = progress;
+  const { landShare, landTarget, ownLand, rivalsOnLandmass, rivalsSubdued } = progress;
   return {
-    ratio: landTarget > 0 ? Math.min(1, landShare / landTarget) : 0,
+    ratio: landTarget > 0 ? Math.min(1, landShare / landTarget, ownLand / MIN_OWN_LAND) : 0,
     landValue: t('path.landValue').replace('{share}', permille(landShare)).replace('{target}', permille(landTarget)),
+    provincesValue: t('goals.progress').replace('{value}', String(ownLand)).replace('{target}', String(MIN_OWN_LAND)),
     rivalsValue: rivalsOnLandmass === 0
       ? t('path.rivalsNone')
       : t('path.rivalsValue').replace('{done}', String(rivalsSubdued)).replace('{total}', String(rivalsOnLandmass)),
@@ -138,7 +140,7 @@ export function resultsModel(outcome: GameOutcome, ctx: ResultsContext): Results
     .replace('{own}', String(ownLand))
     .replace('{total}', String(totalLand))
     .replace('{percent}', String(percent));
-  const victoryNote = ownLand < 15 ? t('victory.minProvinces') : null;
+  const victoryNote = ownLand < MIN_OWN_LAND ? t('victory.minProvinces') : null;
 
   return {
     victory,

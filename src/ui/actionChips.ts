@@ -1,12 +1,13 @@
 import './actionChips.css';
 import type { Economy } from '../game/economy';
-import { GIFT_FOOD, GIFT_WOOD, TRADE_GIVE_FOOD } from '../game/diplomacy';
-import { FEAST_FOOD, FEAST_WOOD, feastWait } from '../game/feast';
+import { GIFT_FOOD, GIFT_WOOD, TRADE_GIVE_FOOD, tradeMaterialGain, type TradeGet } from '../game/diplomacy';
+import { FEAST_FOOD, FEAST_WOOD, feastError, feastWait } from '../game/feast';
 import { PACT_COST, WAR_COST } from '../game/relations';
 import { SCOUT_FOOD, SCOUT_POP, MAX_SCOUTS, type HireError } from '../game/scouts';
 import {
   SETTLER_AUTHORITY, SETTLER_FOOD, SETTLER_POP, SETTLER_WOOD, type SettleError,
 } from '../game/settlers';
+import type { Tribe } from '../game/tribes';
 import { t, type RuKey } from '../i18n/ru';
 import { el } from './dom';
 import { attachRichTooltip, type TooltipCard } from './richTooltip';
@@ -72,8 +73,13 @@ export function giftWoodChips(eco: Economy): Chip[] {
   return [chip('wood', whole(GIFT_WOOD), whole(eco.wood))];
 }
 
-export function tradeChips(eco: Economy): Chip[] {
-  return [chip('food', whole(TRADE_GIVE_FOOD), whole(eco.food))];
+const hundredths = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 });
+
+export function tradeChips(eco: Economy, tribe: Tribe, get: TradeGet): Chip[] {
+  const cost = chip('food', whole(TRADE_GIVE_FOOD), whole(eco.food));
+  const gain = tradeMaterialGain(eco, tribe, get);
+  const amount = t(get === 'stone' ? 'act.tradeStone' : 'act.wood').replace('{n}', hundredths.format(gain / 100));
+  return [{ ...cost, text: `${cost.text} → ${amount}` }];
 }
 
 export function pactChips(eco: Economy): Chip[] {
@@ -84,10 +90,11 @@ export function warChips(eco: Economy): Chip[] {
   return [chip('authority', whole(WAR_COST), whole(eco.authority))];
 }
 
-/** The cooldown is the only blocker of a feast that is not its price. */
+/** Price shortages are already shown by the chips. */
 export function feastBlocker(eco: Economy): string | null {
-  const wait = feastWait(eco);
-  return wait > 0 ? t('feast.tooSoon').replace('{n}', String(wait)) : null;
+  const error = feastError(eco);
+  if (error === 'noAuthorityRoom') return t('feast.noAuthorityRoom');
+  return error === 'tooSoon' ? t('feast.tooSoon').replace('{n}', String(feastWait(eco))) : null;
 }
 
 /** A muted line for a reason that is not a price: a limit, a busy group or a too small home. */

@@ -43,4 +43,7 @@ export const ruProvince = {
   'act.minPop': 'Нужно не меньше {n} жителей',
 
   'build.left': 'ещё {n} мес.',
+  'build.firstGranary': 'Где построить амбар',
+  'build.showGranary': 'Показать стройку амбара',
+  'build.resume': 'Если игра на паузе, снимите её, чтобы стройка продолжилась.',
 } as const satisfies Record<string, string>;

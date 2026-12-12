@@ -1,18 +1,23 @@
 import {
-  DISBAND_RETURN_DAYS, MAX_PLAYER_ARMIES, MIN_RECRUIT_POP, OCCUPY_DAYS, RECRUIT_SIZES, WOOD_PER_WARRIOR,
-  armyNumber, disbandError, marchError, mergeError, pathDays, recruitError,
+  MAX_PLAYER_ARMIES, MIN_RECRUIT_POP, OCCUPY_DAYS, RECRUIT_SIZES, WOOD_PER_WARRIOR,
+  armyNumber, disbandError, marchError, mergeError, pathDays, recruitArmy, recruitError,
   type Army, type ArmyState, type DisbandError, type MarchError, type RecruitError, type RecruitSize,
 } from '../game/armies';
 import { battleReasonLines } from './battleReasons';
 import { dateOfTick } from '../game/calendar';
-import type { Economy, FallenTribe } from '../game/economy';
+import { foodProjection, type Economy, type FallenTribe } from '../game/economy';
+import { foodOutlook } from '../game/foodOutlook';
 import type { GameEvent } from '../game/events';
 import { provinceName } from '../game/names';
+import { armyWarriorsByOwner } from '../game/strength';
 import type { Tribe } from '../game/tribes';
 import { fillText } from '../game/choices';
 import { formatDate, formatInt, t } from '../i18n/ru';
+import type { World } from '../sim/world/types';
+import { signedAmount } from './breakdownModel';
 import type { TooltipCard } from './richTooltip';
 import { tribeNameById } from './tribeSession';
+import { outlookLine } from './wayModel';
 
 export type BattleEndedEvent = Extract<GameEvent, { kind: 'battleEnded' }>;
 
@@ -100,7 +105,6 @@ export interface ArmyRowModel {
   disband: ArmyActionState;
   reasons: string[];
   gatheringText: string | null;
-  returningText: string | null;
   canMerge: boolean;
   mergeProvince: number;
 }
@@ -113,29 +117,23 @@ export function armyRowModel(
 ): ArmyRowModel {
   const inBattle = army.battle !== null;
   const inOwn = state.eco.provinces.some((p) => p.id === army.province);
+  const occupying = army.occupyDays > 0 && !inOwn && !inBattle && army.path.length === 0;
   const disbandErr = disbandError(state, army.id);
   const disbandReason = disbandErr ? disbandErrorText(disbandErr) : null;
   const isMarching = army.task === 'march' && army.target !== null && army.path.length > 0;
-  const homeReason = inBattle ? t('army.err.inBattle') : (inOwn && !isMarching) ? t('army.err.alreadyHome') : null;
   const battleReason = inBattle ? t('army.err.inBattle') : null;
+  const gathering = (army.gatherDays ?? 0) > 0;
+  const gatheringText = gathering ? t('army.gathering').replace('{n}', String(army.gatherDays)) : null;
+  const taskReason = battleReason ?? gatheringText;
+  const homeReason = taskReason ?? ((inOwn && !isMarching) ? t('army.err.alreadyHome') : null);
 
   const reasons: string[] = [];
   if (battleReason) {
     reasons.push(battleReason);
   } else {
-    if (homeReason) reasons.push(`${t('army.btn.home')}: ${homeReason.toLowerCase()}`);
+    if (homeReason && !gathering) reasons.push(`${t('army.btn.home')}: ${homeReason.toLowerCase()}`);
     if (disbandReason) reasons.push(disbandReason);
   }
-
-  const gathering = (army.gatherDays ?? 0) > 0;
-  const gatheringText = gathering ? t('army.gathering').replace('{n}', String(army.gatherDays)) : null;
-  const gatherReason = gathering ? t('army.marchGathering').replace('{n}', String(army.gatherDays)) : null;
-  if (gatherReason && !battleReason) reasons.push(`${t('army.btn.march')}: ${gatherReason.toLowerCase()}`);
-
-  const returning = state.eco.returningWarriors?.find((r) => r.province === army.province);
-  const returningText = returning
-    ? t('army.returning').replace('{done}', String(returning.daysLeft)).replace('{total}', String(DISBAND_RETURN_DAYS))
-    : null;
 
   return {
     id: army.id,
@@ -144,21 +142,26 @@ export function armyRowModel(
     location: t('army.location').replace('{name}', provinceName(state.world.params.seed, army.province)),
     taskText: armyTaskText(state, army),
     inBattle,
-    occupyText: army.occupyDays > 0 && !inOwn
+    occupyText: occupying
       ? t('army.occupy').replace('{done}', String(army.occupyDays)).replace('{total}', String(OCCUPY_DAYS))
       : null,
-    occupyRatio: Math.min(1, army.occupyDays / OCCUPY_DAYS),
+    occupyRatio: occupying ? Math.min(1, army.occupyDays / OCCUPY_DAYS) : 0,
     selected: selectedArmyId === army.id,
-    defend: { disabled: inBattle, pressed: army.task === 'defend', reason: battleReason },
-    march: { disabled: inBattle || gathering, pressed: orderingArmyId === army.id, reason: battleReason ?? gatherReason },
-    home: { disabled: inBattle || (inOwn && !isMarching), pressed: army.task === 'home' && !inOwn, reason: homeReason },
+    defend: { disabled: taskReason !== null, pressed: army.task === 'defend', reason: taskReason },
+    march: { disabled: taskReason !== null, pressed: orderingArmyId === army.id, reason: taskReason },
+    home: { disabled: homeReason !== null, pressed: army.task === 'home' && !inOwn, reason: homeReason },
     disband: { disabled: disbandErr !== null, pressed: false, reason: disbandReason },
     reasons,
     gatheringText,
-    returningText,
     canMerge: army.owner === 1 && mergeError(state, army.province) === null,
     mergeProvince: army.province,
   };
+}
+
+export function returningWarriorRows(eco: Economy): string[] {
+  return (eco.returningWarriors ?? []).map(({ province, warriors, daysLeft }) => fillText(t('army.returningGroup'), {
+    name: provinceName(eco.seed, province), count: warriorsText(warriors), days: String(daysLeft),
+  }));
 }
 
 export type ArmyMarchResult =
@@ -184,6 +187,7 @@ export interface RecruitChipModel {
   disabled: boolean;
   reason: string | null;
   card: TooltipCard;
+  forecast: string | null;
 }
 
 export interface RecruitPanelModel {
@@ -192,17 +196,27 @@ export interface RecruitPanelModel {
   limitText: string | null;
 }
 
-export function recruitPanelModel(eco: Economy, armies: readonly Army[], province: number): RecruitPanelModel {
+export function recruitPanelModel(eco: Economy, armies: readonly Army[], province: number, world?: World, tick = 0): RecruitPanelModel {
   const owned = eco.provinces.find((entry) => entry.id === province);
   const pop = owned?.pop ?? 0;
   const woodWhole = Math.floor(eco.wood / 100);
   const popShort = pop < MIN_RECRUIT_POP;
+  const warriors = armyWarriorsByOwner(armies).get(1) ?? 0;
+  const baseFood = world ? foodProjection(eco, world, tick, 1, warriors)[0] : undefined;
 
   const chips: RecruitChipModel[] = RECRUIT_SIZES.map((size) => {
     const error = recruitError({ eco, armies }, province, size);
     const woodNeed = (size * WOOD_PER_WARRIOR) / 100;
     const woodShort = woodWhole < woodNeed;
     const reason = error ? recruitErrorText(error) : null;
+    const recruited = error === null && world ? recruitArmy({ eco, armies, tribes: [], world }, province, size) : null;
+    let forecast = null;
+    if (recruited && typeof recruited !== 'string' && world && baseFood !== undefined) {
+      const afterFood = foodProjection(recruited.eco, world, tick, 1, warriors + size)[0] ?? baseFood;
+      const outlook = foodOutlook(recruited.eco, world, tick, warriors + size);
+      const shortage = recruited.eco.food <= 0 ? t('outlook.none') : outlook.emptyMonth === null ? t('army.recruitSafe') : outlookLine(outlook);
+      forecast = fillText(t('army.recruitForecast'), { delta: signedAmount(afterFood - baseFood), forecast: shortage });
+    }
     const rows = [
       { label: t('resource.population'), amount: `${pop} / ${MIN_RECRUIT_POP}`, tone: popShort ? 'negative' as const : 'neutral' as const },
       { label: t('resource.wood'), amount: `${Math.max(0, woodWhole)} / ${woodNeed}`, tone: woodShort ? 'negative' as const : 'neutral' as const },
@@ -215,11 +229,12 @@ export function recruitPanelModel(eco: Economy, armies: readonly Army[], provinc
       woodShort,
       disabled: error !== null,
       reason,
+      forecast,
       card: {
         title: t('army.recruitLabel').replace('{n}', String(size)),
         value: t('army.recruitCost').replace('{pop}', String(size)).replace('{wood}', String(woodNeed)),
         rows,
-        ...(reason ? { note: reason } : {}),
+        ...(reason ? { note: reason } : forecast ? { note: `${forecast}\n${t('outlook.conditional')}` } : {}),
       },
     };
   });

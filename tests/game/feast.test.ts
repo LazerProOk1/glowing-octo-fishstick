@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { newEconomy } from '../../src/game/economy';
-import { holdFeast } from '../../src/game/feast';
+import { feastAuthorityGain, feastError, holdFeast } from '../../src/game/feast';
 import { defaultParams } from '../../src/sim/world/params';
 import type { World } from '../../src/sim/world/types';
 
@@ -25,6 +25,24 @@ describe('holdFeast', () => {
   it('can replenish authority during unrest', () => {
     const eco = { ...start(), unrest: true, authority: 0 };
     expect(holdFeast(eco)).toMatchObject({ food: 0, wood: 0, authority: 600 });
+  });
+
+  const fourVillages = [0, 1, 2, 3].map((id) => ({ id, pop: 20, carry: 0, slots: [], way: null }));
+
+  it('rejects a feast at 90 / 90 without spending stocks or starting a cooldown', () => {
+    const eco = Object.freeze({ ...start(), authority: 9_000, provinces: fourVillages, lastFeastMonth: undefined });
+    expect(feastError(eco)).toBe('noAuthorityRoom');
+    expect(feastAuthorityGain(eco)).toBe(0);
+    expect(holdFeast(eco)).toBe('noAuthorityRoom');
+    expect(eco).toMatchObject({ food: 10_000, wood: 3_000, authority: 9_000 });
+    expect(eco.lastFeastMonth).toBeUndefined();
+  });
+
+  it('adds only the two remaining authority at 88 / 90', () => {
+    const eco = { ...start(), authority: 8_800, provinces: fourVillages };
+    expect(feastError(eco)).toBeNull();
+    expect(feastAuthorityGain(eco)).toBe(200);
+    expect(holdFeast(eco)).toMatchObject({ food: 0, wood: 0, authority: 9_000, lastFeastMonth: 0 });
   });
 
   it('blocks a repeat before six months and respects the authority cap', () => {

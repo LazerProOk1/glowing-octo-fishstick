@@ -3,6 +3,7 @@ import { BASE_BIOMES } from '../../src/content/packs/base/biomes';
 import { newEconomy, report } from '../../src/game/economy';
 import {
   beginWar, declareWar, demandTribute, offerPeace, proposePact, relationOf, resolveRelationChoice,
+  tributeError, tributeOutlook, WAR_COST,
 } from '../../src/game/relations';
 import { dangerWord, strength, warriors } from '../../src/game/strength';
 import type { Tribe } from '../../src/game/tribes';
@@ -131,6 +132,30 @@ describe('player relations', () => {
     // With 50% war roll on refusal (changed from 33%), most outcomes should be war.
     // Don't require 'peace' since it's now less likely.
     expect(outcomes).toContain('war');
+  });
+
+  it('charges exactly once for a provoked war, but never for a genuine AI declaration', () => {
+    const state = setup(100, 100);
+    const month = Array.from({ length: 12 }, (_, monthsRun) => ({ ...state.eco, monthsRun }))
+      .find((eco) => tributeOutlook({ ...state, eco }, 2) === 'refuse');
+    if (!month) throw new Error('Expected a month with retaliation');
+    const short = { ...state, eco: { ...month, authority: WAR_COST - 1 } };
+    const before = structuredClone(short);
+    expect(tributeError(short, 2)).toBe('noAuthority');
+    expect(demandTribute(short, 2)).toBe('noAuthority');
+    expect(short).toEqual(before);
+
+    expect(beginWar(short, 2, 'tribe')).toMatchObject({
+      eco: { authority: WAR_COST - 1, events: [{ kind: 'warDeclared', by: 'tribe', tribe: 2 }] },
+      tribes: [{ relation: 'war' }],
+    });
+    const paid = demandTribute({ ...short, eco: { ...short.eco, authority: WAR_COST } }, 2);
+    expect(paid).toMatchObject({
+      eco: { authority: 0, events: [{ kind: 'tributeRefused', tribe: 2 }, { kind: 'warDeclared', by: 'tribe', tribe: 2 }] },
+      tribes: [{ relation: 'war', warSince: month.monthsRun }],
+    });
+    if (typeof paid === 'string') throw new Error(paid);
+    expect(demandTribute(paid, 2)).toBe('atWar');
   });
 
   it('accepts the exact pending offer and treats rejection of an AI demand as war', () => {

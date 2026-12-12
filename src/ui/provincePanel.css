@@ -317,6 +317,16 @@
   opacity: 0.45;
 }
 
+.province-panel__slot--working {
+  flex: 0 0 auto;
+  width: auto;
+  padding-inline: var(--sp-2);
+  grid-auto-flow: column;
+  gap: var(--sp-1);
+}
+
+.province-panel__slot-eta { font-size: var(--fs-xs); }
+
 .province-panel__slot-progress {
   position: absolute;
   bottom: 0;
@@ -434,3 +444,6 @@
   font-size: var(--fs-s);
   color: var(--warning);
 }
+
+.province-panel__settle-origins { margin-block: var(--sp-2); }
+.province-panel__settle-origins > label { display: block; padding-block: 2px; }

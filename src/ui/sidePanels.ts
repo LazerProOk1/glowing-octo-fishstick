@@ -102,7 +102,7 @@ export class SidePanels {
     this.section('provinces').append(this.list.element);
     this.section('neighbours').append(this.neighbours.element);
     this.section('chronicle').append(this.chronicle.element);
-    this.section('journal').append(this.journal.element);
+    this.section('journal').append(el('p', 'side-panel__empty', t('menu.journal.hint')), this.journal.element);
     parent.append(this.root);
     followBar(parent, bars);
   }

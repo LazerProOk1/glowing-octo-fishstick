@@ -1,6 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { BiomeDef } from '../../src/content/biomes/types';
+import type { Army } from '../../src/game/armies';
 import { newEconomy, type Economy } from '../../src/game/economy';
+import { declareWar, peaceError } from '../../src/game/relations';
+import { dateOfTick } from '../../src/game/calendar';
 import { MEMORY_REASONS, type Tribe } from '../../src/game/tribes';
 import { defaultParams } from '../../src/sim/world/params';
 import type { Province, World } from '../../src/sim/world/types';
@@ -97,7 +100,7 @@ describe('tribeWindowModel', () => {
 
   it('computes pact, tribute, war and peace action chips and inline error reasons', () => {
     const world = makeWorld();
-    const lowAuthEco = makeEco(world, [0], { authority: 500, monthsRun: 12 });
+    const lowAuthEco = makeEco(world, [0], { seed: 'war-polish', authority: 500, monthsRun: 3 });
     const calmTribe = makeTribe(world, { attitude: 5 });
     const m1 = tribeWindowModel(lowAuthEco, calmTribe, world);
     expect(m1.pact).toMatchObject({
@@ -110,7 +113,8 @@ describe('tribeWindowModel', () => {
       reason: null,
       chips: [{ text: '10 власти', short: true }],
     });
-    expect(m1.tribute.disabled).toBe(false);
+    expect(m1.tribute).toMatchObject({ disabled: true, chips: [{ text: '10 власти', short: true }] });
+    expect(m1.tribute.note).toContain('начнут войну');
 
     const pactTribe = makeTribe(world, { attitude: 30, pactUntil: 40, tribute: { payer: 'player', food: 500, until: 20 } });
     const richEco = makeEco(world, [0], { authority: 2000, monthsRun: 12 });
@@ -122,14 +126,55 @@ describe('tribeWindowModel', () => {
 
     const earlyWarTribe = makeTribe(world, { relation: 'war', warSince: 9 });
     const m3 = tribeWindowModel(richEco, earlyWarTribe, world);
-    expect(m3.relationText).toBe('Война · 3 мес.');
-    expect(m3.peaceWhite).toMatchObject({ disabled: true, reason: 'Мир возможен после 6 мес. войны (осталось 3 мес.)' });
-    expect(m3.peaceTribute).toMatchObject({ disabled: true, reason: 'Мир возможен после 6 мес. войны (осталось 3 мес.)' });
+    expect(m3.relationText).toMatch(/^Война · сменилось месяцев: 3 · мир с/);
+    expect(m3.peaceWhite).toMatchObject({ disabled: true, reason: expect.stringContaining('1 июня 2999') });
+    expect(m3.peaceTribute).toMatchObject({ disabled: true, reason: m3.peaceWhite.reason });
 
     const laterWarTribe = makeTribe(world, { relation: 'war', warSince: 4 });
     const m4 = tribeWindowModel(richEco, laterWarTribe, world);
     expect(m4.peaceWhite).toMatchObject({ disabled: true, reason: 'Откажутся: пока не прошло 12 мес. и они не слабее нас' });
     expect(m4.peaceTribute.disabled).toBe(false);
+  });
+
+  it('shows December 1 as the earliest peace date for a war declared June 30', () => {
+    const world = makeWorld();
+    const eco = makeEco(world, [0], { monthsRun: 3 });
+    const tick = 121;
+    expect(dateOfTick(tick)).toMatchObject({ month: 6, day: 30 });
+    const declared = declareWar({ eco, tribes: [makeTribe(world)], tick }, 2);
+    if (typeof declared === 'string') throw new Error(declared);
+    const enemy = declared.tribes[0]!;
+    const july = tribeWindowModel({ ...declared.eco, monthsRun: 4 }, enemy);
+    expect(july.peaceWhite.reason).toBe('Мир можно предложить с 1 декабря 3000 г. до н. э. Срок обновляется в начале месяца.');
+    expect(peaceError({ ...declared, eco: { ...declared.eco, monthsRun: 8 } }, 2, 'white')).toBe('tooSoon');
+    expect(peaceError({ ...declared, eco: { ...declared.eco, monthsRun: 9 } }, 2, 'white')).not.toBe('tooSoon');
+  });
+
+  it('does not call 49 against 55 a much stronger opponent', () => {
+    const world = makeWorld();
+    const ownEco = { ...makeEco(world, [0]), provinces: [{ id: 0, pop: 520, way: null, carry: 0, slots: [] }] };
+    const theirEco = { ...makeEco(world, [2]), provinces: [{ id: 2, pop: 470, way: null, carry: 0, slots: [] }] };
+    const model = tribeWindowModel(ownEco, makeTribe(world, { eco: theirEco }));
+    expect(model).toMatchObject({
+      card: { ownStrength: 54.6, tribeStrength: 49.35, dangerWord: 'equal' },
+      ownStrengthText: 'наша: 54,6', strengthText: '49,35 (равны)',
+    });
+  });
+
+  it('explains why troops still gathering count in peace negotiations but not in ready strength', () => {
+    const world = makeWorld();
+    const ownEco = { ...makeEco(world, [0]), provinces: [{ id: 0, pop: 100, way: null, carry: 0, slots: [] }] };
+    const theirEco = { ...makeEco(world, [1]), provinces: [{ id: 1, pop: 100, way: null, carry: 0, slots: [] }] };
+    const enemy = makeTribe(world, { eco: theirEco, relation: 'war', warSince: 6 });
+    const gathering: Army = {
+      id: 1, owner: 1, province: 0, warriors: 10, startWarriors: 10, gatherDays: 2,
+      task: 'defend', target: null, path: [], daysLeft: 0, battle: null, occupyDays: 0,
+    };
+    const model = tribeWindowModel(ownEco, enemy, world, [gathering]);
+    expect(model.card).toMatchObject({ ownStrength: 10.5, tribeStrength: 10.5, dangerWord: 'equal' });
+    expect(model.peaceWhite.disabled).toBe(false);
+    expect(model.negotiationStrengthText).toBe('Для переговоров учитываются и воины на сборе. Сила: у них 10,5, у нас 21.');
+    expect(tribeWindowModel(ownEco, enemy, world, [{ ...gathering, gatherDays: 0 }]).negotiationStrengthText).toBeNull();
   });
 });
 

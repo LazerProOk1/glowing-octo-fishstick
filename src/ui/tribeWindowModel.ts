@@ -2,10 +2,10 @@ import type { Army } from '../game/armies';
 import { fillText } from '../game/choices';
 import type { Economy } from '../game/economy';
 import {
-  pactError, PEACE_MIN_MONTHS, peaceError, relationOf, tributeError, tributeOutlook, warError,
+  firstPeaceMonth, pactError, peaceError, tributeError, tributeOutlook, warError,
   type PeaceKind, type RelationError,
 } from '../game/relations';
-import { armyWarriorsByOwner, strength, strengthHundredths } from '../game/strength';
+import { musterByOwner, strengthHundredths } from '../game/strength';
 import type { Relation, Tribe } from '../game/tribes';
 import { formatInt, t } from '../i18n/ru';
 import type { World } from '../sim/world/types';
@@ -37,6 +37,7 @@ export interface TribeWindowModel {
   card: TribeCardModel;
   strengthText: string;
   ownStrengthText: string;
+  negotiationStrengthText: string | null;
   relation: Relation;
   relationText: string;
   pactText: string | null;
@@ -53,6 +54,7 @@ export interface TribeWindowModel {
 const TRIBUTE_NOTE = {
   accept: 'act.tributeAccept', mayRefuse: 'act.tributeMayRefuse', refuse: 'act.tributeRefuse',
 } as const;
+const strengthNumber = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 });
 
 function relationBlocker(error: RelationError | null): string | null {
   switch (error) {
@@ -66,10 +68,9 @@ function relationBlocker(error: RelationError | null): string | null {
   }
 }
 
-function peaceBlocker(error: RelationError | null, kind: PeaceKind, warMonths: number): string | null {
+function peaceBlocker(error: RelationError | null, kind: PeaceKind, peaceDate: string): string | null {
   if (error === 'tooSoon') {
-    const left = Math.max(1, PEACE_MIN_MONTHS - warMonths);
-    return fillText(t('relErr.peaceTooSoon'), { min: String(PEACE_MIN_MONTHS), left: String(left) });
+    return t('relErr.peaceTooSoon').replace('{date}', peaceDate);
   }
   if (error === 'refused') return t(kind === 'white' ? 'relErr.whiteRefused' : 'relErr.tributeRefused');
   return relationBlocker(error);
@@ -78,19 +79,21 @@ function peaceBlocker(error: RelationError | null, kind: PeaceKind, warMonths: n
 export function tribeWindowModel(
   eco: Economy, tribe: Tribe, world?: World, armies?: readonly Army[],
 ): TribeWindowModel {
-  const warriorsByOwner = armies && armies.length > 0 ? armyWarriorsByOwner(armies) : undefined;
-  const card = tribeCardModel(eco, tribe, world, undefined, armies, warriorsByOwner);
+  const musters = armies ? musterByOwner(armies) : undefined;
+  const card = tribeCardModel(eco, tribe, world, undefined, armies, musters);
   const month = eco.monthsRun;
-  const relation = relationOf(tribe, month);
-  const warMonths = Math.max(0, month - (tribe.warSince ?? month));
-  const ownStr = strength(eco, warriorsByOwner?.get(1) ?? 0);
-  const tribeStr = strength(tribe.eco, warriorsByOwner?.get(tribe.id) ?? 0);
-  const ownH = strengthHundredths(eco, warriorsByOwner?.get(1) ?? 0);
-  const otherH = strengthHundredths(tribe.eco, warriorsByOwner?.get(tribe.id) ?? 0);
+  const { relation, warMonths } = card;
+  const peaceDate = formatMonthYear(firstPeaceMonth(tribe, month));
+  const ownMuster = musters?.get(1) ?? { ready: 0, gathering: 0 };
+  const otherMuster = musters?.get(tribe.id) ?? { ready: 0, gathering: 0 };
+  const ownH = strengthHundredths(eco, ownMuster.ready);
+  const otherH = strengthHundredths(tribe.eco, otherMuster.ready);
+  const countsGathering = armies?.some((army) =>
+    (army.owner === 1 || army.owner === tribe.id) && army.warriors > 0 && (army.gatherDays ?? 0) > 0);
   const state = { eco, tribes: [tribe], ...(armies ? { armies } : {}) };
 
   const relationText = relation === 'war'
-    ? t('relation.warMonths').replace('{n}', formatInt(warMonths))
+    ? fillText(t('relation.warMonthsPeace'), { n: formatInt(warMonths ?? 0), date: peaceDate })
     : relation === 'truce'
       ? t('relation.truceUntil').replace('{date}', formatMonthYear(tribe.truceUntil ?? month))
       : t('relation.peace');
@@ -122,17 +125,20 @@ export function tribeWindowModel(
 
   const pErr = pactError(state, tribe.id);
   const tErr = tributeError(state, tribe.id);
+  const outlook = tErr === null || tErr === 'noAuthority' ? tributeOutlook(state, tribe.id) : null;
   const wErr = warError(state, tribe.id);
   const pwErr = peaceError(state, tribe.id, 'white');
   const ptErr = peaceError(state, tribe.id, 'tribute');
 
+  const ownTotalH = strengthHundredths(eco, ownMuster.ready + ownMuster.gathering);
+  const otherTotalH = strengthHundredths(tribe.eco, otherMuster.ready + otherMuster.gathering);
   return {
     card,
-    strengthText: fillText(t('tribe.strengthValue'), {
-      n: formatInt(Math.round(tribeStr)),
-      danger: card.dangerLabel,
-    }),
-    ownStrengthText: t('tribe.ownStrength').replace('{n}', formatInt(Math.round(ownStr))),
+    strengthText: card.strengthText,
+    ownStrengthText: card.ownStrengthText,
+    negotiationStrengthText: countsGathering ? fillText(t('tribe.negotiationStrength'), {
+      theirs: strengthNumber.format(otherTotalH / 100), ours: strengthNumber.format(ownTotalH / 100),
+    }) : null,
     relation,
     relationText,
     pactText,
@@ -148,10 +154,10 @@ export function tribeWindowModel(
     },
     tribute: {
       label: t('act.tribute'),
-      chips: [],
+      chips: outlook === 'refuse' ? warChips(eco) : [],
       disabled: tErr !== null,
       reason: relationBlocker(tErr),
-      note: tErr === null ? t(TRIBUTE_NOTE[tributeOutlook(state, tribe.id)]) : null,
+      note: outlook ? t(TRIBUTE_NOTE[outlook]) : null,
     },
     war: {
       label: t('act.war'),
@@ -164,14 +170,14 @@ export function tribeWindowModel(
       label: t('act.peaceWhite'),
       chips: [],
       disabled: pwErr !== null,
-      reason: peaceBlocker(pwErr, 'white', warMonths),
+      reason: peaceBlocker(pwErr, 'white', peaceDate),
       note: null,
     },
     peaceTribute: {
       label: t('act.peaceTribute'),
       chips: [],
       disabled: ptErr !== null,
-      reason: peaceBlocker(ptErr, 'tribute', warMonths),
+      reason: peaceBlocker(ptErr, 'tribute', peaceDate),
       note: ptErr === null ? t(otherH * 10 <= ownH * 7 ? 'act.peaceTributeTribe' : 'act.peaceTributePlayer') : null,
     },
   };

@@ -14,6 +14,8 @@ export interface Scout {
   path: number[];
   target: number | null;
   auto: boolean;
+  /** Last automatic search found no reachable unknown land. Absent in older saves. */
+  exhausted?: boolean;
 }
 
 export interface Scouts { list: Scout[]; nextId: number }
@@ -30,7 +32,7 @@ export function travelDays(world: World, province: number): number {
 }
 
 /** Dijkstra, stopping at the cheapest matching province (then the lowest id). */
-function searchPath(world: World, from: number, goal: (id: number) => boolean): number[] | null {
+function searchPath(world: World, from: number, goal: (id: number) => boolean, vis?: Uint8Array): number[] | null {
   if (!world.provinces[from]?.isLand) return null;
   const distance = new Float64Array(world.provinces.length).fill(Infinity);
   const previous = new Int32Array(world.provinces.length);
@@ -47,6 +49,7 @@ function searchPath(world: World, from: number, goal: (id: number) => boolean): 
       return path.reverse();
     }
     for (const neighbor of world.provinces[id]!.neighbors) {
+      if (vis && !isVisible(vis, neighbor)) continue;
       const candidate = cost + travelDays(world, neighbor);
       // Equal-cost predecessors have equal distances, so the heap visits the lower id first.
       if (candidate >= distance[neighbor]! || !Number.isFinite(candidate)) continue;
@@ -58,9 +61,9 @@ function searchPath(world: World, from: number, goal: (id: number) => boolean): 
   return null;
 }
 
-export function findPath(world: World, from: number, to: number): number[] | null {
-  if (!world.provinces[to]?.isLand) return null;
-  return searchPath(world, from, (id) => id === to);
+export function findPath(world: World, from: number, to: number, vis?: Uint8Array): number[] | null {
+  if ((vis && !isVisible(vis, to)) || !world.provinces[to]?.isLand) return null;
+  return searchPath(world, from, (id) => id === to, vis);
 }
 
 export function hireScout(eco: Economy, scouts: Scouts, province: number, tick: number): { eco: Economy; scouts: Scouts } | HireError {
@@ -93,10 +96,10 @@ function withRoute(scout: Scout, route: readonly number[], auto: boolean): Scout
   };
 }
 
-export function orderScout(scouts: Scouts, world: World, id: number, target: number): Scouts | null {
+export function orderScout(scouts: Scouts, world: World, id: number, target: number, vis?: Uint8Array): Scouts | null {
   const scout = scouts.list.find((entry) => entry.id === id);
   if (!scout) return null;
-  const route = findPath(world, scout.province, target);
+  const route = findPath(world, scout.province, target, vis);
   if (route === null) return null;
   return { ...scouts, list: scouts.list.map((entry) => entry === scout ? withRoute(scout, route, false) : entry) };
 }
@@ -107,6 +110,10 @@ export function setScoutAuto(scouts: Scouts, id: number, on: boolean): Scouts {
   return { ...scouts, list: scouts.list.map((entry) => entry === scout ? withRoute(scout, [], on) : entry) };
 }
 
+export function scoutNeedsOrder({ auto, next, exhausted }: Scout): boolean {
+  return !auto && next === null && exhausted !== true;
+}
+
 /** One game day: plan idle routes, move, then retarget with all of today's discoveries. */
 export function stepScouts(scouts: Scouts, world: World, vis: Uint8Array, tick: number): { scouts: Scouts; events: GameEvent[] } {
   const events: GameEvent[] = [];
@@ -114,10 +121,20 @@ export function stepScouts(scouts: Scouts, world: World, vis: Uint8Array, tick: 
   // Auto scouts spread out: a province another scout is already heading for is not a goal.
   const pickRoute = (scout: Scout, known: Uint8Array, others: readonly Scout[]): Scout => {
     const claimed = new Set(others.filter((o) => o.id !== scout.id && o.target !== null).map((o) => o.target!));
-    const route = searchPath(world, scout.province, (id) => !isVisible(known, id) && !claimed.has(id));
-    if (route) return withRoute(scout, route, true);
-    exhausted = true;
-    return withRoute(scout, [], false);
+    let reachableClaim = false;
+    const route = searchPath(world, scout.province, (id) => {
+      if (isVisible(known, id)) return false;
+      if (!claimed.has(id)) return true;
+      reachableClaim = true;
+      return false;
+    });
+    if (route) return { ...withRoute(scout, route, true), exhausted: false };
+    // Keep auto enabled if another scout is covering the last reachable unknown land.
+    if (reachableClaim) {
+      return scout.next === null && scout.exhausted !== true ? scout : { ...withRoute(scout, [], true), exhausted: false };
+    }
+    exhausted ||= scout.exhausted !== true;
+    return { ...withRoute(scout, [], false), exhausted: true };
   };
 
   // Only known/unknown matters here; vis already includes old sightings and owned provinces.

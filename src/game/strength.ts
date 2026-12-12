@@ -8,11 +8,29 @@ export function warriors(eco: Pick<Economy, 'provinces'>, armyWarriors = 0): num
   return armyWarriors + Math.floor(population * 10 / 100);
 }
 
-/** What the AI can still call up at war (same percent as armyAi WAR_WARRIOR_PERCENT). */
+/** Population percentage used for the AI's wartime army target. */
 export const LEVY_PERCENT = 25;
 
 export function levy(eco: Pick<Economy, 'provinces'>): number {
   return Math.floor(eco.provinces.reduce((sum, { pop }) => sum + pop, 0) * LEVY_PERCENT / 100);
+}
+
+export interface Muster {
+  ready: number;
+  gathering: number;
+}
+
+export function musterByOwner(
+  armies: readonly { owner: number; warriors: number; gatherDays?: number }[],
+): Map<number, Muster> {
+  const counts = new Map<number, Muster>();
+  for (const { owner, warriors: count, gatherDays } of armies) {
+    const muster = counts.get(owner) ?? { ready: 0, gathering: 0 };
+    if ((gatherDays ?? 0) > 0) muster.gathering += count;
+    else muster.ready += count;
+    counts.set(owner, muster);
+  }
+  return counts;
 }
 
 export function strengthHundredths(eco: Pick<Economy, 'provinces'>, armyWarriors = 0): number {

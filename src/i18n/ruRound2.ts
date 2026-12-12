@@ -30,6 +30,14 @@ export const ruRound2 = {
   'provinceList.sortPop': 'Люди',
   'provinceList.sortFood': 'Еда',
   'provinceList.sortSettlers': 'Можно отправить',
+
+  'scout.exhausted': 'Вся доступная суша разведана',
+  'scout.manualOrder': 'Ручной приказ',
+  'scout.manualOrdering': 'Выбор цели вручную',
+  'scout.cancelOrder': 'Отменить',
+  'scout.manualHint': 'Ручной приказ: выберите провинцию на открытой суше · Esc — отмена',
+  'scout.manualAutoHint': 'Приказ выключит «Сам»; отмена оставит его включённым.',
+  'scout.noKnownRoute': 'Нет пути по открытой суше. Выберите другую провинцию · Esc — отмена',
 } as const satisfies Record<string, string>;
 
 /** Month names in the nominative/accusative case («Прогноз на апрель»). */

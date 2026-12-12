@@ -85,6 +85,21 @@ describe('settler orders', () => {
     expect(arrived.eco.events).toContainEqual({ kind: 'settled', province: 1, tick: 6 });
   });
 
+  it('can send a distant group when the only adjacent settlement has 17 people', () => {
+    const world = tiny([[[1]], [[0, 2]], [[1]]]);
+    const original = newEconomy(world, [0, 1]);
+    const eco = { ...original, provinces: original.provinces.map((province) =>
+      province.id === 1 ? { ...province, pop: 17 } : province) };
+    const vis = startVisibility(world, [0, 1]);
+    vis[2] = EXPLORED;
+    freezeEconomy(eco);
+    expect(sendSettlers(eco, world, vis, [], 1, 2, 0)).toBe('noPeople');
+    const result = sent(eco, world, vis, 0, 2);
+    expect(result.groups[0]).toMatchObject({ home: 0, next: 1, path: [2], target: 2 });
+    expect(result.eco.provinces.map(({ pop }) => pop)).toEqual([75, 17]);
+    expect(settlersDaysLeft(world, result.groups[0]!)).toBe(12);
+  });
+
   it('requires known, free, habitable land next to any owned province and reachable from home', () => {
     const world = tiny([
       [[1]], [[0, 2], 'coast'], [[1, 3, 4, 5]], [[2], 'glacier'], [[2]], [[2, 6]], [[5]],

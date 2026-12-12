@@ -4,6 +4,7 @@ export const ruNeighboursUi = {
   'neighbours.sortNearest': 'Близкие',
   'neighbours.sortAttitude': 'Отношение',
   'neighbours.sortStrength': 'Сила',
+  'neighbours.sortPopulation': 'Население',
   'neighbours.show': 'Показать',
   'neighbours.step.one': 'шаг',
   'neighbours.step.few': 'шага',

@@ -109,6 +109,12 @@ describe('feast', () => {
     expect(feastBlocker(fed)).toBe('Следующий пир — через 6 мес.');
     expect(feastChips({ ...eco, wood: 0 })[1]?.short).toBe(true);
   });
+
+  it('names the authority cap even when the player can afford the feast', () => {
+    const eco = { ...newEconomy(world, [0, 1, 2, 3]), authority: 9_000 };
+    expect(feastBlocker(eco)).toBe('Власть вождя уже на пределе.');
+    expect(feastChips(eco).some(({ short }) => short)).toBe(false);
+  });
 });
 
 describe('province card moves', () => {

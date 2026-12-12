@@ -1,6 +1,6 @@
 import type { Way } from '../content/biomes/types';
 import { dateOfTick } from '../game/calendar';
-import { foodForecast, type Economy } from '../game/economy';
+import type { Economy } from '../game/economy';
 import { foodOutlook, type FoodOutlook } from '../game/foodOutlook';
 import { seasonOfMonth, type Season } from '../game/seasons';
 import { allowedWays, WAY_SEASON_PERCENT } from '../game/ways';
@@ -76,9 +76,10 @@ export function waySection(world: World, id: number, way: Way | null, retrain: n
 }
 
 export interface FoodNote { note: string; lines: string[] }
+export const FOOD_WARNING_MONTHS = 3;
 
 /** «Кончится в апреле» or «До урожая хватит · меньше всего в июне: 120». */
-export function outlookLine(outlook: FoodOutlook): string {
+export function outlookLine(outlook: Pick<FoodOutlook, 'emptyMonth' | 'lowest' | 'lowestMonth'>): string {
   if (outlook.emptyMonth !== null) {
     return t('outlook.empty').replace('{month}', MONTHS_PREPOSITIONAL[outlook.emptyMonth - 1] ?? '');
   }
@@ -88,14 +89,15 @@ export function outlookLine(outlook: FoodOutlook): string {
 }
 
 /** Warning note when the store runs out within three months, plus tooltip lines. */
-export function foodForecastModel(eco: Economy, world: World, tick: number): FoodNote {
-  const months = foodForecast(eco, world, tick);
-  const note = months > 3 ? '' : months === 0 ? t('food.ending') : t('food.note').replace('{n}', String(months));
+export function foodForecastModel(eco: Economy, world: World, tick: number, armyWarriors = 0): FoodNote {
+  const outlook = foodOutlook(eco, world, tick, armyWarriors);
+  const months = outlook.monthsUntilEmpty;
+  const note = months === null || months > FOOD_WARNING_MONTHS ? '' : months === 0 ? t('food.ending') : t('food.note').replace('{n}', String(months));
   return {
     note,
     lines: [
       t('food.spoiled').replace('{n}', String(Math.floor(eco.lastMonth.spoiled / 100))),
-      eco.food <= 0 ? t('outlook.none') : outlookLine(foodOutlook(eco, world, tick)),
+      eco.food <= 0 ? t('outlook.none') : outlookLine(outlook),
     ],
   };
 }

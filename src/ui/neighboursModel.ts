@@ -6,15 +6,18 @@ import {
   giftWait,
   TRADE_MIN_ATTITUDE,
   tradeError,
+  tradeMaterialAmount,
+  tradeMaterialGain,
   tradeWait,
   type AttitudeWord,
+  type TradeError,
   type GiftKind,
   type TradeGet,
 } from '../game/diplomacy';
 import { totalPop, type Economy } from '../game/economy';
 import { relationOf } from '../game/relations';
 import { fillText } from '../game/choices';
-import { armyWarriorsByOwner, dangerWord, levy, strength, strengthHundredths, type DangerWord } from '../game/strength';
+import { dangerWord, levy, musterByOwner, strength, warriors, type DangerWord, type Muster } from '../game/strength';
 import type { Relation, Tribe } from '../game/tribes';
 import { formatInt, t } from '../i18n/ru';
 import type { World } from '../sim/world/types';
@@ -22,7 +25,7 @@ import { giftFoodChips, giftWoodChips, tradeChips, type Chip } from './actionChi
 import { tribeColourHex } from './tribeRender';
 import { tribeDisplayName } from './tribeSession';
 
-export type NeighboursSort = 'nearest' | 'attitude' | 'strength' | 'danger';
+export type NeighboursSort = 'nearest' | 'attitude' | 'population' | 'strength';
 
 export interface DiplomacyHandlers {
   onGift(tribeId: number, kind: GiftKind): void;
@@ -42,8 +45,10 @@ export interface GiftActionModel {
 
 export interface TradeOptionModel {
   label: string;
+  chips: Chip[];
   disabled: boolean;
   blocker: string | null;
+  note: string | null;
 }
 
 export interface TribeCardModel {
@@ -55,6 +60,10 @@ export interface TribeCardModel {
   warMonths: number | null;
   hasPact: boolean;
   tribeStrength: number;
+  ownStrength: number;
+  strengthText: string;
+  ownStrengthText: string;
+  ownForceText: string;
   dangerWord: DangerWord;
   dangerLabel: string;
   forceText: string;
@@ -73,10 +82,8 @@ export interface TribeCardModel {
   giftFood: GiftActionModel;
   giftWood: GiftActionModel;
   giftBlocker: string | null;
-  tradeChips: Chip[];
   tradeStone: TradeOptionModel;
   tradeWood: TradeOptionModel;
-  tradeBlocker: string | null;
 }
 
 function pluralWord(n: number, one: string, few: string, many: string): string {
@@ -128,9 +135,42 @@ export function approxTribePop(pop: number): number {
   return Math.max(10, Math.round(pop / 10) * 10);
 }
 
+const strengthNumber = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 });
+const EMPTY_MUSTER: Muster = { ready: 0, gathering: 0 };
+
+function forceText(eco: Economy, muster: Muster): string {
+  return fillText(t('tribe.force'), {
+    ready: formatInt(muster.ready), gathering: formatInt(muster.gathering), militia: formatInt(warriors(eco)),
+  });
+}
+
+function tradeBlocker(error: TradeError | null, eco: Economy, tribe: Tribe, get: TradeGet): string | null {
+  switch (error) {
+    case 'notMet': return t('neighbours.tradeNotMet');
+    case 'noFood': return t('neighbours.tradeNoFood');
+    case 'noStorage': return t('neighbours.tradeNoSpace');
+    case 'theyLack': return t(get === 'stone' ? 'neighbours.tradeNoStone' : 'neighbours.tradeNoWood');
+    case 'notFriendly': return t('neighbours.tradeNotFriendly').replace('{n}', String(TRADE_MIN_ATTITUDE));
+    case 'tooSoon': return t('neighbours.tradeCooldown').replace('{n}', String(tradeWait(eco, tribe)));
+    case null: return null;
+  }
+}
+
+function tradeOption(eco: Economy, tribe: Tribe, get: TradeGet): TradeOptionModel {
+  const error = tradeError({ eco, tribes: [tribe] }, tribe.id, 'food', get);
+  const gain = tradeMaterialGain(eco, tribe, get);
+  return {
+    label: t(get === 'stone' ? 'neighbours.tradeStone' : 'neighbours.tradeWood'),
+    chips: tradeChips(eco, tribe, get),
+    disabled: error !== null,
+    blocker: tradeBlocker(error, eco, tribe, get),
+    note: error === null && gain < tradeMaterialAmount(eco, tribe, get) ? t('neighbours.tradeLimitedSpace') : null,
+  };
+}
+
 export function tribeCardModel(
   eco: Economy, tribe: Tribe, world?: World, distances?: ReadonlyMap<number, number> | null,
-  armies?: readonly Army[], warriorsByOwner?: ReadonlyMap<number, number>,
+  armies?: readonly Army[], musters?: ReadonlyMap<number, Muster>,
 ): TribeCardModel {
   const state = { eco, tribes: [tribe] };
   const attitude = clampAttitude(tribe.attitude);
@@ -140,17 +180,6 @@ export function tribeCardModel(
   const foodErr = giftError(state, tribe.id, 'food');
   const woodErr = giftError(state, tribe.id, 'wood');
 
-  const waitTrade = tradeWait(eco, tribe);
-  const stoneErr = tradeError(state, tribe.id, 'food', 'stone');
-  const woodTradeErr = tradeError(state, tribe.id, 'food', 'wood');
-  const noStone = stoneErr === 'theyLack' ? t('trade.noStoneFirst') : null;
-  const noWood = woodTradeErr === 'theyLack' ? t('trade.noWoodFirst') : null;
-  const firstResourceBlocker = noStone ?? noWood;
-  const tradeBlocker = firstResourceBlocker ?? (attitude < TRADE_MIN_ATTITUDE
-    ? t('neighbours.tradeNotFriendly')
-    : waitTrade > 0
-      ? t('neighbours.tradeCooldown').replace('{n}', String(waitTrade))
-      : null);
   const provinceIds = tribe.eco.provinces.map(({ id }) => id);
   const provincesCount = provinceIds.length;
   const popApprox = approxTribePop(totalPop(tribe.eco));
@@ -163,12 +192,14 @@ export function tribeCardModel(
   const relation = relationOf(tribe, eco.monthsRun);
   const warMonths = relation === 'war' ? Math.max(0, eco.monthsRun - (tribe.warSince ?? eco.monthsRun)) : null;
   const hasPact = (tribe.pactUntil ?? 0) > eco.monthsRun;
-  const counts = warriorsByOwner ?? (armies && armies.length > 0 ? armyWarriorsByOwner(armies) : undefined);
-  const ownStrength = strength(eco, counts?.get(1) ?? 0);
-  const tribeStr = strength(tribe.eco, counts?.get(tribe.id) ?? 0);
-  const field = counts?.get(tribe.id) ?? 0;
-  const levyCount = levy(tribe.eco);
-  const danger = dangerWord(strength(tribe.eco, field + levyCount), ownStrength);
+  const counts = musters ?? (armies ? musterByOwner(armies) : undefined);
+  const own = counts?.get(1) ?? EMPTY_MUSTER;
+  const other = counts?.get(tribe.id) ?? EMPTY_MUSTER;
+  const ownStrength = strength(eco, own.ready);
+  const tribeStrength = strength(tribe.eco, other.ready);
+  const danger = dangerWord(tribeStrength, ownStrength);
+  const dangerLabel = t(`danger.${danger}`);
+  const levyCount = Math.max(0, levy(tribe.eco) - other.ready - other.gathering);
 
   return {
     id: tribe.id,
@@ -178,10 +209,14 @@ export function tribeCardModel(
     relation,
     warMonths,
     hasPact,
-    tribeStrength: Math.round(tribeStr),
+    tribeStrength,
+    ownStrength,
+    strengthText: fillText(t('tribe.strengthValue'), { n: strengthNumber.format(tribeStrength), danger: dangerLabel }),
+    ownStrengthText: t('tribe.ownStrength').replace('{n}', strengthNumber.format(ownStrength)),
+    ownForceText: forceText(eco, own),
     dangerWord: danger,
-    dangerLabel: t(`danger.${danger}`),
-    forceText: fillText(t('tribe.force'), { field: formatInt(field), levy: formatInt(levyCount) }),
+    dangerLabel,
+    forceText: `${forceText(tribe.eco, other)} · ${t('tribe.levy').replace('{n}', formatInt(levyCount))}`,
     attitude,
     attitudeWord: word,
     attitudeLabel: t(`attitude.${word}`),
@@ -211,18 +246,8 @@ export function tribeCardModel(
       disabled: woodErr !== null,
     },
     giftBlocker,
-    tradeChips: tradeChips(eco),
-    tradeStone: {
-      label: t('neighbours.tradeStone'),
-      disabled: stoneErr !== null,
-      blocker: noStone ?? (stoneErr !== null && stoneErr !== 'theyLack' ? t('neighbours.tradeNoStone') : null),
-    },
-    tradeWood: {
-      label: t('neighbours.tradeWood'),
-      disabled: woodTradeErr !== null,
-      blocker: noWood ?? (woodTradeErr !== null && woodTradeErr !== 'theyLack' ? t('neighbours.tradeNoWood') : null),
-    },
-    tradeBlocker,
+    tradeStone: tradeOption(eco, tribe, 'stone'),
+    tradeWood: tradeOption(eco, tribe, 'wood'),
   };
 }
 
@@ -231,23 +256,39 @@ export function neighboursListModel(
 ): TribeCardModel[] {
   const capital = eco.provinces[0]?.id;
   const distances = world && capital !== undefined ? capitalDistances(world, capital) : null;
-  const warriorsByOwner = armies && armies.length > 0 ? armyWarriorsByOwner(armies) : undefined;
+  const musters = armies ? musterByOwner(armies) : undefined;
   return tribes
     .filter((tribe) => tribe.met)
     .map((tribe) => ({
       pop: totalPop(tribe.eco),
-      strength: strengthHundredths(tribe.eco, warriorsByOwner?.get(tribe.id) ?? 0),
-      card: tribeCardModel(eco, tribe, world, distances, armies, warriorsByOwner),
+      card: tribeCardModel(eco, tribe, world, distances, armies, musters),
     }))
     .sort((a, b) => {
       if (sort === 'attitude') return b.card.attitude - a.card.attitude || a.card.id - b.card.id;
-      if (sort === 'strength') return b.pop - a.pop || b.card.provincesCount - a.card.provincesCount || a.card.id - b.card.id;
-      if (sort === 'danger') return b.strength - a.strength || a.card.id - b.card.id;
+      if (sort === 'population') return b.pop - a.pop || b.card.provincesCount - a.card.provincesCount || a.card.id - b.card.id;
+      if (sort === 'strength') return b.card.tribeStrength - a.card.tribeStrength || a.card.id - b.card.id;
       const da = a.card.distanceSteps ?? Number.MAX_SAFE_INTEGER;
       const db = b.card.distanceSteps ?? Number.MAX_SAFE_INTEGER;
       return da - db || a.card.id - b.card.id;
     })
     .map(({ card }) => card);
+}
+
+export function supplierText(cards: readonly TribeCardModel[], get: TradeGet): string {
+  const material = t(get === 'stone' ? 'neighbours.supplierStone' : 'neighbours.supplierWood');
+  let best: TribeCardModel | undefined;
+  const option = (card: TribeCardModel) => get === 'stone' ? card.tradeStone : card.tradeWood;
+  for (const card of cards) {
+    const offer = option(card);
+    if (offer.disabled) continue;
+    const distance = card.distanceSteps ?? Infinity;
+    const bestDistance = best?.distanceSteps ?? Infinity;
+    if (!best || distance < bestDistance || (distance === bestDistance && card.id < best.id)) best = card;
+  }
+  if (best) return fillText(t(best.distanceText ? 'neighbours.supplierNearest' : 'neighbours.supplierAvailable'), {
+    material, name: best.name, distance: best.distanceText ?? '',
+  });
+  return fillText(t(cards.length > 0 ? 'neighbours.supplierUnavailable' : 'neighbours.supplierUnknown'), { material });
 }
 
 export function unseenTribeCount(

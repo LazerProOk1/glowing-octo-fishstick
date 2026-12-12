@@ -197,6 +197,7 @@ export function marchArmy<T extends ArmyState>(state: T, armyId: number, target:
     target: route.length === 0 ? null : target,
     path: route,
     daysLeft,
+    occupyDays: route.length > 0 ? 0 : army.occupyDays,
   };
   return {
     ...state,
@@ -217,6 +218,7 @@ export function applyTaskRoute(army: Army, route: number[], task: ArmyTask, worl
     target: route.length === 0 ? null : route[route.length - 1]!,
     path: route,
     daysLeft,
+    occupyDays: route.length > 0 ? 0 : army.occupyDays,
   };
 }
 

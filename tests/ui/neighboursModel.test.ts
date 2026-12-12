@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { Economy } from '../../src/game/economy';
+import { materialCap, type Economy } from '../../src/game/economy';
 import { provinceName } from '../../src/game/names';
 import type { Tribe } from '../../src/game/tribes';
 import { tribeColour } from '../../src/render/tribeColours';
@@ -9,6 +9,7 @@ import {
   approxTribePop,
   capitalDistances,
   neighboursListModel,
+  supplierText,
   tribeCardModel,
   unseenTribeCount,
 } from '../../src/ui/neighboursModel';
@@ -113,22 +114,25 @@ describe('tribeCardModel diplomacy actions', () => {
     const c1 = tribeCardModel(eco, cooling);
     expect(c1.giftBlocker).toBe('Следующий дар — через 1 мес.');
     expect(c1.giftFood.disabled).toBe(true);
-    expect(c1.tradeBlocker).toBe('Следующий обмен — через 1 мес.');
-    expect(c1.tradeStone.disabled).toBe(true);
-    expect(c1.tradeWood.disabled).toBe(true);
+    expect(c1.tradeStone).toMatchObject({ disabled: true, blocker: 'Следующий обмен — через 1 мес.' });
+    expect(c1.tradeWood).toMatchObject({ disabled: true, blocker: 'Следующий обмен — через 1 мес.' });
 
     const wary = makeTribe({ attitude: 5 });
     const c2 = tribeCardModel(eco, wary);
-    expect(c2.tradeBlocker).toBe('Для обмена нужно отношение +10 или выше');
+    expect(c2.tradeStone.blocker).toBe('Для обмена нужно отношение +10 или выше');
 
     const lackStone = makeTribe({ attitude: 30 });
     lackStone.eco.stone = 1_000;
     lackStone.eco.wood = 4_000;
     const c3 = tribeCardModel(eco, lackStone);
-    // The missing resource comes first, before attitude/cooldown: otherwise players gift in vain.
-    expect(c3.tradeBlocker).toBe('у них нет камня');
-    expect(c3.tradeStone).toMatchObject({ disabled: true, blocker: 'у них нет камня' });
+    expect(c3.tradeStone).toMatchObject({ disabled: true, blocker: 'У племени не хватает камня' });
     expect(c3.tradeWood).toMatchObject({ disabled: false, blocker: null });
+    expect(tribeCardModel({ ...eco, food: 5_999 }, lackStone).tradeWood).toMatchObject({
+      disabled: true, blocker: 'У нас не хватает еды для обмена', chips: [{ text: '60 еды → 30 дерева', short: true }],
+    });
+    expect(tribeCardModel({ ...eco, wood: materialCap(eco) }, lackStone).tradeWood).toMatchObject({
+      disabled: true, blocker: 'Нет места для покупки: запасы полны', note: null,
+    });
   });
 });
 
@@ -198,7 +202,25 @@ describe('distance and sorting in neighboursListModel', () => {
     expect(neighboursListModel(eco, tribes, world, 'nearest').map((c) => c.id)).toEqual([2, 3, 4]);
     expect(neighboursListModel(eco, tribes, world, 'attitude').map((c) => c.id)).toEqual([4, 3, 2]);
     expect(neighboursListModel(eco, tribes, world, 'strength').map((c) => c.id)).toEqual([3, 4, 2]);
-    expect(neighboursListModel(eco, tribes, world, 'danger').map((c) => c.id)).toEqual([3, 4, 2]);
+    expect(neighboursListModel(eco, tribes, world, 'population').map((c) => c.id)).toEqual([3, 4, 2]);
+  });
+
+  it('finds the nearest met supplier with an available exchange regardless of sorting', () => {
+    const world = makeWorld([[0, 1], [1, 2], [2, 3], [3, 4], [4, 5]]);
+    const eco = makeEco();
+    const supplier = (id: number, province: number, attitude: number, met = true): Tribe => makeTribe({
+      id, name: String(id), attitude, met, eco: makeEco({
+        stone: 5_000, provinces: [{ id: province, pop: 40, carry: 0, way: null, slots: [] }],
+      }),
+    });
+    const hidden = supplier(2, 1, 80, false);
+    const blocked = supplier(3, 2, 0);
+    const near = supplier(4, 3, 20);
+    const far = supplier(5, 5, 30);
+    expect(supplierText(neighboursListModel(eco, [far, blocked, near, hidden], world, 'attitude'), 'stone'))
+      .toBe('Камень: ближайший обмен — «4» (3 шага)');
+    expect(supplierText(neighboursListModel(eco, [blocked, hidden], world), 'stone')).toContain('сейчас не купить');
+    expect(supplierText(neighboursListModel(eco, [hidden], world), 'stone')).toContain('ещё неизвестны');
   });
 
   it('adds relation status, pact flag and danger word to tribe cards', () => {

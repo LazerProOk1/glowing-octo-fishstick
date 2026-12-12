@@ -1,6 +1,6 @@
 import type { ArmyState } from '../game/armies';
 import { t } from '../i18n/ru';
-import { armyRowModel, type ArmyActionState } from './armyControl';
+import { armyRowModel, returningWarriorRows, type ArmyActionState } from './armyControl';
 import { el } from './dom';
 import { icon } from './icons';
 import './armyPanel.css';
@@ -30,7 +30,6 @@ interface ArmyRow {
   merge: HTMLButtonElement;
   reasons: HTMLElement;
   gatheringText: HTMLElement;
-  returningText: HTMLElement;
 }
 
 function actionButton(label: string, handler: () => void): HTMLButtonElement {
@@ -56,6 +55,8 @@ export class ArmyPanel {
   private readonly rows = new Map<number, ArmyRow>();
   private readonly hint = el('p', 'army-panel__hint', t('army.marchHint'));
   private readonly empty = el('p', 'army-panel__empty', t('army.empty'));
+  private readonly returning = el('section', 'army-panel__returning-list');
+  private readonly returnRows = el('ul', 'army-panel__returning ui-num');
 
   constructor(
     parent: HTMLElement,
@@ -63,7 +64,10 @@ export class ArmyPanel {
   ) {
     this.root.setAttribute('aria-label', t('army.panel'));
     this.hint.hidden = true;
-    this.root.append(this.hint, this.empty, el('p', 'army-panel__howto', t('army.howToRecruit')));
+    this.returning.hidden = true;
+    this.returning.append(el('h3', 'ui-label', t('army.returningTitle')), this.returnRows,
+      el('p', 'army-panel__returning', t('army.returningRisk')));
+    this.root.append(this.hint, this.empty, this.returning, el('p', 'army-panel__howto', t('army.howToRecruit')));
     parent.append(this.root);
   }
 
@@ -90,10 +94,9 @@ export class ArmyPanel {
       if (row.task.textContent !== model.taskText) row.task.textContent = model.taskText;
 
       row.occupyWrap.hidden = model.occupyText === null;
-      if (model.occupyText !== null) {
-        if (row.occupyText.textContent !== model.occupyText) row.occupyText.textContent = model.occupyText;
-        row.occupyFill.style.width = `${Math.round(model.occupyRatio * 100)}%`;
-      }
+      const progress = model.occupyText ?? '';
+      if (row.occupyText.textContent !== progress) row.occupyText.textContent = progress;
+      row.occupyFill.style.width = `${Math.round(model.occupyRatio * 100)}%`;
 
       syncButton(row.defend, model.defend);
       syncButton(row.march, model.march);
@@ -108,9 +111,6 @@ export class ArmyPanel {
 
       row.gatheringText.textContent = model.gatheringText ?? '';
       row.gatheringText.hidden = model.gatheringText === null;
-
-      row.returningText.textContent = model.returningText ?? '';
-      row.returningText.hidden = model.returningText === null;
     }
 
     const orderingActive = orderingArmyId !== null && this.rows.has(orderingArmyId);
@@ -119,6 +119,9 @@ export class ArmyPanel {
       this.hint.textContent = marchHintText ?? t('army.marchHint');
     }
     this.empty.hidden = this.rows.size > 0;
+    const returning = returningWarriorRows(state.eco);
+    this.returning.hidden = returning.length === 0;
+    this.returnRows.replaceChildren(...returning.map((text) => el('li', undefined, text)));
   }
 
   clear(): void {
@@ -126,6 +129,8 @@ export class ArmyPanel {
     this.rows.clear();
     this.hint.hidden = true;
     this.empty.hidden = false;
+    this.returning.hidden = true;
+    this.returnRows.replaceChildren();
   }
 
   private createRow(id: number, name: string): ArmyRow {
@@ -169,14 +174,11 @@ export class ArmyPanel {
     const gatheringText = el('p', 'army-panel__gathering ui-num');
     gatheringText.hidden = true;
 
-    const returningText = el('p', 'army-panel__returning ui-num');
-    returningText.hidden = true;
-
-    root.append(head, location, task, occupyWrap, actions, reasons, gatheringText, returningText);
+    root.append(head, location, task, occupyWrap, actions, reasons, gatheringText);
     this.root.insertBefore(root, this.hint);
     const row: ArmyRow = {
       root, warriors, badge, location, task, occupyWrap, occupyText, occupyFill,
-      defend, march, home, disband, merge, reasons, gatheringText, returningText,
+      defend, march, home, disband, merge, reasons, gatheringText,
     };
     this.rows.set(id, row);
     return row;

@@ -309,7 +309,7 @@ export function resolveChoice(
   const effect = choiceOptions(pending)[index];
   if (effect === undefined || !canAfford(eco, pending.province, effect)) return 'cannotAfford';
   const { id, province, tribe, month, people, settleSlots, settleWay } = pending;
-  let event: GameEvent = { kind: 'choiceMade', tick, choice: id, option: index };
+  let event: GameEvent;
   if (isNeighbourChoiceId(id)) {
     if (tribe === undefined || month === undefined) return 'notPending';
     if (id === 'borderDispute' && (province === null || settleSlots === undefined || settleWay === undefined)) return 'notPending';
@@ -319,6 +319,9 @@ export function resolveChoice(
       ...(province !== null ? { province } : {}),
       ...(people !== undefined ? { people } : {}),
     };
+  } else {
+    event = { kind: 'choiceMade', tick, choice: id, option: index,
+      ...(id === 'firstContact' && tribe !== undefined ? { tribe } : {}) };
   }
   const next = applyEffect(eco, pending.province, effect);
   const lastChoiceMonth = id === 'firstContact' || isNeighbourChoiceId(id)

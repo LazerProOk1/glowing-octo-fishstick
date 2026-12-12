@@ -11,8 +11,6 @@ export const ruWarUi = {
   'victory.provinces': '{own} из {total} провинций ({percent} %)',
   'victory.minProvinces': 'нужно не меньше 15',
   'army.toArmy': 'К отряду',
-  'trade.noStoneFirst': 'у них нет камня',
-  'trade.noWoodFirst': 'у них нет дерева',
   'event.townGrew': '{name} — теперь деревня',
   'event.cityGrew': '{name} — теперь город',
   'peaceOffer.multiple': 'Предложения мира',

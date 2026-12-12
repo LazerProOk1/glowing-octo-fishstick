@@ -1,4 +1,5 @@
 import { t } from '../i18n/ru';
+import type { TradeGet } from '../game/diplomacy';
 import { renderChips } from './actionChips';
 import { el } from './dom';
 import type { DiplomacyHandlers, TribeCardModel } from './neighboursModel';
@@ -84,16 +85,18 @@ export function renderTribeActions(card: TribeCardModel, handlers: DiplomacyHand
   if (card.giftBlocker) root.append(el('p', 'tribe-actions__reason', card.giftBlocker));
 
   const tradeBox = el('div', 'tribe-actions__trade');
-  tradeBox.append(
-    actionButton(card.tradeStone.label, `${card.id}:trade-stone`, card.tradeStone.disabled, () => handlers.onTrade(card.id, 'stone')),
-  );
-  if (card.tradeStone.blocker) tradeBox.append(el('p', 'tribe-actions__reason', card.tradeStone.blocker));
-  tradeBox.append(
-    actionButton(card.tradeWood.label, `${card.id}:trade-wood`, card.tradeWood.disabled, () => handlers.onTrade(card.id, 'wood')),
-  );
-  if (card.tradeWood.blocker) tradeBox.append(el('p', 'tribe-actions__reason', card.tradeWood.blocker));
-  tradeBox.append(renderChips(card.tradeChips));
-  if (card.tradeBlocker) tradeBox.append(el('p', 'tribe-actions__reason', card.tradeBlocker));
+  const exchanges: readonly TradeGet[] = ['stone', 'wood'];
+  for (const get of exchanges) {
+    const option = get === 'stone' ? card.tradeStone : card.tradeWood;
+    const row = el('div', 'tribe-actions__cell');
+    row.append(
+      actionButton(option.label, `${card.id}:trade-${get}`, option.disabled, () => handlers.onTrade(card.id, get)),
+      renderChips(option.chips),
+    );
+    if (option.blocker) row.append(el('p', 'tribe-actions__reason', option.blocker));
+    if (option.note) row.append(el('p', 'tribe-actions__reason', option.note));
+    tradeBox.append(row);
+  }
   root.append(tradeBox);
 
   return root;

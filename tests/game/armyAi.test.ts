@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { BASE_BIOMES } from '../../src/content/packs/base/biomes';
-import { marchArmy, recruitArmy, type Army } from '../../src/game/armies';
+import { GATHER_DAYS, marchArmy, recruitArmy, WOOD_PER_WARRIOR, type Army } from '../../src/game/armies';
 import { PEACE_WARRIOR_PERCENT, stepArmyAi, WAR_WARRIOR_PERCENT } from '../../src/game/armyAi';
 import { newEconomy, totalPop } from '../../src/game/economy';
 import { declareWar, WAR_COST } from '../../src/game/relations';
 import { newScouts } from '../../src/game/scouts';
 import { pickStartGroup } from '../../src/game/start';
+import { musterByOwner } from '../../src/game/strength';
 import { spawnTribes, type Tribe } from '../../src/game/tribes';
 import { startVisibility } from '../../src/game/visibility';
 import { generateWorld } from '../../src/sim/world/generateWorld';
@@ -68,6 +69,13 @@ describe('AI army decisions', () => {
     expect(aiArmies.length).toBeLessThanOrEqual(2);
     expect(aiArmies.every((a) => a.province === 2)).toBe(true);
     expect(aiArmies.reduce((sum, a) => sum + a.warriors, 0)).toBe(expectedWar);
+    expect(aiArmies.every((a) => a.gatherDays === GATHER_DAYS)).toBe(true);
+    expect(musterByOwner(warStep.armies).get(2)).toEqual({ ready: 0, gathering: expectedWar });
+    expect(totalPop(tribe.eco)).toBe(150);
+    expect(tribe.eco.wood).toBe(5000);
+    const recruitedEco = warStep.tribes[0]!.eco;
+    expect(recruitedEco.provinces.map(({ pop }) => pop)).toEqual([100 - expectedWar, 50]);
+    expect(recruitedEco.wood).toBe(5000 - expectedWar * WOOD_PER_WARRIOR);
 
     // At peace, disbands excess back down to PEACE_WARRIOR_PERCENT of pop.
     const peaceTribe: Tribe = { ...warStep.tribes[0]!, relation: 'peace' };

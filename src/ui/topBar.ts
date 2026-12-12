@@ -75,6 +75,7 @@ export class TopBar {
   private readonly mult = el('span', 'topbar__mult');
   private readonly wars = el('div', 'topbar__wars');
   private readonly pauseBtn: HTMLButtonElement;
+  private readonly pauseLabel = el('span', 'topbar__pause-label', t('bar.paused'));
   private readonly pips: HTMLButtonElement[] = [];
   private seasonIcon: HTMLElement | null = null;
   private lastSeason: Season | null = null;
@@ -89,7 +90,9 @@ export class TopBar {
     this.pauseBtn = this.button(`${t('bar.pause')} (${t('key.space')})`, actions.togglePause);
     this.pauseBtn.classList.add('topbar__pause');
     this.pauseBtn.append(el('span', 'topbar__glyph'));
-    pauseCell.append(this.pauseBtn);
+    this.pauseLabel.hidden = true;
+    this.pauseLabel.setAttribute('aria-hidden', 'true'); // The button exposes the same state via aria-pressed.
+    pauseCell.append(this.pauseBtn, this.pauseLabel);
 
     const date = el('div', 'topbar__date');
     date.append(this.dayMonth, this.year);
@@ -173,7 +176,8 @@ export class TopBar {
     const s = topBarState(c);
     this.updateSeason(s.season);
     this.dayMonth.textContent = s.dayMonth;
-    this.year.textContent = s.paused ? t('bar.paused') : s.year;
+    this.year.textContent = s.year;
+    this.pauseLabel.hidden = !s.paused;
     this.progress.style.width = `${100 * s.yearProgress}%`;
     this.mult.textContent = `×${SPEEDS[s.speed]}`;
     this.root.classList.toggle('topbar--paused', s.paused);

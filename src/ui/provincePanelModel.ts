@@ -3,7 +3,9 @@ import { provinceBreakdown } from '../game/breakdown';
 import { growthTenths, isWellFed, provinceReport, WATER_CAPACITY, type Economy } from '../game/economy';
 import { findsOf } from '../game/finds';
 import { provinceName } from '../game/names';
+import { ownersArray } from '../game/owners';
 import type { HireError } from '../game/scouts';
+import type { Settlers } from '../game/settlers';
 import type { Tribe } from '../game/tribes';
 import { isVisible } from '../game/visibility';
 import { t, translate } from '../i18n/ru';
@@ -12,7 +14,7 @@ import { scoutBlocker, scoutChips, settleChips } from './actionChips';
 import { recruitPanelModel } from './armyControl';
 import { sectionCard } from './breakdownModel';
 import { buildingSlotModel, buildMenuModel } from './buildMenu';
-import { settleFacts } from './settlerControl';
+import { settleDepartureModel, settleFacts, type SettlePreview } from './settlerControl';
 import { findLine } from './findModel';
 import { tribeCardModel } from './neighboursModel';
 import type { TooltipCard } from './richTooltip';
@@ -129,7 +131,7 @@ function townTierInfo(pop: number): { label: string; card: TooltipCard } {
 /** Only visible land provinces have a panel; only owned ones show economic details. */
 export function provincePanelModel(
   world: World, eco: Economy, vis: Uint8Array, id: number | null, hireError: HireError | null = null, tick = 0,
-  tribes: readonly Tribe[] = [], armies: readonly Army[] = [],
+  tribes: readonly Tribe[] = [], armies: readonly Army[] = [], settlers: readonly Settlers[] = [], preview?: SettlePreview,
 ) {
   if (id === null || !isVisible(vis, id)) return null;
   const province = world.provinces[id];
@@ -160,6 +162,7 @@ export function provincePanelModel(
       owned: null,
       status: t('province.neutral'),
       settle: settleFacts(world, eco, id),
+      departure: settleDepartureModel(world, eco, vis, settlers, id, ownersArray({ eco, tribes, vis }), preview),
     };
   }
   const fed = eco.food > 0;
@@ -168,7 +171,7 @@ export function provincePanelModel(
   return {
     ...location,
     hire: { chips: scoutChips(eco, id), blocker: scoutBlocker(hireError), disabled: hireError !== null },
-    recruit: recruitPanelModel(eco, armies, id),
+    recruit: recruitPanelModel(eco, armies, id, world, tick),
     construction: {
       province: id,
       settleChips: settleChips(eco, id),

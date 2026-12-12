@@ -56,6 +56,24 @@ function makeTribe(world: World, id: number, provinces: number[], overrides: Par
 }
 
 describe('occupation, capture, tribe destruction and save v9', () => {
+  it('resets progress when an occupation is interrupted, including a retreat before arrival', () => {
+    const world = lineWorld();
+    const eco = newEconomy(world, [0, 1]);
+    const tribe = makeTribe(world, 2, [2, 3]);
+    const army: Army = {
+      id: 1, owner: 2, province: 1, warriors: 30, startWarriors: 30,
+      task: 'march', target: null, path: [], daysLeft: 0, battle: null, occupyDays: 19,
+    };
+    const input = { eco, tribes: [tribe], battles: [], owners: Int16Array.of(1, 1, 2, 2), warCheck: () => true, tick: 20 };
+    const moving = stepOccupation({ ...input, armies: [{ ...army, path: [2], daysLeft: 2 }] });
+    expect(moving.armies[0]?.occupyDays).toBe(0);
+    expect(moving.eco.provinces).toEqual(eco.provinces);
+    const fighting = stepOccupation({ ...input, armies: [{ ...army, battle: 1 }] });
+    expect(fighting.armies[0]?.occupyDays).toBe(0);
+    const restarted = stepOccupation({ ...input, armies: [{ ...fighting.armies[0]!, battle: null }] });
+    expect(restarted.armies[0]?.occupyDays).toBe(1);
+  });
+
   it('captures an enemy province after 20 days, cuts pop by 10%, keeps slots/way, updates memory, and destroys empty tribes', () => {
     const world = lineWorld(4);
     let eco = newEconomy(world, [0]);

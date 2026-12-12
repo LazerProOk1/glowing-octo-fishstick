@@ -67,6 +67,15 @@ function productiveWorld(): World {
 }
 
 describe('monthBreakdown', () => {
+  it('uses the same food consumption for 30 warriors as a monthly economy step', () => {
+    const world = productiveWorld();
+    const eco = newEconomy(world, pickStartGroup(world));
+    const projection = monthBreakdown(eco, world, 30, 30);
+    const next = stepEconomy(eco, world, 31, false, 30);
+    expect(projection.food.lines).toContainEqual({ key: 'armyEat', amount: -3000, detail: { people: 30 } });
+    expect(projection.food.total).toBe(next.food - eco.food);
+  });
+
   for (const seed of ['1', '2']) {
     const world = small(seed);
     for (const [name, initial] of Object.entries(scenarios(world))) {

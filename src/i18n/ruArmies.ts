@@ -12,6 +12,14 @@ export const ruArmies = {
   'army.warriors.few': '{n} воина',
   'army.warriors.many': '{n} воинов',
   'army.location': 'В «{name}»',
+  'army.recruitForecast': 'Еда в след. мес.: {delta} к балансу · {forecast}',
+  'army.recruitSafe': 'За год не иссякнет',
+  'army.returningTitle': 'Возвращаются домой',
+  'army.returningGroup': '{count} → «{name}» · {days} дн.',
+  'army.returningRisk': 'Если поселение захватят до их прихода, эти люди пропадут.',
+  'threat.invasion': 'Захват «{name}» · осталось {days} дн.',
+  'threat.pauseInvasion': 'Пауза при новом захвате',
+  'threat.preferences': 'Настройка тревог',
   'army.task.defend': 'Защищает',
   'army.task.defendIntercept': 'Защищает · к «{name}» · {n} дн.',
   'army.task.march': 'Идёт к «{name}» · {n} дн.',
@@ -105,6 +113,7 @@ export const ruArmies = {
 
   'event.provinceCaptured': 'Захвачена провинция «{name}» (было: «{tribe}»)',
   'event.provinceLost': 'Потеряна провинция «{name}» — заняло племя «{tribe}»',
+  'event.occupationWarning': 'Провинция «{name}» будет захвачена племенем «{tribe}» завтра',
   'event.tribeDestroyed': 'Племя «{tribe}» уничтожено',
   'chronicle.tribeDestroyed': 'Племя «{tribe}» уничтожено.',
 } as const satisfies Record<string, string>;

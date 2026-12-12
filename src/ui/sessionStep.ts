@@ -3,6 +3,7 @@ import type { Army } from '../game/armies';
 import { stepArmyAi } from '../game/armyAi';
 import type { Battle } from '../game/battles';
 import { rollChoice } from '../game/choices';
+import { advanceClock, type Clock } from '../game/clock';
 import { checkContacts, nextQueuedContact, revealTribeRumours, RUMOUR_MONTHS, stepAttitude } from '../game/diplomacy';
 import { pushEvents, stepEconomy, type Economy } from '../game/economy';
 import type { GameEvent } from '../game/events';
@@ -157,6 +158,7 @@ export function stepDay(
 
 export function stepDays(
   state: DayState, world: World, startTick: number, ticks: number,
+  interrupt?: (day: SteppedDayState, tick: number) => boolean,
 ): SteppedDayState {
   let day: SteppedDayState = {
     ...state,
@@ -166,6 +168,25 @@ export function stepDays(
     stats: state.stats ?? newStats(state.eco, startTick),
     outcome: state.outcome ?? null,
   };
-  for (let i = 1; i <= ticks; i++) day = stepDay(day, world, startTick + i);
+  for (let i = 1; i <= ticks; i++) {
+    const tick = startTick + i;
+    day = stepDay(day, world, tick);
+    if (interrupt?.(day, tick)) break;
+  }
   return day;
+}
+
+/** Use the day actually played, not the end of the frame's intended batch. */
+export function stepSessionClock(
+  state: DayState, world: World, clock: Clock, dtMs: number,
+  warn: (day: SteppedDayState, tick: number) => boolean,
+): { day: SteppedDayState; clock: Clock } {
+  const next = advanceClock(clock, dtMs);
+  let actual = next.clock;
+  const day = stepDays(state, world, clock.tick, next.ticks, (updated, tick) => {
+    if (!warn(updated, tick)) return false;
+    actual = { ...actual, tick, paused: true, carryMs: 0 };
+    return true;
+  });
+  return { day, clock: actual };
 }

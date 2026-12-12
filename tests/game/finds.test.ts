@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { BASE_BIOMES } from '../../src/content/packs/base/biomes';
 import { FANTASY_BIOMES } from '../../src/content/packs/base/fantasyBiomes';
+import { OCCUPY_DAYS } from '../../src/game/armies';
 import { newEconomy, provinceReport, stepEconomy, type Economy } from '../../src/game/economy';
 import {
   allowedFinds, discoverFinds, findsOf, spoilagePercent, type FindId,
 } from '../../src/game/finds';
-import { GOALS } from '../../src/game/goals';
+import { GOALS, checkGoals } from '../../src/game/goals';
+import { stepOccupation } from '../../src/game/occupation';
+import type { Tribe } from '../../src/game/tribes';
 import { startVisibility, UNKNOWN } from '../../src/game/visibility';
 import { generateWorld } from '../../src/sim/world/generateWorld';
 import { defaultParams } from '../../src/sim/world/params';
@@ -98,6 +101,35 @@ describe('finds', () => {
     const vis = startVisibility(smallWorld, [0]);
     const eco = discoverFinds(newEconomy(smallWorld, []), smallWorld, vis, 0);
     for (const id of eco.knownFinds) expect(vis[id]).not.toBe(UNKNOWN);
+  });
+
+  it.each([true, false])('awards ownFind once after conquest and discovery (known before conquest: %s)', (known) => {
+    const w = world('hills');
+    const target = provinceWith(w, 'copper');
+    const home = w.provinces.find(({ id }) => !findsOf(w).has(id))!.id;
+    const eco = { ...newEconomy(w, [home]), knownFinds: known ? [target] : [],
+      goalsDone: GOALS.map(({ id }) => id).filter((id) => id !== 'ownFind') };
+    const tribe: Tribe = {
+      id: 2, name: null, colour: 0, eco: newEconomy(w, [target]), settlers: [], kin: false, parent: null,
+      attitude: 0, met: true, lastGiftMonth: -99, lastTradeMonth: -99, relation: 'war', warSince: 0,
+      wars: [], allies: [], memory: [], warEnds: {},
+    };
+    const owners = new Int16Array(w.provinces.length);
+    owners[home] = 1;
+    owners[target] = tribe.id;
+    expect(checkGoals(eco, w, 19).events).toEqual([]);
+    const captured = stepOccupation({
+      eco, tribes: [tribe], battles: [], owners, warCheck: (a, b) => a !== b, tick: 20,
+      armies: [{ id: 1, owner: 1, province: target, warriors: 20, startWarriors: 20, task: 'march',
+        target: null, path: [], daysLeft: 0, battle: null, occupyDays: OCCUPY_DAYS - 1 }],
+    }).eco;
+    expect(captured.provinces.map(({ id }) => id)).toEqual([home, target]);
+    if (!known) expect(checkGoals(captured, w, 20).events).toEqual([]);
+    const revealed = discoverFinds(captured, w, startVisibility(w, [home, target]), 21);
+    const april = stepEconomy(revealed, w, 31);
+    expect(april.authority).toBe(stepEconomy({ ...revealed, goalsDone: [...revealed.goalsDone, 'ownFind'] }, w, 31).authority + 500);
+    const may = stepEconomy(april, w, 61);
+    expect(may.events.filter(({ kind }) => kind === 'goalDone')).toEqual([{ kind: 'goalDone', tick: 31, goal: 'ownFind' }]);
   });
 
   it.each(['copper', 'obsidian'] as const)('%s owned and known gives 1 authority a month', (find) => {

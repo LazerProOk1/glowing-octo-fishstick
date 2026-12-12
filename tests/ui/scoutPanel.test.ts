@@ -39,6 +39,14 @@ describe('scoutStatus', () => {
     const exploring = { ...moving, auto: true };
     expect(scoutStatus(world, { list: [exploring], nextId: 2 }, exploring)).toBe('Разведывает сам');
   });
+
+  it('shows exhaustion only when standing, not while following a manual route', () => {
+    const exhausted = { ...scout, exhausted: true };
+    const walking = { ...moving, exhausted: true };
+    expect(scoutStatus(world, { list: [exhausted], nextId: 2 }, exhausted)).toBe('Вся доступная суша разведана');
+    expect(scoutStatus(world, { list: [walking], nextId: 2 }, walking))
+      .toBe(`Идёт в «${provinceName(world.params.seed, 2)}» · 5 дн.`);
+  });
 });
 
 // Vitest runs in Node; track only the DOM operations these panels use.
@@ -120,18 +128,24 @@ describe('ScoutPanel', () => {
     lead!.focus();
     lead!.click?.();
     expect(leadScout).toHaveBeenCalledWith(1);
-    panel.update(world, { list: [moving, { ...scout, id: 2, auto: true }], nextId: 3 }, 1);
+    panel.update(world, { list: [{ ...moving, auto: true }, { ...scout, id: 2, auto: true }], nextId: 3 }, 1);
     expect(card.children[0]).toBe(row);
     expect(testDocument.activeElement).toBe(lead);
-    expect(details!.children[1]!.textContent).toBe(`Идёт в «${provinceName(world.params.seed, 2)}» · 5 дн.`);
+    expect(details!.children[1]!.textContent).toBe('Выбор цели вручную');
     expect(lead!.attributes.get('aria-pressed')).toBe('true');
+    expect(lead!.textContent).toBe('Отменить');
     expect(hint?.hidden).toBe(false);
+    expect(hint?.textContent).toContain('Приказ выключит «Сам»');
     expect(otherRow!.children[1]!.children[1]!.textContent).toBe(t('scout.exploring'));
     const otherAuto = otherRow!.children[2]!.children[1]!;
     expect(otherAuto.attributes.get('aria-pressed')).toBe('true');
     otherAuto.click?.();
     expect(toggleAuto).toHaveBeenCalledWith(2);
-    expect(auto!.attributes.get('aria-pressed')).toBe('false');
+    expect(auto!.attributes.get('aria-pressed')).toBe('true');
+    panel.update(world, { list: [{ ...moving, auto: true }], nextId: 3 }, null);
+    expect(details!.children[1]!.textContent).toBe('Разведывает сам');
+    expect(auto!.attributes.get('aria-pressed')).toBe('true');
+    expect(hint?.hidden).toBe(true);
 
     panel.clear();
     expect(empty!.hidden).toBe(false);

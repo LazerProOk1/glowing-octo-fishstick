@@ -36,9 +36,10 @@ export function tribeDisplayName(tribe: Pick<Tribe, 'id' | 'name' | 'origin'>, s
 
 export function tribeNameById(
   tribes: readonly Tribe[] | undefined, id: number, seed: string, fallen?: readonly FallenTribe[],
+  savedName?: string,
 ): string {
   const found = tribes?.find((tribe) => tribe.id === id) ?? fallen?.find((tribe) => tribe.id === id);
-  return found ? tribeDisplayName({ id: found.id, name: found.name, origin: found.origin }, seed) : tribeName(seed, id - 2);
+  return found ? tribeDisplayName(found, seed) : savedName ?? tribeName(seed, id - 2);
 }
 
 export function formatRelationFood(food: number): string {
@@ -135,8 +136,17 @@ export function performChoice(
       ...(stats ? { stats: updateStats(stats, eco.events, result.eco, { choicesMade: 1 }) } : {}),
     };
   }
-  const updated = resolveChoice(eco, world, index, tick);
+  let updated = resolveChoice(eco, world, index, tick);
   if (typeof updated === 'string') return null;
+  if (pending.id === 'firstContact') {
+    const recipient = tribes.find(({ id }) => id === pending.tribe);
+    const event = updated.events.at(-1);
+    if (recipient && event?.kind === 'choiceMade') {
+      // The journal can display this entry without the recipient's tribe record.
+      const tribeName = tribeDisplayName(recipient, eco.seed);
+      updated = { ...updated, events: [...updated.events.slice(0, -1), { ...event, tribeName }] };
+    }
+  }
   return {
     eco: updated,
     tribes: applyContactChoice(tribes, pending, index),

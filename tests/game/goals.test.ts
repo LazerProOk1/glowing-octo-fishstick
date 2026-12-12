@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BASE_BIOMES } from '../../src/content/packs/base/biomes';
 import { authorityCap, newEconomy, stepEconomy, type Economy, type ProvinceEco } from '../../src/game/economy';
+import { holdFeast } from '../../src/game/feast';
 import { discoverFinds, findsOf } from '../../src/game/finds';
 import { GOALS, activeGoals, checkGoals, goalProgress, goalReward, type GoalId } from '../../src/game/goals';
 import { sendSettlers, settlerDays, stepSettlers } from '../../src/game/settlers';
@@ -57,15 +58,40 @@ const reach: Record<GoalId, (eco: Economy) => Economy> = {
 };
 
 describe('goals', () => {
-  it('lists fifteen goals with the planned rewards and three active ones', () => {
+  it('lists fifteen goals with the planned rewards', () => {
     expect(GOALS.map(({ id, reward }) => [id, reward])).toEqual([
       ['firstWinter', 5], ['pop250', 5], ['granary', 3], ['feastDone', 3], ['secondVillage', 5], ['firstFind', 3],
       ['ownFind', 5], ['pop400', 8], ['fiveProvinces', 8], ['allWays', 6], ['eightProvinces', 12],
       ['pop1000', 10], ['twelveProvinces', 8], ['threeFinds', 8], ['bigVillage', 6],
     ]);
-    const eco = newEconomy(world, []);
-    expect(activeGoals(eco)).toEqual(['firstWinter', 'pop250', 'granary']);
-    expect(activeGoals({ ...eco, goalsDone: ['pop250'] })).toEqual(['firstWinter', 'granary', 'feastDone']);
+  });
+
+  it('prioritizes feasible construction, settlement and exploration', () => {
+    const eco = { ...newEconomy(world, [0]), provinces: [village(0, 50)] };
+    expect(activeGoals(eco, world)).toEqual(['granary', 'secondVillage', 'firstFind']);
+    const recovering = { ...eco, unrest: true, goalsDone: ['firstWinter', 'firstFind'] as GoalId[], knownFinds: [findAt!] };
+    expect(activeGoals(recovering, world)).toEqual(['granary', 'ownFind', 'pop250']);
+  });
+
+  it('does not prioritize expansion when no suitable neighboring province is free', () => {
+    const eco = { ...newEconomy(world, [0]), provinces: [village(0, 50)] };
+    const isolated = { ...world, provinces: provinces.map((p) => p.id === 0 ? { ...p, neighbors: [] } : p) };
+    const noLand = { ...world, provinces: provinces.map((p) => p.id === 1 ? { ...p, isLand: false } : p) };
+    const barren = { ...world, provinces: provinces.map((p) => p.id === 1 ? { ...p, biome: 'glacier' } : p) };
+    const cases: [Economy, World][] = [
+      [eco, isolated], [eco, noLand], [eco, barren],
+      [{ ...eco, provinces: [...eco.provinces, village(1)] }, world],
+    ];
+    for (const [state, map] of cases) {
+      expect(activeGoals(state, map)).toEqual(['granary', 'firstFind', 'firstWinter']);
+    }
+  });
+
+  it('never pairs tribe-wide population thresholds, even when few goals remain', () => {
+    const remaining = ['pop250', 'pop400', 'pop1000', 'fiveProvinces', 'eightProvinces'] as GoalId[];
+    const eco = { ...newEconomy(world, [0]), provinces: [village(0, 50)],
+      goalsDone: GOALS.map(({ id }) => id).filter((id) => !remaining.includes(id)) };
+    expect(activeGoals(eco, world)).toEqual(['fiveProvinces', 'pop250', 'eightProvinces']);
   });
 
   it.each(GOALS.map(({ id }) => id))('%s triggers exactly once and pays its reward', (goal) => {
@@ -106,6 +132,14 @@ describe('goals', () => {
     expect(may.events.filter(({ kind }) => kind === 'goalDone')).toHaveLength(1);
   });
 
+  it('still earns the feast goal once after a valid feast', () => {
+    const fed = holdFeast(before('feastDone'));
+    if (typeof fed === 'string') throw new Error(fed);
+    const reached = checkGoals(fed, world, 1);
+    expect(reached.events).toEqual([{ kind: 'goalDone', tick: 1, goal: 'feastDone' }]);
+    expect(checkGoals(reached.eco, world, 2).events).toEqual([]);
+  });
+
   it('completes ownFind immediately when a province with a discovered find is settled', () => {
     const home = noFind;
     const target = findAt!;
@@ -124,5 +158,8 @@ describe('goals', () => {
     expect(state.eco.provinces.some((p) => p.id === target)).toBe(true);
     expect(state.eco.goalsDone).toContain('ownFind');
     expect(state.eco.events).toContainEqual({ kind: 'goalDone', tick: days, goal: 'ownFind' });
+    expect(checkGoals(state.eco, localWorld, days + 1).events).not.toContainEqual(
+      expect.objectContaining({ kind: 'goalDone', goal: 'ownFind' }),
+    );
   });
 });

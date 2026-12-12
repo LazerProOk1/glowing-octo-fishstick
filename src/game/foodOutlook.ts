@@ -9,14 +9,15 @@ import { foodProjection, type Economy } from './economy';
  */
 export interface FoodOutlook {
   emptyMonth: number | null;
+  monthsUntilEmpty: number | null;
   lowest: number;
   lowestMonth: number;
 }
 
-export function foodOutlook(eco: Economy, world: World, tick: number): FoodOutlook {
+export function foodOutlook(eco: Economy, world: World, tick: number, armyWarriors = 0): FoodOutlook {
   const { month } = dateOfTick(tick);
   const monthAt = (elapsed: number): number => (month + elapsed) % 12 + 1;
-  const path = foodProjection(eco, world, tick);
+  const path = foodProjection(eco, world, tick, 12, armyWarriors);
   let lowest = path[0] ?? eco.food;
   let lowestAt = 0;
   path.forEach((food, elapsed) => {
@@ -29,6 +30,7 @@ export function foodOutlook(eco: Economy, world: World, tick: number): FoodOutlo
   return {
     // An empty store is empty now, in the current month.
     emptyMonth: eco.food <= 0 ? month : empty < 0 ? null : monthAt(empty),
+    monthsUntilEmpty: eco.food <= 0 ? 0 : empty < 0 ? null : empty + 1,
     lowest: Math.max(0, lowest),
     lowestMonth: monthAt(lowestAt),
   };
