@@ -155,6 +155,7 @@ describe('ScoutPanel', () => {
     panel.update(world, { list: [], nextId: 2 }, null);
     expect(empty!.hidden).toBe(false);
   });
+
 });
 
 describe('scout hiring', () => {

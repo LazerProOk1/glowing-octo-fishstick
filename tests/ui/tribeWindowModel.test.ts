@@ -5,6 +5,7 @@ import { newEconomy, type Economy } from '../../src/game/economy';
 import { declareWar, peaceError } from '../../src/game/relations';
 import { dateOfTick } from '../../src/game/calendar';
 import { MEMORY_REASONS, type Tribe } from '../../src/game/tribes';
+import { t } from '../../src/i18n/ru';
 import { defaultParams } from '../../src/sim/world/params';
 import type { Province, World } from '../../src/sim/world/types';
 import { TribeWindow } from '../../src/ui/tribeWindow';
@@ -175,6 +176,29 @@ describe('tribeWindowModel', () => {
     expect(model.peaceWhite.disabled).toBe(false);
     expect(model.negotiationStrengthText).toBe('Для переговоров учитываются и воины на сборе. Сила: у них 10,5, у нас 21.');
     expect(tribeWindowModel(ownEco, enemy, world, [{ ...gathering, gatherDays: 0 }]).negotiationStrengthText).toBeNull();
+  });
+
+  it('uses all army warriors for the peace-tribute payer note in both directions', () => {
+    const world = makeWorld();
+    const ownEco = { ...makeEco(world, [0]), provinces: [{ id: 0, pop: 100, way: null, carry: 0, slots: [] }] };
+    const theirEco = { ...makeEco(world, [1]), provinces: [{ id: 1, pop: 100, way: null, carry: 0, slots: [] }] };
+    const enemy = makeTribe(world, { eco: theirEco, relation: 'war', warSince: 6 });
+    const army = (id: number, owner: number, warriors: number, gatherDays: number): Army => ({
+      id, owner, province: owner === 1 ? 0 : 1, warriors, startWarriors: warriors, gatherDays,
+      task: 'defend', target: null, path: [], daysLeft: 0, battle: null, occupyDays: 0,
+    });
+
+    // Ready strengths are 10.5 against 21, but gathering makes the player stronger: the tribe pays.
+    const playerGathering = army(1, 1, 40, 2);
+    const weakEnemy = army(2, 2, 10, 0);
+    expect(tribeWindowModel(ownEco, enemy, world, [playerGathering, weakEnemy]).peaceTribute.note)
+      .toBe(t('act.peaceTributeTribe'));
+
+    // The mirrored case: the tribe gathers, so the player pays.
+    const playerReady = army(3, 1, 10, 0);
+    const enemyGathering = army(4, 2, 40, 2);
+    expect(tribeWindowModel(ownEco, enemy, world, [playerReady, enemyGathering]).peaceTribute.note)
+      .toBe(t('act.peaceTributePlayer'));
   });
 });
 

@@ -9,6 +9,7 @@ import type { Tribe } from '../game/tribes';
 import { formatYear, t, type RuKey } from '../i18n/ru';
 import { digestFinds, digestText } from './findDigest';
 import { tribeNameById } from './tribeSession';
+import type { Settlers } from '../game/settlers';
 import type { World } from '../sim/world/types';
 
 export interface GoalView {
@@ -33,8 +34,13 @@ export function feastPreview(eco: Economy): string | null {
   return gain === 0 ? null : t('feast.text').replace('{n}', String(gain / 100).replace('.', ','));
 }
 
-export function goalViews(eco: Economy, world: World): GoalView[] {
-  return activeGoals(eco, world).map((id) => {
+export function goalViews(
+  eco: Economy,
+  world: World,
+  owners?: Int16Array,
+  settlers?: readonly Settlers[],
+): GoalView[] {
+  return activeGoals(eco, world, owners, settlers).map((id) => {
     const { value, target } = goalProgress(eco, world, id);
     return {
       id,

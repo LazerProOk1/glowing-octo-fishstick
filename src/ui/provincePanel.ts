@@ -51,6 +51,12 @@ function heading(title: string, hint?: string): HTMLElement {
   return node;
 }
 
+/** Stable key of the focused departure control, so a refresh can restore focus by origin or Send. */
+function departureFocusKey(active: Element | null): string | null {
+  return (active as { getAttribute?: (name: string) => string | null } | null)
+    ?.getAttribute?.('data-settle-focus') ?? null;
+}
+
 export class ProvincePanel {
   private readonly root = el('section', 'province-panel');
   private readonly name = el('h2', 'province-panel__name');
@@ -76,6 +82,7 @@ export class ProvincePanel {
   private suggestedBuilding: BuildingId | undefined;
   private departureTarget: number | null = null;
   private departureHome: number | null = null;
+  private readonly departureNote = el('p', 'province-panel__warning');
 
   constructor(
     parent: HTMLElement,
@@ -115,6 +122,7 @@ export class ProvincePanel {
     this.tierTip = attachRichTooltip(this.tierEl, () => this.tierCard);
     this.tierEl.tabIndex = -1;
     this.tribeHead.hidden = true;
+    this.departureNote.hidden = true;
     this.place.append(this.placeText, this.tierEl);
     this.head.append(this.name, close, this.place, this.tribeHead);
     this.root.append(this.head, this.details, this.menu, this.recruitRoot, this.hire.root, this.settle.root);
@@ -123,7 +131,10 @@ export class ProvincePanel {
 
   update(model: PanelModel): void {
     const departure = model && 'departure' in model ? model.departure : null;
-    if (this.departureTarget !== (departure?.target ?? null)) this.departureHome = null;
+    if (this.departureTarget !== (departure?.target ?? null)) {
+      this.departureHome = null;
+      this.showDepartureError(null);
+    }
     this.departureTarget = departure?.target ?? null;
     const construction = model && 'construction' in model ? model.construction : null;
     const sameProvince = this.construction?.province === construction?.province;
@@ -137,6 +148,7 @@ export class ProvincePanel {
     const focusedTrigger = this.triggers.findIndex((button) => button === document.activeElement);
     const focusedRecruit = this.recruitButtons.findIndex((button) => button === document.activeElement);
     const focusedTribeAction = (document.activeElement as { dataset?: { tribeAction?: string } } | null)?.dataset?.tribeAction;
+    const departureFocus = departureFocusKey(document.activeElement);
     this.construction = construction;
     this.triggers = [];
     this.recruitButtons.length = 0;
@@ -147,6 +159,7 @@ export class ProvincePanel {
       this.recruitRoot.hidden = true;
       this.tierCard = null;
       this.tierTip.refresh();
+      this.showDepartureError(null);
       hideRichTooltip();
       return;
     }
@@ -215,10 +228,13 @@ export class ProvincePanel {
       this.tierTip.refresh();
       this.details.replaceChildren(
         el('p', 'province-panel__secondary', model.status),
-        ...(departure ? [renderSettleDeparture(departure, this.departureHome, (home) => { this.departureHome = home; }, (home) => {
-          this.departureHome = null;
-          this.onSendSettlers(home, departure.target);
-        })] : []),
+        ...(departure ? [
+          renderSettleDeparture(departure, this.departureHome, (home) => { this.departureHome = home; }, (home) => {
+            this.departureHome = null;
+            this.onSendSettlers(home, departure.target);
+          }, departureFocus),
+          this.departureNote,
+        ] : []),
         heading(t('province.landTitle')),
         landFacts(model.settle.rows),
         ...(model.settle.note ? [el('p', 'province-panel__warning', model.settle.note)] : []),
@@ -238,6 +254,12 @@ export class ProvincePanel {
     this.settle.root.hidden = home === null || construction === null || home !== construction.province;
     if (this.settle.root.hidden || construction === null) return;
     this.settle.update(construction.settleChips, settleBlocker(error), error !== null);
+  }
+
+  /** Shows the reason of a refused target-first departure, or clears it. */
+  showDepartureError(text: string | null): void {
+    this.departureNote.textContent = text ?? '';
+    this.departureNote.hidden = text === null;
   }
 
   showGranary(guide: GranaryGuide): void {

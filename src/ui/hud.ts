@@ -1,6 +1,7 @@
 import { dateOfTick } from '../game/calendar';
 import type { Economy } from '../game/economy';
 import { scoutNeedsOrder, type Scouts } from '../game/scouts';
+import type { Settlers } from '../game/settlers';
 import type { Tribe } from '../game/tribes';
 import { formatDate, t } from '../i18n/ru';
 import type { World } from '../sim/world/types';
@@ -67,9 +68,17 @@ export class Hud {
     this.threats.element.hidden = !on;
   }
 
-  update(eco: Economy, world: World, tick: number, tribes?: readonly Tribe[], armyWarriors = 0): void {
+  update(
+    eco: Economy,
+    world: World,
+    tick: number,
+    tribes?: readonly Tribe[],
+    armyWarriors = 0,
+    owners?: Int16Array,
+    settlers?: readonly Settlers[],
+  ): void {
     this.updateStocks(eco, world, tick, armyWarriors);
-    this.tracker.update(eco, world);
+    this.tracker.update(eco, world, owners, settlers);
     this.feed.update(eco.events, eco.seed, nearOwnLand(eco, world), tribes);
   }
 
@@ -91,5 +100,10 @@ export class Hud {
     this.feed.update([], '');
     this.idle.clear();
     this.remindAt = null;
+  }
+
+  /** Disposes the threat alerts ResizeObserver and window listener. */
+  dispose(): void {
+    this.threats.dispose();
   }
 }

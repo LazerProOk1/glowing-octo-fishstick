@@ -299,9 +299,9 @@ export function foodProjection(eco: Economy, world: World, tick: number, months 
 }
 
 /** Months to an empty store, starting at the next monthly update; 12 means a year or more. */
-export function foodForecast(eco: Economy, world: World, tick: number): number {
+export function foodForecast(eco: Economy, world: World, tick: number, armyWarriors = 0): number {
   if (eco.food <= 0) return 0;
-  const empty = foodProjection(eco, world, tick).findIndex((food) => food <= 0);
+  const empty = foodProjection(eco, world, tick, 12, armyWarriors).findIndex((food) => food <= 0);
   return empty < 0 ? 12 : empty + 1;
 }
 

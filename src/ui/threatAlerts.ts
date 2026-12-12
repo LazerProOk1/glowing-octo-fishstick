@@ -83,6 +83,8 @@ export class ThreatAlerts {
   private readonly rows = el('div', 'threat-alerts__rows');
   private readonly food = el('p', 'threat-alerts__food');
   private readonly buttons = new Map<number, HTMLButtonElement>();
+  private resizeObserver: ResizeObserver | undefined;
+  private resizeListener: (() => void) | undefined;
 
   constructor(parent: HTMLElement, above: readonly HTMLElement[], private readonly onProvince: (id: number) => void) {
     this.element.hidden = true;
@@ -107,8 +109,9 @@ export class ThreatAlerts {
       const bottom = Math.max(...above.map((bar) => bar.getBoundingClientRect().bottom));
       this.element.style.top = `${Math.ceil(bottom) + 4}px`;
     };
-    const resize = new ResizeObserver(align);
-    for (const bar of above) resize.observe(bar);
+    this.resizeListener = align;
+    this.resizeObserver = new ResizeObserver(align);
+    for (const bar of above) this.resizeObserver.observe(bar);
     window.addEventListener('resize', align);
   }
 
@@ -146,5 +149,13 @@ export class ThreatAlerts {
   reset(): void {
     this.monitor.reset();
     this.update('');
+  }
+
+  /** Disconnects the ResizeObserver and removes the window resize listener. */
+  dispose(): void {
+    this.resizeObserver?.disconnect();
+    this.resizeObserver = undefined;
+    if (this.resizeListener) window.removeEventListener('resize', this.resizeListener);
+    this.resizeListener = undefined;
   }
 }

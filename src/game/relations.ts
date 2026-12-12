@@ -137,12 +137,18 @@ function powerPair(eco: Economy, tribe: Tribe, armies?: readonly Army[]): [numbe
   ];
 }
 
-function weakerPayer(eco: Economy, tribe: Tribe, armies?: readonly Army[]): Side | undefined {
+/**
+ * Which side pays tribute in a peace deal, or null when the offer would be refused.
+ * Negotiation strength includes every army warrior, gathering ones too: the UI and the
+ * actual deal must agree.
+ */
+export function peaceTributePayer(
+  eco: Economy, tribe: Tribe, armies?: readonly Army[],
+): 'player' | 'tribe' | null {
   const [own, other] = powerPair(eco, tribe, armies);
-  if (own === other) return undefined;
-  if (other * 5 <= own * 4) return 'tribe';
   if (own * 5 <= other * 4) return 'player';
-  return undefined;
+  if (other * 5 <= own * 4 && other * 10 <= own * 7) return 'tribe';
+  return null;
 }
 
 export function peaceError(state: DiplomacyState, id: number, kind: PeaceKind): RelationError | null {
@@ -151,11 +157,12 @@ export function peaceError(state: DiplomacyState, id: number, kind: PeaceKind): 
   if (tribe.relation !== 'war') return 'notAtWar';
   const months = warMonths(tribe, state.eco.monthsRun);
   if (state.eco.monthsRun < firstPeaceMonth(tribe, state.eco.monthsRun)) return 'tooSoon';
-  const [own, other] = powerPair(state.eco, tribe, state.armies);
-  if (kind === 'white') return months >= 12 || other < own ? null : 'refused';
+  if (kind === 'white') {
+    const [own, other] = powerPair(state.eco, tribe, state.armies);
+    return months >= 12 || other < own ? null : 'refused';
+  }
   if (kind !== 'tribute') return 'refused';
-  const payer = weakerPayer(state.eco, tribe, state.armies);
-  return payer === 'player' || (payer === 'tribe' && other * 10 <= own * 7) ? null : 'refused';
+  return peaceTributePayer(state.eco, tribe, state.armies) === null ? 'refused' : null;
 }
 
 function makePeace<T extends RelationState>(state: T, tribe: Tribe, kind: PeaceKind, payer?: Side): T {
@@ -182,7 +189,8 @@ export function offerPeace<T extends RelationState>(state: T, id: number, kind: 
   const error = peaceError(state, id, kind);
   if (error) return error;
   const tribe = metTribe(state, id)!;
-  return makePeace(state, tribe, kind, kind === 'tribute' ? weakerPayer(state.eco, tribe, state.armies) : undefined);
+  const payer = kind === 'tribute' ? peaceTributePayer(state.eco, tribe, state.armies) ?? undefined : undefined;
+  return makePeace(state, tribe, kind, payer);
 }
 
 export function pactError(state: DiplomacyState, id: number): RelationError | null {
@@ -280,7 +288,7 @@ export function resolveRelationChoice<T extends RelationState>(
     const target = extra ? metTribe(state, extra.tribe) : tribe;
     if (!target || target.relation !== 'war' || warMonths(target, eco.monthsRun) < PEACE_MIN_MONTHS) return next;
     const kind = extra ? extra.peaceKind : pending.peaceKind ?? 'white';
-    const payer = kind === 'tribute' ? weakerPayer(eco, target, state.armies) : undefined;
+    const payer = kind === 'tribute' ? peaceTributePayer(eco, target, state.armies) ?? undefined : undefined;
     return kind === 'white' || payer ? makePeace(next, target, kind, payer) : next;
   }
   if (demandError(tribe, eco.monthsRun)) return next;

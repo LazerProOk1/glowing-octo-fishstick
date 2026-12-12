@@ -182,6 +182,20 @@ describe('new events', () => {
     expect(choiceVars(eco, eco.pending!, world, january).months).toBe(String(foodForecast(hungry, world, january)));
   });
 
+  it('hard winter accounts for player army warriors in food forecast', () => {
+    const january = 300;
+    // Civilians alone last through four months, so the event is not offered; a 300-warrior
+    // army eats that reserve in three, and both eligibility and the shown estimate change.
+    const marginal = tribe({ season: 'winter', food: 70_000 });
+    expect(foodForecast(marginal, world, january)).toBeGreaterThanOrEqual(4);
+    expect(ids(marginal, ctx({ tick: january }))).not.toContain('hardWinter');
+    expect(foodForecast(marginal, world, january, 300)).toBeLessThan(4);
+    expect(ids(marginal, ctx({ tick: january, armyWarriors: 300 }))).toContain('hardWinter');
+    const eco = pending('hardWinter', marginal, ctx({ tick: january, armyWarriors: 300 }));
+    expect(choiceVars(eco, eco.pending!, world, january, undefined, 300).months)
+      .toBe(String(foodForecast(marginal, world, january, 300)));
+  });
+
   it('stone circle needs 40 stone', () => {
     expect(ids(tribe({ stone: 3_999 }))).not.toContain('stoneCircle');
     const eco = pending('stoneCircle', tribe({ stone: 4_000 }));

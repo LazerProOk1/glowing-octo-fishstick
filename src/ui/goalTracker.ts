@@ -5,6 +5,7 @@ import { granaryGuide, type GranaryGuide } from './buildMenu';
 import { goalViews } from './chronicleModel';
 import { el } from './dom';
 import { icon } from './icons';
+import type { Settlers } from '../game/settlers';
 import './goalTracker.css';
 
 /** Active goals and their contextual action, in one bar for HUD layout and threat alignment. */
@@ -42,8 +43,8 @@ export class GoalTracker {
     return this.root;
   }
 
-  update(eco: Economy, world: World): void {
-    const goals = goalViews(eco, world);
+  update(eco: Economy, world: World, owners?: Int16Array, settlers?: readonly Settlers[]): void {
+    const goals = goalViews(eco, world, owners, settlers);
     this.guide = this.onGranary ? granaryGuide(eco, world) : null;
     const key = `${goals.map(({ id, progress }) => `${id}:${progress}`).join('|')}:${this.guide?.kind ?? ''}`;
     if (key === this.last) return;

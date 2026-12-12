@@ -91,6 +91,7 @@ export class ScoutPanel {
     const status = el('p', 'scout-panel__status');
     details.append(el('h2', 'scout-panel__name', name), status);
 
+    // The same button cancels the order when this scout is already being ordered.
     const lead = action(t('scout.manualOrder'), () => this.onLead(id));
     const auto = action(t('scout.auto'), () => this.onAuto(id));
     const actions = el('div', 'scout-panel__actions');

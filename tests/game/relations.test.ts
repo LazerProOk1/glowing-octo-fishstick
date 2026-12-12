@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { BASE_BIOMES } from '../../src/content/packs/base/biomes';
 import { newEconomy, report } from '../../src/game/economy';
+import type { Army } from '../../src/game/armies';
 import {
-  beginWar, declareWar, demandTribute, offerPeace, proposePact, relationOf, resolveRelationChoice,
-  tributeError, tributeOutlook, WAR_COST,
+  beginWar, declareWar, demandTribute, offerPeace, peaceTributePayer, proposePact, relationOf,
+  resolveRelationChoice, tributeError, tributeOutlook, WAR_COST,
 } from '../../src/game/relations';
 import { dangerWord, strength, warriors } from '../../src/game/strength';
 import type { Tribe } from '../../src/game/tribes';
@@ -89,6 +90,31 @@ describe('player relations', () => {
     expect(offerPeace(state, 2, 'tribute')).toMatchObject({
       tribes: [{ relation: 'truce', tribute: { payer: 'tribe', food: Math.max(100, Math.round(food * 5 / 10000) * 100), until: 72 } }],
       eco: { events: expect.arrayContaining([{ kind: 'peaceMade', tick: 900, tribe: 2, peaceKind: 'tribute' }]) },
+    });
+  });
+
+  it('picks the tribute payer from all army warriors, gathering included', () => {
+    const army = (id: number, owner: number, warriors: number, gatherDays: number): Army => ({
+      id, owner, province: owner === 1 ? 0 : 1, warriors, startWarriors: warriors, gatherDays,
+      task: 'defend', target: null, path: [], daysLeft: 0, battle: null, occupyDays: 0,
+    });
+    const atWar = (armies: Army[]) => {
+      const state = { ...beginWar(setup(100, 100), 2, 'tribe'), armies };
+      return { ...state, eco: { ...state.eco, monthsRun: 36 } };
+    };
+
+    // Ready strengths are 10.5 against 21, but gathering makes the player stronger.
+    const playerGathering = atWar([army(1, 1, 40, 2), army(2, 2, 10, 0)]);
+    expect(peaceTributePayer(playerGathering.eco, playerGathering.tribes[0]!, playerGathering.armies)).toBe('tribe');
+    expect(offerPeace(playerGathering, 2, 'tribute')).toMatchObject({
+      tribes: [{ tribute: { payer: 'tribe' } }],
+    });
+
+    // The mirrored case: the tribe gathers, so the player pays.
+    const enemyGathering = atWar([army(3, 1, 10, 0), army(4, 2, 40, 2)]);
+    expect(peaceTributePayer(enemyGathering.eco, enemyGathering.tribes[0]!, enemyGathering.armies)).toBe('player');
+    expect(offerPeace(enemyGathering, 2, 'tribute')).toMatchObject({
+      tribes: [{ tribute: { payer: 'player' } }],
     });
   });
 

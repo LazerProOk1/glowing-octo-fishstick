@@ -1,6 +1,7 @@
 import type { Army } from '../game/armies';
 import type { Clock } from '../game/clock';
 import type { Economy } from '../game/economy';
+import { ownersArray } from '../game/owners';
 import type { Settlers } from '../game/settlers';
 import { armyWarriorsByOwner } from '../game/strength';
 import type { Tribe } from '../game/tribes';
@@ -87,10 +88,13 @@ export function syncEconomyViews(
   armies?: readonly Army[],
 ): { shownFinds: readonly number[] | null; clock: Clock | null } {
   const tick = clock?.tick ?? 0;
+  const armyWarriors = armyWarriorsByOwner(armies ?? []).get(1) ?? 0;
   targets.view.setTowns(eco.provinces.map(({ id, pop }) => ({ province: id, pop })));
-  targets.hud.update(eco, world, tick, tribes, armyWarriorsByOwner(armies ?? []).get(1) ?? 0);
+  const territory = targets.alertVisibility ?? new Uint8Array(world.provinces.length);
+  const owners = ownersArray({ eco, tribes, vis: territory });
+  targets.hud.update(eco, world, tick, tribes, armyWarriors, owners, settlers);
   targets.bar.updateWars(tribes, eco.monthsRun, world.params.seed);
-  targets.side.updateEconomy(eco, world, settlers, tribes);
+  targets.side.updateEconomy(eco, world, settlers, tribes, owners);
   targets.tribeWindow.update(eco, tribes, world, armies);
   let nextShown = shownFinds;
   if (eco.knownFinds !== shownFinds) {
@@ -98,7 +102,7 @@ export function syncEconomyViews(
     targets.view.setFinds(findMarkers(world, eco));
     targets.tooltip.setFinds(knownFindNames(world, eco));
   }
-  targets.choiceModal.update(eco, world, tick, tribes);
+  targets.choiceModal.update(eco, world, tick, tribes, armyWarriors);
   let nextClock = clock;
   if (eco.pending !== null && clock && !clock.paused) {
     nextClock = { ...clock, paused: true };

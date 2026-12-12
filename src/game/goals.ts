@@ -4,7 +4,7 @@ import { authorityCap, totalPop, type Economy } from './economy';
 import type { GameEvent } from './events';
 import { feastError } from './feast';
 import { ownedFinds } from './finds';
-import { canSendSettlers } from './settlers';
+import { canSendSettlers, type Settlers } from './settlers';
 
 export type GoalId = 'firstWinter' | 'pop250' | 'granary' | 'feastDone' | 'secondVillage' | 'firstFind' | 'ownFind'
   | 'pop400' | 'fiveProvinces' | 'allWays' | 'eightProvinces'
@@ -64,15 +64,24 @@ export function goalProgress(eco: Economy, world: World, id: GoalId): { value: n
 }
 
 /** Prefer peaceful actions the current economy supports, without using hidden map data. */
-export function activeGoals(eco: Economy, world: World): GoalId[] {
+export function activeGoals(
+  eco: Economy,
+  world: World,
+  owners?: Int16Array,
+  settlers?: readonly Settlers[],
+): GoalId[] {
   const owned = new Set(eco.provinces.map(({ id }) => id));
-  // The border of owned land is visible. Without live owners or routes, this only checks for a potential target.
-  const hasBorderTarget = eco.provinces.some(({ id }) => world.provinces[id]?.neighbors.some((neighbor) => {
-    const target = world.provinces[neighbor];
-    return target?.isLand && !owned.has(neighbor)
+  const productive = (id: number): boolean => {
+    const target = world.provinces[id];
+    return target?.isLand === true && !owned.has(id)
+      && (owners?.[id] ?? 0) === 0
       && (world.biomes.find((biome) => biome.id === target.biome)?.economy?.capacity ?? 0) > 0;
-  }));
-  const canPrepareExpansion = hasBorderTarget && eco.provinces.some(({ id }) => canSendSettlers(eco, [], id) === null);
+  };
+  // An immediately actionable settlement: a free border target next to an origin that can send now.
+  // The border of owned land is always visible, so this reveals nothing about unmet tribes.
+  const canPrepareExpansion = eco.provinces.some(({ id }) =>
+    canSendSettlers(eco, settlers ?? [], id) === null
+    && (world.provinces[id]?.neighbors.some(productive) ?? false));
   const canBuildGranary = eco.provinces.some(({ id, slots }) => slots.some((slot, index) =>
     slot?.building === 'granary' || (slot === null && canBuild(eco, world, id, index, 'granary') === null)));
   const hasUnownedFind = eco.knownFinds.some((id) => !owned.has(id));

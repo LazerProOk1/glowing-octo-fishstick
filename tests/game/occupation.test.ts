@@ -227,4 +227,41 @@ describe('occupation, capture, tribe destruction and save v9', () => {
     expect(lost.eco.provinces.map((p) => p.id)).toEqual([0]);
     expect(lost.eco.events).toContainEqual({ kind: 'provinceLost', tick: 2, province: 1, by: 2 });
   });
+
+  it('round-trips occupationWarning event in save and validates its fields', () => {
+    const world = lineWorld(4);
+    const eco = newEconomy(world, [0, 1]);
+    const tribe = makeTribe(world, 2, [2, 3]);
+    eco.events.push({ kind: 'occupationWarning', tick: 100, province: 1, by: 2 });
+    const snap: GameSnapshot = {
+      worldKey: '#warning',
+      clock: { tick: 100, speed: 2 },
+      eco,
+      vis: startVisibility(world, [0, 1]),
+      scouts: newScouts(),
+      settlers: [],
+      tribes: [tribe],
+      armies: [],
+      battles: [],
+    };
+    const parsed = parseGame(serializeGame(snap))!;
+    expect(parsed.version).toBe(SAVE_VERSION);
+    expect(parsed.eco.events).toContainEqual({ kind: 'occupationWarning', tick: 100, province: 1, by: 2 });
+    expect(validSaveNeighboursForWorld(parsed, world)).toBe(true);
+
+    /** A round-tripped save with the warning replaced by the given fields. */
+    const withWarning = (event: Record<string, unknown>): ReturnType<typeof parseGame> => {
+      const raw = JSON.parse(serializeGame(snap)) as { eco: { events: Record<string, unknown>[] } };
+      const index = raw.eco.events.findIndex((entry) => entry.kind === 'occupationWarning');
+      raw.eco.events[index] = { kind: 'occupationWarning', tick: 100, province: 1, by: 2, ...event };
+      return parseGame(JSON.stringify(raw));
+    };
+
+    expect(withWarning({})).not.toBeNull();
+    expect(withWarning({ by: undefined })).toBeNull();
+    expect(withWarning({ tick: -1 })).toBeNull();
+    expect(withWarning({ province: 99 })).not.toBeNull();
+    expect(validSaveNeighboursForWorld(withWarning({ province: 99 })!, world)).toBe(false);
+    expect(validSaveNeighboursForWorld(withWarning({ by: 99 })!, world)).toBe(false);
+  });
 });

@@ -112,7 +112,8 @@ export function stepDay(
       tributesReceived = tributeReceivedFromStep(beforeRelations, tribes, eco.monthsRun);
     }
     eco = rollNeighbourChoice(eco, tribes, world, tick, settlers.map(({ target }) => target));
-    eco = rollChoice(eco, { world, tick, scouts: scouts.list.length });
+    const playerWarriors = armyWarriorsByOwner(armies).get(1) ?? 0;
+    eco = rollChoice(eco, { world, tick, scouts: scouts.list.length, armyWarriors: playerWarriors });
   }
   if (tick > 0 && (armies.length > 0 || battles.length > 0 || (eco.returningWarriors?.length ?? 0) > 0)) {
     const beforeProvinces = eco.provinces.length;

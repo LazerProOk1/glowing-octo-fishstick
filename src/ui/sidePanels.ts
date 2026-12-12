@@ -58,7 +58,12 @@ export class SidePanels {
   private readonly chronicle: ChroniclePanel;
   private readonly journal: JournalPanel;
   private opened: MenuId | null = null;
-  private data: { eco: Economy; world: World; settlers: readonly Settlers[] } | null = null;
+  private data: {
+    eco: Economy;
+    world: World;
+    settlers: readonly Settlers[];
+    owners?: Int16Array;
+  } | null = null;
   private tribes: readonly Tribe[] = [];
   private armyList: readonly Army[] = [];
   private orderingArmyId: number | null = null;
@@ -147,8 +152,14 @@ export class SidePanels {
     return true;
   }
 
-  updateEconomy(eco: Economy, world: World, settlers: readonly Settlers[] = [], tribes?: readonly Tribe[]): void {
-    this.data = { eco, world, settlers };
+  updateEconomy(
+    eco: Economy,
+    world: World,
+    settlers: readonly Settlers[] = [],
+    tribes?: readonly Tribe[],
+    owners?: Int16Array,
+  ): void {
+    this.data = { eco, world, settlers, owners };
     if (tribes !== undefined) {
       this.tribes = tribes;
       if (this.seenTribes === undefined) {
@@ -219,7 +230,7 @@ export class SidePanels {
   private render(): void {
     const { data, opened } = this;
     if (!data) return;
-    const { eco, world, settlers } = data;
+    const { eco, world, settlers, owners } = data;
     if (this.seen === undefined || opened === 'journal') this.seen = eco.events[eco.events.length - 1] ?? null;
     if (opened === 'neighbours' && this.seenTribes) {
       for (const tribe of this.tribes) {
@@ -237,7 +248,7 @@ export class SidePanels {
       );
     }
     else if (opened === 'neighbours') this.neighbours.update(eco, this.tribes, world, this.armyList);
-    else if (opened === 'chronicle') this.chronicle.update(eco, world, this.tribes);
+    else if (opened === 'chronicle') this.chronicle.update(eco, world, this.tribes, owners, settlers);
     else if (opened === 'journal') this.journal.update(eco.events, eco.seed, this.tribes);
   }
 

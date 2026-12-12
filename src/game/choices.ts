@@ -62,6 +62,8 @@ export interface ChoiceContext {
   tick: number;
   /** Scouts out in the land. */
   scouts: number;
+  /** Player warriors in armies (for food forecast). */
+  armyWarriors?: number;
 }
 
 interface ChoiceDef {
@@ -159,8 +161,8 @@ export const CHOICES: readonly ChoiceDef[] = [
   {
     id: 'hardWinter',
     options: [{ foodPercent: 20, authority: -4 }, { pop: -2, food: 40 }, { wood: -30, food: 35 }],
-    site: (eco, { world, tick }) => largestWhen(
-      eco, eco.season === 'winter' && foodForecast(eco, world, tick) < HARD_WINTER_MONTHS,
+    site: (eco, { world, tick, armyWarriors }) => largestWhen(
+      eco, eco.season === 'winter' && foodForecast(eco, world, tick, armyWarriors) < HARD_WINTER_MONTHS,
     ),
   },
   {
@@ -255,7 +257,7 @@ export function rollChoice(eco: Economy, ctx: ChoiceContext): Economy {
 
 /** Live values a choice's texts may mention: `{name}`, `{other}`, `{tribe}`, `{pop}`, `{food}`, `{wood}`, `{stone}`, `{months}`. */
 export function choiceVars(
-  eco: Economy, pending: PendingChoice, world: World, tick: number, tribeName?: string,
+  eco: Economy, pending: PendingChoice, world: World, tick: number, tribeName?: string, armyWarriors = 0,
 ): Record<string, string> {
   const { province, id } = pending;
   const owned = eco.provinces.find((entry) => entry.id === province);
@@ -271,7 +273,7 @@ export function choiceVars(
     const other = byPop(eco.provinces).find((entry) => entry.id !== province);
     if (other) vars.other = provinceName(eco.seed, other.id);
   }
-  if (id === 'hardWinter') vars.months = String(foodForecast(eco, world, tick));
+  if (id === 'hardWinter') vars.months = String(foodForecast(eco, world, tick, armyWarriors));
   return vars;
 }
 

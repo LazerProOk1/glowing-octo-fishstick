@@ -3,7 +3,7 @@ import type { Clock } from '../game/clock';
 import type { Economy } from '../game/economy';
 import { ownersArray } from '../game/owners';
 import { orderScout, type Scouts } from '../game/scouts';
-import { sendSettlers, type Settlers } from '../game/settlers';
+import { sendSettlers, type SettleTargetError, type Settlers } from '../game/settlers';
 import type { Tribe } from '../game/tribes';
 import { isVisible } from '../game/visibility';
 import { t } from '../i18n/ru';
@@ -21,10 +21,18 @@ import { isKnownTribeLand, tribeNameById } from './tribeSession';
 
 export type Order = { kind: 'scout'; id: number } | { kind: 'settlers'; home: number } | { kind: 'army'; id: number };
 
+/** Clicking the active manual-order button again cancels it; another scout replaces the order. */
+export function toggleScoutOrder(order: Order | null, id: number): Order | null {
+  return order?.kind === 'scout' && order.id === id ? null : { kind: 'scout', id };
+}
+
 export function orderHintText(order: Order | null, scouts?: Scouts): string | null {
   if (order?.kind === 'settlers') return settleHint(order.home);
   if (order?.kind === 'army') return t('army.marchHint');
-  if (order?.kind === 'scout') return scoutOrderHint(scouts?.list.find(({ id }) => id === order.id)?.auto);
+  if (order?.kind === 'scout') {
+    const scout = scouts?.list.find(({ id }) => id === order.id);
+    return scoutOrderHint(scout?.auto);
+  }
   return null;
 }
 
@@ -54,14 +62,26 @@ export interface OrderClickInput {
 export type OrderClickOutcome =
   | { kind: 'ignore' }
   | { kind: 'hint'; text: string }
-  | { kind: 'done'; eco?: Economy; scouts?: Scouts; settlers?: Settlers[]; armies?: Army[] };
+  | { kind: 'done'; eco?: Economy; scouts?: Scouts; settlers?: Settlers[]; armies?: Army[] }
+  | { kind: 'settleReject'; error: SettleTargetError; text: string };
 
 export function resolveOrderClick(input: OrderClickInput): OrderClickOutcome {
   const { order, target, world, eco, vis, clock, scouts, settlers, tribes, armies, settleMode } = input;
   if (order.kind === 'settlers') {
     if (!eco || !vis || !clock) return { kind: 'ignore' };
-    const result = trySendSettlers(eco, world, vis, settlers, tribes, order.home, target, clock.tick, settleMode);
-    return result ? { kind: 'done', eco: result.eco, settlers: result.groups } : { kind: 'ignore' };
+    const result = trySendSettlers(eco, world, vis, settlers, tribes, order.home, target, clock.tick);
+    if (!result) return { kind: 'ignore' };
+    if ('kind' in result) {
+      const { error } = result;
+      const text = error === 'taken'
+        ? isVisible(vis, target)
+          ? t('settle.taken').replace('{tribe}', tribeNameById(tribes, ownersArray({ eco, tribes, vis })[target] ?? 0, eco.seed))
+          : t('settle.unknown')
+        : t(`settle.${error}`);
+      settleMode.rejectText(text);
+      return { kind: 'settleReject', error, text };
+    }
+    return { kind: 'done', eco: result.eco, settlers: result.groups };
   }
   if (order.kind === 'army') {
     if (!eco) return { kind: 'ignore' };
@@ -96,21 +116,11 @@ export function trySendSettlers(
   home: number,
   target: number,
   tick: number,
-  settleMode: SettleMode,
-): { eco: Economy; groups: Settlers[] } | null {
+): { eco: Economy; groups: Settlers[] } | { kind: 'settleReject'; error: SettleTargetError } | null {
   const owners = ownersArray({ eco, tribes, vis });
   const result = sendSettlers(eco, world, vis, settlers, home, target, tick, owners);
   if (typeof result !== 'string') return result;
-  if (result === 'taken') {
-    if (isVisible(vis, target)) {
-      settleMode.rejectText(t('settle.taken').replace('{tribe}', tribeNameById(tribes, owners[target] ?? 0, eco.seed)));
-    } else {
-      settleMode.reject('unknown');
-    }
-  } else {
-    settleMode.reject(result);
-  }
-  return null;
+  return { kind: 'settleReject', error: result };
 }
 
 export function resetUnitOverlays(

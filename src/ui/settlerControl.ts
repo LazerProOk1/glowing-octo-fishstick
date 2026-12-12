@@ -87,6 +87,7 @@ export function settleDepartureModel(
 
 export function renderSettleDeparture(
   model: SettleDeparture, selected: number | null, onSelect: (home: number) => void, onSend: (home: number) => void,
+  focus: string | null = null,
 ): HTMLElement {
   const section = el('div', 'province-panel__action');
   if (model.blocker !== null) {
@@ -97,13 +98,16 @@ export function renderSettleDeparture(
   picker.append(el('legend', undefined, t('settleTarget.choose')));
   const send = el('button', 'ui-button province-panel__action-button', t('settle.send'));
   send.type = 'button';
+  send.setAttribute('data-settle-focus', 'send');
   let home = model.origins.find((origin) => origin.home === selected && origin.reason === null)?.home ?? null;
   send.disabled = home === null;
+  const inputs: { home: number; input: HTMLInputElement; disabled: boolean }[] = [];
   for (const origin of model.origins) {
     const option = el('input');
     option.type = 'radio';
     option.name = 'settler-origin';
     option.value = String(origin.home);
+    option.setAttribute('data-settle-focus', String(origin.home));
     option.disabled = origin.reason !== null;
     option.checked = origin.home === home;
     option.addEventListener('change', () => {
@@ -112,6 +116,7 @@ export function renderSettleDeparture(
       onSelect(home);
       send.disabled = false;
     });
+    inputs.push({ home: origin.home, input: option, disabled: option.disabled });
     const detail = origin.days === null ? origin.reason : t('settleTarget.travel').replace('{n}', String(origin.days));
     const row = el('label');
     row.append(option, `${origin.name} — ${detail}`);
@@ -119,6 +124,11 @@ export function renderSettleDeparture(
   }
   send.addEventListener('click', () => { if (home !== null) onSend(home); });
   section.append(renderChips(model.chips), picker, send);
+  if (focus === 'send' && !send.disabled) send.focus({ preventScroll: true });
+  else if (focus !== null) {
+    const target = inputs.find(({ home: key, disabled }) => String(key) === focus && !disabled)?.input;
+    target?.focus({ preventScroll: true });
+  }
   return section;
 }
 
@@ -201,6 +211,7 @@ export class SettleMode {
     if (home === null || !eco || !vis) {
       if (this.marked) view.setSettleMarks(null);
       this.marked = null;
+      this.clearTimer();
       return null;
     }
     const { marked } = this;
@@ -212,6 +223,12 @@ export class SettleMode {
     return 'error' in target ? settleTooltip(target) : renderCard(settleCard(world, eco, hovered, target.days));
   }
 
+  /** Cancels the rejection timer to avoid stale hints. */
+  clearTimer(): void {
+    clearTimeout(this.timer);
+    this.timer = undefined;
+  }
+
   /** A refused click: the reason replaces the hint for a moment. */
   reject(error: SettleError): void {
     this.rejectText(t(`settle.${error}`));
@@ -221,7 +238,8 @@ export class SettleMode {
     this.hint.textContent = text;
     clearTimeout(this.timer);
     this.timer = setTimeout(() => {
-      if (!this.hint.hidden) this.hint.textContent = t('settle.hint');
+      // Only clear our own message: another order may have replaced the hint meanwhile.
+      if (!this.hint.hidden && this.hint.textContent === text) this.hint.textContent = t('settle.hint');
     }, REJECT_MS);
   }
 }

@@ -31,7 +31,9 @@ import { clearSave } from './saveStore';
 import { changeClock, hireAutoScout, provinceCenter, ScoutPreview, scoutHireError } from './scoutControl';
 import { SessionOutcome } from './sessionOutcome';
 import { stepSessionClock } from './sessionStep';
-import { ArmyController, drawSessionUnits, orderHintText, resetUnitOverlays, resolveOrderClick, type Order } from './sessionUnits';
+import {
+  ArmyController, drawSessionUnits, orderHintText, resetUnitOverlays, resolveOrderClick, toggleScoutOrder, type Order,
+} from './sessionUnits';
 import { resetSessionViews, setSessionVisible, syncEconomyViews, syncWorldOverlays } from './sessionView';
 import { SettleMode, SettlePreview } from './settlerControl';
 import { SidePanels } from './sidePanels';
@@ -374,7 +376,8 @@ export class GameSession {
   };
 
   private readonly lead = (id: number): void => {
-    if (this.scouts.list.some((scout) => scout.id === id)) this.setOrder({ kind: 'scout', id });
+    if (!this.scouts.list.some((scout) => scout.id === id)) return;
+    this.setOrder(toggleScoutOrder(this.order, id));
   };
 
   private readonly beginSettling = (home: number): void => {
@@ -403,6 +406,11 @@ export class GameSession {
     });
     if (outcome.kind === 'ignore') return;
     if (outcome.kind === 'hint') { this.applyArmyHint(outcome.text); return; }
+    if (outcome.kind === 'settleReject') {
+      this.panel.showDepartureError(outcome.text);
+      return;
+    }
+    this.panel.showDepartureError(null);
     if (outcome.scouts) this.scouts = outcome.scouts;
     if (outcome.settlers) this.settlers = outcome.settlers;
     if (outcome.armies) this.setArmies(outcome.armies);
@@ -429,12 +437,13 @@ export class GameSession {
 
   private setOrder(order: Order | null): void {
     if (this.order === order) return;
+    this.settleMode.clearTimer();
     this.order = order;
     this.armyCtrl.marchHint = null;
     this.view.setOrdering(order !== null, order?.kind === 'settlers' || order?.kind === 'army');
     if (order?.kind !== 'scout') this.preview.clear();
     if (order?.kind !== 'settlers') this.settlePreview.clear();
-    const hint = orderHintText(order);
+    const hint = orderHintText(order, this.scouts);
     this.settleHint.textContent = hint;
     this.settleHint.hidden = hint === null;
     this.refreshScoutPanel();
@@ -462,6 +471,7 @@ export class GameSession {
     this.mapOwners = null;
     this.order = null;
     this.hovered = null;
+    this.settleMode.clearTimer();
     resetUnitOverlays(this.settleHint, this.preview, this.settlePreview, this.view, this.tooltip);
     this.armyRender.clear();
   }

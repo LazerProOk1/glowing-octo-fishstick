@@ -91,8 +91,8 @@ export function stepOccupation(input: StepOccupationInput): StepOccupationResult
       armies[idx] = { ...armies[idx]!, occupyDays: nextDays };
       if (nextDays > maxDays) maxDays = nextDays;
     }
-    // Warn when occupation is one day before capture (day 19 of 20), only for player-involved provinces.
-    if (maxDays === OCCUPY_DAYS - 1 && (defOwner === 1 || attackerOwner === 1)) {
+    // Warn when occupation is one day before capture (day 19 of 20), only for enemy occupation of player land.
+    if (maxDays === OCCUPY_DAYS - 1 && defOwner === 1 && attackerOwner !== 1) {
       events.push({ kind: 'occupationWarning', tick, province, by: attackerOwner });
     }
 
@@ -330,6 +330,7 @@ const ARMY_TASKS = ['defend', 'march', 'home'];
 
 export const ARMY_EVENT_KINDS: readonly string[] = [
   'battleStarted', 'battleEnded', 'provinceCaptured', 'provinceLost', 'tribeDestroyed', 'warriorsReturned',
+  'occupationWarning',
 ];
 
 function validSideReport(v: unknown): boolean {
@@ -376,6 +377,8 @@ export function validArmyEvent(v: Obj): boolean {
       && isNonnegInt(v.province) && isNonnegInt(v.warriors) && v.warriors >= 1;
     case 'tribeDestroyed': return onlyKeys(v, ['kind', 'tick', 'tribe', 'by'])
       && validTribeId(v.tribe) && validOwnerId(v.by);
+    case 'occupationWarning': return onlyKeys(v, ['kind', 'tick', 'province', 'by'])
+      && isNonnegInt(v.province) && validOwnerId(v.by);
     default: return false;
   }
 }

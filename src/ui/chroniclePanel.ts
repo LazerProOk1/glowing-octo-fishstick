@@ -1,5 +1,6 @@
 import type { Economy } from '../game/economy';
 import { victoryProgress } from '../game/outcome';
+import type { Settlers } from '../game/settlers';
 import type { Tribe } from '../game/tribes';
 import { t } from '../i18n/ru';
 import type { World } from '../sim/world/types';
@@ -53,7 +54,13 @@ export class ChroniclePanel {
     this.feast = new ActionBlock(t('feast.button'), onFeast);
   }
 
-  update(eco: Economy, world: World, tribes?: readonly Tribe[]): void {
+  update(
+    eco: Economy,
+    world: World,
+    tribes?: readonly Tribe[],
+    owners?: Int16Array,
+    settlers?: readonly Settlers[],
+  ): void {
     const blocker = feastBlocker(eco);
     const chips = feastChips(eco);
     const preview = feastPreview(eco);
@@ -61,7 +68,7 @@ export class ChroniclePanel {
     this.feastText.hidden = preview === null;
     this.feast.update(chips, blocker, blocker !== null || chips.some(({ short }) => short));
     const goals = el('ul', 'chronicle__goals');
-    for (const goal of goalViews(eco, world)) {
+    for (const goal of goalViews(eco, world, owners, settlers)) {
       const item = el('li', 'chronicle__goal');
       const head = el('div', 'chronicle__goal-head');
       head.append(el('span', 'chronicle__goal-title', goal.title), el('span', 'chronicle__progress ui-num', goal.progress));

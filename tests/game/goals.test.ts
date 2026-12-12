@@ -87,6 +87,22 @@ describe('goals', () => {
     }
   });
 
+  it('does not prioritize expansion into an occupied frontier', () => {
+    const eco = { ...newEconomy(world, [0]), provinces: [village(0, 50)] };
+    // Province 1 is the only border target and belongs to a known rival tribe.
+    const owners = Int16Array.from({ length: 3000 }, (_, i) => i === 1 ? 2 : 0);
+    expect(activeGoals(eco, world, owners)).not.toContain('secondVillage');
+    // With no ownership information the legacy potential-target behaviour stays.
+    expect(activeGoals(eco, world)).toContain('secondVillage');
+  });
+
+  it('does not prioritize expansion while every eligible origin has a settler on the road', () => {
+    const eco = { ...newEconomy(world, [0]), provinces: [village(0, 50)] };
+    const activeSettlers = [{ home: 0, province: 0, next: 1, progress: 0, path: [1], target: 1 }];
+    expect(activeGoals(eco, world)).toContain('secondVillage');
+    expect(activeGoals(eco, world, undefined, activeSettlers)).not.toContain('secondVillage');
+  });
+
   it('never pairs tribe-wide population thresholds, even when few goals remain', () => {
     const remaining = ['pop250', 'pop400', 'pop1000', 'fiveProvinces', 'eightProvinces'] as GoalId[];
     const eco = { ...newEconomy(world, [0]), provinces: [village(0, 50)],

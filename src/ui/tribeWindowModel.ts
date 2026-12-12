@@ -2,7 +2,7 @@ import type { Army } from '../game/armies';
 import { fillText } from '../game/choices';
 import type { Economy } from '../game/economy';
 import {
-  firstPeaceMonth, pactError, peaceError, tributeError, tributeOutlook, warError,
+  firstPeaceMonth, pactError, peaceError, peaceTributePayer, tributeError, tributeOutlook, warError,
   type PeaceKind, type RelationError,
 } from '../game/relations';
 import { musterByOwner, strengthHundredths } from '../game/strength';
@@ -132,6 +132,7 @@ export function tribeWindowModel(
 
   const ownTotalH = strengthHundredths(eco, ownMuster.ready + ownMuster.gathering);
   const otherTotalH = strengthHundredths(tribe.eco, otherMuster.ready + otherMuster.gathering);
+  const ptPayer = ptErr === null ? peaceTributePayer(eco, tribe, armies) : null;
   return {
     card,
     strengthText: card.strengthText,
@@ -178,7 +179,7 @@ export function tribeWindowModel(
       chips: [],
       disabled: ptErr !== null,
       reason: peaceBlocker(ptErr, 'tribute', peaceDate),
-      note: ptErr === null ? t(otherH * 10 <= ownH * 7 ? 'act.peaceTributeTribe' : 'act.peaceTributePlayer') : null,
+      note: ptPayer === null ? null : t(ptPayer === 'tribe' ? 'act.peaceTributeTribe' : 'act.peaceTributePlayer'),
     },
   };
 }
