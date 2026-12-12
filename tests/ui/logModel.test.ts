@@ -38,12 +38,67 @@ describe('logEntries', () => {
   });
 
   it('puts every event kind into nature or tribe, and nature+tribe never overlap', () => {
-    const all: GameEvent['kind'][] = ['winterStarts', 'springStarts', 'famine', 'disease', 'built', 'townGrew',
-      'scoutHired', 'scoutArrived', 'settled', 'settleFailed', 'mapExplored', 'found', 'goalDone', 'choiceMade',
-      'metTribe', 'unrestWarning', 'seceded', 'giftGiven', 'tradeDone'];
-    for (const kind of all) {
-      expect(matchesFilter(kind, 'nature') !== matchesFilter(kind, 'tribe')).toBe(true);
-      expect(matchesFilter(kind, 'all')).toBe(true);
+    const base = { tick: 1 };
+    const fixtures = {
+      winterStarts: { ...base, kind: 'winterStarts' },
+      springStarts: { ...base, kind: 'springStarts' },
+      unrestStarts: { ...base, kind: 'unrestStarts' },
+      unrestEnds: { ...base, kind: 'unrestEnds' },
+      famine: { ...base, kind: 'famine', deaths: 1 },
+      disease: { ...base, kind: 'disease', province: 1, deaths: 1 },
+      built: { ...base, kind: 'built', province: 1, building: 'farm' },
+      townGrew: { ...base, kind: 'townGrew', province: 1, tier: 2 },
+      scoutHired: { ...base, kind: 'scoutHired', province: 1 },
+      scoutArrived: { ...base, kind: 'scoutArrived', province: 1 },
+      settled: { ...base, kind: 'settled', province: 1 },
+      settleFailed: { ...base, kind: 'settleFailed', province: 1 },
+      mapExplored: { ...base, kind: 'mapExplored' },
+      found: { ...base, kind: 'found', province: 1, find: 'copper' },
+      goalDone: { ...base, kind: 'goalDone', goal: 'granary' },
+      choiceMade: { ...base, kind: 'choiceMade', choice: 'strangers', option: 1 },
+      neighbourChoice: { ...base, kind: 'neighbourChoice', choice: 'famineRequest', option: 0, tribe: 2 },
+      metTribe: { ...base, kind: 'metTribe', tribe: 2 },
+      tribeRumours: { ...base, kind: 'tribeRumours', tribe: 2, province: 1 },
+      unrestWarning: { ...base, kind: 'unrestWarning' },
+      seceded: { ...base, kind: 'seceded', tribe: 2, province: 1 },
+      giftGiven: { ...base, kind: 'giftGiven', tribe: 2, resource: 'food' },
+      tradeDone: { ...base, kind: 'tradeDone', tribe: 2, give: 'food', get: 'stone' },
+      battleStarted: { ...base, kind: 'battleStarted', province: 1, enemy: 2 },
+      battleEnded: { ...base, kind: 'battleEnded', province: 1, enemy: 2, report: {
+        province: 1, attacker: { owner: 1, start: 20, end: 15 },
+        defender: { owner: 2, start: 10, end: 3 }, winner: 1, terrain: 'plains',
+        river: false, ratio: 200, reasons: { ours: [], theirs: [] },
+      } },
+      provinceCaptured: { ...base, kind: 'provinceCaptured', province: 1, from: 2 },
+      provinceLost: { ...base, kind: 'provinceLost', province: 1, by: 2 },
+      occupationWarning: { ...base, kind: 'occupationWarning', province: 1, by: 2 },
+      warriorsReturned: { ...base, kind: 'warriorsReturned', province: 1, warriors: 19 },
+      tribeDestroyed: { ...base, kind: 'tribeDestroyed', tribe: 2, by: 1 },
+      victory: { ...base, kind: 'victory', reason: 'land' },
+      defeat: { ...base, kind: 'defeat', reason: 'noLand' },
+      warDeclared: { ...base, kind: 'warDeclared', tribe: 2, by: 'tribe' },
+      tributeRefused: { ...base, kind: 'tributeRefused', tribe: 2 },
+      raid: { ...base, kind: 'raid', tribe: 2, by: 'tribe', raids: 1, people: 1, food: 100 },
+      peaceMade: { ...base, kind: 'peaceMade', tribe: 2, peaceKind: 'white' },
+      pactSigned: { ...base, kind: 'pactSigned', tribe: 2, until: 120 },
+      tributeStarts: { ...base, kind: 'tributeStarts', tribe: 2, payer: 'tribe', food: 100, until: 24 },
+      tributeEnds: { ...base, kind: 'tributeEnds', tribe: 2, payer: 'tribe' },
+      allianceFormed: { ...base, kind: 'allianceFormed', tribe: 2, other: 3 },
+      tribeWar: { ...base, kind: 'tribeWar', tribe: 2, other: 3, atWar: true },
+    } satisfies Record<GameEvent['kind'], GameEvent>;
+    const keyKinds: ReadonlySet<GameEvent['kind']> = new Set<GameEvent['kind']>([
+      'famine', 'disease', 'found', 'settled', 'settleFailed', 'goalDone', 'townGrew', 'mapExplored',
+      'metTribe', 'tribeRumours', 'seceded', 'raid', 'battleEnded', 'provinceCaptured', 'provinceLost',
+      'tribeDestroyed', 'victory', 'defeat',
+    ]);
+    for (const [kind, event] of Object.entries(fixtures)) {
+      expect(event.kind).toBe(kind);
+      expect(matchesFilter(event.kind, 'nature') !== matchesFilter(event.kind, 'tribe')).toBe(true);
+      expect(matchesFilter(event.kind, 'all')).toBe(true);
+      const rows = logEntries([event], 'seed', 'all');
+      expect(rows).toHaveLength(1);
+      expect(rows[0]?.text).toBeTruthy();
+      expect(logEntries([event], 'seed', 'key')).toHaveLength(keyKinds.has(event.kind) ? 1 : 0);
     }
     expect(LOG_FILTERS.map(({ id }) => id)).toEqual(['all', 'key', 'tribe', 'nature']);
   });

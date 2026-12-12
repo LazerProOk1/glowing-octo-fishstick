@@ -8,7 +8,8 @@ import { MARK_DIM, MARK_VALID } from '../../src/render/provinceState';
 import { defaultParams } from '../../src/sim/world/params';
 import type { Province, World } from '../../src/sim/world/types';
 import {
-  SettleMode, SettlePreview, settleCard, settleDepartureModel, settleFacts, settleHint, settleMarks, settleTooltip, settlerMarker,
+  SettleMode, SettlePreview, replaceDepartureDetails, settleCard, settleDepartureModel, settleFacts, settleHint, settleMarks,
+  settleTooltip, settlerMarker,
 } from '../../src/ui/settlerControl';
 
 const provinces: Province[] = [[1], [0, 2, 3], [1], [1]].map((neighbors, id) => ({
@@ -130,6 +131,24 @@ describe('settleDepartureModel', () => {
     expect(settleDepartureModel(world, eco, vis, [], 1, Int16Array.of(1, 2, 0, 0))).toBeNull();
     expect(settleDepartureModel(world, eco, vis, [], 0)).toBeNull();
   });
+});
+
+it('restores a departure control only after mounting the refreshed content', () => {
+  let attached = false;
+  const focus = vi.fn(() => expect(attached).toBe(true));
+  const control = { disabled: false, focus };
+  const child = {} as HTMLElement;
+  const parent = {
+    replaceChildren: vi.fn(() => { attached = true; }),
+    querySelector: vi.fn(() => attached ? control : null),
+  } as unknown as HTMLElement;
+  replaceDepartureDetails(parent, 'send', child);
+  expect(parent.replaceChildren).toHaveBeenCalledWith(child);
+  expect(parent.querySelector).toHaveBeenCalledWith('[data-settle-focus="send"]');
+  expect(focus).toHaveBeenCalledExactlyOnceWith({ preventScroll: true });
+  control.disabled = true;
+  replaceDepartureDetails(parent, 'send', child);
+  expect(focus).toHaveBeenCalledTimes(1);
 });
 
 afterEach(() => vi.useRealTimers());

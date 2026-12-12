@@ -78,8 +78,12 @@ export class Hud {
     settlers?: readonly Settlers[],
   ): void {
     this.updateStocks(eco, world, tick, armyWarriors);
-    this.tracker.update(eco, world, owners, settlers);
+    this.updateGoals(eco, world, owners, settlers);
     this.feed.update(eco.events, eco.seed, nearOwnLand(eco, world), tribes);
+  }
+
+  updateGoals(eco: Economy, world: World, owners?: Int16Array, settlers?: readonly Settlers[]): void {
+    this.tracker.update(eco, world, owners, settlers);
   }
 
   updateStocks(eco: Economy, world: World, tick: number, armyWarriors: number): void {

@@ -118,6 +118,24 @@ describe('player relations', () => {
     });
   });
 
+  it('refuses tribute peace when neither side has any effective strength', () => {
+    const war = beginWar(setup(5, 5), 2, 'tribe');
+    const state = { ...war, eco: { ...war.eco, monthsRun: 36 } };
+    expect(peaceTributePayer(state.eco, state.tribes[0]!)).toBeNull();
+    expect(offerPeace(state, 2, 'tribute')).toBe('refused');
+  });
+
+  it('honours an incoming tribute offer at the original 80% threshold', () => {
+    const war = beginWar(setup(200, 150), 2, 'tribe');
+    const state = { ...war, eco: { ...war.eco, monthsRun: 36,
+      pending: { id: 'peaceOffer', province: null, tick: 900, tribe: 2, month: 36, peaceKind: 'tribute' } as const,
+    } };
+    expect(offerPeace(state, 2, 'tribute')).toBe('refused');
+    expect(resolveRelationChoice(state, 'peaceOffer', 2, 0)).toMatchObject({
+      eco: { pending: null }, tribes: [{ relation: 'truce', tribute: { payer: 'tribe' } }],
+    });
+  });
+
   it('allows tribute to the player at exactly 70% strength, but not above it', () => {
     const afterSixMonths = (tribePop: number) => {
       const atWar = beginWar(setup(200, tribePop), 2, 'tribe');

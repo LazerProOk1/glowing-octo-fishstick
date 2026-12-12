@@ -142,13 +142,19 @@ function powerPair(eco: Economy, tribe: Tribe, armies?: readonly Army[]): [numbe
  * Negotiation strength includes every army warrior, gathering ones too: the UI and the
  * actual deal must agree.
  */
+function tributePayer(
+  eco: Economy, tribe: Tribe, armies: readonly Army[] | undefined, opponentLimit: 7 | 8,
+): Side | null {
+  const [own, other] = powerPair(eco, tribe, armies);
+  if (own === other) return null;
+  if (own * 5 <= other * 4) return 'player';
+  return other * 10 <= own * opponentLimit ? 'tribe' : null;
+}
+
 export function peaceTributePayer(
   eco: Economy, tribe: Tribe, armies?: readonly Army[],
-): 'player' | 'tribe' | null {
-  const [own, other] = powerPair(eco, tribe, armies);
-  if (own * 5 <= other * 4) return 'player';
-  if (other * 5 <= own * 4 && other * 10 <= own * 7) return 'tribe';
-  return null;
+): Side | null {
+  return tributePayer(eco, tribe, armies, 7);
 }
 
 export function peaceError(state: DiplomacyState, id: number, kind: PeaceKind): RelationError | null {
@@ -288,7 +294,8 @@ export function resolveRelationChoice<T extends RelationState>(
     const target = extra ? metTribe(state, extra.tribe) : tribe;
     if (!target || target.relation !== 'war' || warMonths(target, eco.monthsRun) < PEACE_MIN_MONTHS) return next;
     const kind = extra ? extra.peaceKind : pending.peaceKind ?? 'white';
-    const payer = kind === 'tribute' ? peaceTributePayer(eco, target, state.armies) ?? undefined : undefined;
+    // An incoming offer retains its original, symmetric 80% acceptance threshold.
+    const payer = kind === 'tribute' ? tributePayer(eco, target, state.armies, 8) ?? undefined : undefined;
     return kind === 'white' || payer ? makePeace(next, target, kind, payer) : next;
   }
   if (demandError(tribe, eco.monthsRun)) return next;

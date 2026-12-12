@@ -169,8 +169,9 @@ export class SidePanels {
     this.render();
   }
 
-  updateTribes(tribes: readonly Tribe[]): void {
+  updateTribes(tribes: readonly Tribe[], owners?: Int16Array, settlers?: readonly Settlers[]): void {
     this.tribes = tribes;
+    if (this.data) this.data = { ...this.data, owners: owners ?? this.data.owners, settlers: settlers ?? this.data.settlers };
     if (this.seenTribes === undefined) {
       this.seenTribes = new Set(tribes.filter((tribe) => tribe.met).map((tribe) => tribe.id));
     }

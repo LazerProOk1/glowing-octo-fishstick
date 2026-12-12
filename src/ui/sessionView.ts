@@ -102,7 +102,7 @@ export function syncEconomyViews(
     targets.view.setFinds(findMarkers(world, eco));
     targets.tooltip.setFinds(knownFindNames(world, eco));
   }
-  targets.choiceModal.update(eco, world, tick, tribes, armyWarriors);
+  targets.choiceModal.update(eco, world, tick, tribes, armyWarriors, armies);
   let nextClock = clock;
   if (eco.pending !== null && clock && !clock.paused) {
     nextClock = { ...clock, paused: true };

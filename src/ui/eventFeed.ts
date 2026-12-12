@@ -244,8 +244,10 @@ function eventMessage(
       };
     case 'occupationWarning':
       return {
-        text: fillText(t('event.occupationWarning'), { name: provinceName(seed, event.province), tribe: name(event.by) }),
-        tone: 'warning', icon: 'authority',
+        text: event.by === 1
+          ? fillText(t('event.occupationWarning.ours'), { name: provinceName(seed, event.province) })
+          : fillText(t('event.occupationWarning'), { name: provinceName(seed, event.province), tribe: name(event.by) }),
+        tone: event.by === 1 ? 'neutral' : 'warning', icon: 'authority',
       };
     case 'tribeDestroyed':
       return {

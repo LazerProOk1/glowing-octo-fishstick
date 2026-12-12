@@ -86,8 +86,6 @@ export function tribeWindowModel(
   const peaceDate = formatMonthYear(firstPeaceMonth(tribe, month));
   const ownMuster = musters?.get(1) ?? { ready: 0, gathering: 0 };
   const otherMuster = musters?.get(tribe.id) ?? { ready: 0, gathering: 0 };
-  const ownH = strengthHundredths(eco, ownMuster.ready);
-  const otherH = strengthHundredths(tribe.eco, otherMuster.ready);
   const countsGathering = armies?.some((army) =>
     (army.owner === 1 || army.owner === tribe.id) && army.warriors > 0 && (army.gatherDays ?? 0) > 0);
   const state = { eco, tribes: [tribe], ...(armies ? { armies } : {}) };

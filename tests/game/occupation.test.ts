@@ -263,5 +263,13 @@ describe('occupation, capture, tribe destruction and save v9', () => {
     expect(withWarning({ province: 99 })).not.toBeNull();
     expect(validSaveNeighboursForWorld(withWarning({ province: 99 })!, world)).toBe(false);
     expect(validSaveNeighboursForWorld(withWarning({ by: 99 })!, world)).toBe(false);
+
+    // Version 11 saves from 214ff0f can also contain a player-issued occupation warning.
+    const legacy = withWarning({ by: 1 })!;
+    expect(validSaveNeighboursForWorld(legacy, world)).toBe(true);
+    const warning = legacy.eco.events.find((event) => event.kind === 'occupationWarning')!;
+    expect(eventRow(warning, eco.seed, [tribe])).toMatchObject({
+      tone: 'neutral', text: expect.stringContaining('Наше племя завершит захват'),
+    });
   });
 });

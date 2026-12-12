@@ -103,6 +103,18 @@ describe('goals', () => {
     expect(activeGoals(eco, world, undefined, activeSettlers)).not.toContain('secondVillage');
   });
 
+  it('prioritizes expansion from a distant eligible origin only if a land route exists', () => {
+    const map = { ...world, provinces: provinces.map((p) => ({
+      ...p, neighbors: p.id === 0 ? [1] : p.id === 1 ? [0, 2] : p.id === 2 ? [1] : [],
+    })) };
+    const eco = { ...newEconomy(map, [0, 1]), provinces: [village(0, 50), village(1, 17)] };
+    expect(activeGoals(eco, map)).toContain('secondVillage');
+    const disconnected = { ...map, provinces: map.provinces.map((p) => ({
+      ...p, neighbors: p.id === 0 ? [] : p.neighbors.filter((id) => id !== 0),
+    })) };
+    expect(activeGoals(eco, disconnected)).not.toContain('secondVillage');
+  });
+
   it('never pairs tribe-wide population thresholds, even when few goals remain', () => {
     const remaining = ['pop250', 'pop400', 'pop1000', 'fiveProvinces', 'eightProvinces'] as GoalId[];
     const eco = { ...newEconomy(world, [0]), provinces: [village(0, 50)],

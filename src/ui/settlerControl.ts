@@ -87,7 +87,6 @@ export function settleDepartureModel(
 
 export function renderSettleDeparture(
   model: SettleDeparture, selected: number | null, onSelect: (home: number) => void, onSend: (home: number) => void,
-  focus: string | null = null,
 ): HTMLElement {
   const section = el('div', 'province-panel__action');
   if (model.blocker !== null) {
@@ -101,7 +100,6 @@ export function renderSettleDeparture(
   send.setAttribute('data-settle-focus', 'send');
   let home = model.origins.find((origin) => origin.home === selected && origin.reason === null)?.home ?? null;
   send.disabled = home === null;
-  const inputs: { home: number; input: HTMLInputElement; disabled: boolean }[] = [];
   for (const origin of model.origins) {
     const option = el('input');
     option.type = 'radio';
@@ -116,7 +114,6 @@ export function renderSettleDeparture(
       onSelect(home);
       send.disabled = false;
     });
-    inputs.push({ home: origin.home, input: option, disabled: option.disabled });
     const detail = origin.days === null ? origin.reason : t('settleTarget.travel').replace('{n}', String(origin.days));
     const row = el('label');
     row.append(option, `${origin.name} — ${detail}`);
@@ -124,12 +121,15 @@ export function renderSettleDeparture(
   }
   send.addEventListener('click', () => { if (home !== null) onSend(home); });
   section.append(renderChips(model.chips), picker, send);
-  if (focus === 'send' && !send.disabled) send.focus({ preventScroll: true });
-  else if (focus !== null) {
-    const target = inputs.find(({ home: key, disabled }) => String(key) === focus && !disabled)?.input;
-    target?.focus({ preventScroll: true });
-  }
   return section;
+}
+
+/** Replace the panel content before focusing its newly attached controls. */
+export function replaceDepartureDetails(parent: HTMLElement, focus: string | null, ...children: HTMLElement[]): void {
+  parent.replaceChildren(...children);
+  if (focus === null) return;
+  const control = parent.querySelector<HTMLInputElement | HTMLButtonElement>(`[data-settle-focus="${focus}"]`);
+  if (control && !control.disabled) control.focus({ preventScroll: true });
 }
 
 export function settlerMarker(world: World, eco: Economy, group: Settlers, fraction: number): {

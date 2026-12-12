@@ -1,3 +1,4 @@
+import type { Army } from '../game/armies';
 import { canAfford, choiceOptions, choiceVars, fillText, type ChoiceEffect, type PendingChoice } from '../game/choices';
 import type { Economy } from '../game/economy';
 import type { RelationChoiceId } from '../game/relations';
@@ -85,9 +86,10 @@ function relationOption(name: RuKey, effects: EffectPart[]): ChoiceOption {
 function relationChoiceModel(
   eco: Economy, pending: PendingChoice, id: RelationChoiceId,
   world: World, tick: number, tribes: readonly Tribe[] | undefined, vars: Record<string, string>,
+  armies?: readonly Army[],
 ): ChoiceModel {
   const demand = id === 'tributeDemand';
-  const accepted = tribes && performChoice({ ...eco, pending }, [...tribes], world, tick, 0);
+  const accepted = tribes && performChoice({ ...eco, pending }, [...tribes], world, tick, 0, undefined, armies);
   const tribute = accepted?.tribes.find(({ id: otherId }) => otherId === pending.tribe)?.tribute;
   const effects: EffectPart[] = [];
   if (!demand) effects.push({ text: t('choice.fx.truce'), tone: 'positive' });
@@ -138,12 +140,13 @@ function relationChoiceModel(
 /** Everything the modal shows, with the province name and live numbers filled in. */
 export function choiceModel(
   eco: Economy, pending: PendingChoice, world: World, tick: number, tribes?: readonly Tribe[], armyWarriors = 0,
+  armies?: readonly Army[],
 ): ChoiceModel {
   const { id, province, tribe } = pending;
   const tribeText = tribe !== undefined ? tribeNameById(tribes, tribe, eco.seed) : undefined;
   const vars = { ...choiceVars(eco, pending, world, tick, tribeText, armyWarriors), season: t(`season.${eco.season}`) };
   if (id === 'peaceOffer' || id === 'tributeDemand') {
-    return relationChoiceModel(eco, pending, id, world, tick, tribes, { tribe: t('choice.unknownNeighbour'), ...vars });
+    return relationChoiceModel(eco, pending, id, world, tick, tribes, { tribe: t('choice.unknownNeighbour'), ...vars }, armies);
   }
   if (pending.people !== undefined) Object.assign(vars, { people: String(pending.people) });
   return {
@@ -187,13 +190,15 @@ export class ChoiceModal {
     this.root.hidden = true;
   }
 
-  update(eco: Economy, world: World, tick: number, tribes?: readonly Tribe[], armyWarriors = 0): void {
+  update(
+    eco: Economy, world: World, tick: number, tribes?: readonly Tribe[], armyWarriors = 0, armies?: readonly Army[],
+  ): void {
     const { pending } = eco;
     if (pending === null) {
       this.clear();
       return;
     }
-    const model = choiceModel(eco, pending, world, tick, tribes, armyWarriors);
+    const model = choiceModel(eco, pending, world, tick, tribes, armyWarriors, armies);
     const fresh = this.shown?.id !== pending.id || this.shown.tick !== pending.tick;
     this.shown = pending;
     this.root.hidden = false;

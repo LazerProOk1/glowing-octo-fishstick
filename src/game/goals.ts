@@ -77,11 +77,24 @@ export function activeGoals(
       && (owners?.[id] ?? 0) === 0
       && (world.biomes.find((biome) => biome.id === target.biome)?.economy?.capacity ?? 0) > 0;
   };
-  // An immediately actionable settlement: a free border target next to an origin that can send now.
-  // The border of owned land is always visible, so this reveals nothing about unmet tribes.
-  const canPrepareExpansion = eco.provinces.some(({ id }) =>
-    canSendSettlers(eco, settlers ?? [], id) === null
-    && (world.provinces[id]?.neighbors.some(productive) ?? false));
+  // Any eligible origin can reach a free border target by land, not only its own neighbours.
+  // Owned borders are visible. Traversal uses the same land connectivity as settler pathing.
+  const targets = new Set(eco.provinces.flatMap(({ id }) =>
+    (world.provinces[id]?.neighbors ?? []).filter(productive)));
+  const queue = targets.size === 0 ? [] : eco.provinces
+    .filter(({ id }) => canSendSettlers(eco, settlers ?? [], id) === null)
+    .map(({ id }) => id);
+  const seen = new Set(queue);
+  let canPrepareExpansion = false;
+  for (let i = 0; i < queue.length; i++) {
+    const id = queue[i]!;
+    if (targets.has(id)) { canPrepareExpansion = true; break; }
+    for (const neighbor of world.provinces[id]?.neighbors ?? []) {
+      if (seen.has(neighbor) || !world.provinces[neighbor]?.isLand) continue;
+      seen.add(neighbor);
+      queue.push(neighbor);
+    }
+  }
   const canBuildGranary = eco.provinces.some(({ id, slots }) => slots.some((slot, index) =>
     slot?.building === 'granary' || (slot === null && canBuild(eco, world, id, index, 'granary') === null)));
   const hasUnownedFind = eco.knownFinds.some((id) => !owned.has(id));

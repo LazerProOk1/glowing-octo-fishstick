@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BASE_BIOMES } from '../../src/content/packs/base/biomes';
+import type { Army } from '../../src/game/armies';
 import { newEconomy } from '../../src/game/economy';
 import type { GameEvent } from '../../src/game/events';
 import { tributeOutlook, WAR_COST, type RelationChoiceId } from '../../src/game/relations';
@@ -82,6 +83,18 @@ describe('relation choices in the session', () => {
       eco: { pending: null, authority: eco.authority, events: [{ kind: 'warDeclared', tick, tribe: 2, by: 'tribe' }] },
       tribes: [{ relation: 'war', warSince: 36 }],
     });
+  });
+
+  it('previews the actual tribute payer when gathering warriors change negotiation strength', () => {
+    const { eco, pending, tribes } = setup('peaceOffer');
+    const armies: Army[] = [{
+      id: 1, owner: 1, province: 0, warriors: 40, startWarriors: 40, gatherDays: 2,
+      task: 'defend', target: null, path: [], daysLeft: 0, battle: null, occupyDays: 0,
+    }];
+    const result = performChoice(eco, tribes, world, tick, 0, undefined, armies);
+    expect(result?.tribes[0]?.tribute?.payer).toBe('tribe');
+    const model = choiceModel(eco, pending, world, tick, tribes, 40, armies);
+    expect(model.options[0]?.effects[1]?.tone).toBe('positive');
   });
 
   it('previews the named peace offer, exact terms and refusal without mutating the session', () => {

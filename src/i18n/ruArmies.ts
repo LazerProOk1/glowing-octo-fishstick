@@ -114,6 +114,7 @@ export const ruArmies = {
   'event.provinceCaptured': 'Захвачена провинция «{name}» (было: «{tribe}»)',
   'event.provinceLost': 'Потеряна провинция «{name}» — заняло племя «{tribe}»',
   'event.occupationWarning': 'Провинция «{name}» будет захвачена племенем «{tribe}» завтра',
+  'event.occupationWarning.ours': 'Наше племя завершит захват провинции «{name}» завтра',
   'event.tribeDestroyed': 'Племя «{tribe}» уничтожено',
   'chronicle.tribeDestroyed': 'Племя «{tribe}» уничтожено.',
 } as const satisfies Record<string, string>;

@@ -11,7 +11,7 @@ import { icon } from './icons';
 import type { DiplomacyHandlers } from './neighboursModel';
 import { provincePanelModel, type PanelModel } from './provincePanelModel';
 import { attachRichTooltip, hideDetachedRichTooltip, hideRichTooltip, type CardRow, type TooltipCard, type TooltipHandle } from './richTooltip';
-import { renderSettleDeparture } from './settlerControl';
+import { renderSettleDeparture, replaceDepartureDetails } from './settlerControl';
 import { renderAttitudeMeter, renderTribeActions, renderTribeTitle } from './tribeActions';
 import { WayPicker } from './wayPicker';
 
@@ -131,7 +131,8 @@ export class ProvincePanel {
 
   update(model: PanelModel): void {
     const departure = model && 'departure' in model ? model.departure : null;
-    if (this.departureTarget !== (departure?.target ?? null)) {
+    const sameDeparture = this.departureTarget === (departure?.target ?? null);
+    if (!sameDeparture) {
       this.departureHome = null;
       this.showDepartureError(null);
     }
@@ -148,7 +149,7 @@ export class ProvincePanel {
     const focusedTrigger = this.triggers.findIndex((button) => button === document.activeElement);
     const focusedRecruit = this.recruitButtons.findIndex((button) => button === document.activeElement);
     const focusedTribeAction = (document.activeElement as { dataset?: { tribeAction?: string } } | null)?.dataset?.tribeAction;
-    const departureFocus = departureFocusKey(document.activeElement);
+    const departureFocus = sameDeparture ? departureFocusKey(document.activeElement) : null;
     this.construction = construction;
     this.triggers = [];
     this.recruitButtons.length = 0;
@@ -226,13 +227,12 @@ export class ProvincePanel {
       this.tierEl.tabIndex = -1;
       this.tierCard = null;
       this.tierTip.refresh();
-      this.details.replaceChildren(
+      replaceDepartureDetails(this.details, departureFocus,
         el('p', 'province-panel__secondary', model.status),
         ...(departure ? [
-          renderSettleDeparture(departure, this.departureHome, (home) => { this.departureHome = home; }, (home) => {
-            this.departureHome = null;
-            this.onSendSettlers(home, departure.target);
-          }, departureFocus),
+          renderSettleDeparture(departure, this.departureHome, (home) => {
+            this.departureHome = home; this.showDepartureError(null);
+          }, (home) => this.onSendSettlers(home, departure.target)),
           this.departureNote,
         ] : []),
         heading(t('province.landTitle')),

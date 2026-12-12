@@ -56,7 +56,7 @@ export interface OrderClickInput {
   settlers: readonly Settlers[];
   tribes: readonly Tribe[];
   armies: readonly Army[];
-  settleMode: SettleMode;
+  settleMode?: SettleMode;
 }
 
 export type OrderClickOutcome =
@@ -78,7 +78,7 @@ export function resolveOrderClick(input: OrderClickInput): OrderClickOutcome {
           ? t('settle.taken').replace('{tribe}', tribeNameById(tribes, ownersArray({ eco, tribes, vis })[target] ?? 0, eco.seed))
           : t('settle.unknown')
         : t(`settle.${error}`);
-      settleMode.rejectText(text);
+      settleMode?.rejectText(text);
       return { kind: 'settleReject', error, text };
     }
     return { kind: 'done', eco: result.eco, settlers: result.groups };
