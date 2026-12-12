@@ -49,7 +49,7 @@ const FLOAT_MATH = [
 const INT_EXPONENT = '[right.type="Literal"][right.raw=/^[0-9]+$/]';
 
 export default tseslint.config(
-  { ignores: ['dist', 'node_modules', '.superpowers'] },
+  { ignores: ['dist', 'node_modules', '.superpowers', 'tools/playtest/out'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
