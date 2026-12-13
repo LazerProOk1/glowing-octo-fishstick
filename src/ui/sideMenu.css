@@ -80,3 +80,9 @@
 .side-menu__badge[hidden] {
   display: none;
 }
+
+/* Eight menu buttons must remain reachable on short viewports. */
+@media (max-height: 600px) {
+  .side-menu { gap: 3px; max-height: calc(100dvh - var(--left-top, 64px) - 8px); overflow-y: auto; overflow-x: hidden; }
+  .side-menu__button { flex: 0 0 34px; height: 34px; }
+}

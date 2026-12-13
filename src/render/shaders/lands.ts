@@ -1,0 +1,20 @@
+// Administrative paint only on explicitly marked owned provinces. Values below 64 do not
+// interfere with existing settler/recruitment marks. The disconnected bit adds a cross hatch.
+export const LANDS_GLSL = /* glsl */ `
+vec4 landAdminPaint(float value, vec2 screen) {
+  int mark = int(round(value * 255.0));
+  if (mark <= 0 || mark >= 64) return vec4(0.0);
+  int band = mark / 16;
+  bool disconnected = (mark & 8) != 0;
+  vec3 colour = band == 1 ? PLAYER : band == 2 ? vec3(0.64, 0.51, 0.28) : vec3(0.54, 0.23, 0.165);
+  float opacity = band == 1 ? 0.13 : 0.25;
+  float stripe = abs(fract((screen.x + screen.y) / 8.0) - 0.5);
+  float crossStripe = abs(fract((screen.x - screen.y) / 9.0) - 0.5);
+  if (band == 3) opacity += 0.16 * (1.0 - smoothstep(0.04, 0.15, stripe));
+  if (disconnected) {
+    colour = mix(colour, vec3(0.31, 0.28, 0.23), 0.22);
+    opacity += 0.18 * (1.0 - smoothstep(0.04, 0.15, crossStripe));
+  }
+  return vec4(colour * opacity, opacity);
+}
+`;

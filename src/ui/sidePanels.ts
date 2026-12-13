@@ -10,6 +10,7 @@ import { t } from '../i18n/ru';
 import type { World } from '../sim/world/types';
 import type { BattleEndedEvent } from './armyControl';
 import type { ArmyPanelHandlers } from './armyPanel';
+import { LandsWindow, type LandsHandlers } from './landsWindow';
 import { MilitaryWindow } from './militaryWindow';
 import { ChroniclePanel } from './chroniclePanel';
 import { goalsSummary } from './chronicleModel';
@@ -28,6 +29,7 @@ import './sidePanels.css';
 
 export interface SidePanelHandlers {
   onProvince(id: number): void;
+  lands?: Omit<LandsHandlers, 'close' | 'showMap'>;
   onLead(id: number): void;
   onAuto(id: number): void;
   /** Extra block shown at the bottom of the armies panel (threat pause preferences). */
@@ -69,6 +71,7 @@ export class SidePanels {
   private readonly chronicle: ChroniclePanel;
   private readonly journal: JournalPanel;
   private readonly research: ResearchPanel;
+  private readonly lands: LandsWindow;
   private opened: MenuId | null = null;
   private data: {
     eco: Economy;
@@ -102,6 +105,9 @@ export class SidePanels {
     this.journal = new JournalPanel(handlers.onBattle);
     this.research = new ResearchPanel((state) => handlers.onResearch?.(state), () => this.close());
     this.section('technologies').append(this.research.element);
+    this.lands = new LandsWindow(this.section('lands'), { state: () => handlers.lands?.state() ?? null,
+      command: action => handlers.lands?.command(action) ?? null, route: ids => handlers.lands?.route(ids),
+      close: () => this.close(), showMap: handlers.onProvince, marks: marks => handlers.lands?.marks(marks), pause: () => handlers.lands?.pause?.() });
     this.list = new ProvinceListPanel((id) => this.handlers.onProvince(id));
     this.scouts = new ScoutPanel(this.section('scouts'), handlers.onLead, handlers.onAuto);
     const armyHandlers: ArmyPanelHandlers = {
@@ -150,10 +156,12 @@ export class SidePanels {
     }
     if (!this.data) return;
     if (this.opened === 'armies') this.handlers.onMusterMap?.(false);
+    if (this.opened === 'lands') this.lands.hide();
     this.handlers.onOpen();
     this.opened = id;
     this.root.classList.toggle('side-panel--research', id === 'technologies');
     this.root.classList.toggle('side-panel--military', id === 'armies');
+    this.root.classList.toggle('side-panel--lands', id === 'lands');
     const item = MENU_ITEMS.find((entry) => entry.id === id)!;
     this.title.textContent = t(item.name);
     for (const [key, section] of this.sections) section.hidden = key !== id;
@@ -167,6 +175,7 @@ export class SidePanels {
   close(): boolean {
     if (this.opened === null) return false;
     const military = this.opened === 'armies';
+    if (this.opened === 'lands') this.lands.hide();
     this.opened = null;
     if (military) this.handlers.onMusterMap?.(false);
     this.root.hidden = true;
@@ -243,6 +252,9 @@ export class SidePanels {
     }
   }
 
+  closeLandsDialog(): boolean { return this.opened === 'lands' && this.lands.closeDialog(); }
+  updateLands(): void { if (this.opened === 'lands') this.lands.update(); }
+
   selectMusterProvince(id: number): boolean { return this.opened === 'armies' && this.armiesPanel.selectProvince(id); }
 
   /** A new game or world: nothing is open, nothing is unread. */
@@ -262,6 +274,7 @@ export class SidePanels {
     this.armiesPanel.clear();
     this.neighbours.clear();
     this.research.clear();
+    this.lands.clear();
   }
 
   setVisible(on: boolean): void {
@@ -291,6 +304,7 @@ export class SidePanels {
     }
     else if (opened === 'neighbours') this.neighbours.update(eco, this.tribes, world, this.armyList);
     else if (opened === 'chronicle') this.chronicle.update(eco, world, this.tribes, owners, settlers, this.history);
+    else if (opened === 'lands') this.lands.update();
     else if (opened === 'technologies') this.research.update(eco, world, this.tribes, this.armyList);
     else if (opened === 'journal') this.journal.update(eco.events, eco.seed, this.tribes, this.history);
   }

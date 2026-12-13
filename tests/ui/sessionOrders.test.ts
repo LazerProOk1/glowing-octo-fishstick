@@ -44,6 +44,29 @@ function setup(food = 60_000) {
 afterEach(() => vi.useRealTimers());
 
 describe('session order lifecycle', () => {
+  it('updates administrative marks only on transitions and restores them after an order', () => {
+    const { orders, map } = setup();
+    const marks = Uint8Array.of(16, 0, 0);
+    orders.setLandsMarks(marks);
+    expect(map.setSettleMarks).toHaveBeenLastCalledWith(marks);
+    const calls = map.setSettleMarks.mock.calls.length;
+    orders.draw(); orders.draw();
+    expect(map.setSettleMarks).toHaveBeenCalledTimes(calls);
+    orders.lead(1);
+    expect(map.setSettleMarks).toHaveBeenLastCalledWith(null);
+    const next = Uint8Array.of(32, 0, 0);
+    orders.setLandsMarks(next);
+    expect(orders.order).toEqual({ kind: 'scout', id: 1 });
+    orders.set(null);
+    expect(map.setSettleMarks).toHaveBeenLastCalledWith(next);
+    orders.setLandsRoute([0, 1]);
+    expect(map.setScoutPaths).toHaveBeenLastCalledWith(expect.arrayContaining([expect.objectContaining({ preview: true })]));
+    orders.setLandsRoute([]);
+    orders.setLandsMarks(null);
+    expect(map.setScoutPaths).toHaveBeenLastCalledWith([]);
+    expect(map.setSettleMarks).toHaveBeenLastCalledWith(null);
+  });
+
   it('cancels the actual scout order without changing its auto setting', () => {
     const { orders, hint, state, armyHint } = setup();
     orders.lead(1);

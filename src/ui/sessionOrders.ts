@@ -31,6 +31,18 @@ interface OrderHost {
 export class SessionOrders {
   order: Order | null = null;
   hovered: number | null = null;
+  private landsRoute: readonly number[] = [];
+  private administrativeMarks: Uint8Array | null = null;
+  setLandsMarks(marks: Uint8Array | null): void {
+    if (marks && !this.administrativeMarks && this.order !== null) this.set(null);
+    const hadMarks = this.administrativeMarks !== null;
+    this.administrativeMarks = marks;
+    if (this.order === null && (marks || hadMarks)) this.view.setSettleMarks(marks);
+  }
+  setLandsRoute(ids: readonly number[]): void {
+    if (ids.length === this.landsRoute.length && ids.every((id, i) => id === this.landsRoute[i])) return;
+    this.landsRoute = [...ids]; this.draw();
+  }
   private readonly preview = new ScoutPreview();
   private readonly settlePreview = new SettlePreview();
   private readonly settleMode: SettleMode;
@@ -48,6 +60,7 @@ export class SessionOrders {
 
   set(order: Order | null): void {
     if (this.order === order) return;
+    if (this.order === null && order !== null && this.administrativeMarks) this.view.setSettleMarks(null);
     this.settleMode.clearTimer();
     if (this.order?.kind === 'recruit') this.view.setSettleMarks(null);
     this.order = order;
@@ -60,6 +73,7 @@ export class SessionOrders {
     this.hint.hidden = text === null;
     this.host.refresh();
     this.draw();
+    if (order === null && this.administrativeMarks) this.view.setSettleMarks(this.administrativeMarks);
     this.host.drawArmy();
   }
 
@@ -90,7 +104,7 @@ export class SessionOrders {
     const { world, clock, ...state } = this.host.state();
     if (!world || !clock) return;
     const hint = drawSessionUnits({
-      ...state, world, clock, order: this.order, hovered: this.hovered, preview: this.preview,
+      ...state, world, clock, landsRoute: this.landsRoute, order: this.order, hovered: this.hovered, preview: this.preview,
       settlePreview: this.settlePreview, settleMode: this.settleMode, view: this.view, tooltip: this.tooltip,
     });
     if (this.order?.kind === 'recruit' && state.eco) {
@@ -110,6 +124,9 @@ export class SessionOrders {
     if (this.order?.kind === 'recruit') this.view.setSettleMarks(null);
     this.order = null;
     this.hovered = null;
+    this.landsRoute = [];
+    if (this.administrativeMarks) this.view.setSettleMarks(null);
+    this.administrativeMarks = null;
     this.settleMode.clearTimer();
     resetUnitOverlays(this.hint, this.preview, this.settlePreview, this.view, this.tooltip);
   }
