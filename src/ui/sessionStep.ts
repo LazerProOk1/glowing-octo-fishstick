@@ -18,7 +18,7 @@ import { stepSettlers, type Settlers } from '../game/settlers';
 import { newStats, tributeReceivedFromStep, updateStats, type GameStats } from '../game/stats';
 import { armyWarriorsByOwner } from '../game/strength';
 import type { Tribe } from '../game/tribes';
-import { clearLostResearchContacts, stepEconomyResearch } from '../game/tech/integration';
+import { clearLostResearchContacts, observeNewResearchContacts, stepEconomyResearch } from '../game/tech/integration';
 import { sameVisibility, updateVisibility } from '../game/visibility';
 import type { World } from '../sim/world/types';
 import { stepArmyDay } from './armySession';
@@ -147,6 +147,7 @@ export function stepDay(
   }
   if (tribes !== previousTribes) ({ eco, tribes } = clearLostResearchContacts(eco, tribes, previousTribes));
   if (newMonth) ({ eco, tribes } = stepEconomyResearch(eco, tribes, world, armies, previousTribes, tick));
+  else if (tribes !== previousTribes) ({ eco, tribes } = observeNewResearchContacts(eco, tribes, world, previousTribes));
   stats = updateStats(stats, prevEvents, eco, { tributesReceived });
   if (newMonth && outcome === null) {
     const decided = gameOutcome({ eco, tribes, world });
