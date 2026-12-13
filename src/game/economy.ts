@@ -121,7 +121,7 @@ export function currentSeason(tick: number): Season {
 
 export function newEconomy(world: World, group: readonly number[]): Economy {
   return {
-    capitalId: group[0],
+    ...(group[0] === undefined ? {} : { capitalId: group[0] }),
     provinces: group.map((id, i) => {
       const pop = START_POP[i] ?? 30;
       return {
@@ -400,7 +400,10 @@ export function stepEconomy(
   const controlled = updateControl(eco, world, unrest, shortfall > 0, contested);
   const controls = new Map(controlled.provinces.map(p => [p.id, p]));
   const next: Economy = {
-    ...eco, capitalId: controlled.capitalId, provinces: provinces.map(p => ({ ...p, control: controls.get(p.id)!.control, lowControlMonths: controls.get(p.id)!.lowControlMonths })), food, wood, stone, authority, unrest, season,
+    ...controlled, provinces: provinces.map(p => {
+      const updated = controls.get(p.id)!;
+      return { ...p, control: updated.control, ...(updated.lowControlMonths === undefined ? {} : { lowControlMonths: updated.lowControlMonths }) };
+    }), food, wood, stone, authority, unrest, season,
     monthsRun: eco.monthsRun + 1,
     famineStreak: shortfall > 0 ? eco.famineStreak + 1 : 0,
   };

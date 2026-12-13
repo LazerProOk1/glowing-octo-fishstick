@@ -13,7 +13,11 @@ export function capitalOf(eco: Pick<Economy, 'capitalId' | 'provinces'>): number
 }
 export function reconcileCapital(eco: Economy): Economy {
   const capitalId = capitalOf(eco);
-  return capitalId === eco.capitalId ? eco : { ...eco, capitalId };
+  if (capitalId !== undefined) return capitalId === eco.capitalId ? eco : { ...eco, capitalId };
+  if (!('capitalId' in eco)) return eco;
+  const next = { ...eco };
+  delete next.capitalId;
+  return next;
 }
 
 export interface GovernanceProvince { id: number; distance: number | null; burden: number; uncovered: number }
@@ -65,7 +69,7 @@ export function updateControl(eco: Economy, world: World, unrest: boolean, famin
       - (unrest ? 5 : 0) - (famine ? 3 : 0) - (contested.has(p.id) ? 5 : 0);
     const control = Math.max(0, Math.min(100, controlOf(p) + delta));
     const lowControlMonths = control < 20 ? (p.lowControlMonths ?? 0) + 1 : p.lowControlMonths === undefined ? undefined : 0;
-    return { ...p, control, lowControlMonths };
+    return { ...p, control, ...(lowControlMonths === undefined ? {} : { lowControlMonths }) };
   });
   return { ...reconcileCapital(eco), provinces };
 }

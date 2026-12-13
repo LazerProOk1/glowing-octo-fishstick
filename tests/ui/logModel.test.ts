@@ -60,6 +60,7 @@ describe('logEntries', () => {
       metTribe: { ...base, kind: 'metTribe', tribe: 2 },
       tribeRumours: { ...base, kind: 'tribeRumours', tribe: 2, province: 1 },
       unrestWarning: { ...base, kind: 'unrestWarning' },
+      controlWarning: { ...base, kind: 'controlWarning', province: 1 },
       seceded: { ...base, kind: 'seceded', tribe: 2, province: 1 },
       giftGiven: { ...base, kind: 'giftGiven', tribe: 2, resource: 'food' },
       tradeDone: { ...base, kind: 'tradeDone', tribe: 2, give: 'food', get: 'stone' },
@@ -89,7 +90,7 @@ describe('logEntries', () => {
     const keyKinds: ReadonlySet<GameEvent['kind']> = new Set<GameEvent['kind']>([
       'famine', 'disease', 'found', 'settled', 'settleFailed', 'goalDone', 'townGrew', 'mapExplored',
       'metTribe', 'tribeRumours', 'seceded', 'raid', 'battleEnded', 'provinceCaptured', 'provinceLost',
-      'tribeDestroyed', 'victory', 'defeat',
+      'tribeDestroyed', 'victory', 'defeat', 'controlWarning',
     ]);
     for (const [kind, event] of Object.entries(fixtures)) {
       expect(event.kind).toBe(kind);

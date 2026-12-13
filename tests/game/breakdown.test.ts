@@ -149,8 +149,14 @@ describe('monthBreakdown', () => {
   });
 
   it('explains shrine income and the authority shortfall that cuts all production', () => {
-    const world = productiveWorld();
-    const eco = newEconomy(world, world.provinces.filter(({ isLand }) => isLand).slice(0, 8).map(({ id }) => id));
+    const base = productiveWorld();
+    const ids = base.provinces.filter(({ isLand }) => isLand).slice(0, 8).map(({ id }) => id);
+    // Six direct neighbours and one disconnected province; no dependence on map generation topology.
+    const world = { ...base, provinces: base.provinces.map(p => {
+      const i = ids.indexOf(p.id);
+      return i < 0 ? p : { ...p, neighbors: i === 0 ? ids.slice(1, 7) : i === 7 ? [] : [ids[0]!] };
+    }) };
+    const eco = newEconomy(world, ids);
     eco.authority = 0;
     eco.provinces = eco.provinces.map((p, i) => ({
       ...p, pop: i === 0 ? 8 : 9, way: 'fields',
@@ -160,8 +166,8 @@ describe('monthBreakdown', () => {
     expect(forecast.authority.lines).toEqual(expect.arrayContaining([
       expect.objectContaining({ key: 'people', amount: 106, detail: { people: 71 } }),
       expect.objectContaining({ key: 'shrines', amount: 100 }),
-      { key: 'distantVillages', amount: -70 },
-      { key: 'unrestAuthority', amount: 139 },
+      { key: 'upkeep', amount: -440, detail: { burden: 11, capacity: 7 } },
+      { key: 'unrestAuthority', amount: 234 },
     ]));
     expect(forecast.authority.total).toBe(0);
     const next = stepEconomy(eco, world, MONTH_DAYS[2]);
@@ -175,9 +181,9 @@ describe('monthBreakdown', () => {
       expect(line?.detail).toEqual({ percent: resource === 'food' ? 10 : 20 });
       expect(forecast[resource].total).toBe(next[resource] - eco[resource]);
     }
-    const recovered = monthBreakdown({ ...eco, authority: 139, unrest: true }, world, 0);
+    const recovered = monthBreakdown({ ...eco, authority: 234, unrest: true }, world, 0);
     expect(recovered.food.lines.some(({ key }) => key === 'unrest')).toBe(false);
-    expect(recovered.authority.total).toBe(-139);
+    expect(recovered.authority.total).toBe(-234);
   });
 
   it('separates ordinary growth from the bonus when opening stores cover two months of food', () => {
