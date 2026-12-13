@@ -1,3 +1,4 @@
+import { relocationEventText } from './relocationEventModel';
 import type { BattleReport } from '../game/battles';
 import { battleReasonLines } from './battleReasons';
 import type { HistoryState } from '../game/history';
@@ -145,6 +146,9 @@ function eventMessage(
         tone: 'neutral',
         icon: 'explore',
       };
+    case 'relocationStarted': case 'relocationRedirected': case 'relocationArrived': case 'relocationLost':
+    case 'relocationRefuge': case 'provinceAbandoned': case 'provinceReleased':
+      return { text: relocationEventText(event, seed)!, tone: event.kind === 'relocationLost' || event.kind === 'relocationRedirected' ? 'warning' : 'neutral', icon: 'authority' };
     case 'controlWarning':
       return { text: t('governance.warning').replace('{name}', provinceName(seed, event.province)), tone: 'warning', icon: 'authority' };
     case 'unrestWarning':
@@ -294,6 +298,7 @@ const TOAST_KINDS: ReadonlySet<GameEvent['kind']> = new Set<GameEvent['kind']>([
   'famine', 'disease', 'found', 'settled', 'settleFailed', 'goalDone', 'townGrew', 'mapExplored',
   'metTribe', 'tribeRumours', 'seceded', 'raid', 'battleEnded', 'provinceCaptured', 'provinceLost', 'tribeDestroyed',
   'victory', 'defeat', 'technologyCompleted', 'eraAdvanced', 'knownTribeEraAdvanced', 'controlWarning',
+  'relocationStarted', 'relocationRedirected', 'relocationArrived', 'relocationLost', 'relocationRefuge', 'provinceAbandoned', 'provinceReleased',
 ]);
 
 export function isKeyEventKind(kind: GameEvent['kind']): boolean {

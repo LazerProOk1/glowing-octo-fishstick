@@ -3,6 +3,7 @@ import { slotCount } from './buildings';
 import { isNeighbourChoiceId, type PendingChoice } from './choices';
 import type { Economy } from './economy';
 import { ARMY_EVENT_KINDS, validArmiesForWorld } from './occupation';
+import { relocationEventFits, validRelocationsForWorld } from './relocationSave';
 import type { RelationChoiceId, RelationEvent } from './relations';
 import type { GameSave } from './save';
 import { SETTLER_POP, settlerDays, type Settlers } from './settlers';
@@ -89,6 +90,8 @@ export function validSaveNeighboursForWorld(save: GameSave, world: World): boole
       if (pending.id === 'borderDispute' && !validSavedDispute(pending, save, world, tribe)) return false;
     }
     return events.every((event) => {
+      const relocation = relocationEventFits(event, world, known, save.clock.tick);
+      if (relocation !== undefined) return relocation;
       if (event.kind === 'controlWarning') return land(event.province);
       if (event.kind === 'choiceMade') return event.tribe === undefined || known(event.tribe);
       if (event.kind === 'neighbourChoice') return known(event.tribe) && (event.province === undefined || land(event.province));
@@ -115,7 +118,7 @@ export function validSaveNeighboursForWorld(save: GameSave, world: World): boole
     return !r.path?.length || prev === r.province;
   });
   return validArmiesForWorld(save.armies, save.battles, world, byId) && fits(save.eco)
-    && validReturns(save.eco)
+    && validReturns(save.eco) && validRelocationsForWorld(save.eco, world, save.clock.tick)
     && tribes.every(({ eco, wars, allies, warEnds }) =>
-      fits(eco) && validReturns(eco) && [...(wars ?? []), ...(allies ?? []), ...Object.keys(warEnds ?? {}).map(Number)].every((id) => byId.has(id)));
+      fits(eco) && validReturns(eco) && validRelocationsForWorld(eco, world, save.clock.tick) && [...(wars ?? []), ...(allies ?? []), ...Object.keys(warEnds ?? {}).map(Number)].every((id) => byId.has(id)));
 }

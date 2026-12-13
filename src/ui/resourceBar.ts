@@ -61,7 +61,7 @@ function authorityCell(eco: Economy, world: World | undefined, breakdown: Return
   const atCap = eco.authority >= capVal;
   const delta = signedAuthority(change);
   const upkeep = world ? governanceUpkeep(eco, world) : undefined;
-  const upkeepText = upkeep === undefined ? t('lands.upkeepUnknown') : `−${new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 }).format(upkeep / 100)}`;
+  const upkeepText = upkeep === undefined ? t('lands.upkeepUnknown') : upkeep === 0 ? '0' : `−${new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 }).format(upkeep / 100)}`;
   const unrest = eco.unrest ?? false;
   const note = [atCap && t('authority.capNote'), unrest && t('unrest.note'),
     upkeep !== undefined && t('lands.actualUpkeep').replace('{amount}', upkeepText)].filter(Boolean).join('\n');

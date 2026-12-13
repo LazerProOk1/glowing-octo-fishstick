@@ -22,6 +22,7 @@ import type { Scouts } from './scouts';
 import type { Settlers } from './settlers';
 import { newStats, validStats, type GameStats } from './stats';
 import { MAX_ATTITUDE_MEMORY, MEMORY_REASONS, type Tribe } from './tribes';
+import { validRelocationEvent, validRelocations } from './relocationSave';
 import { validMusterOrders } from './recruitment';
 import { deserializeResearch, serializeResearch } from './tech/save';
 import { validResearchEvent } from './tech/saveEvents';
@@ -153,6 +154,8 @@ function validRelationEvent(v: Obj): boolean {
 
 function validEvent(v: unknown): v is GameEvent {
   if (!isObj(v) || !isStr(v.kind) || !isInt(v.tick)) return false;
+  const relocation = validRelocationEvent(v);
+  if (relocation !== undefined) return relocation;
   const research = validResearchEvent(v);
   if (research !== undefined) return research;
   if (RELATION_EVENT_KINDS.includes(v.kind)) return validRelationEvent(v);
@@ -220,7 +223,7 @@ function validEconomy(v: unknown): v is Economy {
     && isInt(v.famineStreak) && Array.isArray(v.events) && v.events.every(validEvent)
     && isIntList(v.knownFinds) && Array.isArray(v.goalsDone) && v.goalsDone.every((g) => oneOf(GOAL_IDS, g))
     && validPending(v.pending) && Array.isArray(v.pendingContacts) && v.pendingContacts.every(validTribeId)
-    && validChoiceMonths(v.lastChoiceMonth) && validMusterOrders(v)
+    && validChoiceMonths(v.lastChoiceMonth) && validMusterOrders(v) && validRelocations(v)
     && (v.fallenTribes === undefined || (Array.isArray(v.fallenTribes) && v.fallenTribes.every(validFallenTribe)))
     && (v.returningWarriors === undefined || (Array.isArray(v.returningWarriors) && v.returningWarriors.every(validReturningWarriors)))
     && (v.lastContactMonth === undefined || isNonnegativeInt(v.lastContactMonth));
