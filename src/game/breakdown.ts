@@ -8,7 +8,8 @@ import {
   starvationLosses, totalPop, winterFirewood,
   type Economy, type ProvinceEco, type ProvinceReport,
 } from './economy';
-import { findAuthority, hasFlint, spoilagePercent } from './finds';
+import { findAuthority, hasFlint } from './finds';
+import { economyModifiers, economySpoilage, prestigeResearchIncome, provinceModifiers } from './tech/economyEffects';
 import { applyMigration } from './migration';
 import { seasonOfMonth, type Season } from './seasons';
 import { WAY_SEASON_PERCENT } from './ways';
@@ -68,11 +69,13 @@ function section(lines: readonly BreakdownLine[]): BreakdownSection {
 
 /** Production lines of one province for the given season; they add up to its `report` numbers. */
 function provinceParts(
-  world: World, province: ProvinceEco, season: Season, flint: boolean, unrest: boolean,
+  world: World, province: ProvinceEco, season: Season, flint: boolean, unrest: boolean, eco: Economy,
 ): Parts & { eat: BreakdownLine; actual: ProvinceReport } {
   const plain = { ...province, settling: 0, retrain: 0 };
   const calm = report(world, province, season, 0, flint);
-  const actual = unrest ? report(world, province, season, 0, flint, true) : calm;
+  const beforeResearch = unrest ? report(world, province, season, 0, flint, true) : calm;
+  const actual = report(world, province, season, 0, flint, unrest, provinceModifiers(eco, world, province));
+  const technologyLine = (kind: keyof Parts): BreakdownLine => ({ key: 'research', amount: actual.produce[kind] - beforeResearch.produce[kind] });
   const full = report(world, plain, season, 0, flint);
   const noFlint = report(world, plain, season, 0, false);
   const stoneYield = world.biomes.find(({ id }) => id === world.provinces[province.id]!.biome)?.economy?.stone ?? 0;
@@ -89,15 +92,15 @@ function provinceParts(
     });
   }
   const unrestLine = (kind: keyof Parts): BreakdownLine => ({
-    key: 'unrest', amount: actual.produce[kind] - calm.produce[kind], detail: { percent: kind === 'food' ? 10 : 20 },
+    key: 'unrest', amount: beforeResearch.produce[kind] - calm.produce[kind], detail: { percent: kind === 'food' ? 10 : 20 },
   });
-  food.push(penalty(calm.produce.food - full.produce.food), unrestLine('food'));
+  food.push(penalty(calm.produce.food - full.produce.food), unrestLine('food'), technologyLine('food'));
   const material = (kind: 'wood' | 'stone'): BreakdownLine[] => [
     { key: 'work', amount: noFlint.produce[kind] - (kind === 'stone' ? quarryAmount : 0), detail: { n: 1 } },
     ...(kind === 'stone' ? [{ key: 'quarry', amount: quarryAmount }] : []),
     { key: 'flint', amount: full.produce[kind] - noFlint.produce[kind], detail: { n: 1 } },
     { key: 'settling', amount: calm.produce[kind] - full.produce[kind], detail: { n: 1 } },
-    unrestLine(kind),
+    unrestLine(kind), technologyLine(kind),
   ];
   return {
     food, wood: material('wood'), stone: material('stone'), actual,
@@ -109,7 +112,7 @@ function provinceParts(
 export function provinceBreakdown(eco: Economy, world: World, id: number): ProvinceBreakdown | null {
   const province = eco.provinces.find((entry) => entry.id === id);
   if (!province) return null;
-  const { eat, food, wood, stone } = provinceParts(world, province, eco.season, hasFlint(eco, world, id), eco.unrest ?? false);
+  const { eat, food, wood, stone } = provinceParts(world, province, eco.season, hasFlint(eco, world, id), eco.unrest ?? false, eco);
   return { food: section([...food, eat]), wood: section(wood), stone: section(stone) };
 }
 
@@ -118,10 +121,11 @@ export function monthBreakdown(eco: Economy, world: World, tick: number, armyWar
   const season = seasonOfMonth(dateOfTick(tick).month % 12 + 1);
   const rawAuthority = monthlyAuthority(eco, world);
   const unrest = rawAuthority < 0;
-  const parts = eco.provinces.map((province) => provinceParts(world, province, season, hasFlint(eco, world, province.id), unrest));
+  const parts = eco.provinces.map((province) => provinceParts(world, province, season, hasFlint(eco, world, province.id), unrest, eco));
   const reports = parts.map(({ actual }) => actual);
   const population = totalPop(eco);
-  const spoilage = spoilagePercent(eco, world);
+  const spoilage = economySpoilage(eco, world);
+  const mods = economyModifiers(eco);
   const protectedFood = builtFoodCap(eco);
 
   const armyFood = armyWarriors * FOOD_PER_PERSON;
@@ -133,7 +137,8 @@ export function monthBreakdown(eco: Economy, world: World, tick: number, armyWar
   const sumKind = (kind: 'food' | 'wood' | 'stone'): BreakdownLine[] => parts.flatMap((entry) => entry[kind]);
   const woodBase = sumKind('wood');
   const availableWood = eco.wood + woodBase.reduce((sum, { amount }) => sum + amount, 0);
-  const firewood = winterFirewood(season, population);
+  const firewood = Math.floor(winterFirewood(season, population) * (100 + mods.winterFirewood) / 100);
+  const riskChance = (pop: number, cap: number): number => Math.floor(diseaseChance(pop, cap, season, cold) * (100 + mods.diseaseChance) / 100);
   const cold = firewood > availableWood;
   const burnedWood = Math.min(availableWood, firewood);
   let growth = 0;
@@ -150,13 +155,13 @@ export function monthBreakdown(eco: Economy, world: World, tick: number, armyWar
     plenty += month.growth - baseGrowth;
     crowd += month.crowd;
     if (month.crowd > 0) crowded++;
-    if (diseaseChance(month.pop, cap, season, cold) > DISEASE_CHANCE.base) risky++;
+    if (riskChance(month.pop, cap) > Math.floor(DISEASE_CHANCE.base * (100 + mods.diseaseChance) / 100)) risky++;
     return {
       ...province, pop: month.pop,
       slots: province.slots.map((slot) => slot && slot.monthsLeft > 0 ? { ...slot, monthsLeft: slot.monthsLeft - 1 } : slot),
     };
   });
-  const risk = Math.floor(Math.max(0, ...next.map(({ pop }, i) => diseaseChance(pop, reports[i]!.cap, season, cold))) / 10);
+  const risk = Math.floor(Math.max(0, ...next.map(({ pop }, i) => riskChance(pop, reports[i]!.cap))) / 10);
   // Disease is a risk note, not part of this projection; project migration after ordinary growth.
   applyMigration(world, next, reports);
   const after: Economy = { ...eco, provinces: next };
@@ -191,6 +196,8 @@ export function monthBreakdown(eco: Economy, world: World, tick: number, armyWar
     { key: 'shrines', amount: shrineAuthority(eco), detail: { n: shrineCount } },
     { key: 'upkeep', amount: -authorityUpkeep(eco.provinces.length), detail: { provinces: eco.provinces.length } },
     { key: 'distantVillages', amount: -distantUpkeep(eco, world) },
+    { key: 'research', amount: Math.floor(populationAuthority(population) * (100 + mods.populationAuthority) / 100) - populationAuthority(population)
+      + prestigeResearchIncome(eco, world) + authorityUpkeep(eco.provinces.length) - Math.floor(authorityUpkeep(eco.provinces.length) * (100 + mods.territorialUpkeep) / 100) },
     { key: 'unrestAuthority', amount: Math.max(0, -rawAuthority) },
     { key: 'bound', amount: Math.min(0, authorityCap(eco) - rawAuthority) },
   ];
