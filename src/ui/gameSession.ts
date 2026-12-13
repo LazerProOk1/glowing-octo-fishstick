@@ -35,7 +35,7 @@ import { initialSessionHistory, restoredSessionHistory } from './sessionHistory'
 import { stepSessionClock } from './sessionStep';
 import { ArmyController, type OrderClickOutcome } from './sessionUnits';
 import { applyLandsCommand, type LandsHost } from './sessionLands';
-import { applyBuildCommand } from './sessionBuild';
+import { bindBuildHost } from './sessionBuild';
 import { SessionOrders } from './sessionOrders';
 import { resetSessionViews, setSessionVisible, syncEconomyViews, syncWorldOverlays } from './sessionView';
 import { SettlePreview } from './settlerControl';
@@ -89,7 +89,7 @@ export class GameSession {
     this.settleHint.setAttribute('role', 'status');
     this.bar.element.append(this.settleHint);
     this.hud = new Hud(parent, () => this.side.show('chronicle'), this.openBattle, this.flyToProvince, (guide) => {
-      this.side.showGranary(guide.province);
+      this.side.showGranary(guide.province, guide.kind === 'working');
       if (this.world) this.view.reveal(provinceCenter(this.world, guide.province), PROVINCE_FLIGHT_MS, this.side.coverRight());
     });
     this.choiceModal = new ChoiceModal(parent, this.pick);
@@ -107,12 +107,12 @@ export class GameSession {
     });
     this.side = new SidePanels(parent, this.hud.bars, {
       onProvince: this.flyToProvince, onLead: this.lead, onAuto: this.toggleScoutAuto,
-      lands: this.landsHandlers(), construction: {
+      lands: this.landsHandlers(), construction: bindBuildHost({
         state: () => this.eco && this.world ? { eco: this.eco, world: this.world, armies: this.armies, tribes: this.tribes } : null,
-        command: action => { if (!this.eco || !this.world) return null; const result = applyBuildCommand({ eco: this.eco, world: this.world, armies: this.armies, tribes: this.tribes }, action); if (typeof result === 'string') return result; this.refreshEconomy(result); this.autosave(); return null; },
+        selectedProvince: () => this.selection, updateInfo: () => { if (this.orders.order === null) this.tooltip.setOrderInfo(this.orders.hovered, this.side.buildMapInfo(this.orders.hovered)); },
         marks: marks => { this.orders.setLandsMarks(marks); if (this.orders.order === null) this.view.setOrdering(marks !== null, marks !== null); if (!marks) this.tooltip.setOrderInfo(null, null); },
         hover: id => this.view.setHoveredProvince(id), locate: id => { if (this.world) this.view.reveal(provinceCenter(this.world, id), PROVINCE_FLIGHT_MS, this.side.coverRight()); },
-      },
+      }, eco => { this.refreshEconomy(eco); this.autosave(); }),
       onArmyDefend: (id) => this.armyCtrl.setTask(id, 'defend'), onArmyMarch: (id) => this.armyCtrl.march(id),
       onArmyHome: (id) => this.armyCtrl.setTask(id, 'home'), onArmyDisband: (id) => this.armyCtrl.disband(id),
       onArmyMerge: (province) => this.armyCtrl.merge(province), armySettings: this.hud.threats.settings,
@@ -140,7 +140,7 @@ export class GameSession {
       armyHint: (text) => { this.armyCtrl.marchHint = text; this.armyCtrl.refresh(); },
       drawArmy: () => this.armyCtrl.draw(),
       departureError: (text) => this.panel.showDepartureError(text),
-      commit: this.commitOrder, selectMuster: (id) => this.side.selectMusterProvince(id),
+      commit: this.commitOrder, selectMuster: (id) => this.side.selectMusterProvince(id), buildInfo: id => this.side.buildMapInfo(id),
     });
     this.panel = new ProvincePanel(parent, () => {
       if (this.orders.order?.kind === 'settlers') this.orders.set(null); this.selectProvince(null);

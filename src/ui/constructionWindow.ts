@@ -21,6 +21,10 @@ export class ConstructionWindow {
   private readonly add = button(t('construction.add'), () => this.place());
   private readonly locate = button(t('construction.locate'), () => { if (this.selected !== null) this.host.locate(this.selected); });
   private readonly status = el('p', 'construction__warning');
+  private readonly sitesPane = el('section', 'construction__pane');
+  private readonly queuePane = el('section', 'construction__pane');
+  private readonly sitesTab = button(t('construction.provinces'), () => this.showSites());
+  private readonly queueTab = button(t('construction.queue'), () => this.showQueue());
   private readonly nodes = new Map<number, HTMLElement>();
   private readonly rows = new Map<number, (row: BuildCandidate) => void>();
   private readonly queue: ConstructionQueue;
@@ -37,7 +41,7 @@ export class ConstructionWindow {
     for (const category of BUILD_CATEGORIES) {
       left.append(el('h4', 'construction__category', t(`construction.${category.id}`)));
       for (const id of category.buildings) {
-        const b = button('', () => { this.building = id; this.status.textContent = ''; this.update(); });
+        const b = button('', () => { this.building = id; this.showSites(); this.status.textContent = ''; this.update(); });
         b.classList.add('construction__building');
         const text = el('span', 'construction__building-text');
         const terms = el('span', 'construction__note ui-num');
@@ -56,12 +60,16 @@ export class ConstructionWindow {
     this.add.classList.add('ui-button--primary');
     this.status.setAttribute('role', 'status');
     this.queue = new ConstructionQueue(action => this.run(action), id => {
-      this.selectProvince(id); this.host.locate(id);
+      this.selectProvince(id, false); this.host.locate(id);
     });
     const actions = el('div', 'construction__actions');
     actions.append(this.add, this.locate);
-    right.append(el('h3', '', t('construction.provinces')), this.sort, this.list, this.empty,
-      this.details, actions, this.status, el('h3', '', t('construction.queue')), this.queue.element);
+    const tabs = el('div', 'construction__tabs');
+    tabs.append(this.sitesTab, this.queueTab);
+    this.sitesPane.append(el('h3', '', t('construction.provinces')), this.sort, this.list, this.empty, this.details, actions);
+    this.queuePane.append(el('h3', '', t('construction.queue')), this.queue.element);
+    right.append(tabs, this.sitesPane, this.queuePane, this.status);
+    this.showSites();
     this.element.append(header, this.summary, left, right);
     parent.append(this.element);
   }
@@ -76,10 +84,10 @@ export class ConstructionWindow {
     this.cached = { state, building: this.building, model };
     const rows = sortBuildCandidates(model.rows, this.sort.value as BuildSort);
     if (!rows.some(p => p.id === this.selected)) this.selected = rows[0]?.id ?? null;
-    const marksKey = rows.map(r => r.id + ':' + r.status).sort().join(',');
+    const marksKey = this.selected + '|' + rows.map(r => r.id + ':' + r.status).sort().join(',');
     if (marksKey !== this.marksKey) {
       this.marksKey = marksKey;
-      this.host.marks(constructionMarks(state.world.provinces.length, model.rows));
+      this.host.marks(constructionMarks(state.world.provinces.length, model.rows, this.selected));
     }
     this.summary.replaceChildren(line(t('construction.crews'), model.active + ' / ' + model.crews),
       line(t('construction.orders'), model.queue.length + ' / ' + MAX_BUILD_ORDERS),
@@ -95,17 +103,22 @@ export class ConstructionWindow {
     this.empty.hidden = rows.length > 0;
     this.renderDetail(rows.find(p => p.id === this.selected));
     this.queue.update(model.queue);
+    this.queueTab.textContent = t('construction.queue') + ' (' + model.queue.length + ')';
+    this.host.updateInfo?.();
   }
 
-  selectProvince(id: number): boolean {
+  selectProvince(id: number, showSites = true): boolean {
     if (!this.host.state()?.eco.provinces.some(p => p.id === id)) return false;
     this.selected = id;
+    if (showSites) this.showSites();
     this.status.textContent = '';
     this.update();
-    this.nodes.get(id)?.scrollIntoView?.({ block: 'nearest' });
+    if (showSites) this.nodes.get(id)?.scrollIntoView?.({ block: 'nearest' });
     return true;
   }
-  selectBuilding(id: BuildingId): void { this.building = id; this.update(); }
+  selectBuilding(id: BuildingId): void { this.building = id; this.showSites(); this.update(); }
+  showSites(): void { this.sitesPane.hidden = false; this.queuePane.hidden = true; this.sitesTab.setAttribute('aria-pressed', 'true'); this.queueTab.setAttribute('aria-pressed', 'false'); }
+  showQueue(): void { this.sitesPane.hidden = true; this.queuePane.hidden = false; this.sitesTab.setAttribute('aria-pressed', 'false'); this.queueTab.setAttribute('aria-pressed', 'true'); }
   mapInfo(id: number | null): string | null {
     const row = this.cached?.model.rows.find(p => p.id === id);
     return row ? fill('construction.slots', { free: row.free, total: row.total }) + ' · ' + gainText(row.gain) + ' · ' + candidateStatus(row) : null;
@@ -116,7 +129,7 @@ export class ConstructionWindow {
     this.marksKey = null; this.cached = null;
   }
   clear(): void {
-    this.hide(); this.building = 'granary'; this.selected = null; this.sort.value = 'benefit';
+    this.hide(); this.building = 'granary'; this.selected = null; this.sort.value = 'benefit'; this.showSites();
     this.queue.clear(); this.status.textContent = ''; this.list.replaceChildren(); this.nodes.clear(); this.rows.clear();
   }
 
@@ -149,9 +162,11 @@ export class ConstructionWindow {
     this.add.disabled = !row || row.error !== null;
     this.locate.disabled = !row;
     if (!row) { this.details.replaceChildren(); return; }
-    this.details.replaceChildren(el('h4', '', t('construction.selected') + ': ' + row.name),
+    this.details.replaceChildren(el('h4', '', t(`building.${this.building}`) + ' · ' + row.name),
       el('p', 'construction__note', fill('construction.copies', { built: row.built, reserved: row.reserved })),
       el('p', '', gainText(row.gain)), el('p', 'construction__note', candidateStatus(row)));
+    if (row.gain.materialStorage !== undefined) this.details.append(line(t('construction.gain.materialStorage'), '+' + amount(row.gain.materialStorage)));
+    if (row.gain.spoilageSaved !== undefined) this.details.append(line(t('construction.gain.spoilage'), amount(row.gain.spoilageSaved)));
     if (row.gain.annualFood !== undefined) this.details.append(line(t('construction.gain.annualFood'), '+' + amount(row.gain.annualFood)));
     if (row.timing) this.details.append(el('p', 'construction__note', fill('construction.startIn', { n: row.timing.start }) + ' · ' + fill('construction.eta', { n: row.timing.finish })),
       el('p', 'construction__note', t('construction.estimate')));

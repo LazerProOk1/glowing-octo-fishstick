@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { queueBuilding, moveConstruction, stepConstruction } from '../../src/game/construction';
 import { newEconomy } from '../../src/game/economy';
 import { newResearch } from '../../src/game/tech/state';
-import { MARK_BUILD_READY, MARK_BUILD_WAIT, MARK_BUILD_BLOCKED } from '../../src/render/provinceState';
+import { MARK_BUILD_READY, MARK_BUILD_WAIT, MARK_BUILD_BLOCKED, MARK_BUILD_SELECTED } from '../../src/render/provinceState';
 import { BUILD_CATEGORIES, constructionMarks, constructionModel, sortBuildCandidates, type BuildState } from '../../src/ui/constructionModel';
 import { line } from '../game/saveFixtures';
 import { applyBuildCommand } from '../../src/ui/sessionBuild';
@@ -29,10 +29,13 @@ describe('construction window model', () => {
     expect(m.rows.map(r => [r.id, r.status, r.error])).toEqual([[0, 'ready', null], [1, 'blocked', 'badSlot']]);
     expect(constructionMarks(4, m.rows)).toEqual(Uint8Array.of(MARK_BUILD_READY, MARK_BUILD_BLOCKED, 0, 0));
     expect(sortBuildCandidates(m.rows, 'population').map(p => p.id)).toEqual([0, 1]);
-    expect(m.rows[0]?.gain).toEqual({ kind: 'storage', value: 20_000 });
+    expect(m.rows[0]?.gain).toEqual({ kind: 'storage', value: 20_000, materialStorage: 20_000, spoilageSaved: 800 });
+    expect(constructionMarks(4, m.rows, 0)).toEqual(Uint8Array.of(MARK_BUILD_READY + MARK_BUILD_SELECTED, MARK_BUILD_BLOCKED, 0, 0));
     const shortage = constructionModel({ ...state, eco: { ...state.eco, wood: 0 } }, 'granary');
     expect(shortage.rows[0]?.error).toBe('noWood');
     expect(constructionMarks(4, shortage.rows)[0]).toBe(MARK_BUILD_WAIT);
+    const poor = constructionModel({ ...state, eco: { ...state.eco, food: 0 } }, 'granary');
+    expect(poor.rows[0]?.gain.spoilageSaved).toBeLessThan(800);
   });
 
   it('shows actual progress, remaining days and current priority without advancing time on reorder', () => {

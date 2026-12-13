@@ -115,6 +115,7 @@ export class SidePanels {
     this.construction = new ConstructionWindow(this.section('construction'), {
       state: () => handlers.construction?.state() ?? null, command: action => handlers.construction?.command(action) ?? null,
       marks: marks => handlers.construction?.marks(marks), hover: id => handlers.construction?.hover(id), locate: id => handlers.construction?.locate(id),
+      updateInfo: () => handlers.construction?.updateInfo?.(),
     }, () => this.close());
     this.list = new ProvinceListPanel((id) => this.handlers.onProvince(id));
     this.scouts = new ScoutPanel(this.section('scouts'), handlers.onLead, handlers.onAuto);
@@ -166,6 +167,7 @@ export class SidePanels {
     if (this.opened === 'armies') this.handlers.onMusterMap?.(false);
     if (this.opened === 'lands') this.lands.hide();
     if (this.opened === 'construction') this.construction.hide();
+    const preselected = id === 'construction' ? this.handlers.construction?.selectedProvince?.() : null;
     this.handlers.onOpen();
     this.opened = id;
     this.root.classList.toggle('side-panel--research', id === 'technologies');
@@ -179,6 +181,7 @@ export class SidePanels {
     this.menu.setActive(id);
     this.root.scrollTop = 0;
     this.render();
+    if (preselected != null) this.selectBuildProvince(preselected);
   }
 
   /** Closes the open panel; false when none was open. */
@@ -266,7 +269,7 @@ export class SidePanels {
 
   coverRight(): number { return this.root.getBoundingClientRect().right; }
   selectBuildProvince(id: number): boolean { return this.opened === 'construction' && this.construction.selectProvince(id); }
-  showGranary(id: number): void { this.show('construction'); this.construction.selectBuilding('granary'); this.selectBuildProvince(id); }
+  showGranary(id: number, working = false): void { this.show('construction'); this.construction.selectBuilding('granary'); this.selectBuildProvince(id); if (working) this.construction.showQueue(); }
   buildMapInfo(id: number | null): string | null { return this.opened === 'construction' ? this.construction.mapInfo(id) : null; }
   closeBuildConfirm(): boolean { return this.opened === 'construction' && this.construction.closeConfirm(); }
   closeLandsDialog(): boolean { return this.opened === 'lands' && this.lands.closeDialog(); }

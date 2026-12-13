@@ -24,6 +24,7 @@ interface OrderHost {
   drawArmy(): void;
   departureError(text: string | null): void;
   selectMuster?(id: number): boolean;
+  buildInfo?(id: number | null): string | null;
   commit(outcome: Extract<OrderClickOutcome, { kind: 'done' }>): void;
 }
 
@@ -117,6 +118,7 @@ export class SessionOrders {
       this.tooltip.setOrderInfo(id, order ? (info?.blocker ?? t('army.musterProgress').replace('{n}', String(order.gathered)).replace('{total}', String(order.requested)))
         : site ? site.blocker ?? t('military.mapLimit').replace('{n}', String(site.max)) : null);
     }
+    if (this.order === null && this.administrativeMarks && this.host.buildInfo) this.tooltip.setOrderInfo(this.hovered, this.host.buildInfo(this.hovered));
     if (this.order?.kind === 'army') this.showHint(hint ?? orderHintText(this.order) ?? '', true);
   }
 

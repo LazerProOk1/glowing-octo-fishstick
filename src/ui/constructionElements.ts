@@ -25,7 +25,7 @@ export function priceText(price: { wood: number; stone: number }): string {
     price.stone ? fill('build.stone', { n: amount(price.stone) }) : ''].filter(Boolean).join(' · ');
 }
 export function gainText(gain: BuildGain): string {
-  return t(`construction.gain.${gain.kind}`) + ': +' + (gain.kind === 'capacity' ? number.format(gain.value) : amount(gain.value));
+  return t(`construction.gain.${gain.kind}`) + ': ' + (gain.value >= 0 ? '+' : '') + (gain.kind === 'capacity' ? number.format(gain.value) : amount(gain.value));
 }
 export function candidateStatus(row: BuildCandidate): string {
   if (row.error) return t(`construction.error.${row.error}`);

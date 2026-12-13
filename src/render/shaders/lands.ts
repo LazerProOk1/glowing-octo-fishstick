@@ -4,9 +4,10 @@ export const LANDS_GLSL = /* glsl */ `
 vec4 landAdminPaint(float value, vec2 screen) {
   int mark = int(round(value * 255.0));
   if (mark <= 0 || mark >= 64) return vec4(0.0);
-  if (mark <= 3) {
-    vec3 buildColour = mark == 1 ? vec3(0.28, 0.43, 0.27) : mark == 2 ? vec3(0.64, 0.51, 0.28) : vec3(0.42, 0.40, 0.36);
-    float alpha = mark == 1 ? 0.34 : 0.29;
+  if (mark <= 7 && mark != 4) {
+    int status = mark & 3;
+    vec3 buildColour = status == 1 ? vec3(0.28, 0.43, 0.27) : status == 2 ? vec3(0.64, 0.51, 0.28) : vec3(0.42, 0.40, 0.36);
+    float alpha = (status == 1 ? 0.34 : 0.29) + (mark >= 5 ? 0.24 : 0.0);
     return vec4(buildColour * alpha, alpha);
   }
   int band = mark / 16;

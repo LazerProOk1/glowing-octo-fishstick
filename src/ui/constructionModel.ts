@@ -2,14 +2,15 @@ import type { Army } from '../game/armies';
 import { buildWarCheck } from '../game/armyPath';
 import { BUILDINGS, buildingDef, type BuildingId } from '../game/buildings';
 import { activeBuildOrders, canQueueBuilding, constructionCrews, constructionPrice, constructionRefund, MIN_BUILD_POP, type BuildOrder, type ConstructionError } from '../game/construction';
-import { builtFoodCap, provinceReport, report, shrineAuthority, type Economy, type ProvinceEco } from '../game/economy';
+import { builtFoodCap, foodCap, monthlyFood, FOOD_PER_PERSON, materialCap, provinceReport, report, shrineAuthority, type Economy, type ProvinceEco } from '../game/economy';
 import { hasFlint } from '../game/finds';
+import { otherMilitaryPeople } from '../game/manpower';
 import { provinceName } from '../game/names';
 import { seasonOfMonth } from '../game/seasons';
-import { provinceModifiers } from '../game/tech/economyEffects';
+import { economySpoilage, provinceModifiers } from '../game/tech/economyEffects';
 import type { Tribe } from '../game/tribes';
 import type { World } from '../sim/world/types';
-import { MARK_BUILD_READY, MARK_BUILD_WAIT, MARK_BUILD_BLOCKED } from '../render/provinceState';
+import { MARK_BUILD_READY, MARK_BUILD_WAIT, MARK_BUILD_BLOCKED, MARK_BUILD_SELECTED } from '../render/provinceState';
 
 export interface BuildState { eco: Economy; world: World; armies: readonly Army[]; tribes: readonly Tribe[] }
 export type BuildSort = 'benefit' | 'slots' | 'population' | 'eta' | 'name';
@@ -30,15 +31,27 @@ function workBlock(p: ProvinceEco, contested: ReadonlySet<number>): WorkBlock | 
 }
 
 type GainKind = 'food' | 'wood' | 'stone' | 'capacity' | 'storage' | 'authority';
-export interface BuildGain { kind: GainKind; value: number; annualFood?: number }
+export interface BuildGain { kind: GainKind; value: number; annualFood?: number; materialStorage?: number; spoilageSaved?: number }
+/** Granary capacity and protection are national; the forecast is the current-season monthly balance. */
+function granaryGain(state: BuildState, hypothetical: Economy): BuildGain {
+  const { eco, world } = state;
+  const reports = eco.provinces.map(p => provinceReport(eco, world, p.id)!);
+  const extraEat = (state.armies.reduce((sum, a) => sum + (a.owner === 1 ? a.warriors : 0), 0)
+    + otherMilitaryPeople(eco)) * FOOD_PER_PERSON;
+  const spoilage = economySpoilage(eco, world);
+  const before = monthlyFood(eco.food, reports, foodCap(eco), builtFoodCap(eco), spoilage, extraEat);
+  const after = monthlyFood(eco.food, reports, foodCap(hypothetical), builtFoodCap(hypothetical), spoilage, extraEat);
+  return { kind: 'storage', value: builtFoodCap(hypothetical) - builtFoodCap(eco),
+    materialStorage: materialCap(hypothetical) - materialCap(eco), spoilageSaved: before.spoiled - after.spoiled };
+}
 function gainOf(state: BuildState, p: ProvinceEco, building: BuildingId): BuildGain {
   const { eco, world } = state;
   const built = { ...p, slots: [...p.slots, { building, monthsLeft: 0 }] };
   const hypothetical = { ...eco, provinces: eco.provinces.map(q => q.id === p.id ? built : q) };
+  if (building === 'granary') return granaryGain(state, hypothetical);
   const before = provinceReport(eco, world, p.id)!;
   const after = provinceReport(hypothetical, world, p.id)!;
   if (building === 'housing') return { kind: 'capacity', value: after.cap - before.cap };
-  if (building === 'granary') return { kind: 'storage', value: builtFoodCap(hypothetical) - builtFoodCap(eco) };
   if (building === 'shrine') return { kind: 'authority', value: shrineAuthority(hypothetical) - shrineAuthority(eco) };
   const kind = building === 'farm' ? 'food' : building === 'sawmill' ? 'wood' : 'stone';
   const value = after.produce[kind] - before.produce[kind];
@@ -97,6 +110,7 @@ export function constructionModel(state: BuildState, building: BuildingId) {
   const times = buildTimings(eco, contested);
   const price = constructionPrice(eco, building);
   const def = buildingDef(building);
+  let nationalGranaryGain: BuildGain | undefined;
   const extraId = orders.reduce((max, o) => Math.max(max, o.id), 0) + 1;
   const rows: BuildCandidate[] = eco.provinces.filter(p => world.provinces[p.id]?.isLand).map(p => {
     const slot = p.slots.indexOf(null);
@@ -112,7 +126,7 @@ export function constructionModel(state: BuildState, building: BuildingId) {
       free: p.slots.filter(s => s === null).length, total: p.slots.length,
       built: p.slots.filter(s => s?.building === building && s.monthsLeft === 0).length,
       reserved: p.slots.filter(s => s?.building === building && s.monthsLeft > 0).length,
-      error, blocker, status, gain: gainOf(state, p, building), timing };
+      error, blocker, status, gain: building === 'granary' ? (nationalGranaryGain ??= gainOf(state, p, building)) : gainOf(state, p, building), timing };
   });
   const queue = orders.map((o, index) => {
     const p = eco.provinces.find(p => p.id === o.province);
@@ -131,8 +145,11 @@ export function sortBuildCandidates(rows: readonly BuildCandidate[], sort: Build
       : sort === 'name' ? a.name.localeCompare(b.name, 'ru') : b.gain.value - a.gain.value) || a.id - b.id);
 }
 
-export function constructionMarks(count: number, rows: readonly BuildCandidate[]): Uint8Array {
+export function constructionMarks(count: number, rows: readonly BuildCandidate[], selected: number | null = null): Uint8Array {
   const marks = new Uint8Array(count);
-  for (const p of rows) marks[p.id] = p.status === 'ready' ? MARK_BUILD_READY : p.status === 'waiting' ? MARK_BUILD_WAIT : MARK_BUILD_BLOCKED;
+  for (const p of rows) {
+    const mark = p.status === 'ready' ? MARK_BUILD_READY : p.status === 'waiting' ? MARK_BUILD_WAIT : MARK_BUILD_BLOCKED;
+    marks[p.id] = mark + (p.id === selected ? MARK_BUILD_SELECTED : 0);
+  }
   return marks;
 }

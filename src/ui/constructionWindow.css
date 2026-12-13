@@ -32,6 +32,10 @@
 .construction__select { box-sizing: border-box; width: 100%; min-width: 0; color: inherit; background: var(--panel-solid); border: 1px solid var(--line); font: inherit; padding: var(--sp-1); }
 .construction__sites { max-height: 215px; overflow-y: auto; overscroll-behavior: contain; }
 .construction__details, .construction__order { border: 1px solid var(--line-soft); padding: var(--sp-2); }
+.construction__pane { display: grid; min-width: 0; gap: var(--sp-2); }
+.construction__tabs { display: flex; flex-wrap: wrap; gap: var(--sp-1); }
+.construction__tabs > button { flex: 1 1 auto; }
+.construction__tabs > button[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); }
 .construction__actions { display: flex; flex-wrap: wrap; gap: var(--sp-1); }
 .construction__actions .ui-button { padding: 2px var(--sp-2); font-size: var(--fs-s); }
 .construction__progress { width: 100%; min-width: 0; accent-color: var(--accent); }
