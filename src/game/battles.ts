@@ -3,6 +3,7 @@ import type { Army } from './armies';
 import { findArmyPath, isRiverEdge } from './armyPath';
 import type { GameEvent } from './events';
 import type { Tribe } from './tribes';
+import { researchBattleDamage } from './tech/militaryEffects';
 
 export const BATTLE_TERRAINS = ['plains', 'hills', 'mountains', 'forest', 'jungle'] as const;
 export const BATTLE_REASONS = [
@@ -183,6 +184,7 @@ export interface StepBattlesInput {
   tick: number;
   attritionProvinces: ReadonlySet<number>;
   attritionOwners?: ReadonlyMap<number, ReadonlySet<number>>;
+  technologyPower?: (owner: number, province: number, attacking: boolean) => number;
 }
 
 export interface StepBattlesResult {
@@ -340,8 +342,10 @@ export function stepBattles(input: StepBattlesInput): StepBattlesResult {
       const defOutnumberPct = defWarriors >= 2 * attWarriors ? 110 : 100;
 
       // Exact integer ceil(enemyPower * 4 / 1000) where power = warriors * terrainPct/100 * riverPct/100 * outnumberPct/100.
-      const attDailyLoss = Math.ceil(defWarriors * defTerrainPct * 100 * defOutnumberPct * 4 / 1_000_000_000);
-      const defDailyLoss = Math.ceil(attWarriors * 100 * attRiverPct * attOutnumberPct * 4 / 1_000_000_000);
+      const defTech = input.technologyPower?.(battle.defender.owner, battle.province, false) ?? 0;
+      const attTech = input.technologyPower?.(battle.attacker.owner, battle.province, true) ?? 0;
+      const attDailyLoss = researchBattleDamage(defWarriors, defTerrainPct, 100, defOutnumberPct, defTech);
+      const defDailyLoss = researchBattleDamage(attWarriors, 100, attRiverPct, attOutnumberPct, attTech);
 
       distributeLosses(armies, attIndices, attDailyLoss);
       distributeLosses(armies, defIndices, defDailyLoss);
