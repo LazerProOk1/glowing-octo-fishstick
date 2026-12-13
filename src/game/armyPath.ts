@@ -66,6 +66,7 @@ type ProvinceList = Economy['provinces'];
 
 // Province lists are replaced, never edited in place, so a list's id set can be shared between days.
 const idSets = new WeakMap<ProvinceList, Set<number>>();
+const sharedIdSets = new WeakSet<ReadonlySet<number>>();
 
 /** Cached id set of a province list (shared: read only). */
 export function idSetOf(provinces: ProvinceList): Set<number> {
@@ -73,6 +74,7 @@ export function idSetOf(provinces: ProvinceList): Set<number> {
   if (!set) {
     set = new Set(provinces.map(({ id }) => id));
     idSets.set(provinces, set);
+    sharedIdSets.add(set);
   }
   return set;
 }
@@ -356,6 +358,25 @@ export function routeHome(
 ): number[] | null {
   if (ownSet.size === 0 || ownSet.has(province)) return [];
   const enter = (id: number) => canEnterWith(owner, id, world, owners, warCheck, allyCheck);
-  return findArmyPath(world, province, (id) => ownSet.has(id), enter)
-    ?? findArmyPath(world, province, (id) => ownSet.has(id), (id) => world.provinces[id]?.isLand === true);
+  return findArmyPath(world, province, (id) => ownSet.has(id), enter) ?? routeHomeOverLand(province, world, ownSet);
+}
+
+// Over-land routes home depend only on the world, the start and the own set; cached for the shared id sets.
+const overLandRoutes = new WeakMap<ReadonlySet<number>, { days: Float64Array[]; routes: Map<number, number[] | null> }>();
+
+function routeHomeOverLand(province: number, world: World, ownSet: ReadonlySet<number>): number[] | null {
+  const search = () => findArmyPath(world, province, (id) => ownSet.has(id), (id) => world.provinces[id]?.isLand === true);
+  if (!sharedIdSets.has(ownSet)) return search();
+  const days = stepTable(world);
+  let cache = overLandRoutes.get(ownSet);
+  if (!cache || cache.days !== days) {
+    cache = { days, routes: new Map() };
+    overLandRoutes.set(ownSet, cache);
+  }
+  let route = cache.routes.get(province);
+  if (route === undefined) {
+    route = search();
+    cache.routes.set(province, route);
+  }
+  return route && [...route];
 }
