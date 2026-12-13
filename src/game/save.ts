@@ -137,6 +137,7 @@ function validProvince(v: unknown): boolean {
   return isObj(v) && isInt(v.id) && isNum(v.pop) && isNum(v.carry)
     && Array.isArray(v.slots) && v.slots.every(validSlot)
     && (v.way === null || oneOf(WAY_NAMES, v.way)) && optInt(v.retrain) && optInt(v.settling) && optInt(v.moved)
+    && (v.control === undefined || (isNonnegativeInt(v.control) && v.control <= 100)) && optMonth(v.lastMilitiaTick)
     && (v.prevWay === undefined || v.prevWay === null || oneOf(WAY_NAMES, v.prevWay));
 }
 
@@ -386,10 +387,19 @@ export function validSaveNeighboursForWorld(save: GameSave, world: World): boole
       return 'tribe' in event && known(event.tribe) && (!('other' in event) || (validTribeId(event.other) && known(event.other)));
     });
   };
+  const validReturns = (eco: Economy) => (eco.returningWarriors ?? []).every(r => {
+    if (!land(r.province) || !land(r.current ?? r.province)) return false;
+    let prev = r.current ?? r.province;
+    for (const id of r.path ?? []) {
+      if (!land(id) || !world.provinces[prev]?.neighbors.includes(id)) return false;
+      prev = id;
+    }
+    return !r.path?.length || prev === r.province;
+  });
   return validArmiesForWorld(save.armies, save.battles, world, byId) && fits(save.eco)
-    && (!save.eco.returningWarriors || save.eco.returningWarriors.every((r) => land(r.province)))
+    && validReturns(save.eco)
     && tribes.every(({ eco, wars, allies, warEnds }) =>
-      fits(eco) && [...(wars ?? []), ...(allies ?? []), ...Object.keys(warEnds ?? {}).map(Number)].every((id) => byId.has(id)));
+      fits(eco) && validReturns(eco) && [...(wars ?? []), ...(allies ?? []), ...Object.keys(warEnds ?? {}).map(Number)].every((id) => byId.has(id)));
 }
 
 function migrateV2(eco: unknown): unknown {

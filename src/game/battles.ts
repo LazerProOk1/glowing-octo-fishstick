@@ -1,5 +1,7 @@
 import type { World } from '../sim/world/types';
 import type { Army } from './armies';
+import { combatPower, combatReady } from './militia';
+import { withWarriors } from './armyOrigins';
 import { findArmyPath, isRiverEdge } from './armyPath';
 import type { GameEvent } from './events';
 import type { Tribe } from './tribes';
@@ -101,7 +103,7 @@ function distributeLosses(armies: Army[], indices: number[], totalLoss: number):
   }
   for (let i = 0; i < indices.length; i++) {
     const idx = indices[i]!;
-    armies[idx] = { ...armies[idx]!, warriors: armies[idx]!.warriors - shares[i]! };
+    armies[idx] = withWarriors(armies[idx]!, armies[idx]!.warriors - shares[i]!);
   }
 }
 
@@ -204,6 +206,7 @@ export function stepBattles(input: StepBattlesInput): StepBattlesResult {
   // Group armies by province.
   const byProvince = new Map<number, number[]>();
   for (let i = 0; i < armies.length; i++) {
+    if (!combatReady(armies[i]!)) { armies[i] = { ...armies[i]!, battle: null }; continue; }
     const p = armies[i]!.province;
     const list = byProvince.get(p);
     if (list) list.push(i);
@@ -336,12 +339,14 @@ export function stepBattles(input: StepBattlesInput): StepBattlesResult {
     if (attWarriors > 0 && defWarriors > 0) {
       const defTerrainPct = terrainDefensePct(battle.terrain);
       const attRiverPct = battle.river && battle.days < 3 ? 80 : 100;
-      const attOutnumberPct = attWarriors >= 2 * defWarriors ? 110 : 100;
-      const defOutnumberPct = defWarriors >= 2 * attWarriors ? 110 : 100;
+      const attPower = attIndices.reduce((sum, idx) => sum + combatPower(armies[idx]!), 0);
+      const defPower = defIndices.reduce((sum, idx) => sum + combatPower(armies[idx]!), 0);
+      const attOutnumberPct = attPower >= 2 * defPower ? 110 : 100;
+      const defOutnumberPct = defPower >= 2 * attPower ? 110 : 100;
 
       // Exact integer ceil(enemyPower * 4 / 1000) where power = warriors * terrainPct/100 * riverPct/100 * outnumberPct/100.
-      const attDailyLoss = Math.ceil(defWarriors * defTerrainPct * 100 * defOutnumberPct * 4 / 1_000_000_000);
-      const defDailyLoss = Math.ceil(attWarriors * 100 * attRiverPct * attOutnumberPct * 4 / 1_000_000_000);
+      const attDailyLoss = Math.ceil(defPower * defTerrainPct * 100 * defOutnumberPct * 4 / 100_000_000_000);
+      const defDailyLoss = Math.ceil(attPower * 100 * attRiverPct * attOutnumberPct * 4 / 100_000_000_000);
 
       distributeLosses(armies, attIndices, attDailyLoss);
       distributeLosses(armies, defIndices, defDailyLoss);
@@ -400,13 +405,14 @@ export function stepBattles(input: StepBattlesInput): StepBattlesResult {
       const army = armies[idx]!;
       const retreatLoss = Math.ceil(army.warriors * 10 / 100);
       const afterLoss = Math.max(0, army.warriors - retreatLoss);
-      if (afterLoss === 0 || retreatTarget === null) {
+      if (army.kind === 'militia') {
+        armies[idx] = { ...withWarriors(army, afterLoss), battle: null, task: 'home' };
+      } else if (afterLoss === 0 || retreatTarget === null) {
         armies[idx] = { ...army, warriors: 0, battle: null };
       } else {
         const retreated: Army = {
-          ...army,
+          ...withWarriors(army, afterLoss),
           province: retreatTarget,
-          warriors: afterLoss,
           task: 'defend',
           target: null,
           path: [],

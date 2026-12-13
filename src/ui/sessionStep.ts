@@ -125,7 +125,7 @@ export function stepDay(
     const playerWarriors = armyWarriorsByOwner(armies).get(1) ?? 0;
     eco = rollChoice(eco, { world, tick, scouts: scouts.list.length, armyWarriors: playerWarriors });
   }
-  if (tick > 0 && (armies.length > 0 || battles.length > 0 || (eco.returningWarriors?.length ?? 0) > 0)) {
+  if (tick > 0 && (armies.length > 0 || battles.length > 0 || (eco.returningWarriors?.length ?? 0) > 0 || tribes.some(t => (t.eco.returningWarriors?.length ?? 0) > 0))) {
     const beforeProvinces = eco.provinces.length;
     const beforeArmyEvents = new Set(eco.events);
     ({ eco, tribes, armies, battles } = stepArmyDay({ eco, tribes, armies, battles, world, tick, newMonth }));

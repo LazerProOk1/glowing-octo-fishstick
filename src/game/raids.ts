@@ -4,7 +4,8 @@ import type { Army } from './armies';
 import type { DiplomacyState } from './diplomacy';
 import { foodCap, pushEvents, type Economy } from './economy';
 import { beginWar, PEACE_MIN_MONTHS, relationOf, type PeaceKind, type RelationEvent } from './relations';
-import { armyWarriorsByOwner, strength } from './strength';
+import { combatReady } from './militia';
+import { readyWarriorsByOwner, strength } from './strength';
 import type { Tribe } from './tribes';
 
 const PLAYER = 1;
@@ -157,6 +158,7 @@ function armyNearbyZones(armies: readonly Army[] | undefined, world: World): Map
   const zones = new Map<number, Set<number>>();
   if (!armies || armies.length === 0) return zones;
   for (const army of armies) {
+    if (!combatReady(army)) continue;
     let set = zones.get(army.owner);
     if (!set) {
       set = new Set<number>();
@@ -297,7 +299,7 @@ export function stepRelations(state: DiplomacyState, world: World): { eco: Econo
   const tribes = new Map(state.tribes.map((tribe) => [tribe.id, expireAgreements(tribe, before, month, tick, events)]));
   const economies = new Map<number, Economy>([[PLAYER, state.eco]]);
   for (const { id, eco } of tribes.values()) economies.set(id, eco);
-  const warriorsByOwner = state.armies && state.armies.length > 0 ? armyWarriorsByOwner(state.armies) : undefined;
+  const warriorsByOwner = state.armies && state.armies.length > 0 ? readyWarriorsByOwner(state.armies) : undefined;
   const powers = new Map([...economies].map(([id, eco]) => [id, Math.round(strength(eco, warriorsByOwner?.get(id) ?? 0) * 100)]));
   const borders = bordersOf(economies, world);
   const rng = createRng(`${seed}#relations`);

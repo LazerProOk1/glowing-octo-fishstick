@@ -7,6 +7,7 @@ import {
 import { stepBattles, type Battle } from '../game/battles';
 import { pushEvents, type Economy } from '../game/economy';
 import { stepOccupation } from '../game/occupation';
+import { combatReady, raiseMilitia, releaseMilitia } from '../game/militia';
 import { updateStats, type GameStats } from '../game/stats';
 import type { Tribe } from '../game/tribes';
 import type { World } from '../sim/world/types';
@@ -71,9 +72,12 @@ export interface ArmyStepResult {
 
 /** One game day of armies: reconcile peace changes, move, fight battles, occupy provinces, apply attrition. */
 export function stepArmyDay(input: ArmyStepInput): ArmyStepResult {
-  const { world, tick, newMonth, tribes } = input;
-  let { eco, armies, battles } = input;
-  eco = stepReturningWarriors(eco, tick);
+  const { world, tick, newMonth } = input;
+  let { eco, armies, battles, tribes } = input;
+  const war = buildWarCheck(tribes);
+  const unsafe = (owner: number, id: number) => armies.some(a => a.province === id && combatReady(a) && war(owner, a.owner));
+  eco = stepReturningWarriors(eco, tick, world, id => unsafe(1, id));
+  tribes = tribes.map(t => t.eco.returningWarriors?.length ? { ...t, eco: stepReturningWarriors(t.eco, tick, world, id => unsafe(t.id, id)) } : t);
   if (armies.length === 0 && battles.length === 0) {
     return input.stats ? { eco, tribes, armies, battles, stats: input.stats } : { eco, tribes, armies, battles };
   }
@@ -86,6 +90,12 @@ export function stepArmyDay(input: ArmyStepInput): ArmyStepResult {
 
   const moved = stepArmies(armies, world, owners, ownSets, warCheck, allyCheck);
   armies = moved.armies;
+  ({ eco, armies } = raiseMilitia(eco, 1, armies, warCheck, tick));
+  tribes = tribes.map(t => {
+    const raised = raiseMilitia(t.eco, t.id, armies, warCheck, tick);
+    armies = raised.armies;
+    return { ...t, eco: raised.eco };
+  });
 
   const attr = stepArmyAttrition(armies, owners, eco, tribes, tick, newMonth);
   armies = attr.armies;
@@ -107,6 +117,12 @@ export function stepArmyDay(input: ArmyStepInput): ArmyStepResult {
   battles = fought.battles;
   if (fought.events.length > 0) eco = pushEvents(eco, fought.events);
 
+  ({ eco, armies } = releaseMilitia(eco, 1, armies, warCheck));
+  tribes = tribes.map(t => {
+    const released = releaseMilitia(t.eco, t.id, armies, warCheck);
+    armies = released.armies;
+    return { ...t, eco: released.eco };
+  });
   const occupied = stepOccupation({ eco, tribes, armies, battles, owners, warCheck, tick });
   return input.stats
     ? { ...occupied, stats: updateStats(input.stats, input.eco.events, occupied.eco) }

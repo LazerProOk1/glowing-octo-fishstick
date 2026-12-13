@@ -7,6 +7,7 @@ import { findArmyPath, landStepsWithin } from './armyPath';
 import { type Economy } from './economy';
 import { manpower, localAvailable } from './manpower';
 import { orderMuster, cancelMuster } from './recruitment';
+import { demobilise } from './militaryReturn';
 import type { Tribe } from './tribes';
 
 export const WAR_WARRIOR_PERCENT = 20;
@@ -132,7 +133,7 @@ export function stepArmyAi(input: StepArmyAiInput): StepArmyAiResult {
     return { tribes: input.tribes as Tribe[], armies: input.armies as Army[] };
   }
 
-  const armies = input.armies.map((army) => ({ ...army }));
+  let armies = input.armies.map((army) => ({ ...army }));
   const tribes = input.tribes.map((tribe) => ({
     ...tribe,
     eco: { ...tribe.eco, provinces: tribe.eco.provinces.map((p) => ({ ...p })) },
@@ -147,6 +148,20 @@ export function stepArmyAi(input: StepArmyAiInput): StepArmyAiResult {
     const atWar = isAtWar(tribe);
     if (!atWar) {
       for (const order of tribe.eco.musterOrders ?? []) tribe.eco = cancelMuster(tribe.eco, order.id);
+      const own = ownSets.get(tribe.id)!;
+      const desired = Math.floor(manpower(tribe.eco, armies, tribe.id).population * PEACE_WARRIOR_PERCENT / 100);
+      let ready = armies.filter(a => a.owner === tribe.id && a.kind !== 'militia').reduce((n, a) => n + a.warriors, 0);
+      for (const a of armies) {
+        if (a.owner !== tribe.id || a.kind === 'militia' || a.battle !== null) continue;
+        if (!own.has(a.province)) {
+          const route = findArmyPath(world, a.province, id => own.has(id), id => canEnterWith(a.owner, id, world, owners, warCheck, allyCheck));
+          if (route) Object.assign(a, applyTaskRoute(a, route, 'home', world));
+        } else if (ready > desired) {
+          tribe.eco = demobilise(tribe.eco, a);
+          ready -= a.warriors;
+          a.warriors = 0;
+        }
+      }
       continue;
     }
     const m = manpower(tribe.eco, armies, tribe.id);
@@ -162,6 +177,7 @@ export function stepArmyAi(input: StepArmyAiInput): StepArmyAiResult {
     }
   }
 
+  armies = armies.filter(a => a.warriors > 0);
   if (!tribes.some(isAtWar)) return { tribes, armies };
 
   // Build spatial lookup for Phase 2 targeting (3-step defended radius around armies).

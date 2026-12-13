@@ -125,7 +125,7 @@ export function armyRowModel(
   const battleReason = inBattle ? t('army.err.inBattle') : null;
   const gathering = (army.gatherDays ?? 0) > 0;
   const gatheringText = gathering ? t('army.gathering').replace('{n}', String(army.gatherDays)) : null;
-  const taskReason = battleReason ?? gatheringText;
+  const taskReason = battleReason ?? gatheringText ?? (army.kind === 'militia' ? t('army.militia') : null);
   const homeReason = taskReason ?? ((inOwn && !isMarching) ? t('army.err.alreadyHome') : null);
 
   const reasons: string[] = [];
@@ -138,7 +138,7 @@ export function armyRowModel(
 
   return {
     id: army.id,
-    name: t('army.name').replace('{n}', String(armyNumber(army))),
+    name: army.kind === 'militia' ? t('army.militia') : t('army.name').replace('{n}', String(armyNumber(army))),
     warriors: warriorsText(army.warriors),
     location: t('army.location').replace('{name}', provinceName(state.world.params.seed, army.province)),
     taskText: armyTaskText(state, army),

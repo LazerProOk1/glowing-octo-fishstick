@@ -21,6 +21,9 @@ export const ru = {
   ...ruArmies,
   ...ruOutcome,
   ...ruWarUi,
+  'army.militia': 'Местное ополчение',
+  'army.recruitErr.limit': 'Достигнут предел призыва, отрядов или уже идёт сбор',
+  'army.recruitErr.noPeople': 'Недостаточно жителей для призыва или поселение небезопасно',
   'app.title': 'Стратегия поселения',
 
   'loading.title': 'Генерация мира',

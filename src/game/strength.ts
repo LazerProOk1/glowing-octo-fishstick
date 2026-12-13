@@ -1,4 +1,6 @@
 import type { Economy } from './economy';
+import type { Army } from './armies';
+import { combatPower } from './militia';
 
 export type DangerWord = 'muchStronger' | 'stronger' | 'equal' | 'weaker' | 'muchWeaker';
 
@@ -47,6 +49,13 @@ export function armyWarriorsByOwner(armies: readonly { owner: number; warriors: 
   for (const { owner, warriors: count } of armies) {
     counts.set(owner, (counts.get(owner) ?? 0) + count);
   }
+  return counts;
+}
+
+export function readyWarriorsByOwner(armies: readonly Army[]): Map<number, number> {
+  const counts = new Map<number, number>();
+  for (const army of armies) counts.set(army.owner, (counts.get(army.owner) ?? 0) + combatPower(army));
+  for (const [owner, power] of counts) counts.set(owner, Math.floor(power / 100));
   return counts;
 }
 
