@@ -122,8 +122,17 @@ function parseFocus(
     kinds.add(kind);
     focusOpportunities.push({ source, expires });
   }
-  if (DIRECTIONS.some((d) => focusUntil[d] !== undefined
-    && !claimedMilestones.some((id) => MILESTONE_DIRECTION[id] === d || MILESTONE_DIRECTION[id] === 'flexible'))) return null;
+  // Each active bonus must be backed by a different consumed reward, not a pending one.
+  const available = claimedMilestones.filter((id) => !focusOpportunities.some((o) => o.source === id));
+  const activeDirections = DIRECTIONS.filter((d) => focusUntil[d] !== undefined);
+  const assign = (index: number, used: ReadonlySet<ResearchMilestoneId>): boolean => {
+    const direction = activeDirections[index];
+    if (direction === undefined) return true;
+    return available.some((id) => !used.has(id)
+      && (MILESTONE_DIRECTION[id] === direction || MILESTONE_DIRECTION[id] === 'flexible')
+      && assign(index + 1, new Set([...used, id])));
+  };
+  if (!assign(0, new Set())) return null;
   return { focusUntil, focusOpportunities, claimedMilestones };
 }
 
