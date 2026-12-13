@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { stepTribes } from '../../src/game/ai';
 import { planConstruction } from '../../src/game/aiConstruction';
 import { conquestPolicy, recoverTerritory, recoveryNeeded } from '../../src/game/aiRecovery';
 import { stepArmyAi } from '../../src/game/armyAi';
@@ -75,6 +76,43 @@ describe('AI recovery and shared commands', () => {
     expect(result?.[0]?.eco).toEqual(strengthenControl(eco, world, 2, 31));
     expect(result?.[0]?.eco.authority).toBe(4200);
     expect(result?.[0]?.eco.food).toBe(98_000);
+  });
+
+  it('consolidates a small connected village instead of founding a nonviable breakaway tribe', () => {
+    const world = line(8);
+    const player = newEconomy(world, [7]);
+    const base = newEconomy(world, [0, 1, 2, 3, 4]);
+    const eco = { ...base, food: 100_000, authority: 5000,
+      provinces: base.provinces.map(p => ({ ...p, pop: 12, control: p.id === 4 ? 35 : 100 })) };
+    const plan = governance(eco, world);
+    expect(plan).toMatchObject({ capacity: 5, burden: 7, overload: 2 });
+    const tribe = nation(eco);
+    const state = { eco: player, tribes: [tribe], armies: [], battles: [], settlers: [] };
+    const result = recoverTerritory(state, tribe, world, plan, 31, new Set());
+    expect(result).toHaveLength(1);
+    expect(result?.[0]?.eco).toEqual(strengthenControl(eco, world, 4, 31));
+    expect(result?.[0]?.eco.provinces.map(p => p.id)).toEqual([0, 1, 2, 3, 4]);
+  });
+
+  it('lets a small independent nation save settler wood and expand using the shared minimum population', () => {
+    const world = line(8);
+    const player = newEconomy(world, [7]);
+    const base = newEconomy(world, [0]);
+    const eco = { ...base, food: 30_000, authority: 3500, wood: 3000,
+      provinces: base.provinces.map(p => ({ ...p, pop: 31 })) };
+    const tribe = { ...nation(eco), kin: true, parent: 3, origin: 0 };
+    const next = stepTribes([tribe], world, player, startVisibility(world, [7]), [], 31);
+    expect(next).toHaveLength(1);
+    expect(next[0]?.settlers).toMatchObject([{ home: 0, target: 1 }]);
+    expect(next[0]?.eco.constructionQueue ?? []).toEqual([]);
+    expect(next[0]?.eco.provinces[0]?.pop).toBeGreaterThanOrEqual(15);
+  });
+
+  it('does not lock a tiny independent village into a construction order it cannot advance', () => {
+    const world = line(4);
+    const base = newEconomy(world, [0]);
+    const eco = { ...base, wood: 10_000, provinces: base.provinces.map(p => ({ ...p, pop: 9 })) };
+    expect(planConstruction(eco, world, governance(eco, world), new Set(), 31, 0)).toBe(eco);
   });
 
   it('orders a safe evacuation no more often than every third month and pays exactly the shared costs', () => {

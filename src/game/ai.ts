@@ -10,7 +10,7 @@ import { dateOfTick } from './calendar';
 import { FOOD_PER_PERSON, WATER_CAPACITY, authorityCap, stepEconomy, totalPop, type Economy } from './economy';
 import { holdFeast } from './feast';
 import { ownersArray } from './owners';
-import { canSendSettlers, sendSettlers, stepTribeSettlers, type Settlers } from './settlers';
+import { canSendSettlers, sendSettlers, SETTLER_POP, stepTribeSettlers, type Settlers } from './settlers';
 import { armyWarriorsByOwner } from './strength';
 import { landWithin, type Tribe } from './tribes';
 import { startVisibility } from './visibility';
@@ -25,12 +25,13 @@ function depart(
 ): Tribe {
   const { eco, settlers } = tribe;
   if (eco.authority < MIN_SETTLER_AUTHORITY || eco.unrest) return tribe;
+  const minHome = eco.provinces.length <= 2 ? 2 * SETTLER_POP : MIN_SETTLER_HOME_POP;
   const pending = settlers.map(g => g.target);
   const checked = new Map<number, ReturnType<typeof projectedSettlementLoad>>();
   let best: { home: number; target: number; score: number; burden: number } | undefined;
   for (const p of eco.provinces) {
     const { id, pop } = p;
-    if (controlOf(p) < 70 || pop < MIN_SETTLER_HOME_POP || canSendSettlers(eco, settlers, id) !== null) continue;
+    if (controlOf(p) < 70 || pop < minHome || canSendSettlers(eco, settlers, id) !== null) continue;
     for (const target of world.provinces[id]!.neighbors) {
       if (owners[target] !== 0 || reserved.has(target)) continue;
       const province = world.provinces[target];
@@ -167,7 +168,11 @@ export function stepTribes(
       if (typeof feast !== 'string') economy = feast;
     }
     const next = { ...tribe, eco: economy };
-    planned[i] = recovered || recoveryNeeded(economy, load) || economy.provinces.some(p => contested.has(p.id))
+    // A weak but connected province does not freeze all peaceful colonisation.
+    // The existing projectedSettlementLoad check still limits every new departure.
+    const crisis = economy.unrest || economy.famineStreak > 0 || load.burden > load.capacity + 1
+      || (load.burden > load.capacity && recoveryNeeded(economy, load));
+    planned[i] = crisis || economy.provinces.some(p => contested.has(p.id))
       ? next : depart(next, world, owners, reserved, nearCapital, tick);
   }
   return planned;

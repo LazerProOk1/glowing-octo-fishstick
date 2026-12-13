@@ -95,7 +95,8 @@ export function recoverTerritory(state: RecoveryState, tribe: Tribe, world: Worl
   const byId = new Map(plan.provinces.map(p => [p.id, p]));
   const troubled = eco.provinces.filter(p => controlOf(p) < 70 && !contested.has(p.id))
     .sort((a, b) => controlOf(a) - controlOf(b) || a.id - b.id);
-  // A fully uncovered distant settlement loses control faster than repeated paid actions can restore it.
+  // Isolated land can be released; connected land is a consolidation/evacuation candidate,
+  // not a new independent state merely because its temporary allocation is uncovered.
   const candidates = troubled.filter(p => {
     const entry = byId.get(p.id)!;
     return p.id !== capital && (entry.distance === null && (entry.uncovered > 0 || controlOf(p) < 40)
@@ -109,22 +110,29 @@ export function recoverTerritory(state: RecoveryState, tribe: Tribe, world: Worl
   let consideredRelocation = false;
   for (const p of candidates.slice(0, 3)) {
     const entry = byId.get(p.id)!;
-    // Do not cut the road to other holdings or give away more administration capacity than we save.
+    if (entry.distance !== null) {
+      // Relocation failure (including a small population or an unaffordable route) is NOT
+      // permission to abandon a connected village. It can recover with the rest of the nation.
+      if (!consideredRelocation && p.pop >= 30 && controlOf(p) >= 20) {
+        consideredRelocation = true;
+        const relocated = evacuate(state, tribe, world, p.id, plan, tick);
+        if (relocated) return relocated;
+      }
+      continue;
+    }
+    // Release only genuinely disconnected territory, and only when this improves the load.
     const after = governanceLoad({ ...eco, provinces: eco.provinces.filter(q => q.id !== p.id) }, world);
     if (after.burden >= plan.burden || after.burden - after.capacity > plan.burden - plan.capacity) continue;
-    if (!consideredRelocation && entry.distance !== null && p.pop >= 30 && controlOf(p) >= 20) {
-      consideredRelocation = true;
-      const relocated = evacuate(state, tribe, world, p.id, plan, tick);
-      if (relocated) return relocated;
-    }
     const result = abandonProvince(state, world, tribe.id, p.id, tick);
     if (typeof result !== 'string') return result.tribes;
   }
-  // Stabilise connected, salvageable land. One covered unit of overload can be offset by the shared action.
+  // Even a heavily uncovered connected village deserves a chance to stabilise.
+  // The monthly capacity recovery may take longer than the local control action.
   if (eco.food >= totalPop(eco) * FOOD_PER_PERSON + 2000) {
     for (const p of troubled) {
-      const entry = byId.get(p.id)!;
-      if (entry.distance === null || entry.uncovered > 1 && controlOf(p) < 55) continue;
+      if (byId.get(p.id)!.distance === null) continue;
+      if (controlOf(p) >= 20 && (eco.authority < 1500
+        || eco.relocationGroups?.some(g => g.home === p.id))) continue;
       const next = strengthenControl(eco, world, p.id, tick, contested);
       if (next) return state.tribes.map(t => t.id === tribe.id ? { ...t, eco: next } : t);
     }

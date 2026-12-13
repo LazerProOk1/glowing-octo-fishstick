@@ -1,9 +1,10 @@
 import type { World } from '../sim/world/types';
 import { buildingDef, type BuildingId } from './buildings';
-import { constructionCrews, MIN_BUILD_POP, queueBuilding } from './construction';
+import { constructionCrews, constructionPrice, MIN_BUILD_POP, queueBuilding } from './construction';
 import { FOOD_PER_PERSON, foodCap, foodProjection, report, totalPop, type Economy } from './economy';
 import { controlOf, type GovernanceReport } from './governance';
 import { projectMusters } from './recruitment';
+import { canSendSettlers, settlerCosts } from './settlers';
 
 interface Candidate { province: number; slot: number; building: BuildingId; score: number }
 
@@ -35,8 +36,12 @@ export function planConstruction(eco: Economy, world: World, plan: Pick<Governan
   }
   // Do not fill waiting places with routine projects: idle orders cost wood, block slots,
   // and add daily queue work. Use the extra places only during a genuine crisis.
-  if (queued >= crews && !shortage && plan.burden <= plan.capacity) return eco;
+  if (queued > 0 && !shortage && plan.burden <= plan.capacity) return eco;
   const needsStone = constrained && eco.stone < buildingDef('shrine').stone * 100;
+  // A young independent nation must not spend its last settler wood on routine buildings.
+  const reserveWood = eco.provinces.length <= 2 && !shortage && plan.burden < plan.capacity
+    && eco.provinces.some(p => controlOf(p) >= 70 && canSendSettlers(eco, [], p.id) === null)
+    ? settlerCosts(eco).wood : 0;
   const candidates: Candidate[] = [];
   for (const p of eligible) {
     const slot = p.slots.indexOf(null);
@@ -45,6 +50,9 @@ export function planConstruction(eco: Economy, world: World, plan: Pick<Governan
     const add = (building: BuildingId, score: number) => {
       if (count(building) < buildingDef(building).maxPerProvince) candidates.push({ province: p.id, slot, building, score: score - (p.pop < MIN_BUILD_POP ? 15 : 0) });
     };
+    // Below the shared construction labour threshold ordinary projects would stall indefinitely.
+    // A constrained larger nation may still reserve a shrine for a growing settlement.
+    if (p.pop < MIN_BUILD_POP && !constrained) continue;
     if (shortage && p.way !== null) add('farm', 100);
     if (constrained && eco.food >= population * FOOD_PER_PERSON * 2) add('shrine', 90);
     if (needsStone) add('quarry', 95);
@@ -57,6 +65,7 @@ export function planConstruction(eco: Economy, world: World, plan: Pick<Governan
   }
   candidates.sort((a, b) => b.score - a.score || a.province - b.province);
   for (const c of candidates) {
+    if (reserveWood && eco.wood - constructionPrice(eco, c.building).wood < reserveWood) continue;
     const next = queueBuilding(eco, world, c.province, c.slot, c.building);
     if (typeof next !== 'string') return next;
   }
