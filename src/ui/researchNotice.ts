@@ -2,12 +2,13 @@ import type { ResearchState } from '../game/tech/state';
 import type { TechId } from '../content/technologies';
 import { researchRu as r } from '../i18n/techRu';
 import { el } from './dom';
-import { idleResearchDirections, latestResearchCompletions, researchNoticeText } from './researchModel';
+import { idleResearchDirections, latestResearchCompletions, researchNoticeTarget, researchNoticeText } from './researchModel';
 
 /** Persistent idle warning, plus a dismissible notice for newly completed research. */
 export class ResearchNotice {
   private readonly root = el('aside', 'research-notice ui-panel');
   private readonly message = el('div');
+  private readonly next = el('button', 'ui-button ui-button--primary', r.next);
   private state: ResearchState | null = null;
   private latestKey: string | null = null;
   private recent: TechId[] = [];
@@ -18,7 +19,7 @@ export class ResearchNotice {
   constructor(parent: HTMLElement, open: () => void) {
     this.root.hidden = true;
     this.message.setAttribute('role', 'status');
-    const next = el('button', 'ui-button ui-button--primary', r.next);
+    const next = this.next;
     const close = el('button', 'ui-button', r.close);
     next.type = close.type = 'button';
     next.addEventListener('click', open);
@@ -53,6 +54,8 @@ export class ResearchNotice {
     if (show) {
       const message = researchNoticeText(state, this.recent);
       if (this.message.textContent !== message) this.message.textContent = message;
+      const action = researchNoticeTarget(state, this.recent) ? r.next : r.openTree;
+      if (this.next.textContent !== action) this.next.textContent = action;
     }
     return this.idleCount || Number(this.recent.length > 0);
   }

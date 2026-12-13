@@ -25,6 +25,25 @@ export function idleResearchText(state: ResearchState, direction: DirectionId): 
   return TECHNOLOGIES.every(t => t.direction !== direction || state.completed[t.id] !== undefined) ? r.allDone : r.noAvailable;
 }
 
+/** The notice and its action use the same target. Prefer a just-freed direction. */
+export function researchNoticeTarget(state: ResearchState, completed: readonly TechId[]): TechId | null {
+  const directions = completed.map(id => techDef(id).direction);
+  for (const d of directions) {
+    if (state.active[d] === null) {
+      const candidate = nextResearchCandidate(state, d);
+      if (candidate) return candidate;
+    }
+  }
+  for (const d of idleResearchDirections(state)) {
+    const candidate = nextResearchCandidate(state, d);
+    if (candidate) return candidate;
+  }
+  for (const d of directions) {
+    if (state.active[d] !== null) return state.active[d];
+  }
+  return null;
+}
+
 export function latestResearchCompletions(state: ResearchState): TechId[] {
   let latest = -1;
   for (const def of TECHNOLOGIES) latest = Math.max(latest, state.completed[def.id] ?? -1);

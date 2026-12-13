@@ -10,7 +10,7 @@ import type { Tribe } from '../game/tribes';
 import { researchRu as r, techDirectionRu, techEraRu, techRu } from '../i18n/techRu';
 import type { World } from '../sim/world/types';
 import { el } from './dom';
-import { adjustResearchEffort, idleResearchDirections, idleResearchText, latestResearchCompletions, researchFocusHint, researchNoticeText } from './researchModel';
+import { adjustResearchEffort, idleResearchDirections, idleResearchText, latestResearchCompletions, researchFocusHint, researchNoticeTarget, researchNoticeText } from './researchModel';
 import { tribeDisplayName } from './tribeSession';
 import './researchPanel.css';
 
@@ -48,9 +48,9 @@ export class ResearchPanel {
   chooseNext(direction?: DirectionId): void {
     if (!this.data) return;
     const state = researchOf(this.data.eco);
-    const target = direction ?? idleResearchDirections(state)[0]
-      ?? latestResearchCompletions(state).map(id => techDef(id).direction)[0];
-    if (target) this.selected = state.active[target] ?? nextResearchCandidate(state, target);
+    const candidate = direction ? state.active[direction] ?? nextResearchCandidate(state, direction)
+      : researchNoticeTarget(state, latestResearchCompletions(state));
+    if (candidate) this.selected = candidate;
     this.tab = 'tree';
     this.render(true);
     this.element.querySelector('.research__tech[aria-pressed="true"]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
