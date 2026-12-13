@@ -1,14 +1,13 @@
 import { dateOfTick } from '../game/calendar';
 import type { Economy } from '../game/economy';
 import type { EraRank } from '../game/historyPacing';
+import { eraOf } from '../game/tech/state';
 import { advanceHistory, legacyHistory, newHistory, retainEventDates, updateDevelopment } from '../game/history';
 import type { HistoryState } from '../game/history';
 import type { Tribe } from '../game/tribes';
 import type { SteppedDayState } from './sessionStep';
 
-/** Era research does not exist yet; all founding lineages remain at rank zero.
- * When research arrives, feed lineage-keyed levels into updateDevelopment at month boundaries.
- */
+/** Only the fixed founding cohort contributes; seceded kin cannot add or reuse votes. */
 const founderKeys = (tribes: readonly Tribe[]): number[] => [1, ...tribes.map(({ id }) => id)];
 
 export const initialSessionHistory = (tribes: readonly Tribe[]): HistoryState => newHistory(founderKeys(tribes));
@@ -30,8 +29,12 @@ export function stampSessionEvents(history: HistoryState, eco: Economy, tribes: 
 export function stepSessionHistory(history: HistoryState, day: SteppedDayState): HistoryState {
   let advanced = advanceHistory(history);
   if (dateOfTick(advanced.lastProcessedTick).day === 1) {
-    // Research will replace this fixed Stone Age input in milestone 3.1.
-    const levels = new Map<number, EraRank>(history.founderRecords.map(({ founderKey }): [number, EraRank] => [founderKey, 0]));
+    const rank = (eco: Economy): EraRank => {
+      const era = eraOf(eco.research?.completed ?? {});
+      return era === 'iron' ? 2 : era === 'bronze' ? 1 : 0;
+    };
+    const levels = new Map<number, EraRank>([[1, rank(day.eco)]]);
+    for (const tribe of day.tribes) if (!tribe.kin) levels.set(tribe.id, rank(tribe.eco));
     advanced = updateDevelopment(advanced, levels, true);
   }
   return retainEventDates(history, advanced, eventTicks(day.eco, day.tribes));
