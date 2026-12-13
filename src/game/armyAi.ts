@@ -149,7 +149,7 @@ function ownerTargets(
   };
 }
 
-function findEnemyProvinceTarget(
+function findTargetRoute(
   army: Army,
   world: World,
   targets: OwnerTargets,
@@ -200,6 +200,25 @@ export function stepArmyAi(input: StepArmyAiInput): StepArmyAiResult {
   const ownSets = buildOwnSets(eco, tribes);
   const warCheck = buildWarCheck(tribes);
   const allyCheck = buildAllyCheck(tribes);
+  const homeTargets = new Map<number, OwnerTargets>();
+  // The return goal is stable for the whole monthly pass. In particular a trapped group
+  // must not exhaust the same inaccessible component once for every army.
+  const returnHome = (army: Army, own: ReadonlySet<number>): Army | null => {
+    const enter = (id: number) => canEnterWith(army.owner, id, world, owners, warCheck, allyCheck);
+    if (army.task === 'home' && army.path.length > 0 && own.has(army.path[army.path.length - 1]!)
+      && army.path.every(enter)) return army;
+    if (!own.size) return null;
+    let targets = homeTargets.get(army.owner);
+    if (!targets) {
+      const goalBits = new Uint8Array(world.provinces.length);
+      for (const id of own) goalBits[id] = 4;
+      targets = { enter, enterKnown: new Uint8Array(world.provinces.length), goalBits,
+        exists: [false, false, true], component: null, missing: [], routes: new Map() };
+      homeTargets.set(army.owner, targets);
+    }
+    const route = findTargetRoute(army, world, targets);
+    return route ? applyTaskRoute(army, route, 'home', world) : null;
+  };
   // Both owners reserve the same levy places and pay the same cost.
   for (const tribe of tribes) {
     const atWar = isAtWar(tribe);
@@ -216,8 +235,8 @@ export function stepArmyAi(input: StepArmyAiInput): StepArmyAiResult {
       for (const a of armies) {
         if (a.owner !== tribe.id || a.kind === 'militia' || a.battle !== null) continue;
         if (!own.has(a.province)) {
-          const route = findArmyPath(world, a.province, id => own.has(id), id => canEnterWith(a.owner, id, world, owners, warCheck, allyCheck));
-          if (route) Object.assign(a, applyTaskRoute(a, route, 'home', world));
+          const returned = returnHome(a, own);
+          if (returned) Object.assign(a, returned);
         } else if (ready > desired || unstable.has(a.province)) {
           tribe.eco = demobilise(tribe.eco, a);
           ready -= a.warriors;
@@ -305,9 +324,9 @@ export function stepArmyAi(input: StepArmyAiInput): StepArmyAiResult {
     const enter = (id: number) => canEnterWith(army.owner, id, world, owners, warCheck, allyCheck);
     const { friendly, enemy } = localEnemyStrength(army, armies, world, warCheck);
     if (enemy >= 2 * friendly && !ownSet.has(army.province)) {
-      const route = findArmyPath(world, army.province, (id) => ownSet.has(id), enter);
-      if (route) {
-        armies[i] = applyTaskRoute(army, route, 'home', world);
+      const returned = returnHome(army, ownSet);
+      if (returned) {
+        armies[i] = returned;
         continue;
       }
     }
@@ -357,22 +376,24 @@ export function stepArmyAi(input: StepArmyAiInput): StepArmyAiResult {
       continue;
     }
 
-    let targets = targetsByOwner.get(army.owner);
-    if (!targets) {
-      owned ??= ownedProvinces(owners);
-      targets = ownerTargets(army.owner, owned, world, owners, warCheck, allyCheck, defendedByOwner, playerArmyWithin3, allows);
-      targetsByOwner.set(army.owner, targets);
+    let provRoute: number[] | null = null;
+    if (policy.canExpand) {
+      let targets = targetsByOwner.get(army.owner);
+      if (!targets) {
+        owned ??= ownedProvinces(owners);
+        targets = ownerTargets(army.owner, owned, world, owners, warCheck, allyCheck, defendedByOwner, playerArmyWithin3, allows);
+        targetsByOwner.set(army.owner, targets);
+      }
+      provRoute = findTargetRoute(army, world, targets);
     }
-    const provRoute = findEnemyProvinceTarget(army, world, targets);
     if (provRoute && provRoute.length > 0 && reserve(provRoute[provRoute.length - 1]!)) {
       armies[i] = applyTaskRoute(army, provRoute, 'march', world);
     } else if (provRoute && provRoute.length === 0 && reserve(army.province)) {
       armies[i] = { ...army, task: 'march', target: null, path: [], daysLeft: 0 };
     } else if (!ownSet.has(army.province)) {
       // No planned conquest fits the budget: bring a foreign expedition home, not to another enemy town.
-      const route = findArmyPath(world, army.province, id => ownSet.has(id), enter);
-      armies[i] = route ? applyTaskRoute(army, route, 'home', world)
-        : { ...army, task: 'defend', target: null, path: [], daysLeft: 0 };
+      armies[i] = returnHome(army, ownSet)
+        ?? { ...army, task: 'defend', target: null, path: [], daysLeft: 0 };
     } else {
       armies[i] = { ...army, task: 'defend', target: null, path: [], daysLeft: 0 };
     }
