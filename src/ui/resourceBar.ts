@@ -68,7 +68,8 @@ function authorityCell(eco: Economy, world: World | undefined, breakdown: Return
   const upkeep = world ? governanceUpkeep(eco, world) : undefined;
   const upkeepText = upkeep === undefined ? t('lands.upkeepUnknown') : upkeep === 0 ? '0' : `−${exactAuthorityNumber.format(upkeep / 100)}`;
   const unrest = eco.unrest ?? false;
-  const note = [capNote, unrest && t('unrest.note')].filter(Boolean).join('\n');
+  const spendHint = atCap ? t('resource.authoritySpendHint') : '';
+  const note = [capNote, spendHint, unrest && t('unrest.note')].filter(Boolean).join('\n');
   // The domain breakdown accounts for the discount in its research line. Move that part into
   // the displayed upkeep line without changing the total or double-counting the discount.
   const gross = -(breakdown?.lines.find(line => line.key === 'upkeep')?.amount ?? 0);
@@ -88,7 +89,7 @@ function authorityCell(eco: Economy, world: World | undefined, breakdown: Return
     value,
     cap,
     delta: overCap ? t('authority.overCap') : atCap ? t('authority.atCap') : change === 0 ? '' : t('resource.authorityDelta').replace('{delta}', delta),
-    title: capNote ? `${titleBase}\n${capNote}` : titleBase,
+    title: [titleBase, capNote, spendHint].filter(Boolean).join('\n'),
     ...(unrest ? { note: t('unrest.badge'), warning: true } : {}),
     card,
   };
@@ -124,15 +125,18 @@ export function resourceBarModel(eco: Economy, world?: World, tick = 0, armyWarr
         .replace('{delta}', delta || '0');
       const forecast = food && world ? foodForecastModel(eco, world, tick, armyWarriors) : null;
       const wholeAmount = Math.floor(eco[resource] / 100);
-      const wholeCap = Math.floor((food ? foodCap(eco) : materialCap(eco)) / 100);
+      const stockCap = food ? foodCap(eco) : materialCap(eco);
+      const wholeCap = Math.floor(stockCap / 100);
+      const woodFull = resource === 'wood' && eco.wood >= stockCap;
       const amount = formatBarInt(wholeAmount);
       const cap = ` / ${formatBarInt(wholeCap)}`;
       const cardTitle = food
         ? t('food.forecastTitle').replace('{month}', MONTHS_NOMINATIVE[nextMonth] ?? '')
         : label;
-      const forecastLines = forecast ? [...forecast.lines, t('outlook.conditional')] : null;
+      const extraLines = forecast ? [...forecast.lines, t('outlook.conditional')] : [];
+      if (woodFull) extraLines.push(t('resource.woodFullHint'));
       const card = breakdown
-        ? sectionCard(cardTitle, `${formatInt(wholeAmount)} / ${formatInt(wholeCap)}`, breakdown[resource], forecastLines ? { note: forecastLines.join('\n') } : {})
+        ? sectionCard(cardTitle, `${formatInt(wholeAmount)} / ${formatInt(wholeCap)}`, breakdown[resource], extraLines.length ? { note: extraLines.join('\n') } : {})
         : null;
       if (card && food && breakdown) {
         const index = breakdown.food.lines.findIndex(({ key }) => key === 'armyEat');
@@ -145,7 +149,8 @@ export function resourceBarModel(eco: Economy, world?: World, tick = 0, armyWarr
         value: amount,
         cap,
         delta,
-        title: forecastLines ? [title, ...forecastLines].join('\n') : title,
+        title: [title, ...extraLines].join('\n'),
+        ...(woodFull ? { note: t('resource.woodFull') } : {}),
         ...(forecast?.note ? { note: forecast.note } : {}),
         card,
       };

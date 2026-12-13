@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BiomeDef } from '../../src/content/biomes/types';
-import { authorityCap, localPopulationAuthority, stepEconomy, type Economy } from '../../src/game/economy';
+import { authorityCap, localPopulationAuthority, materialCap, stepEconomy, type Economy } from '../../src/game/economy';
 import { newResearch } from '../../src/game/tech/state';
 import { provinceName } from '../../src/game/names';
 import { formatInt } from '../../src/i18n/ru';
@@ -55,6 +55,23 @@ describe('resourceBarModel', () => {
     expect(stone).toMatchObject({ value: '0', delta: '', title: 'Камень: прирост за месяц 0.' });
   });
 
+  it('marks a full wood stock at the exact cap and clears the hint when storage grows', () => {
+    const cap = materialCap(start);
+    const hint = 'Запас дерева полон. Постройте амбар (он увеличивает и склад материалов) или потратьте дерево.';
+    const wood = (eco: Economy) => resourceBarModel(eco, world, 0).find(c => c.resource === 'wood')!;
+    const full = { ...start, wood: cap };
+    expect(wood(full).note).toBe('полон');
+    expect(wood(full).card?.note).toContain(hint);
+    expect(wood(full).title).toContain(hint);
+    expect(wood({ ...full, wood: cap + 1 }).note).toBe('полон');
+    expect(wood({ ...full, wood: cap - 1 }).note).toBeUndefined();
+    expect(wood({ ...full, wood: cap - 1 }).title).not.toContain(hint);
+    expect(wood({ ...full, provinces: full.provinces.map((p, i) => i === 0
+      ? { ...p, slots: [{ building: 'granary' as const, monthsLeft: 0 }] } : p) }).note).toBeUndefined();
+    expect(resourceBarModel(full).find(c => c.resource === 'wood')?.title).toContain(hint);
+    expect(resourceBarModel({ ...full, stone: cap }).find(c => c.resource === 'stone')?.note).toBeUndefined();
+  });
+
   it('shows fractional monthly authority gains and losses with cap, and «предел» when full', () => {
     const provinces: Economy['provinces'] = [...start.provinces, { id: 4, pop: 20, way: 'fields', carry: 0, slots: [] }];
     const gain = resourceBarModel({ ...start, provinces, authority: 1050, lastMonth: { ...start.lastMonth, authority: 130 } }).at(-1);
@@ -68,6 +85,7 @@ describe('resourceBarModel', () => {
     const atCap = resourceBarModel(cappedEco, world, 0).at(-1);
     expect(atCap).toMatchObject({ value: '80', cap: ' / 80', delta: 'предел' });
     expect(atCap?.card?.note).toContain('теряется');
+    expect(atCap?.card?.note).toContain('Потратьте власть на основание поселений, переселение или укрепление контроля.');
 
     const nineProvinces: Province[] = Array.from({ length: 9 }, (_, id) => ({
       id, isLand: true, water: null, center: { x: id, y: 0 }, neighbors: [],
