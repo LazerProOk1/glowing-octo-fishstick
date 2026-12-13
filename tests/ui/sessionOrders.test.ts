@@ -2,7 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BASE_BIOMES } from '../../src/content/packs/base/biomes';
 import { newClock } from '../../src/game/clock';
 import { newEconomy } from '../../src/game/economy';
-import type { Settlers } from '../../src/game/settlers';
+import { sendSettlers, stepSettlers, type Settlers } from '../../src/game/settlers';
+import { orderRelocation, stepRelocations } from '../../src/game/relocation';
 import { startVisibility } from '../../src/game/visibility';
 import { t } from '../../src/i18n/ru';
 import type { MapView } from '../../src/render/MapView';
@@ -44,6 +45,34 @@ function setup(food = 60_000) {
 afterEach(() => vi.useRealTimers());
 
 describe('session order lifecycle', () => {
+  it('removes both travel markers and their routes once the real groups arrive', () => {
+    const { orders, state, map } = setup();
+    state.eco = { ...newEconomy(world, [0, 1]), authority: 5000, wood: 20000 };
+    state.vis = startVisibility(world, [0, 1]);
+    const sent = sendSettlers(state.eco, world, state.vis, [], 0, 2, 0);
+    if (typeof sent === 'string') throw Error(sent);
+    const moving = orderRelocation(sent.eco, world, { home: 1, target: 0, requested: 10, allowOvercrowding: true }, 0);
+    if (typeof moving === 'string') throw Error(moving);
+    state.eco = moving;
+    state.settlers = sent.groups;
+    orders.draw();
+    expect(map.setScouts).toHaveBeenLastCalledWith(expect.arrayContaining([
+      expect.objectContaining({ kind: 'settlers', id: -1 }),
+      expect.objectContaining({ kind: 'settlers', id: -8 }),
+    ]));
+    expect(map.setScoutPaths.mock.lastCall?.[0]).toHaveLength(2);
+    for (let tick = 1; tick <= 30; tick++) {
+      const settled = stepSettlers(state.eco, world, state.vis, state.settlers, tick);
+      state.eco = stepRelocations(settled.eco, world, tick).eco;
+      state.settlers = settled.groups;
+    }
+    expect(state.settlers).toEqual([]);
+    expect(state.eco.relocationGroups).toEqual([]);
+    orders.draw();
+    expect(map.setScouts).toHaveBeenLastCalledWith([expect.objectContaining({ id: 1 })]);
+    expect(map.setScoutPaths).toHaveBeenLastCalledWith([]);
+  });
+
   it('updates administrative marks only on transitions and restores them after an order', () => {
     const { orders, map } = setup();
     const marks = Uint8Array.of(16, 0, 0);

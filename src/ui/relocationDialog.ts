@@ -3,6 +3,7 @@ import { provinceName } from '../game/names';
 import { t, formatInt } from '../i18n/ru';
 import { el } from './dom';
 import { amount, button, fill, line, note } from './landsElements';
+import { defaultRelocationCount } from './relocationDialogModel';
 import { abandonmentModel, landsError, relocationModel, type LandsState } from './landsModel';
 
 export type LandsCommand =
@@ -72,7 +73,7 @@ export class RelocationDialog {
     this.submit.textContent = t(mode === 'relocate' ? 'lands.send' : 'lands.abandonSubmit');
     this.confirmLabel.textContent = t(mode === 'relocate' ? 'lands.relocationConfirm' : 'lands.abandonConfirm');
     const p = this.handlers.state()?.eco.provinces.find(p => p.id === home);
-    this.count.value = String(Math.max(1, (p?.pop ?? 0) - 15));
+    this.count.value = String(defaultRelocationCount(p?.pop ?? 0));
     this.update();
     this.element.scrollIntoView({ block: 'nearest' });
     if (mode === 'relocate') this.destination.focus(); else this.confirm.focus();
