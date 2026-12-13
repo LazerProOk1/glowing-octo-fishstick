@@ -8,7 +8,7 @@ export type LandsHost = DialogHandlers & { marks(marks: Uint8Array | null): void
 export type LandsResult = { eco: LandsState['eco']; tribes: LandsState['tribes']; settlers: LandsState['settlers'] };
 /** Revalidate against live state, including the preview acknowledged by the player. */
 export function applyLandsCommand(state: LandsState, action: LandsCommand): LandsResult | string {
-  const { world, tick, eco, tribes, settlers } = state;
+  const { world, tick, tribes, settlers } = state;
   if (action.kind === 'strengthen') {
     const error = strengthenError(state, action.id);
     if (error) return landsError(error);
