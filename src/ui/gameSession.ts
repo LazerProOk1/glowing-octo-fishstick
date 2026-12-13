@@ -3,18 +3,15 @@ import type { Army } from '../game/armies';
 import type { Battle } from '../game/battles';
 import type { BuildingId } from '../game/buildings';
 import { winterness } from '../game/calendar';
-import { faster, newClock, setSpeed, slower, togglePause, type Clock } from '../game/clock';
-import { newEconomy, setWay, startBuilding, type Economy } from '../game/economy';
+import { faster, setSpeed, slower, togglePause, type Clock } from '../game/clock';
+import { setWay, startBuilding, type Economy } from '../game/economy';
 import { holdFeast } from '../game/feast';
-import { discoverFinds } from '../game/finds';
 import { newScouts, scoutEyes, setScoutAuto } from '../game/scouts';
 import { canSendSettlers, type Settlers } from '../game/settlers';
 import type { GameSave, GameSnapshot } from '../game/save';
-import { pickStartGroup } from '../game/start';
 import { armyWarriorsByOwner } from '../game/strength';
-import { spawnTribes, type Tribe } from '../game/tribes';
-import { startVisibility, updateVisibility } from '../game/visibility';
-import { initializeTribeResearch, researchOf } from '../game/tech/integration';
+import type { Tribe } from '../game/tribes';
+import { updateVisibility } from '../game/visibility';
 import type { MapView } from '../render/MapView';
 import type { World } from '../sim/world/types';
 import type { BattleEndedEvent } from './armyControl';
@@ -33,7 +30,7 @@ import { loadSave, onPageLeave, persistSnapshot } from './saveControl';
 import { clearSave } from './saveStore';
 import { changeClock, hireAutoScout, provinceCenter, scoutHireError } from './scoutControl';
 import { SessionOutcome } from './sessionOutcome';
-import { initialSessionHistory } from './sessionHistory';
+import { createCampaign } from './sessionStart';
 import { restoreSessionState } from './sessionRestore';
 import { stepSessionClock } from './sessionStep';
 import { ArmyController, type OrderClickOutcome } from './sessionUnits';
@@ -163,19 +160,18 @@ export class GameSession {
   }
   /** After view.setWorld, returns the restored tick or null for a fresh start. Starts paused. */
   start(world: World, worldKey: string, fresh = false): number | null {
-    if (fresh) {
-      // Ignore a restart notice left over from a different world.
-      if (this.world === world && this.worldKey === worldKey) this.campaign.open((profile, late) => {
-        clearSave(worldKey);
-        this.beginCampaign(world, worldKey, profile, late);
-      }, true);
-      return null;
+    // Ignore a restart notice left over from a different world.
+    if (fresh && (this.world !== world || this.worldKey !== worldKey)) return null;
+    const save = fresh ? null : loadSave(worldKey);
+    if (save) {
+      this.prepareStart(world, worldKey);
+      if (this.restore(save)) return save.clock.tick;
+      setSessionVisible(this.bar, this.hud, this.side, false);
     }
-    const save = loadSave(worldKey);
-    this.prepareStart(world, worldKey);
-    if (save && this.restore(save)) return save.clock.tick;
-    setSessionVisible(this.bar, this.hud, this.side, false);
-    this.campaign.open((profile, late) => this.beginCampaign(world, worldKey, profile, late));
+    this.campaign.open((profile, late) => {
+      if (fresh) clearSave(worldKey);
+      this.beginCampaign(world, worldKey, profile, late);
+    }, fresh);
     return null;
   }
   private prepareStart(world: World, worldKey: string): void {
@@ -185,11 +181,8 @@ export class GameSession {
   }
   private beginCampaign(world: World, worldKey: string, profile: CampaignProfile, late: LateCalendar): void {
     this.prepareStart(world, worldKey);
-    const group = pickStartGroup(world);
-    this.tribes = spawnTribes(world, group).map((tribe) => initializeTribeResearch(tribe, world, 0));
-    const vis = startVisibility(world, group); this.clock = { ...newClock(), history: initialSessionHistory(this.tribes, profile, late) };
-    const initial = newEconomy(world, group);
-    const eco = discoverFinds({ ...initial, research: researchOf(initial) }, world, vis, 0);
+    const { group, tribes, vis, clock, eco } = createCampaign(world, profile, late);
+    this.tribes = tribes; this.clock = clock;
     this.outcomes.begin(eco, 0);
     this.mountWorld(group, vis, eco, 0, group);
     this.autosave();
