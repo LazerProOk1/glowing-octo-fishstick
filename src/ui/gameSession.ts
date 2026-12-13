@@ -37,15 +37,15 @@ import { ArmyController, type OrderClickOutcome } from './sessionUnits';
 import { applyLandsCommand, type LandsHost } from './sessionLands';
 import { bindBuildHost } from './sessionBuild';
 import { SessionOrders } from './sessionOrders';
-import { resetSessionViews, setSessionVisible, syncEconomyViews, syncWorldOverlays } from './sessionView';
+import { mountSessionMap, resetSessionViews, setSessionVisible, syncEconomyViews, syncWorldOverlays } from './sessionView';
 import { SettlePreview } from './settlerControl';
 import { SidePanels } from './sidePanels';
 import { TopBar } from './topBar';
 import type { ProvinceTooltip } from './tooltip';
-import { sameProvinceIds, syncTribeView, warOwnerIds } from './tribeRender';
+import { sameProvinceIds, warOwnerIds } from './tribeRender';
 import { performChoice, tribeDiplomacyHandlers } from './tribeSession';
 import { TribeWindow } from './tribeWindow';
-const FLIGHT_MS = 0, PROVINCE_FLIGHT_MS = 600;
+const PROVINCE_FLIGHT_MS = 600;
 export interface FlyTarget { flyToProvinces?(ids: readonly number[]): void; }
 /** Per-world game state on the main thread; reset drops it before a new world. */
 export class GameSession {
@@ -213,13 +213,9 @@ export class GameSession {
   }
   private mountWorld(ids: readonly number[], vis: Uint8Array, eco: Economy, tick: number, focus: readonly number[]): void {
     this.vis = vis;
-    this.view.setOwnProvinces(ids); this.view.setVisibility(vis);
-    this.setFogOff(false);
-    const to = this.view.startView(focus);
-    if (to) this.view.flyTo(to.cell, to.zoom, FLIGHT_MS);
-    this.view.setWinter(winterness(tick));
-    if (this.clock) this.bar.update(this.clock);
-    if (this.world) this.mapOwners = syncTribeView(this.view, eco, this.tribes, vis, this.world.params.seed, true, this.tooltip);
+    this.mapOwners = mountSessionMap(this.view, this.tooltip, this.bar, {
+      ids, vis, eco, tick, focus, clock: this.clock, world: this.world, tribes: this.tribes, owners: this.mapOwners,
+    }, () => this.setFogOff(false));
     this.refreshEconomy(eco);
   }
   private autosave = (): void => { const s = this.snapshot(); if (s) persistSnapshot(s); };
