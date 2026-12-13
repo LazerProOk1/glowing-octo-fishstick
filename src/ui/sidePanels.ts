@@ -9,7 +9,8 @@ import type { Tribe } from '../game/tribes';
 import { t } from '../i18n/ru';
 import type { World } from '../sim/world/types';
 import type { BattleEndedEvent } from './armyControl';
-import { ArmyPanel, type ArmyPanelHandlers } from './armyPanel';
+import type { ArmyPanelHandlers } from './armyPanel';
+import { MilitaryWindow } from './militaryWindow';
 import { ChroniclePanel } from './chroniclePanel';
 import { goalsSummary } from './chronicleModel';
 import { el } from './dom';
@@ -31,6 +32,9 @@ export interface SidePanelHandlers {
   onAuto(id: number): void;
   /** Extra block shown at the bottom of the armies panel (threat pause preferences). */
   armySettings?: HTMLElement;
+  onArmyRecruit?(province: number, size: number, confirmed: boolean): void;
+  onArmyCancel?(id: number): void;
+  onMusterMap?(on: boolean): void;
   onArmyDefend?(id: number): void;
   onArmyMarch?(id: number): void;
   onArmyHome?(id: number): void;
@@ -59,7 +63,8 @@ export class SidePanels {
   private readonly sections = new Map<MenuId, HTMLElement>();
   private readonly list: ProvinceListPanel;
   private readonly scouts: ScoutPanel;
-  private readonly armiesPanel: ArmyPanel;
+  private readonly armiesPanel: MilitaryWindow;
+  private tick = 0;
   private readonly neighbours: NeighboursPanel;
   private readonly chronicle: ChroniclePanel;
   private readonly journal: JournalPanel;
@@ -107,7 +112,10 @@ export class SidePanels {
       onMerge: (province) => handlers.onArmyMerge?.(province),
       onShow: (id) => handlers.onArmyShow?.(id),
     };
-    this.armiesPanel = new ArmyPanel(this.section('armies'), armyHandlers);
+    this.armiesPanel = new MilitaryWindow(this.section('armies'), { ...armyHandlers,
+      onRecruit: (p, n, confirmed) => handlers.onArmyRecruit?.(p, n, confirmed),
+      onCancel: (id) => handlers.onArmyCancel?.(id), onMapPick: () => handlers.onMusterMap?.(true), onClose: () => this.close(),
+    });
     if (handlers.armySettings) this.section('armies').append(handlers.armySettings);
     this.neighbours = new NeighboursPanel({
       onGift: handlers.onGift,
@@ -142,9 +150,11 @@ export class SidePanels {
       return;
     }
     if (!this.data) return;
+    if (this.opened === 'armies') this.handlers.onMusterMap?.(false);
     this.handlers.onOpen();
     this.opened = id;
     this.root.classList.toggle('side-panel--research', id === 'technologies');
+    this.root.classList.toggle('side-panel--military', id === 'armies');
     const item = MENU_ITEMS.find((entry) => entry.id === id)!;
     this.title.textContent = t(item.name);
     for (const [key, section] of this.sections) section.hidden = key !== id;
@@ -157,7 +167,9 @@ export class SidePanels {
   /** Closes the open panel; false when none was open. */
   close(): boolean {
     if (this.opened === null) return false;
+    const military = this.opened === 'armies';
     this.opened = null;
+    if (military) this.handlers.onMusterMap?.(false);
     this.root.hidden = true;
     this.menu.setActive(null);
     hideRichTooltip();
@@ -171,7 +183,9 @@ export class SidePanels {
     tribes?: readonly Tribe[],
     owners?: Int16Array,
     history?: HistoryState,
+    tick = this.tick,
   ): void {
+    this.tick = tick;
     this.history = history;
     this.data = { eco, world, settlers, owners };
     if (tribes !== undefined) {
@@ -219,7 +233,7 @@ export class SidePanels {
     this.armyMarchHint = marchHint;
     if (this.data && this.opened === 'armies') {
       this.armiesPanel.update(
-        { eco: this.data.eco, tribes: this.tribes, armies: this.armyList, world: this.data.world },
+        { eco: this.data.eco, tribes: this.tribes, armies: this.armyList, world: this.data.world, tick: this.tick },
         this.orderingArmyId,
         this.selectedArmyId,
         this.armyMarchHint,
@@ -228,6 +242,8 @@ export class SidePanels {
       this.neighbours.update(this.data.eco, this.tribes, this.data.world, this.armyList);
     }
   }
+
+  selectMusterProvince(id: number): boolean { return this.opened === 'armies' && this.armiesPanel.selectProvince(id); }
 
   /** A new game or world: nothing is open, nothing is unread. */
   clear(): void {
@@ -267,7 +283,7 @@ export class SidePanels {
     if (opened === 'provinces') this.list.update(world, eco, settlers);
     else if (opened === 'armies') {
       this.armiesPanel.update(
-        { eco, tribes: this.tribes, armies: this.armyList, world },
+        { eco, tribes: this.tribes, armies: this.armyList, world, tick: this.tick },
         this.orderingArmyId,
         this.selectedArmyId,
         this.armyMarchHint,

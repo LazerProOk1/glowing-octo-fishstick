@@ -27,7 +27,7 @@ export interface PlayerArmyContext {
 }
 
 export function recruitPlayerArmy(
-  ctx: PlayerArmyContext, province: number, size: RecruitSize, stats?: GameStats,
+  ctx: PlayerArmyContext, province: number, size: number, stats?: GameStats,
 ): { eco: Economy; armies: Army[]; stats?: GameStats } | null {
   const res = recruitArmy(ctx, province, size);
   return typeof res === 'string' ? null : {

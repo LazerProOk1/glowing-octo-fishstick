@@ -212,7 +212,8 @@ export function recruitPanelModel(eco: Economy, armies: readonly Army[], provinc
   const owned = eco.provinces.find((entry) => entry.id === province);
   const woodWhole = Math.floor(eco.wood / 100);
   const warriors = armyWarriorsByOwner(armies).get(1) ?? 0;
-  const baseFood = world ? foodProjection(eco, world, tick, 1, warriors)[0] : undefined;
+  const baseline = projectMusters(eco, warriors);
+  const baseFood = world ? foodProjection(baseline.eco, world, tick, 1, baseline.warriors)[0] : undefined;
 
   const chips: RecruitChipModel[] = RECRUIT_SIZES.map((size) => {
     const error = recruitError({ eco, armies, tribes }, province, size);

@@ -111,7 +111,9 @@ export class GameSession {
       onArmyDefend: (id) => this.armyCtrl.setTask(id, 'defend'), onArmyMarch: (id) => this.armyCtrl.march(id),
       onArmyHome: (id) => this.armyCtrl.setTask(id, 'home'), onArmyDisband: (id) => this.armyCtrl.disband(id),
       onArmyMerge: (province) => this.armyCtrl.merge(province), armySettings: this.hud.threats.settings,
-      onArmyShow: this.flyToArmy,
+      onArmyShow: this.flyToArmy, onArmyRecruit: (...args) => { this.armyCtrl.recruit(...args); this.autosave(); },
+      onArmyCancel: (id) => { this.armyCtrl.cancelMuster(id); this.autosave(); },
+      onMusterMap: (on) => { if (on || this.orders.order?.kind === 'recruit') this.orders.set(on ? { kind: 'recruit' } : null); },
       onBattle: this.openBattle, onFeast: this.feast, ...diplomacy,
       onResearch: (research) => { if (this.eco) { this.refreshEconomy({ ...this.eco, research }); this.autosave(); } },
       onShowTribe: this.flyToTribe, onOpen: () => this.selectProvince(null),
@@ -133,7 +135,7 @@ export class GameSession {
       armyHint: (text) => { this.armyCtrl.marchHint = text; this.armyCtrl.refresh(); },
       drawArmy: () => this.armyCtrl.draw(),
       departureError: (text) => this.panel.showDepartureError(text),
-      commit: this.commitOrder,
+      commit: this.commitOrder, selectMuster: (id) => this.side.selectMusterProvince(id),
     });
     this.panel = new ProvincePanel(parent, () => {
       if (this.orders.order?.kind === 'settlers') this.orders.set(null); this.selectProvince(null);
@@ -336,7 +338,7 @@ export class GameSession {
     this.shownFinds = synced.shownFinds;
     this.clock = synced.clock;
     if (this.selection !== null) this.selectProvince(this.selection);
-    if (this.orders.order?.kind === 'settlers') this.orders.draw();
+    if (this.orders.order?.kind === 'settlers' || this.orders.order?.kind === 'recruit' || eco.musterOrders?.length) this.orders.draw();
   }
 
   private readonly pick = (index: number): void => {

@@ -1,5 +1,7 @@
 import type { MapView } from '../render/MapView';
 import type { ProvinceTooltip } from './tooltip';
+import { t } from '../i18n/ru';
+import { recruitmentMarks, recruitSite, musterStatus } from './recruitmentModel';
 import { ScoutPreview } from './scoutControl';
 import { SettleMode, SettlePreview } from './settlerControl';
 import {
@@ -21,6 +23,7 @@ interface OrderHost {
   armyHint(text: string): void;
   drawArmy(): void;
   departureError(text: string | null): void;
+  selectMuster?(id: number): boolean;
   commit(outcome: Extract<OrderClickOutcome, { kind: 'done' }>): void;
 }
 
@@ -46,9 +49,10 @@ export class SessionOrders {
   set(order: Order | null): void {
     if (this.order === order) return;
     this.settleMode.clearTimer();
+    if (this.order?.kind === 'recruit') this.view.setSettleMarks(null);
     this.order = order;
     this.host.clearArmyHint();
-    this.view.setOrdering(order !== null, order?.kind === 'settlers' || order?.kind === 'army');
+    this.view.setOrdering(order !== null, order?.kind === 'settlers' || order?.kind === 'army' || order?.kind === 'recruit');
     if (order?.kind !== 'scout') this.preview.clear();
     if (order?.kind !== 'settlers') this.settlePreview.clear();
     const text = orderHintText(order, this.host.state().scouts);
@@ -62,6 +66,10 @@ export class SessionOrders {
   issue(order: Order, target: number, source: 'map' | 'departure' = 'map'): void {
     const { world, ...state } = this.host.state();
     if (!world) return;
+    if (order.kind === 'recruit') {
+      if (this.host.selectMuster?.(target)) this.set(null);
+      return;
+    }
     const outcome = resolveOrderClick({ ...state, world, order, target });
     if (outcome.kind === 'ignore') return;
     if (outcome.kind === 'hint') {
@@ -85,10 +93,21 @@ export class SessionOrders {
       ...state, world, clock, order: this.order, hovered: this.hovered, preview: this.preview,
       settlePreview: this.settlePreview, settleMode: this.settleMode, view: this.view, tooltip: this.tooltip,
     });
+    if (this.order?.kind === 'recruit' && state.eco) {
+      const armyState = { eco: state.eco, world, armies: state.armies, tribes: state.tribes };
+      this.view.setSettleMarks(recruitmentMarks(armyState));
+      const id = this.hovered;
+      const site = id === null ? null : recruitSite(armyState, id);
+      const order = state.eco.musterOrders?.find(o => o.province === id);
+      const info = order ? musterStatus(armyState, order) : null;
+      this.tooltip.setOrderInfo(id, order ? (info?.blocker ?? t('army.musterProgress').replace('{n}', String(order.gathered)).replace('{total}', String(order.requested)))
+        : site ? site.blocker ?? t('military.mapLimit').replace('{n}', String(site.max)) : null);
+    }
     if (this.order?.kind === 'army') this.showHint(hint ?? orderHintText(this.order) ?? '', true);
   }
 
   reset(): void {
+    if (this.order?.kind === 'recruit') this.view.setSettleMarks(null);
     this.order = null;
     this.hovered = null;
     this.settleMode.clearTimer();

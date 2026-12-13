@@ -1,6 +1,8 @@
-import { marchArmy, mergeArmies, type Army, type ArmyState, type RecruitSize } from '../game/armies';
+import { marchArmy, mergeArmies, type Army, type ArmyState } from '../game/armies';
 import type { Clock } from '../game/clock';
 import type { Economy } from '../game/economy';
+import { cancelMuster } from '../game/recruitment';
+import { recruitmentPreview } from './recruitmentModel';
 import { ownersArray } from '../game/owners';
 import { orderScout, type Scouts } from '../game/scouts';
 import { sendSettlers, type SettleTargetError, type Settlers } from '../game/settlers';
@@ -19,7 +21,7 @@ import type { SidePanels } from './sidePanels';
 import type { ProvinceTooltip } from './tooltip';
 import { isKnownTribeLand, tribeNameById } from './tribeSession';
 
-export type Order = { kind: 'scout'; id: number } | { kind: 'settlers'; home: number } | { kind: 'army'; id: number };
+export type Order = { kind: 'scout'; id: number } | { kind: 'settlers'; home: number } | { kind: 'army'; id: number } | { kind: 'recruit' };
 
 /** Clicking the active manual-order button again cancels it; another scout replaces the order. */
 export function toggleScoutOrder(order: Order | null, id: number): Order | null {
@@ -29,6 +31,7 @@ export function toggleScoutOrder(order: Order | null, id: number): Order | null 
 export function orderHintText(order: Order | null, scouts?: Scouts): string | null {
   if (order?.kind === 'settlers') return settleHint(order.home);
   if (order?.kind === 'army') return t('army.marchHint');
+  if (order?.kind === 'recruit') return t('military.mapHint');
   if (order?.kind === 'scout') {
     const scout = scouts?.list.find(({ id }) => id === order.id);
     return scoutOrderHint(scout?.auto);
@@ -88,7 +91,7 @@ export function resolveOrderClick(input: OrderClickInput): OrderClickOutcome {
     const res = tryMarchArmy({ eco, tribes, armies, world }, order.id, target);
     return 'error' in res ? { kind: 'hint', text: res.error } : { kind: 'done', armies: res.armies };
   }
-  if (!vis) return { kind: 'ignore' };
+  if (order.kind === 'recruit' || !vis) return { kind: 'ignore' };
   const nextScouts = orderScout(scouts, world, order.id, target, vis);
   return nextScouts ? { kind: 'done', scouts: nextScouts } : { kind: 'hint', text: t('scout.noKnownRoute') };
 }
@@ -226,13 +229,23 @@ export class ArmyController {
     this.draw();
   };
 
-  recruit = (province: number, size: RecruitSize): void => {
+  recruit = (province: number, size: number, confirmed = false): void => {
     const ctx = this.host.getContext();
-    const res = ctx ? recruitPlayerArmy(ctx, province, size) : null;
+    if (!ctx) return;
+    const preview = recruitmentPreview(ctx, province, size, this.host.getDraw()?.clock.tick ?? 0);
+    if (!preview || (preview.firstShortage !== null && !confirmed && !window.confirm(t('military.confirmDialog')))) return;
+    const res = recruitPlayerArmy(ctx, province, size);
     if (!res) return;
     this.host.setArmies(res.armies, res.eco);
     this.refresh();
     this.draw();
+  };
+
+  cancelMuster = (id: number): void => {
+    const ctx = this.host.getContext();
+    if (!ctx) return;
+    const eco = cancelMuster(ctx.eco, id);
+    if (eco !== ctx.eco) { this.host.setArmies(ctx.armies, eco); this.refresh(); this.draw(); }
   };
 
   setTask(id: number, task: 'defend' | 'home'): void {
