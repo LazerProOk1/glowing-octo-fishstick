@@ -21,6 +21,7 @@ import type { Tribe } from '../game/tribes';
 import { sameVisibility, updateVisibility } from '../game/visibility';
 import type { World } from '../sim/world/types';
 import { stepArmyDay } from './armySession';
+import { stepSessionHistory } from './sessionHistory';
 
 export interface DayState {
   eco: Economy;
@@ -184,10 +185,12 @@ export function stepSessionClock(
 ): { day: SteppedDayState; clock: Clock } {
   const next = advanceClock(clock, dtMs);
   let actual = next.clock;
+  let history = clock.history;
   const day = stepDays(state, world, clock.tick, next.ticks, (updated, tick) => {
+    if (history) history = stepSessionHistory(history, updated);
     if (!warn(updated, tick)) return false;
     actual = { ...actual, tick, paused: true, carryMs: 0 };
     return true;
   });
-  return { day, clock: actual };
+  return { day, clock: history ? { ...actual, history } : actual };
 }

@@ -30,6 +30,7 @@ import { loadSave, onPageLeave, persistSnapshot, saveVisibility } from './saveCo
 import { clearSave } from './saveStore';
 import { changeClock, hireAutoScout, provinceCenter, scoutHireError } from './scoutControl';
 import { SessionOutcome } from './sessionOutcome';
+import { initialSessionHistory, restoredSessionHistory } from './sessionHistory';
 import { stepSessionClock } from './sessionStep';
 import { ArmyController, type OrderClickOutcome } from './sessionUnits';
 import { SessionOrders } from './sessionOrders';
@@ -43,7 +44,6 @@ import { performChoice, restoreTribes, tribeDiplomacyHandlers } from './tribeSes
 import { TribeWindow } from './tribeWindow';
 
 const FLIGHT_MS = 0, PROVINCE_FLIGHT_MS = 600;
-
 export interface FlyTarget { flyToProvinces?(ids: readonly number[]): void; }
 
 /** Per-world game state on the main thread; reset drops it before a new world. */
@@ -160,7 +160,7 @@ export class GameSession {
     if (save && this.restore(save)) return save.clock.tick;
     const group = pickStartGroup(world);
     this.tribes = spawnTribes(world, group);
-    const vis = startVisibility(world, group); this.clock = newClock();
+    const vis = startVisibility(world, group); this.clock = { ...newClock(), history: initialSessionHistory(this.tribes) };
     const eco = discoverFinds(newEconomy(world, group), world, vis, 0);
     this.outcomes.begin(eco, 0);
     this.mountWorld(group, vis, eco, 0, group);
@@ -190,7 +190,7 @@ export class GameSession {
     this.battles = save.battles;
     this.battleAuto.markSeen(save.eco.events);
     const speed = Math.min(Math.max(save.clock.speed, 0), SPEEDS.length - 1);
-    this.clock = { ...newClock(), tick: save.clock.tick, speed };
+    this.clock = { ...newClock(), tick: save.clock.tick, speed, history: restoredSessionHistory(save.clock.tick, tribes) };
     this.outcomes.begin(save.eco, save.clock.tick, save);
     this.mountWorld(ids, vis, save.eco, save.clock.tick, ids.slice(0, 1));
     this.refreshScoutPanel();
