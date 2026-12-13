@@ -10,8 +10,8 @@ describe('historical top bar', () => {
     const history = advanceHistory(newHistory());
     const clock = { ...newClock(), tick: 1, history };
     const state = topBarState(clock);
-    expect(state.dayMonth).toBe('Хоз. день: 2 марта');
-    expect(state.year).toBe('История: 3000-е гг. до н. э.');
+    expect(state.dayMonth).toBe('2 марта');
+    expect(state.year).toBe('3000-е гг. до н. э.');
     expect(state.yearProgress).toBe(1 / 365);
     expect(calendarPresentation(clock).tooltip).toContain('25 ист. лет');
     expect(calendarPresentation(clock).tooltip).toContain('стандартный');
@@ -20,7 +20,7 @@ describe('historical top bar', () => {
     const history = { ...newHistory(), historyDayQ: historicalAnchor(2026) * HISTORY_Q };
     const clock = { ...newClock(), tick: 306, history };
     expect(topBarState(clock).season).toBe('winter');
-    expect(topBarState(clock).year).toBe('История: Март 2026 г. н. э.');
+    expect(topBarState(clock).year).toBe('Март 2026 г. н. э.');
     expect(historicalLabel({ year: -1, month: 12, day: 31 }, 25)).toBe('1 г. до н. э.');
   });
 });
