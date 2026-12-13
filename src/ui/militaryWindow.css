@@ -1,36 +1,40 @@
 .side-panel.side-panel--military {
-  width: min(660px, calc(100vw - 74px));
-  padding: 0;
-  background: none;
-  border: 0;
-  box-shadow: none;
-  backdrop-filter: none;
+  width: min(700px, calc(100vw - 74px));
+  max-width: calc(100vw - 74px);
+  max-height: calc(100dvh - var(--left-top, 64px) - 16px);
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 .side-panel--military > .side-panel__title { display: none; }
-.military { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--sp-3); align-items: start; }
+.military { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-3); align-items: start; }
+.military__header { grid-column: 1 / -1; border-bottom: 1px solid var(--line-soft); padding-bottom: var(--sp-2); }
+.military__header h2 { font-size: var(--fs-l); margin: 0; }
 .military__header, .military__controls, .military__line { display: flex; align-items: center; gap: var(--sp-2); justify-content: space-between; }
+.military__controls, .military__line { flex-wrap: wrap; }
 .military__summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-1); }
-.military__summary .military__line { border-bottom: 1px solid var(--line-soft); padding: var(--sp-1); flex-wrap: wrap; }
-.military__column { min-width: 0; display: grid; gap: var(--sp-2); padding: var(--sp-3); }
+.military__summary .military__line { border-bottom: 1px solid var(--line-soft); padding: var(--sp-1); }
+.military__strength { cursor: help; }
+.military__strength span { text-decoration: underline dotted; text-underline-offset: 3px; }
+.military__strength:focus-visible { outline: 1px solid var(--accent); }
+.military__column { min-width: 0; display: grid; gap: var(--sp-2); align-content: start; }
+.military__column + .military__column { border-left: 1px solid var(--line-soft); padding-left: var(--sp-3); }
 .military h3, .military h4, .military p { margin: 0; }
-.military__field { display: grid; gap: var(--sp-1); }
-.military__select, .military__size { background: var(--panel-solid); color: inherit; border: 1px solid var(--line); font: inherit; padding: var(--sp-1); min-width: 0; }
+.military h3 { font-size: var(--fs-m); }
+.military h4 { font-size: var(--fs-s); }
+.military__field { display: grid; gap: var(--sp-1); min-width: 0; }
+.military__select, .military__size { box-sizing: border-box; background: var(--panel-solid); color: inherit; border: 1px solid var(--line); font: inherit; padding: var(--sp-1); min-width: 0; max-width: 100%; }
+.military__select { width: 100%; }
 .military__size { width: 4.5em; text-align: center; }
-.military__preview, .military__queue, .military__order { display: grid; gap: var(--sp-1); }
+.military__preview, .military__queue, .military__order { display: grid; gap: var(--sp-1); min-width: 0; }
 .military__order { padding: var(--sp-2); border: 1px solid var(--line-soft); }
-.military__progress { width: 100%; accent-color: var(--accent); }
+.military__progress { width: 100%; min-width: 0; accent-color: var(--accent); }
 .military__note { color: var(--text-dim); font-size: var(--fs-s); }
+.military__forecast { font-weight: 600; }
 .military__warning { color: var(--warning); }
 .military__warning[hidden] { display: none; }
-.military__stocks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-1); font-size: var(--fs-s); }
-.military__stocks .military__line { border-top: 1px solid var(--line-soft); }
-.military .army-panel__howto { display: none; }
-@media (min-width: 1050px) {
-  .side-panel.side-panel--military { width: calc(100vw - 74px); pointer-events: none; overflow: visible; }
-  .military { grid-template-columns: 310px minmax(0, 1fr) 320px; }
-  .military__column { pointer-events: auto; max-height: calc(100dvh - var(--left-top, 64px) - 16px); overflow: auto; overscroll-behavior: contain; }
-  .military__column + .military__column { grid-column: 3; }
-}
+.military .army-panel__title-wrap { flex-wrap: wrap; }
 @media (max-width: 700px) {
-  .military { grid-template-columns: 1fr; }
+  .military { grid-template-columns: minmax(0, 1fr); }
+  .military__column + .military__column { border-left: 0; padding-left: 0; border-top: 1px solid var(--line-soft); padding-top: var(--sp-3); }
 }

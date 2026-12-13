@@ -1,10 +1,10 @@
 import { GATHER_DAYS, type ArmyState } from '../game/armies';
 import { provinceName } from '../game/names';
-import { formatInt, t } from '../i18n/ru';
+import { formatInt, t, type RuKey } from '../i18n/ru';
 import { ArmyPanel, type ArmyPanelHandlers } from './armyPanel';
 import { signedAmount } from './breakdownModel';
 import { el } from './dom';
-import { militaryFoodForecast, militarySummary, musterStatus, recruitmentPreview, recruitSite } from './recruitmentModel';
+import { militaryFoodForecast, militaryForecastLine, militaryStrengthHint, militarySummary, musterStatus, recruitmentPreview, recruitSite } from './recruitmentModel';
 import './militaryWindow.css';
 
 export interface MilitaryHandlers extends ArmyPanelHandlers {
@@ -15,6 +15,8 @@ export interface MilitaryHandlers extends ArmyPanelHandlers {
 }
 const number = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 });
 const amount = (n: number) => number.format(n / 100);
+const SUMMARY_KEYS = ['military.ready', 'military.requested', 'military.gathering', 'military.training',
+  'military.returning', 'military.militia', 'military.levy', 'military.slots', 'military.strength'] as const satisfies readonly RuKey[];
 const line = (label: string, value: string) => {
   const row = el('div', 'military__line');
   row.append(el('span', '', label), el('strong', 'ui-num', value));
@@ -29,6 +31,8 @@ function button(label: string, action: () => void): HTMLButtonElement {
 export class MilitaryWindow {
   readonly element = el('div', 'military');
   private readonly summary = el('div', 'military__summary');
+  private readonly summaryValues = new Map<RuKey, HTMLElement>();
+  private readonly strengthRow = el('div', 'military__line military__strength');
   private readonly site = el('select', 'military__select');
   private readonly size = el('input', 'military__size');
   private readonly minus = button('−', () => this.adjust(-1));
@@ -48,8 +52,17 @@ export class MilitaryWindow {
 
   constructor(parent: HTMLElement, private readonly handlers: MilitaryHandlers, settings?: HTMLElement) {
     const header = el('div', 'military__header');
-    header.append(el('strong', 'ui-label', t('military.title')), button(t('military.close'), handlers.onClose));
-    const left = el('section', 'military__column ui-panel');
+    header.append(el('h2', 'ui-title', t('military.title')), button(t('military.close'), handlers.onClose));
+    const left = el('section', 'military__column');
+    // Keep summary nodes mounted: replacing a hovered row every game tick dismisses its tooltip.
+    for (const key of SUMMARY_KEYS) {
+      const row = key === 'military.strength' ? this.strengthRow : el('div', 'military__line');
+      const value = el('strong', 'ui-num');
+      row.append(el('span', '', t(key)), value);
+      this.summaryValues.set(key, value);
+      this.summary.append(row);
+    }
+    this.strengthRow.tabIndex = 0;
     const siteLabel = el('label', 'military__field', t('military.site'));
     this.site.setAttribute('aria-label', t('military.site'));
     siteLabel.append(this.site);
@@ -63,25 +76,32 @@ export class MilitaryWindow {
     this.confirm.addEventListener('change', () => this.syncSubmit());
     this.confirmRow.append(this.confirm, el('span', '', t('military.confirm')));
     this.start.classList.add('ui-button--primary');
-    left.append(header, this.summary, el('h3', '', t('military.recruit')), siteLabel, button(t('military.mapPick'), handlers.onMapPick),
+    left.append(this.summary, el('h3', '', t('military.recruit')), siteLabel, button(t('military.mapPick'), handlers.onMapPick),
       el('label', 'ui-label', t('military.size')), controls, this.info, this.confirmRow, this.start);
-    const right = el('section', 'military__column ui-panel');
+    const right = el('section', 'military__column');
     right.append(el('h3', '', t('military.queue')), this.queue, el('h3', '', t('military.units')));
     this.armyPanel = new ArmyPanel(right, handlers);
     if (settings) right.append(settings);
-    this.element.append(left, right); parent.append(this.element);
+    this.element.append(header, left, right); parent.append(this.element);
   }
 
   update(state: ArmyState, ordering: number | null, selected: number | null, hint: string | null = null): void {
     this.state = state; this.tick = state.tick ?? 0;
     const m = militarySummary(state);
-    this.summary.replaceChildren(
-      line(t('military.ready'), formatInt(m.ready)), line(t('military.requested'), formatInt(m.requested)),
-      line(t('military.gathering'), formatInt(m.gathered) + ' / ' + formatInt(m.gatheringRequested)),
-      line(t('military.training'), formatInt(m.training)), line(t('military.returning'), formatInt(m.returning)),
-      line(t('military.militia'), formatInt(m.militia)), line(t('military.levy'), formatInt(m.committed) + ' / ' + formatInt(m.limit)),
-      line(t('military.slots'), m.slots + ' / ' + m.armyLimit), line(t('military.strength'), number.format(m.strength)),
-    );
+    const values: Record<(typeof SUMMARY_KEYS)[number], string> = {
+      'military.ready': formatInt(m.ready), 'military.requested': formatInt(m.requested),
+      'military.gathering': formatInt(m.gathered) + ' / ' + formatInt(m.gatheringRequested),
+      'military.training': formatInt(m.training), 'military.returning': formatInt(m.returning),
+      'military.militia': formatInt(m.militia), 'military.levy': formatInt(m.committed) + ' / ' + formatInt(m.limit),
+      'military.slots': m.slots + ' / ' + m.armyLimit, 'military.strength': number.format(m.strength),
+    };
+    for (const key of SUMMARY_KEYS) {
+      const node = this.summaryValues.get(key)!;
+      if (node.textContent !== values[key]) node.textContent = values[key];
+    }
+    const strengthHint = militaryStrengthHint(state);
+    if (this.strengthRow.title !== strengthHint) this.strengthRow.title = strengthHint;
+    this.strengthRow.setAttribute('aria-label', t('military.strength') + ': ' + values['military.strength'] + '. ' + strengthHint);
     const sites = state.eco.provinces.map(p => ({ id: p.id, ...recruitSite(state, p.id) }));
     if (!sites.some(p => p.id === this.selected)) {
       this.selected = sites.find(p => p.max >= 5)?.id ?? sites[0]?.id ?? null;
@@ -126,7 +146,9 @@ export class MilitaryWindow {
 
   clear(): void {
     this.state = null; this.selected = null; this.sitesKey = ''; this.size.value = '20'; this.confirm.checked = false;
-    this.preview = null; this.armyPanel.clear(); this.queue.replaceChildren(); this.summary.replaceChildren();
+    this.preview = null; this.armyPanel.clear(); this.queue.replaceChildren();
+    for (const value of this.summaryValues.values()) value.textContent = '';
+    this.strengthRow.title = ''; this.strengthRow.removeAttribute('aria-label');
   }
 
   private limit(): number { return this.state && this.selected !== null ? recruitSite(this.state, this.selected).max : 0; }
@@ -162,13 +184,9 @@ export class MilitaryWindow {
     const forecast = p ?? (state ? militaryFoodForecast(state, this.tick) : null);
     if (forecast) {
       this.info.append(el('h4', '', t(p ? 'military.forecast' : 'military.currentForecast')),
-        line(t('military.minimum'), amount(forecast.minimum)),
-        el('p', forecast.firstShortage === null ? 'military__note' : 'military__warning', forecast.firstShortage === null ? t('army.recruitSafe')
-          : forecast.firstShortage === 0 ? t('outlook.none') : t('military.shortage').replace('{n}', String(forecast.firstShortage))),
+        el('p', forecast.firstShortage === null ? 'military__forecast ui-num' : 'military__forecast military__warning ui-num',
+          militaryForecastLine(forecast, this.tick)),
         el('p', 'military__note', t('military.assumption')));
-      const chart = el('div', 'military__stocks');
-      for (const [i, stock] of forecast.stock.entries()) chart.append(line(String(i + 1), stock === null ? '—' : amount(stock)));
-      this.info.append(chart);
       if (forecast.stock.includes(null)) this.info.append(el('p', 'military__note', t('military.afterShortage')));
     }
     this.confirmRow.hidden = !p || p.firstShortage === null;
