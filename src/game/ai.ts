@@ -1,9 +1,11 @@
 import type { World } from '../sim/world/types';
 import type { Army } from './armies';
 import { buildWarCheck } from './armyPath';
-import { capitalOf, controlOf, governance, projectedSettlementLoad, strengthenControl } from './governance';
-import { buildingDef, type BuildingId } from './buildings';
-import { queueBuilding, stepConstruction } from './construction';
+import { capitalOf, controlOf, governance, projectedSettlementLoad } from './governance';
+import { planConstruction } from './aiConstruction';
+import { recoverTerritory, recoveryNeeded } from './aiRecovery';
+import type { Battle } from './battles';
+import { stepConstruction } from './construction';
 import { dateOfTick } from './calendar';
 import { FOOD_PER_PERSON, WATER_CAPACITY, authorityCap, stepEconomy, totalPop, type Economy } from './economy';
 import { holdFeast } from './feast';
@@ -13,34 +15,10 @@ import { armyWarriorsByOwner } from './strength';
 import { landWithin, type Tribe } from './tribes';
 import { startVisibility } from './visibility';
 
-const BUILD_ORDER: readonly BuildingId[] = ['granary', 'farm', 'shrine'];
 const MIN_SETTLER_HOME_POP = 40;
 const MIN_SETTLER_AUTHORITY = 1500;
 const CAPITAL_PRESSURE_RADIUS = 8;
 const CAPITAL_PRESSURE_BONUS = 30;
-
-function build(eco: Economy, world: World): Economy {
-  if (eco.provinces.some(({ slots }) => slots.some((slot) => (slot?.monthsLeft ?? 0) > 0))) return eco;
-  const plan = governance(eco, world);
-  const shrines = eco.provinces.reduce((n, p) => n + (controlOf(p) >= 70
-    ? p.slots.filter(s => s?.building === 'shrine' && s.monthsLeft === 0).length : 0), 0);
-  const constrained = plan.burden + 1 >= plan.capacity && shrines < 3 && eco.food >= totalPop(eco) * FOOD_PER_PERSON * 2;
-  const order: readonly BuildingId[] = constrained
-    ? eco.stone < buildingDef('shrine').stone * 100 ? ['quarry', 'shrine', ...BUILD_ORDER] : ['shrine', ...BUILD_ORDER]
-    : BUILD_ORDER;
-  for (const building of order) {
-    for (const p of eco.provinces) {
-      const { id, slots } = p;
-      if (building === 'shrine' && controlOf(p) < 70) continue;
-      if (slots.some((slot) => slot?.building === building)) continue;
-      const slot = slots.indexOf(null);
-      if (slot === -1) continue;
-      const result = queueBuilding(eco, world, id, slot, building);
-      if (typeof result !== 'string') return result;
-    }
-  }
-  return eco;
-}
 
 function depart(
   tribe: Tribe, world: World, owners: Int16Array, reserved: Set<number>, nearCapital: ReadonlySet<number>, tick: number,
@@ -86,7 +64,7 @@ function depart(
 /** Runs after the player's actions. A claim is recorded before another tribe can found the same province. */
 export function stepTribes(
   tribes: Tribe[], world: World, eco: Economy, vis: Uint8Array, settlers: Settlers[], tick: number,
-  armies?: readonly Army[],
+  armies: readonly Army[] = [], battles: readonly Battle[] = [],
 ): Tribe[] {
   if (tick <= 0 || tribes.length === 0) return tribes;
   const monthly = dateOfTick(tick).day === 1;
@@ -136,19 +114,37 @@ export function stepTribes(
   const nearCapital = new Set<number>();
   const capital = capitalOf(eco);
   if (capital !== undefined) landWithin(world, [capital], CAPITAL_PRESSURE_RADIUS, (id) => nearCapital.add(id));
-  return moved.map((tribe) => {
-    let economy = build(tribe.eco, world);
+  // Sequential commands see all earlier releases; newborn tribes act next month, not this month.
+  let planned = moved.slice();
+  for (let i = 0; i < moved.length; i++) {
+    let tribe = planned[i]!;
+    if (tribe.eco.provinces.length === 0) continue;
     const contested = hostile(tribe.id);
-    const troubled = [...economy.provinces].sort((a, b) => controlOf(a) - controlOf(b) || a.id - b.id);
-    for (const p of troubled) {
-      if (controlOf(p) >= 70 || economy.authority < MIN_SETTLER_AUTHORITY) break;
-      const improved = strengthenControl(economy, world, p.id, tick, contested);
-      if (improved) { economy = improved; break; }
+    let load = governance(tribe.eco, world);
+    const field = warriorsByOwner?.get(tribe.id) ?? 0;
+    const recovered = recoverTerritory({ eco, tribes: planned, settlers, armies, battles }, tribe, world, load, tick, contested);
+    if (recovered) {
+      const before = tribe;
+      planned = recovered;
+      tribe = planned[i]!;
+      if (tribe.eco.provinces.length !== before.eco.provinces.length) {
+        const retained = new Set(tribe.eco.provinces.map(p => p.id));
+        for (const p of before.eco.provinces) if (!retained.has(p.id)) {
+          owners[p.id] = planned.find(t => t.eco.provinces.some(q => q.id === p.id))?.id ?? 0;
+          reserved.add(p.id); // Do not recolonise an evacuated site in the same decision step.
+        }
+      }
+      load = governance(tribe.eco, world);
     }
-    if (economy.authority * 5 < authorityCap(economy) * 2) {
+    let economy = planConstruction(tribe.eco, world, load, contested, tick, field);
+    if (economy.authority * 5 < authorityCap(economy) * 2
+      && economy.food >= totalPop(economy) * FOOD_PER_PERSON * 2 + 10_000) {
       const feast = holdFeast(economy);
       if (typeof feast !== 'string') economy = feast;
     }
-    return depart({ ...tribe, eco: economy }, world, owners, reserved, nearCapital, tick);
-  });
+    const next = { ...tribe, eco: economy };
+    planned[i] = recovered || recoveryNeeded(economy, load) || contested.size > 0
+      ? next : depart(next, world, owners, reserved, nearCapital, tick);
+  }
+  return planned;
 }

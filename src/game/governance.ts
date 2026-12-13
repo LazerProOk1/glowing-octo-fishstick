@@ -21,6 +21,11 @@ export function reconcileCapital(eco: Economy): Economy {
   return next;
 }
 
+/** Shared burden of one settlement, including newly conquered land at control 40. */
+export function provinceBurden(distance: number | null, control: number): number {
+  return 1 + (distance === null ? 3 : distance >= 7 ? 2 : distance >= 4 ? 1 : 0) + Number(control < 70);
+}
+
 export interface GovernanceProvince { id: number; distance: number | null; burden: number; uncovered: number }
 export interface GovernanceReport { capacity: number; burden: number; overload: number; provinces: GovernanceProvince[] }
 export function governance(eco: Pick<Economy, 'provinces' | 'capitalId'>, world: World, bonus = 0): GovernanceReport {
@@ -46,7 +51,7 @@ export function governance(eco: Pick<Economy, 'provinces' | 'capitalId'>, world:
   let remaining = capacity;
   const provinces = priority.map(p => {
     const distance = distances.get(p.id) ?? null;
-    const burden = 1 + (distance === null ? 3 : distance >= 7 ? 2 : distance >= 4 ? 1 : 0) + Number(controlOf(p) < 70);
+    const burden = provinceBurden(distance, controlOf(p));
     const covered = Math.min(remaining, burden);
     remaining -= covered;
     return { id: p.id, distance, burden, uncovered: burden - covered };
@@ -121,7 +126,7 @@ export function governanceLoad(eco: Pick<Economy, 'provinces' | 'capitalId'>, wo
       for (const s of p.slots) if (s?.building === 'shrine' && s.monthsLeft === 0) shrines++;
     }
     const distance = stampOf[p.id] === reached ? distOf[p.id]! : null;
-    burden += 1 + (distance === null ? 3 : distance >= 7 ? 2 : distance >= 4 ? 1 : 0) + Number(control < 70);
+    burden += provinceBurden(distance, control);
   }
   return { capacity: 5 + Math.min(10, Math.floor(pop / 60)) + Math.min(3, shrines), burden };
 }

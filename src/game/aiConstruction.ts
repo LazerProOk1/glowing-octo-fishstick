@@ -1,0 +1,57 @@
+import type { World } from '../sim/world/types';
+import { buildingDef, type BuildingId } from './buildings';
+import { constructionCrews, MIN_BUILD_POP, queueBuilding } from './construction';
+import { FOOD_PER_PERSON, foodCap, foodProjection, report, totalPop, type Economy } from './economy';
+import { controlOf, type GovernanceReport } from './governance';
+import { projectMusters } from './recruitment';
+
+interface Candidate { province: number; slot: number; building: BuildingId; score: number }
+
+/** Monthly priority, not an alternative construction system. All orders use the public command. */
+export function planConstruction(eco: Economy, world: World, plan: GovernanceReport, contested: ReadonlySet<number>,
+  tick: number, field: number): Economy {
+  const queued = eco.constructionQueue?.length ?? 0;
+  const crews = constructionCrews(eco, contested);
+  if (queued >= crews + 2) return eco;
+  const eligible = eco.provinces.filter(p => p.pop >= MIN_BUILD_POP && controlOf(p) >= 70 && !contested.has(p.id)
+    && p.slots.includes(null) && !p.slots.some(s => (s?.monthsLeft ?? 0) > 0));
+  if (!eligible.length) return eco;
+  // The cheap reserve test skips the full forecast for healthy stockpiles and fully occupied crews.
+  const population = totalPop(eco);
+  const lowFood = eco.food < (population + field) * FOOD_PER_PERSON * 6 || eco.famineStreak > 0;
+  let shortage = false;
+  if (lowFood) {
+    const projected = projectMusters(eco, field);
+    shortage = foodProjection(projected.eco, world, tick, 12, projected.warriors).some(stock => stock <= 0);
+  }
+  const shrines = eco.provinces.reduce((n, p) => n + (controlOf(p) >= 70
+    ? p.slots.filter(s => s?.building === 'shrine').length : 0), 0);
+  const constrained = plan.burden + 1 >= plan.capacity && shrines < 3;
+  if (queued >= crews && !shortage && !constrained) return eco;
+  const needsStone = constrained && eco.stone < buildingDef('shrine').stone * 100;
+  const storagePressure = eco.food * 4 >= foodCap(eco) * 3 || eco.lastMonth.spoiled >= population * 10;
+  const candidates: Candidate[] = [];
+  for (const p of eligible) {
+    const slot = p.slots.indexOf(null);
+    const local = report(world, p, eco.season);
+    const count = (id: BuildingId) => p.slots.filter(s => s?.building === id).length;
+    const add = (building: BuildingId, score: number) => {
+      if (count(building) < buildingDef(building).maxPerProvince) candidates.push({ province: p.id, slot, building, score });
+    };
+    if (shortage && p.way !== null) add('farm', 100);
+    if (constrained && eco.food >= population * FOOD_PER_PERSON * 2) add('shrine', 90);
+    if (needsStone) add('quarry', 95);
+    if (local.cap > 0 && p.pop * 100 >= local.cap * 85) add('housing', 80);
+    if (queued >= crews) continue; // Only urgent recovery projects can fill the two waiting places.
+    if (!count('granary')) add('granary', storagePressure ? 75 : 55);
+    if (!count('farm') && p.way !== null) add('farm', 60);
+    if (!count('shrine')) add('shrine', 40);
+    if (!count('sawmill') && eco.wood < 5000 && local.produce.wood > 0) add('sawmill', 30);
+  }
+  candidates.sort((a, b) => b.score - a.score || a.province - b.province);
+  for (const c of candidates) {
+    const next = queueBuilding(eco, world, c.province, c.slot, c.building);
+    if (typeof next !== 'string') return next;
+  }
+  return eco;
+}
