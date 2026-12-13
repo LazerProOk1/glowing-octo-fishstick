@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { BiomeDef } from '../../src/content/biomes/types';
-import { authorityCap, type Economy } from '../../src/game/economy';
+import { authorityCap, localPopulationAuthority, stepEconomy, type Economy } from '../../src/game/economy';
+import { newResearch } from '../../src/game/tech/state';
 import { provinceName } from '../../src/game/names';
 import { formatInt } from '../../src/i18n/ru';
 import { defaultParams } from '../../src/sim/world/params';
@@ -60,7 +61,7 @@ describe('resourceBarModel', () => {
     const loss = resourceBarModel({ ...start, authority: 1049, lastMonth: { ...start.lastMonth, authority: -50 } }).at(-1);
 
     expect(gain).toMatchObject({ resource: 'authority', value: '11', cap: ' / 90', delta: '+1,3/мес.' });
-    expect(gain?.title).toBe('Власть вождя: за месяц +1,3. От людей: +1,5 за каждые 100 жителей · −0,4 за провинции.');
+    expect(gain?.title).toBe('Власть вождя: за месяц +1,3. Содержание земель: неизвестно без карты.');
     expect(loss).toMatchObject({ value: '10', cap: ' / 80', delta: '−0,5/мес.' });
 
     const cappedEco: Economy = { ...start, authority: authorityCap(start) };
@@ -96,6 +97,18 @@ const provinces: Province[] = [0, 1, 2, 3].map((id) => ({
   biome: plains.id, cellCount: 150, coastal: false, lakeside: false,
 }));
 const world = { params: defaultParams('list'), provinces, biomes: [plains] } as World;
+
+it('shows actual discounted governance upkeep, exactly as charged by the monthly economy', () => {
+  const eco: Economy = { ...start, capitalId: 1, authority: 5000,
+    provinces: [...start.provinces, { id: 0, pop: 20, way: 'fields', carry: 0, slots: [] }],
+    research: { ...newResearch(), completed: { B04: 0 } } };
+  // Four isolated settlements: burden 13, capacity 8; (300 + 250) × 90% = 495.
+  const next = stepEconomy(eco, world, 31, false);
+  expect(eco.authority + localPopulationAuthority(eco) - next.authority).toBe(495);
+  const authority = resourceBarModel(eco, world, 0).at(-1)!;
+  expect(authority.title).toContain('Содержание земель: −4,95.');
+  expect(authority.card?.note).toContain('Фактическое содержание земель: −4,95');
+});
 
 it('explains army food separately from civilian food and includes it in the balance', () => {
   const baseline = resourceBarModel(start, world, 0).find(({ resource }) => resource === 'food');

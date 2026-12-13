@@ -10,6 +10,7 @@ import { ruOutcome } from './ruOutcome';
 import { ruWarUi } from './ruWarUi';
 import { ruBreakdown } from './ruBreakdown';
 import { ruMuster } from './ruMuster';
+import { ruLands } from './ruLands';
 /** All UI strings. No Cyrillic in literals in src/ui/*.ts — only t(key). */
 export const ru = {
   ...ruProvince,
@@ -24,6 +25,7 @@ export const ru = {
   ...ruWarUi,
   ...ruBreakdown,
   ...ruMuster,
+  ...ruLands,
   'app.title': 'Стратегия поселения',
   'history.economicDay': '{date}',
   'history.date': '{date}',
@@ -333,7 +335,6 @@ export const ru = {
   'resource.wood': 'Дерево',
   'resource.stone': 'Камень',
   'resource.authority': 'Власть вождя',
-  'resource.authorityTitle': 'Власть вождя: за месяц {delta}. От людей: +1,5 за каждые 100 жителей · {upkeep} за провинции.',
   'resource.authorityDelta': '{delta}/мес.',
   'resource.monthlyTitle': '{label}: прирост за месяц {delta}.',
   'resource.foodTitle': 'Еда: прирост за месяц {delta}. Люди едят по 1 в месяц.',

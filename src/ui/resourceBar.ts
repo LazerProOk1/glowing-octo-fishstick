@@ -1,6 +1,7 @@
 import { monthBreakdown } from '../game/breakdown';
 import { dateOfTick } from '../game/calendar';
-import { authorityCap, authorityUpkeep, foodCap, materialCap, totalPop, type Economy } from '../game/economy';
+import { authorityCap, foodCap, materialCap, totalPop, type Economy } from '../game/economy';
+import { governanceUpkeep } from '../game/governance';
 import { formatInt, t } from '../i18n/ru';
 import { MONTHS_NOMINATIVE } from '../i18n/ruRound2';
 import type { World } from '../sim/world/types';
@@ -50,7 +51,7 @@ function signedAuthority(hundredths: number): string {
   return `${sign}${authorityNumber.format(Math.abs(hundredths) / 100)}`;
 }
 
-function authorityCell(eco: Economy, population: number, breakdown: ReturnType<typeof monthBreakdown>['authority'] | null): ResourceCell {
+function authorityCell(eco: Economy, world: World | undefined, breakdown: ReturnType<typeof monthBreakdown>['authority'] | null): ResourceCell {
   const capVal = authorityCap(eco);
   const wholeValue = Math.round(eco.authority / 100);
   const wholeCap = Math.round(capVal / 100);
@@ -59,13 +60,14 @@ function authorityCell(eco: Economy, population: number, breakdown: ReturnType<t
   const change = breakdown?.total ?? eco.lastMonth.authority;
   const atCap = eco.authority >= capVal;
   const delta = signedAuthority(change);
-  const upkeep = authorityUpkeep(eco.provinces.length);
+  const upkeep = world ? governanceUpkeep(eco, world) : undefined;
+  const upkeepText = upkeep === undefined ? t('lands.upkeepUnknown') : `−${new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 }).format(upkeep / 100)}`;
   const unrest = eco.unrest ?? false;
-  const note = [atCap && t('authority.capNote'), unrest && t('unrest.note')].filter(Boolean).join('\n');
+  const note = [atCap && t('authority.capNote'), unrest && t('unrest.note'),
+    upkeep !== undefined && t('lands.actualUpkeep').replace('{amount}', upkeepText)].filter(Boolean).join('\n');
   const titleBase = t('resource.authorityTitle')
     .replace('{delta}', delta)
-    .replace('{income}', signedAuthority(population))
-    .replace('{upkeep}', signedAuthority(-upkeep));
+    .replace('{upkeep}', upkeepText);
   return {
     resource: 'authority',
     label: t('resource.authority'),
@@ -132,7 +134,7 @@ export function resourceBarModel(eco: Economy, world?: World, tick = 0, armyWarr
         card,
       };
     }),
-    authorityCell(eco, population, breakdown?.authority ?? null),
+    authorityCell(eco, world, breakdown?.authority ?? null),
   ];
 }
 
