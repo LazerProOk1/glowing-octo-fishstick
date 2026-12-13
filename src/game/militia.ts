@@ -18,9 +18,25 @@ export function combatPower(army: Army): number {
   return combatReady(army) ? army.warriors * (army.kind === 'militia' ? 60 : 100) : 0;
 }
 
-export function raiseMilitia(eco: Economy, owner: number, input: readonly Army[], war: (a: number, b: number) => boolean, tick: number) {
+/** Provinces of combat-ready non-militia armies by army owner; raising militia never changes it. */
+export function militiaThreats(armies: readonly Army[]): Map<number, number[]> {
+  const byOwner = new Map<number, number[]>();
+  for (const a of armies) {
+    if (!combatReady(a) || a.kind === 'militia') continue;
+    const list = byOwner.get(a.owner);
+    if (list) list.push(a.province);
+    else byOwner.set(a.owner, [a.province]);
+  }
+  return byOwner;
+}
+
+export function raiseMilitia(
+  eco: Economy, owner: number, input: readonly Army[], war: (a: number, b: number) => boolean, tick: number,
+  threats: ReadonlyMap<number, readonly number[]> = militiaThreats(input),
+) {
   let armies = input as Army[];
-  const threatened = new Set(input.filter(a => combatReady(a) && a.kind !== 'militia' && war(owner, a.owner)).map(a => a.province));
+  const threatened = new Set<number>();
+  for (const [enemy, provinces] of threats) if (war(owner, enemy)) for (const id of provinces) threatened.add(id);
   if (threatened.size === 0) return { eco, armies };
   const provinces = eco.provinces.map(p => {
     const size = militiaSize(p);

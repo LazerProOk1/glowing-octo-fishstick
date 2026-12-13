@@ -100,6 +100,8 @@ interface OwnerTargets {
   /** Exhausted component index per province (+1; 0 = unknown) and the goals each component lacks. */
   component: Int32Array | null;
   missing: boolean[][];
+  /** Result per start province: it depends only on the owner and the start within one call. */
+  routes: Map<number, number[] | null>;
 }
 
 function ownedProvinces(owners: Int16Array): number[] {
@@ -144,7 +146,7 @@ function ownerTargets(
     if (state === 0) known[id] = ok ? 1 : 2;
     return ok;
   };
-  return { enter, goals, exists, component: null, missing: [] };
+  return { enter, goals, exists, component: null, missing: [], routes: new Map() };
 }
 
 function findEnemyProvinceTarget(
@@ -152,6 +154,14 @@ function findEnemyProvinceTarget(
   world: World,
   targets: OwnerTargets,
 ): number[] | null {
+  const cached = targets.routes.get(army.province);
+  if (cached !== undefined) return cached && [...cached];
+  const route = searchEnemyProvince(army, world, targets);
+  targets.routes.set(army.province, route && [...route]);
+  return route;
+}
+
+function searchEnemyProvince(army: Army, world: World, targets: OwnerTargets): number[] | null {
   // Priority: undefended player provinces (AI at war with the player), undefended enemy provinces, any enemy province.
   const known = targets.component?.[army.province] ?? 0;
   const ids: number[] = [];

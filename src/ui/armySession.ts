@@ -7,7 +7,7 @@ import {
 import { stepBattles, type Battle } from '../game/battles';
 import { pushEvents, type Economy } from '../game/economy';
 import { stepOccupation } from '../game/occupation';
-import { combatReady, raiseMilitia, releaseMilitia } from '../game/militia';
+import { combatReady, militiaThreats, raiseMilitia, releaseMilitia } from '../game/militia';
 import { updateStats, type GameStats } from '../game/stats';
 import { technologyCombatPower } from '../game/tech/militaryEffects';
 import type { Tribe } from '../game/tribes';
@@ -91,9 +91,10 @@ export function stepArmyDay(input: ArmyStepInput): ArmyStepResult {
 
   const moved = stepArmies(armies, world, owners, ownSets, warCheck, allyCheck);
   armies = moved.armies;
-  ({ eco, armies } = raiseMilitia(eco, 1, armies, warCheck, tick));
+  const threats = militiaThreats(armies);
+  ({ eco, armies } = raiseMilitia(eco, 1, armies, warCheck, tick, threats));
   tribes = tribes.map(t => {
-    const raised = raiseMilitia(t.eco, t.id, armies, warCheck, tick);
+    const raised = raiseMilitia(t.eco, t.id, armies, warCheck, tick, threats);
     armies = raised.armies;
     return raised.eco === t.eco ? t : { ...t, eco: raised.eco };
   });
