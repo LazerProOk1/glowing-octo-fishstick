@@ -29,10 +29,11 @@ export function stepMilitaryReturns(
       let path = safe(entry.province) ? findArmyPath(world, current, entry.province, safe) : null;
       if (path === null && !own.has(entry.province)) path = findArmyPath(world, current, safe, safe);
       if (path === null) {
-        remaining.push({ ...entry, current, path: [], travelDaysLeft: 0 });
+        remaining.push({ ...entry, current, path: [], travelDaysLeft: 0, displaced: true });
         continue;
       }
       const target = path[path.length - 1] ?? current;
+      delete entry.displaced;
       if (path.length > 0) {
         const first = path[0]!;
         const days = entry.path?.[0] === first && (entry.travelDaysLeft ?? 0) > 0
@@ -43,7 +44,8 @@ export function stepMilitaryReturns(
       }
       entry = { province: target, warriors: entry.warriors, daysLeft: entry.daysLeft };
     }
-    if (!safe(entry.province)) { remaining.push(entry); continue; }
+    if (!safe(entry.province)) { remaining.push({ ...entry, displaced: true }); continue; }
+    delete entry.displaced;
     if (entry.daysLeft > 1) remaining.push({ ...entry, daysLeft: entry.daysLeft - 1 });
     else arrived.set(entry.province, (arrived.get(entry.province) ?? 0) + entry.warriors);
   }

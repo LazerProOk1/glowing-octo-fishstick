@@ -4,7 +4,7 @@ import { defaultParams } from '../../src/sim/world/params';
 import type { World } from '../../src/sim/world/types';
 import { newEconomy, totalPop } from '../../src/game/economy';
 import { combatPower, raiseMilitia, releaseMilitia } from '../../src/game/militia';
-import { disbandArmy, marchError, stepReturningWarriors, type Army } from '../../src/game/armies';
+import { restoreArmyOrigins, disbandArmy, marchError, stepReturningWarriors, type Army } from '../../src/game/armies';
 
 const world = { params: defaultParams('militia'), biomes: BASE_BIOMES,
   provinces: [0, 1].map(id => ({ id, cellCount: 320, biome: 'plains', isLand: true, neighbors: [1-id], coastal: false, lakeside: false })) } as unknown as World;
@@ -43,4 +43,24 @@ describe('local militia and military return', () => {
     expect(next.provinces[1]?.pop).toBe(40);
     expect(next.returningWarriors).toEqual([]);
   });
+});
+
+it('preserves legacy soldiers and chooses a reachable original owned settlement', () => {
+  const eco = newEconomy(world, [0]);
+  const legacy: Army = { ...enemy, owner: 1, province: 1, gatherDays: 11 };
+  const migrated = restoreArmyOrigins([legacy], eco, [], world);
+  expect(migrated[0]).toMatchObject({ warriors: 20, gatherDays: 11, kind: 'regular',
+    recruitmentOriginCounts: [{ province: 0, warriors: 20 }] });
+  expect(totalPop(eco)).toBe(90);
+});
+
+it('accounts for stranded returning people without teleportation', () => {
+  const eco = { ...newEconomy(world, [0]), returningWarriors: [{ province: 1, warriors: 7, daysLeft: 20 }] };
+  const stranded = stepReturningWarriors(eco, 1, world, () => true);
+  expect(stranded.returningWarriors?.[0]).toMatchObject({ warriors: 7, daysLeft: 20, displaced: true });
+  expect(totalPop(stranded)).toBe(90);
+  let next = stranded;
+  for (let d = 2; d <= 25; d++) next = stepReturningWarriors(next, d, world);
+  expect(totalPop(next)).toBe(97);
+  expect(next.returningWarriors).toEqual([]);
 });

@@ -10,6 +10,7 @@ import type { Economy } from './economy';
 import type { Tribe } from './tribes';
 
 export { areAtWar, buildAllyCheck, buildOwnSets, buildWarCheck, canArmyEnter, canEnterWith, ownersFromState };
+export { restoreArmyOrigins } from './armyOrigins';
 export { armyNumber, mergeArmies, mergeError, type MergeError } from './armyMerge';
 export { stepArmyAttrition, stepReturningWarriors } from './occupation';
 
@@ -31,6 +32,7 @@ export interface ReturningWarriors {
   current?: number;
   path?: number[];
   travelDaysLeft?: number;
+  displaced?: boolean;
 }
 
 export interface Army {

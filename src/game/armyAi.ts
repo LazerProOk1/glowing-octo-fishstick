@@ -4,9 +4,10 @@ import {
   ownersFromState, WOOD_PER_WARRIOR, type Army,
 } from './armies';
 import { findArmyPath, landStepsWithin } from './armyPath';
-import { type Economy } from './economy';
+import { foodProjection, type Economy } from './economy';
 import { manpower, localAvailable } from './manpower';
-import { orderMuster, cancelMuster } from './recruitment';
+import { orderMuster, cancelMuster, projectMusters } from './recruitment';
+import { combatPower, combatReady } from './militia';
 import { demobilise } from './militaryReturn';
 import type { Tribe } from './tribes';
 
@@ -21,6 +22,7 @@ export interface StepArmyAiInput {
   tribes: readonly Tribe[];
   armies: readonly Army[];
   world: World;
+  tick?: number;
 }
 
 export interface StepArmyAiResult {
@@ -42,9 +44,9 @@ function localEnemyStrength(
   let friendly = 0;
   let enemy = 0;
   for (const other of armies) {
-    if (!nearby.has(other.province) || (other.gatherDays ?? 0) > 0) continue;
-    if (other.owner === army.owner) friendly += other.warriors;
-    else if (warCheck(army.owner, other.owner)) enemy += other.warriors;
+    if (!nearby.has(other.province) || !combatReady(other)) continue;
+    if (other.owner === army.owner) friendly += combatPower(other);
+    else if (warCheck(army.owner, other.owner)) enemy += combatPower(other);
   }
   return { friendly, enemy };
 }
@@ -146,9 +148,12 @@ export function stepArmyAi(input: StepArmyAiInput): StepArmyAiResult {
   // Both owners reserve the same levy places and pay the same cost.
   for (const tribe of tribes) {
     const atWar = isAtWar(tribe);
-    if (!atWar) {
+    const own = ownSets.get(tribe.id)!;
+    const invaded = armies.some(a => combatReady(a) && warCheck(tribe.id, a.owner) && own.has(a.province));
+    const threatened = !atWar && tribe.attitude <= -40 && armies.some(a => a.owner === 1 && combatReady(a)
+      && (world.provinces[a.province]?.neighbors ?? []).some(id => own.has(id)));
+    if (!atWar && !threatened) {
       for (const order of tribe.eco.musterOrders ?? []) tribe.eco = cancelMuster(tribe.eco, order.id);
-      const own = ownSets.get(tribe.id)!;
       const desired = Math.floor(manpower(tribe.eco, armies, tribe.id).population * PEACE_WARRIOR_PERCENT / 100);
       let ready = armies.filter(a => a.owner === tribe.id && a.kind !== 'militia').reduce((n, a) => n + a.warriors, 0);
       for (const a of armies) {
@@ -165,15 +170,23 @@ export function stepArmyAi(input: StepArmyAiInput): StepArmyAiResult {
       continue;
     }
     const m = manpower(tribe.eco, armies, tribe.id);
-    let remaining = Math.min(m.available, Math.max(0, Math.floor(m.population * WAR_WARRIOR_PERCENT / 100) - m.committed));
+    const targetPercent = invaded ? 25 : atWar ? WAR_WARRIOR_PERCENT : PEACE_WARRIOR_PERCENT;
+    let remaining = Math.min(m.available, Math.max(0, Math.floor(m.population * targetPercent / 100) - m.committed));
+    const field = armies.filter(a => a.owner === tribe.id).reduce((sum, a) => sum + a.warriors, 0);
     for (const p of tribe.eco.provinces.slice().sort((a, b) => b.pop - a.pop || a.id - b.id)) {
-      const size = Math.min(remaining, localAvailable(p), Math.floor(tribe.eco.wood / WOOD_PER_WARRIOR));
-      if (size < AI_MIN_RECRUIT) continue;
-      if (tribe.eco.food < (m.population * 100)) continue;
-      const result = orderMuster(tribe.eco, { armies, tribes }, tribe.id, p.id, size);
-      if (typeof result === 'string') continue;
-      tribe.eco = result;
-      remaining -= size;
+      let size = Math.min(remaining, localAvailable(p), Math.floor(tribe.eco.wood / WOOD_PER_WARRIOR));
+      while (size >= AI_MIN_RECRUIT) {
+        const result = orderMuster(tribe.eco, { armies, tribes }, tribe.id, p.id, size);
+        if (typeof result === 'string') break;
+        const projected = projectMusters(result, field);
+        const outlook = foodProjection(projected.eco, world, input.tick ?? 0, 12, projected.warriors);
+        if (outlook.every(stock => stock > 0)) {
+          tribe.eco = result;
+          remaining -= size;
+          break;
+        }
+        size = Math.floor(size / 2);
+      }
     }
   }
 
@@ -196,9 +209,9 @@ export function stepArmyAi(input: StepArmyAiInput): StepArmyAiResult {
     }
   }
   for (const army of armies) {
-    if ((army.gatherDays ?? 0) > 0) continue;
+    if (!combatReady(army)) continue;
     const list = armyByProvince.get(army.province);
-    const entry = { owner: army.owner, warriors: army.warriors };
+    const entry = { owner: army.owner, warriors: Math.floor(combatPower(army) / 100) };
     if (list) list.push(entry);
     else armyByProvince.set(army.province, [entry]);
     if (warringOwners.has(army.owner)) {

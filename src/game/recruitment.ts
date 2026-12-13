@@ -114,3 +114,16 @@ export function reconcileMusters(eco: Economy): Economy {
   for (const o of eco.musterOrders ?? []) if (!eco.provinces.some(p => p.id === o.province)) eco = cancelMuster(eco, o.id);
   return eco;
 }
+
+/** Conservative forecast: all reserved people leave work immediately but keep eating. */
+export function projectMusters(eco: Economy, fieldWarriors: number): { eco: Economy; warriors: number } {
+  const unfilled = new Map<number, number>();
+  for (const o of eco.musterOrders ?? []) unfilled.set(o.province, o.requested - o.gathered);
+  let detached = 0;
+  const provinces = eco.provinces.map(p => {
+    const count = Math.min(Math.max(0, p.pop - MIN_RESIDENTS), unfilled.get(p.id) ?? 0);
+    detached += count;
+    return count === 0 ? p : { ...p, pop: p.pop - count };
+  });
+  return { eco: { ...eco, provinces }, warriors: fieldWarriors + detached };
+}

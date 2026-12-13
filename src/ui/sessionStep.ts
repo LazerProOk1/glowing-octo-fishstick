@@ -151,7 +151,7 @@ export function stepDay(
   const warDeclaredNow = !newMonth && tribes.length > 0
     && eco.events.some((e) => e.kind === 'warDeclared' && e.tick >= tick - 1 && e.tick <= tick);
   if ((newMonth || warDeclaredNow) && tribes.length > 0) {
-    ({ tribes, armies } = stepArmyAi({ eco, tribes, armies, world }));
+    ({ tribes, armies } = stepArmyAi({ eco, tribes, armies, world, tick }));
   }
   eco = reconcileMusters(eco);
   tribes = tribes.map(t => { const reconciled = reconcileMusters(t.eco); return reconciled === t.eco ? t : { ...t, eco: reconciled }; });

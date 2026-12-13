@@ -9,6 +9,8 @@ import { foodProjection, type Economy, type FallenTribe } from '../game/economy'
 import { foodOutlook } from '../game/foodOutlook';
 import type { GameEvent } from '../game/events';
 import { provinceName } from '../game/names';
+import { armyStepDays, pathTravelDays } from '../game/armyPath';
+import { projectMusters } from '../game/recruitment';
 import { manpower, localAvailable } from '../game/manpower';
 import { armyWarriorsByOwner } from '../game/strength';
 import type { Tribe } from '../game/tribes';
@@ -159,10 +161,18 @@ export function armyRowModel(
   };
 }
 
-export function returningWarriorRows(eco: Economy): string[] {
-  return (eco.returningWarriors ?? []).map(({ province, warriors, daysLeft }) => fillText(t('army.returningGroup'), {
-    name: provinceName(eco.seed, province), count: warriorsText(warriors), days: String(daysLeft),
-  }));
+export function returningWarriorRows(eco: Economy, world?: World): string[] {
+  return (eco.returningWarriors ?? []).map(g => {
+    const name = provinceName(eco.seed, g.province);
+    const count = warriorsText(g.warriors);
+    if (g.displaced) return fillText(t('army.returnDisplaced'), { name, count });
+    const first = g.path?.[0];
+    if (g.current !== undefined && g.current !== g.province && first === undefined)
+      return fillText(t('army.returnPlanning'), { name, count });
+    const travel = world && first !== undefined && g.current !== undefined
+      ? (g.travelDaysLeft || armyStepDays(world, g.current, first)) + pathTravelDays(world, first, g.path!.slice(1)) : 0;
+    return fillText(t('army.returningGroup'), { name, count, days: String(g.daysLeft + travel) });
+  });
 }
 
 export type ArmyMarchResult =
@@ -211,9 +221,9 @@ export function recruitPanelModel(eco: Economy, armies: readonly Army[], provinc
     const recruited = error === null && world ? recruitArmy({ eco, armies, tribes, world }, province, size) : null;
     let forecast = null;
     if (recruited && typeof recruited !== 'string' && world && baseFood !== undefined) {
-      const projected = { ...recruited.eco, provinces: recruited.eco.provinces.map(p => p.id === province ? { ...p, pop: p.pop - size } : p) };
-      const afterFood = foodProjection(projected, world, tick, 1, warriors + size)[0] ?? baseFood;
-      const outlook = foodOutlook(projected, world, tick, warriors + size);
+      const projected = projectMusters(recruited.eco, warriors);
+      const afterFood = foodProjection(projected.eco, world, tick, 1, projected.warriors)[0] ?? baseFood;
+      const outlook = foodOutlook(projected.eco, world, tick, projected.warriors);
       const shortage = recruited.eco.food <= 0 ? t('outlook.none') : outlook.emptyMonth === null ? t('army.recruitSafe') : outlookLine(outlook);
       forecast = fillText(t('army.recruitForecast'), { delta: signedAmount(afterFood - baseFood), forecast: shortage });
     }

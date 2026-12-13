@@ -372,9 +372,10 @@ export function validArmyEvent(v: Obj): boolean {
 }
 
 export function validReturningWarriors(v: unknown): v is ReturningWarriors {
-  return isObj(v) && onlyKeys(v, ['province', 'warriors', 'daysLeft', 'current', 'path', 'travelDaysLeft'])
+  return isObj(v) && onlyKeys(v, ['province', 'warriors', 'daysLeft', 'current', 'path', 'travelDaysLeft', 'displaced'])
     && isNonnegInt(v.province) && isNonnegInt(v.warriors) && v.warriors >= 1
     && isNonnegInt(v.daysLeft) && v.daysLeft >= 1 && v.daysLeft <= DISBAND_RETURN_DAYS
+    && (v.displaced === undefined || typeof v.displaced === 'boolean')
     && (v.current === undefined ? v.path === undefined && v.travelDaysLeft === undefined
       : isNonnegInt(v.current) && Array.isArray(v.path) && v.path.every(isNonnegInt) && isNonnegInt(v.travelDaysLeft));
 }
