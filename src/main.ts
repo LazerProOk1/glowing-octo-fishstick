@@ -11,7 +11,6 @@ import { appHotkeys, registerHotkeys } from './ui/hotkeys';
 import { GameSession } from './ui/gameSession';
 import { LoadingScreen } from './ui/loading';
 import { Notice } from './ui/notice';
-import { clearSave } from './ui/saveStore';
 import { ProvinceTooltip } from './ui/tooltip';
 import { defaultParams, type WorldParams } from './sim/world/params';
 import { isSuperseded, requestWorld, type GenResult } from './worker/genClient';
@@ -193,7 +192,6 @@ async function start(root: HTMLElement): Promise<void> {
         notice.show(t('save.resumed').replace('{date}', date) + migration, {
           label: t('save.restart'),
           onClick: () => {
-            clearSave(key);
             game.start(world, key, true);
           },
         });
