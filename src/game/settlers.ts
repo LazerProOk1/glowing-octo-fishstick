@@ -4,8 +4,17 @@ import { defaultWay, pushEvents, type Economy, type ProvinceEco } from './econom
 import { checkGoals } from './goals';
 import { findPath, travelDays } from './scouts';
 import { isVisible } from './visibility';
+import { economyModifiers } from './tech/economyEffects';
+import { researchAdjustedCost } from './tech/effects';
 
 export const SETTLER_POP = 15, SETTLER_FOOD = 6000, SETTLER_WOOD = 3000, SETTLER_AUTHORITY = 1000;
+
+export function settlerCosts(eco: Economy): { food: number; wood: number; authority: number } {
+  const mods = economyModifiers(eco);
+  return { food: researchAdjustedCost(SETTLER_FOOD, mods.settlerFoodCost),
+    wood: researchAdjustedCost(SETTLER_WOOD, mods.settlerWoodCost),
+    authority: researchAdjustedCost(SETTLER_AUTHORITY, mods.settlerAuthorityCost) };
+}
 
 export interface Settlers {
   home: number;
@@ -44,9 +53,10 @@ export function canSendSettlers(eco: Economy, groups: readonly Settlers[], home:
   if (!owned) return 'notOwn';
   if (eco.unrest) return 'unrest';
   if (owned.pop - SETTLER_POP < 15) return 'noPeople';
-  if (eco.food < SETTLER_FOOD) return 'noFood';
-  if (eco.wood < SETTLER_WOOD) return 'noWood';
-  if (eco.authority < SETTLER_AUTHORITY) return 'noAuthority';
+  const costs = settlerCosts(eco);
+  if (eco.food < costs.food) return 'noFood';
+  if (eco.wood < costs.wood) return 'noWood';
+  if (eco.authority < costs.authority) return 'noAuthority';
   if (groups.some((group) => group.home === home)) return 'busy';
   return null;
 }
@@ -69,13 +79,14 @@ export function sendSettlers(
   const route = findPath(world, home, target);
   if (route === null) return 'unreachable';
   const [next, ...path] = route;
+  const costs = settlerCosts(eco);
   const group: Settlers = { home, province: home, next: next ?? null, progress: 0, path, target };
   return {
     eco: {
       ...eco,
-      food: eco.food - SETTLER_FOOD,
-      wood: eco.wood - SETTLER_WOOD,
-      authority: eco.authority - SETTLER_AUTHORITY,
+      food: eco.food - costs.food,
+      wood: eco.wood - costs.wood,
+      authority: eco.authority - costs.authority,
       provinces: eco.provinces.map((province) => province.id === home
         ? { ...province, pop: province.pop - SETTLER_POP } : province),
     },
