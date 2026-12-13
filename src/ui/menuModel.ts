@@ -35,15 +35,16 @@ export interface BadgeInput {
   goalsDone: number;
   goalsTotal: number;
   unseenTribes?: number;
+  researchAttention?: number;
 }
 
 /**
  * Text of each button's badge; null = no badge. Only news earns a badge (unread journal entries
  * and newly met neighbours): counts that are always there cluttered the icons and said nothing new.
  */
-export function menuBadges({ unread, unseenTribes = 0 }: BadgeInput): Record<MenuId, string | null> {
+export function menuBadges({ unread, unseenTribes = 0, researchAttention = 0 }: BadgeInput): Record<MenuId, string | null> {
   const count = (n: number): string | null => (n <= 0 ? null : n > BADGE_CAP ? `${BADGE_CAP}+` : String(n));
-  return { provinces: null, scouts: null, construction: null, armies: null, lands: null, neighbours: count(unseenTribes), chronicle: null, technologies: null, journal: count(unread) };
+  return { provinces: null, scouts: null, construction: null, armies: null, lands: null, neighbours: count(unseenTribes), chronicle: null, technologies: count(researchAttention), journal: count(unread) };
 }
 
 /** Events after `lastSeen`; all of them when it has already scrolled out of the log, none when null. */

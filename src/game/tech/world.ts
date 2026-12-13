@@ -1,5 +1,6 @@
 import type { EraId, TechId } from '../../content/technologies';
 import { chooseAiResearch, type ResearchAiInputs } from './ai';
+import { continueResearch } from './continuation';
 import { diffuseResearch, refreshResearchIntel, type ResearchContact } from './diffusion';
 import { stepResearch, type ResearchInputs } from './speed';
 import type { ResearchState } from './state';
@@ -33,7 +34,7 @@ export function stepResearchWorld(
   const next = observed.map(({ id, state }): ResearchWorldOwner => {
     const owner = byId.get(id)!;
     if (owner.kind === 'ai') return { ...owner, state: chooseAiResearch(state, owner.inputs, month) };
-    return { ...owner, state };
+    return { ...owner, state: continueResearch(state, discoveries.filter(d => d.ownerId === id).map(d => d.technology)) };
   });
   return { owners: next, discoveries, eraChanges };
 }

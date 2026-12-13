@@ -27,6 +27,10 @@ export interface ResearchState {
   focusOpportunities: FocusOpportunity[];
   claimedMilestones: ResearchMilestoneId[];
   intelligence: ResearchIntel[];
+  /** Optional for existing saves; continue completed player orders by default. */
+  autoContinue?: boolean;
+  /** Completed directions waiting for a later prerequisite, never explicitly paused orders. */
+  autoWaiting?: DirectionId[];
 }
 
 export const EFFORT_PRESETS = {
@@ -70,13 +74,26 @@ export function canResearch(state: ResearchState, id: TechId): boolean {
   return state.completed[id] === undefined && requirementsMet(state.completed, id);
 }
 
+function clearAutoWaiting(state: ResearchState, direction?: DirectionId): ResearchState {
+  if (state.autoWaiting === undefined) return state;
+  const next = { ...state };
+  const waiting = direction === undefined ? [] : state.autoWaiting.filter(d => d !== direction);
+  if (waiting.length) next.autoWaiting = waiting;
+  else delete next.autoWaiting;
+  return next;
+}
+
+export function setAutoContinuation(state: ResearchState, enabled: boolean): ResearchState {
+  return { ...(enabled ? state : clearAutoWaiting(state)), autoContinue: enabled };
+}
+
 export function selectResearch(state: ResearchState, direction: DirectionId, id: TechId): ResearchState | null {
   if (techDef(id).direction !== direction || !canResearch(state, id)) return null;
-  return { ...state, active: { ...state.active, [direction]: id } };
+  return { ...clearAutoWaiting(state, direction), active: { ...state.active, [direction]: id } };
 }
 
 export function pauseResearch(state: ResearchState, direction: DirectionId): ResearchState {
-  return { ...state, active: { ...state.active, [direction]: null } };
+  return { ...clearAutoWaiting(state, direction), active: { ...state.active, [direction]: null } };
 }
 
 export function validEffort(effort: Effort): boolean {

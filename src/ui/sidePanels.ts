@@ -25,6 +25,8 @@ import { ProvinceListPanel } from './provinceListPanel';
 import { hideRichTooltip } from './richTooltip';
 import { ScoutPanel } from './scoutPanel';
 import { ResearchPanel } from './researchPanel';
+import { ResearchNotice } from './researchNotice';
+import { researchOf } from '../game/tech/integration';
 import type { ResearchState } from '../game/tech/state';
 import { followBar, SideMenu } from './sideMenu';
 import './sidePanels.css';
@@ -74,6 +76,7 @@ export class SidePanels {
   private readonly chronicle: ChroniclePanel;
   private readonly journal: JournalPanel;
   private readonly research: ResearchPanel;
+  private readonly researchNotice: ResearchNotice;
   private readonly lands: LandsWindow;
   private readonly construction: ConstructionWindow;
   private opened: MenuId | null = null;
@@ -109,6 +112,7 @@ export class SidePanels {
     this.journal = new JournalPanel(handlers.onBattle);
     this.research = new ResearchPanel((state) => handlers.onResearch?.(state), () => this.close());
     this.section('technologies').append(this.research.element);
+    this.researchNotice = new ResearchNotice(parent, () => { this.show('technologies'); this.research.chooseNext(); });
     this.lands = new LandsWindow(this.section('lands'), { state: () => handlers.lands?.state() ?? null,
       command: action => handlers.lands?.command(action) ?? null, route: ids => handlers.lands?.route(ids),
       close: () => this.close(), showMap: handlers.onProvince, marks: marks => handlers.lands?.marks(marks), pause: () => handlers.lands?.pause?.() });
@@ -194,6 +198,7 @@ export class SidePanels {
     if (military) this.handlers.onMusterMap?.(false);
     this.root.hidden = true;
     this.menu.setActive(null);
+    this.refreshBadges();
     hideRichTooltip();
     return true;
   }
@@ -294,6 +299,7 @@ export class SidePanels {
     this.armiesPanel.clear();
     this.neighbours.clear();
     this.research.clear();
+    this.researchNotice.clear();
     this.lands.clear();
     this.construction.clear();
   }
@@ -341,6 +347,7 @@ export class SidePanels {
       goalsDone: done,
       goalsTotal: total,
       unseenTribes: unseenTribeCount(this.tribes, this.seenTribes),
+      researchAttention: this.researchNotice.update(researchOf(eco), this.opened === 'technologies'),
     }));
   }
 }
