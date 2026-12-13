@@ -17,6 +17,8 @@ export const OWNER_PLAYER = 1;
 export const MARK_NONE = 0, MARK_DIM = 128, MARK_VALID = 255;
 /** Lands mode uses otherwise unused values below the settler thresholds. */
 export const MARK_LAND_HIGH = 16, MARK_LAND_MEDIUM = 32, MARK_LAND_LOW = 48, MARK_LAND_DISCONNECTED = 8;
+/** Construction marks share the administrative paint channel but use disjoint values. */
+export const MARK_BUILD_READY = 1, MARK_BUILD_WAIT = 2, MARK_BUILD_BLOCKED = 3;
 
 /** CPU copy of the province state texture and the dirty texel range for partial upload. */
 export class ProvinceState {

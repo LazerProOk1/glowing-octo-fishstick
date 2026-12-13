@@ -10,7 +10,7 @@ import { ruOutcome } from './ruOutcome';
 import { ruWarUi } from './ruWarUi';
 import { ruBreakdown } from './ruBreakdown';
 import { ruMuster } from './ruMuster';
-import { ruLands } from './ruLands';
+import { ruLands } from './ruLands'; import { ruBuild } from './ruBuild';
 /** All UI strings. No Cyrillic in literals in src/ui/*.ts — only t(key). */
 export const ru = {
   ...ruProvince,
@@ -25,7 +25,7 @@ export const ru = {
   ...ruWarUi,
   ...ruBreakdown,
   ...ruMuster,
-  ...ruLands,
+  ...ruLands, ...ruBuild,
   'app.title': 'Стратегия поселения',
   'history.economicDay': '{date}',
   'history.date': '{date}',
