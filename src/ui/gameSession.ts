@@ -113,6 +113,7 @@ export class GameSession {
       onArmyMerge: (province) => this.armyCtrl.merge(province), armySettings: this.hud.threats.settings,
       onArmyShow: this.flyToArmy,
       onBattle: this.openBattle, onFeast: this.feast, ...diplomacy,
+      onResearch: (research) => { if (this.eco) { this.refreshEconomy({ ...this.eco, research }); this.autosave(); } },
       onShowTribe: this.flyToTribe, onOpen: () => this.selectProvince(null),
     });
     this.armyCtrl = new ArmyController({
