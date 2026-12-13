@@ -90,3 +90,15 @@ it('can pause for newly imminent shortages even at x30, without pausing again du
   expect(monitor.foodWarning).toBeNull();
   expect(monitor.check(result.day, world, 9)).toBe(true);
 });
+
+it('warns about a future winter shortage without consuming the optional imminent-risk pause', () => {
+  const monitor = new ThreatMonitor();
+  monitor.pauseFood = true;
+  const eco = { ...state.eco, food: 30_000, provinces: state.eco.provinces.map(p => ({ ...p, way: 'fields' as const })) };
+  // November: food is sufficient without payments but a known outgoing payment empties it.
+  const tribute = { ...tribe, relation: 'peace' as const, tribute: { payer: 'player' as const, food: 30_000, until: 12 } };
+  expect(monitor.check({ ...state, eco, armies: [], tribes: [tribute] }, world, 245)).toBe(true);
+  expect(monitor.foodWarning).toContain('Зимний минимум: 0 в декабре');
+  expect(monitor.foodWarning).toContain('дани');
+  expect(monitor.check({ ...state, eco, armies: [], tribes: [tribute] }, world, 246)).toBe(false);
+});

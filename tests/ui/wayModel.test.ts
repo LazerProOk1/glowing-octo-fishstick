@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Economy } from '../../src/game/economy';
 import { foodProjection } from '../../src/game/economy';
 import { foodOutlook } from '../../src/game/foodOutlook';
-import { foodForecastModel, outlookLine, seasonStrip, waySection, yearlyPercent } from '../../src/ui/wayModel';
+import { foodForecastModel, foodRecoveryHints, outlookLine, seasonStrip, waySection, yearlyPercent } from '../../src/ui/wayModel';
 import { defaultParams } from '../../src/sim/world/params';
 import type { World } from '../../src/sim/world/types';
 
@@ -66,13 +66,27 @@ describe('foodForecastModel', () => {
   it('warns when the store is about to run out', () => {
     const m = foodForecastModel(eco(0, 500), world, 0);
     expect(m.note).toBe('кончается');
-    expect(m.lines).toEqual(['Испортилось за месяц: 5', 'Запасов нет']);
+    expect(m.lines.slice(0, 2)).toEqual(['Испортилось за месяц: 5', 'Запасов нет']);
+    expect(m.lines).toContain('Зимний минимум не рассчитан: запас иссякает раньше.');
+    expect(m.lines.some(line => line.includes('Амбар уменьшает порчу'))).toBe(true);
   });
   it('is silent with a large store and names the leanest month', () => {
     const m = foodForecastModel(eco(100_000_000), world, 0);
     expect(m.note).toBe('');
     expect(m.lines[1]).toMatch(/^До урожая хватит · меньше всего в [а-я]+: [\d\u202f]+$/);
+    expect(m.lines.some(line => line.startsWith('Зимний минимум:'))).toBe(true);
   });
+});
+
+it('explains seasonal production and storage and names only real military and tribute costs', () => {
+  const safe = foodRecoveryHints(eco(10000), 0, false).join(' ');
+  expect(safe).toContain('зимой поля не дают еды');
+  expect(safe).toContain('Амбар уменьшает порчу');
+  expect(safe).not.toContain('Войско');
+  expect(safe).not.toContain('Дань');
+  const risk = foodRecoveryHints(eco(10000), 20, true).join(' ');
+  expect(risk).toContain('едят 20 в месяц');
+  expect(risk).toContain('Дань уменьшает запасы');
 });
 
 describe('outlookLine', () => {
