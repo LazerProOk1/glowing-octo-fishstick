@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { BASE_BIOMES } from '../../src/content/packs/base/biomes';
 import {
-  activeBuildOrders, cancelConstruction, constructionCrews, constructionRefund, moveConstruction,
+  activeBuildOrders, cancelConstruction, canQueueBuilding, constructionCrews, constructionPrice, constructionRefund, moveConstruction,
   queueBuilding, stepConstruction, type ConstructionEconomy,
 } from '../../src/game/construction';
-import { newEconomy } from '../../src/game/economy';
+import { canBuild, newEconomy, startBuilding } from '../../src/game/economy';
+import { newResearch } from '../../src/game/tech/state';
 import { defaultParams } from '../../src/sim/world/params';
 import type { Province, World } from '../../src/sim/world/types';
 
@@ -47,6 +48,29 @@ describe('construction queue', () => {
     expect(stepConstruction(next, 61)).toBe(next);
     expect(eco).toEqual(before);
     expect(started.constructionQueue?.[0]?.doneDays).toBe(0);
+  });
+
+  it('uses the technology discount for checks, payment and refunds even after research changes', () => {
+    const { world, eco } = setup();
+    const research = { ...newResearch(), completed: { B02: 1 } };
+    const discounted = { ...eco, research, wood: 3800 };
+    expect(constructionPrice(discounted, 'farm')).toEqual({ wood: 3800, stone: 0 });
+    const short = { ...discounted, wood: 3799 };
+    expect(canQueueBuilding(short, world, 0, 0, 'farm')).toBe('noWood');
+    expect(canBuild(short, world, 0, 0, 'farm')).toBe('noWood');
+    expect(canBuild(discounted, world, 0, 0, 'farm')).toBeNull();
+    const started = ordered(queueBuilding(discounted, world, 0, 0, 'farm'));
+    expect(started.wood).toBe(0);
+    expect(started.constructionQueue?.[0]?.paidWood).toBe(3800);
+    expect(startBuilding(discounted, world, 0, 0, 'farm')).toEqual(started);
+    let next = { ...started, research: newResearch() };
+    for (let tick = 1; tick <= 15; tick++) {
+      const stepped = stepConstruction(next, tick);
+      next = { ...stepped, research: next.research };
+    }
+    expect(next.wood).toBe(0);
+    expect(constructionRefund(next, 1)).toEqual({ wood: 2850, stone: 0, overflowWood: 0, overflowStone: 0 });
+    expect(cancelConstruction(next, 1).wood).toBe(2850);
   });
 
   it('assigns two crews to distinct provinces and never advances two orders in one province', () => {

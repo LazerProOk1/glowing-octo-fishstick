@@ -1,4 +1,5 @@
 import { BUILDINGS, buildingDef, canBuild, type BuildError, type BuildingDef, type BuildingId } from '../game/buildings';
+import { constructionPrice } from '../game/construction';
 import { report, type Economy, type ProvinceEco, type Slot } from '../game/economy';
 import { hasFlint } from '../game/finds';
 import { t } from '../i18n/ru';
@@ -16,10 +17,14 @@ interface BuildChoice {
   reason: string | null;
 }
 
+const priceNumber = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 });
+const priceText = (hundredths: number): string => priceNumber.format(hundredths / 100);
+
 /** The reason a building cannot start, with the missing amount for a price. */
 function reasonText(error: Exclude<BuildError, 'notOwn' | 'badSlot' | 'slotBusy'>, eco: Economy, def: BuildingDef): string {
-  if (error === 'noWood') return t('build.needWood').replace('{n}', String(def.wood - Math.floor(eco.wood / 100)));
-  if (error === 'noStone') return t('build.needStone').replace('{n}', String(def.stone - Math.floor(eco.stone / 100)));
+  const price = constructionPrice(eco, def.id);
+  if (error === 'noWood') return t('build.needWood').replace('{n}', priceText(price.wood - eco.wood));
+  if (error === 'noStone') return t('build.needStone').replace('{n}', priceText(price.stone - eco.stone));
   return t(`build.${error}`);
 }
 
@@ -43,12 +48,13 @@ export function buildMenuModel(eco: Economy, world: World, province: number, slo
   const choices: BuildChoice[] = [];
   const owned = eco.provinces.find(({ id }) => id === province);
   for (const def of BUILDINGS) {
-    const { id, wood, stone, months } = def;
+    const { id, months } = def;
+    const { wood, stone } = constructionPrice(eco, id);
     const error = canBuild(eco, world, province, slot, id);
     if (error === 'notOwn' || error === 'badSlot' || error === 'slotBusy' || !owned) return null;
     const cost = [
-      wood ? t('build.wood').replace('{n}', String(wood)) : '',
-      stone ? t('build.stone').replace('{n}', String(stone)) : '',
+      wood ? t('build.wood').replace('{n}', priceText(wood)) : '',
+      stone ? t('build.stone').replace('{n}', priceText(stone)) : '',
     ].filter(Boolean).join(' · ');
     choices.push({
       id, name: t(`building.${id}`), effect: effectText(eco, world, owned, def), cost,

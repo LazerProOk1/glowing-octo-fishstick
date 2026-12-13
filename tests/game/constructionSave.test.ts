@@ -62,7 +62,7 @@ describe('construction save compatibility', () => {
     for (const constructionQueue of [
       [], [order, order], [{ ...order, province: 5 }], [{ ...order, slot: 5 }],
       [{ ...order, doneDays: 60 }], [{ ...order, paidWood: 9000 }],
-      [{ ...order, building: 'granary' }],
+      [{ ...order, building: 'granary' as const }],
     ]) {
       expect(parseGame(serializeGame({ ...state, eco: { ...eco, constructionQueue } }))).toBeNull();
     }

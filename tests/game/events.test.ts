@@ -83,12 +83,22 @@ describe('settlement events', () => {
     const world = tiny();
     const start = startBuilding(newEconomy(world, [0]), world, 0, 0, 'farm');
     if (typeof start === 'string') throw new Error(`Could not start farm: ${start}`);
-    const april = stepEconomy(start, world, 31);
-    const may = stepEconomy(april, world, 61);
-    const june = stepEconomy(may, world, 92);
-    expect(april.events).toEqual([]);
-    expect(may.events).toEqual([{ kind: 'built', tick: 61, province: 0, building: 'farm' }]);
-    expect(june.events).toEqual(may.events);
+    let economy = start;
+    // The economy is stepped once per elapsed day, as in the actual session.
+    for (let tick = 1; tick <= 59; tick++) {
+      economy = stepEconomy(economy, world, tick);
+      expect(economy.events).toEqual([]);
+    }
+    expect(economy.constructionQueue?.[0]?.doneDays).toBe(59);
+    const completed = stepEconomy(economy, world, 60);
+    expect(completed.provinces[0]?.slots[0]?.monthsLeft).toBe(0);
+    expect(completed.constructionQueue).toEqual([]);
+    expect(completed.events).toEqual([{ kind: 'built', tick: 60, province: 0, building: 'farm' }]);
+    economy = completed;
+    for (let tick = 61; tick <= 92; tick++) {
+      economy = stepEconomy(economy, world, tick);
+      expect(economy.events).toEqual(completed.events);
+    }
   });
 
   it.each([{ pop: 59, tier: 2 }, { pop: 149, tier: 3 }])('logs a town growing into tier $tier only once', ({ pop, tier }) => {
