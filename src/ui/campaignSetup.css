@@ -22,7 +22,7 @@
 }
 .campaign-setup__select:focus {
   outline: 1px solid var(--accent);
-  outline-offset: 0;
+  outline-offset: -1px;
   border-color: var(--accent);
 }
 .campaign-setup__check { display: flex; align-items: center; gap: var(--sp-2); }
