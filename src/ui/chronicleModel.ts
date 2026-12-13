@@ -3,7 +3,7 @@ import { dateOfTick } from '../game/calendar';
 import type { Economy, FallenTribe } from '../game/economy';
 import type { GameEvent } from '../game/events';
 import { centuryMarkers, eventHistoryDayQ, historicalDate, type HistoryState } from '../game/history';
-import { centuryText } from './historyModel';
+import { centuryText, eventDate } from './historyModel';
 import { feastAuthorityGain } from '../game/feast';
 import { activeGoals, goalProgress, goalReward, GOALS, type GoalId } from '../game/goals';
 import { provinceName } from '../game/names';
@@ -64,15 +64,11 @@ export function goalsSummary(eco: Economy): { done: number; total: number } {
 
 /** «Весна 2999 г. до н. э.» */
 export function chronicleDate(tick: number, history?: HistoryState): string {
+  if (history) return eventDate(tick, history);
   const { month, year } = dateOfTick(tick);
   const season = t(`season.${seasonOfMonth(month)}`);
   const label = season.charAt(0).toUpperCase() + season.slice(1);
-  if (!history || tick <= (history.legacyThroughTick ?? -1)) {
-    return t('chronicle.date').replace('{season}', label).replace('{year}', formatYear({ year }));
-  }
-  const stamp = eventHistoryDayQ(history, tick);
-  const date = stamp === undefined ? t('history.unknownDate') : formatYear(historicalDate(stamp));
-  return t('history.chronicleDate').replace('{season}', label).replace('{year}', date);
+  return t('chronicle.date').replace('{season}', label).replace('{year}', formatYear({ year }));
 }
 
 function chronicleText(
