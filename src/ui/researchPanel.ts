@@ -89,6 +89,7 @@ export class ResearchPanel {
       const row = el('div', 'research__status-row');
       row.append(el('strong', '', techDirectionRu[d]), el('span', '', current ? techRu[current].name : idleResearchText(state, d)));
       if (!current && nextResearchCandidate(state, d)) row.append(button(r.next, () => this.chooseNext(d)));
+      else if (current) row.append(el('small', 'research__note', Math.min(100, Math.floor((state.progress[current] ?? 0) * 100 / effectiveCost(state, current))) + '% · ' + state.effort[d] + '%'));
       status.append(row);
     }
     header.append(status);

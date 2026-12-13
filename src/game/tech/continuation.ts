@@ -30,7 +30,7 @@ export function continueResearch(state: ResearchState, completed: readonly TechI
   if (!autoContinuationEnabled(state)) return state;
   if (!completed.length && !state.autoWaiting?.length) return state;
   let next = state;
-  const waiting = new Set([...state.autoWaiting ?? [], ...completed.map(id => techDef(id).direction)]);
+  const waiting = new Set([...(state.autoWaiting ?? []), ...completed.map(id => techDef(id).direction)]);
   for (const direction of DIRECTIONS) {
     if (!waiting.has(direction)) continue;
     if (next.active[direction] !== null) { waiting.delete(direction); continue; }
