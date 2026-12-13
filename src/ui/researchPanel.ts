@@ -1,6 +1,7 @@
-import { DIRECTIONS, ERAS, TECHNOLOGIES, techDef, type TechId } from '../content/technologies';
+import { DIRECTIONS, ERAS, TECHNOLOGIES, techDef, type DirectionId, type TechId } from '../content/technologies';
 import type { Army } from '../game/armies';
 import type { Economy } from '../game/economy';
+import { autoContinuationEnabled, nextResearchCandidate } from '../game/tech/continuation';
 import { activateResearchFocus } from '../game/tech/focus';
 import { researchInputs, researchOf } from '../game/tech/integration';
 import { effectiveCost, practicePercent, researchCapacity, researchForecasts } from '../game/tech/speed';
@@ -9,7 +10,7 @@ import type { Tribe } from '../game/tribes';
 import { researchRu as r, techDirectionRu, techEraRu, techRu } from '../i18n/techRu';
 import type { World } from '../sim/world/types';
 import { el } from './dom';
-import { adjustResearchEffort } from './researchModel';
+import { adjustResearchEffort, idleResearchDirections, idleResearchText, latestResearchCompletions, researchFocusHint, researchNoticeText } from './researchModel';
 import { tribeDisplayName } from './tribeSession';
 import './researchPanel.css';
 
@@ -27,7 +28,7 @@ interface PanelData { eco: Economy; world: World; tribes: readonly Tribe[]; armi
 export class ResearchPanel {
   readonly element = el('div', 'research');
   private selected: TechId | null = null;
-  private tab: 'tree' | 'peoples' = 'tree';
+  private tab: 'tree' | 'directions' | 'peoples' = 'tree';
   private data: PanelData | null = null;
 
   constructor(private readonly onChange: (state: ResearchState) => void, private readonly onClose: () => void) {}
@@ -44,23 +45,61 @@ export class ResearchPanel {
     this.render();
   }
 
+  chooseNext(direction?: DirectionId): void {
+    if (!this.data) return;
+    const state = researchOf(this.data.eco);
+    const target = direction ?? idleResearchDirections(state)[0]
+      ?? latestResearchCompletions(state).map(id => techDef(id).direction)[0];
+    if (target) this.selected = state.active[target] ?? nextResearchCandidate(state, target);
+    this.tab = 'tree';
+    this.render(true);
+    this.element.querySelector('.research__tech[aria-pressed="true"]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+  }
+
   private command(next: ResearchState | null): void {
     if (next !== null) this.onChange(next);
   }
 
-  private render(): void {
+  private render(resetDetails = false): void {
     const data = this.data;
     if (!data) return;
     const { eco, world, tribes, armies } = data;
     const state = researchOf(eco);
     const tabs = el('div', 'research__tabs');
-    const tree = button(r.title, () => { this.tab = 'tree'; this.render(); });
+    const tree = button(r.tree, () => { this.tab = 'tree'; this.render(); });
+    const directions = button(r.directions, () => { this.tab = 'directions'; this.render(); });
     const peoples = button(r.peoples, () => { this.tab = 'peoples'; this.render(); });
     tree.setAttribute('aria-pressed', String(this.tab === 'tree'));
+    directions.setAttribute('aria-pressed', String(this.tab === 'directions'));
     peoples.setAttribute('aria-pressed', String(this.tab === 'peoples'));
-    tabs.append(tree, peoples, el('strong', 'research__era', techEraRu[eraOf(state.completed)]), button(r.close, this.onClose));
+    tabs.append(el('strong', 'research__title', r.title), tree, directions, peoples,
+      el('strong', 'research__era', techEraRu[eraOf(state.completed)]), button(r.close, this.onClose));
+    const auto = el('label', 'research__auto');
+    const check = el('input');
+    check.type = 'checkbox';
+    check.checked = autoContinuationEnabled(state);
+    check.addEventListener('change', () => this.command({ ...state, autoContinue: check.checked }));
+    auto.title = r.autoHint;
+    auto.append(check, el('span', '', r.autoContinue));
+    const header = el('header', 'research__header');
+    header.append(tabs, auto);
+    const status = el('div', 'research__status');
+    for (const d of DIRECTIONS) {
+      const current = state.active[d];
+      const row = el('div', 'research__status-row');
+      row.append(el('strong', '', techDirectionRu[d]), el('span', '', current ? techRu[current].name : idleResearchText(state, d)));
+      if (!current && nextResearchCandidate(state, d)) row.append(button(r.next, () => this.chooseNext(d)));
+      status.append(row);
+    }
+    header.append(status);
+    const discoveries = latestResearchCompletions(state);
+    if (discoveries.length) header.append(el('small', 'research__recent', researchNoticeText(state, discoveries)));
     if (this.tab === 'peoples') {
-      this.element.replaceChildren(tabs, this.comparison(data, state));
+      const panel = this.comparison(data, state);
+      panel.classList.add('research__pane');
+      const oldTop = this.element.querySelector('.research__peoples')?.scrollTop ?? 0;
+      this.element.replaceChildren(header, panel);
+      panel.scrollTop = oldTop;
       return;
     }
     const inputs = researchInputs(eco, world, armies, 1, tribes.filter((t) => t.met).length);
@@ -70,6 +109,7 @@ export class ResearchPanel {
       r.capacity + ': ' + number(capacity.capacity) + ' · ' + r.population + ': ' + inputs.population
       + ' · ' + r.houses + ': ' + capacity.scholarlyGroups + ' · ' + r.literacy + ': +' + number(capacity.literacyBonus)
       + ' · ' + r.crisis + ': ' + capacity.crisisPercent + '%');
+    if (this.tab === 'directions') {
     const slots = el('div', 'research__slots');
     for (const d of DIRECTIONS) {
       const current = forecasts[d];
@@ -88,9 +128,8 @@ export class ResearchPanel {
       );
       const focus = activateResearchFocus(state, d, eco.monthsRun);
       card.append(effort, el('div', '', r.effective + ': ' + number(current?.allocated ?? 0)),
-        button(r.focus, () => this.command(focus), focus === null));
-      const until = state.focusUntil[d];
-      if (until !== undefined) card.append(el('small', '', r.focusRemaining.replace('{n}', String(Math.max(0, until - eco.monthsRun - 1)))));
+        button(r.focus, () => this.command(focus), focus === null),
+        el('small', 'research__focus-hint', researchFocusHint(state, d, eco.monthsRun)));
       if (current) card.append(button(r.pause, () => this.command(pauseResearch(state, d))));
       slots.append(card);
     }
@@ -98,7 +137,18 @@ export class ResearchPanel {
     for (const key of ['balanced', 'economic', 'social', 'military', 'equal'] as const) {
       presets.append(button(r[key], () => this.command(setResearchEffort(state, EFFORT_PRESETS[key]))));
     }
-    const treeScroll = el('div', 'research__scroll');
+    const controls = el('div', 'research__pane research__controls');
+    controls.append(summary, slots, presets, el('p', 'research__note', r.redistributed));
+    const oldTop = this.element.querySelector('.research__controls')?.scrollTop ?? 0;
+    this.element.replaceChildren(header, controls);
+    controls.scrollTop = oldTop;
+    return;
+    }
+    const treeScroll = el('div', 'research__scroll research__pane');
+    if (!this.selected) {
+      const d = idleResearchDirections(state)[0];
+      this.selected = (d ? nextResearchCandidate(state, d) : null) ?? DIRECTIONS.map(d => state.active[d]).find(id => id !== null) ?? null;
+    }
     const grid = el('div', 'research__grid');
     for (const era of ERAS) {
       const section = el('section', 'research__column');
@@ -111,7 +161,7 @@ export class ResearchPanel {
           const status = state.completed[def.id] !== undefined ? 'completed'
             : state.active[direction] === def.id ? 'active' : !canResearch(state, def.id) ? 'locked'
             : state.progress[def.id] !== undefined ? 'paused' : 'available';
-          const b = button(techRu[def.id].name + ' · ' + r[status], () => { this.selected = def.id; this.render(); });
+          const b = button(techRu[def.id].name + ' · ' + r[status], () => { this.selected = def.id; this.render(true); });
           b.classList.add('research__tech', 'research__tech--' + status);
           b.setAttribute('aria-pressed', String(this.selected === def.id));
           if (def.prerequisites.length > 0) {
@@ -125,28 +175,36 @@ export class ResearchPanel {
       grid.append(section);
     }
     treeScroll.append(grid);
-    const oldScroll = this.element.querySelector('.research__scroll')?.scrollLeft ?? 0;
+    const oldScroll = this.element.querySelector('.research__scroll')?.scrollTop ?? 0;
+    const oldDetails = resetDetails ? 0 : this.element.querySelector('.research__detail-content')?.scrollTop ?? 0;
     const details = el('section', 'research__details');
+    const detailContent = el('div', 'research__detail-content research__pane');
     if (this.selected) {
       const id = this.selected;
       const def = techDef(id);
       const text = techRu[id];
       const f = forecasts[def.direction];
-      details.append(el('h3', '', text.name), el('p', '', text.description), el('p', '', text.history),
+      const action = button(state.completed[id] !== undefined ? r.completed : state.active[def.direction] === id ? r.active : r.select,
+        () => this.command(selectResearch(state, def.direction, id)), !canResearch(state, id) || state.active[def.direction] === id);
+      action.classList.add('ui-button--primary');
+      details.append(el('h3', '', text.name), action);
+      detailContent.append(el('p', '', text.description), el('p', 'research__note', text.history),
         el('p', '', r.requirements + ': ' + (def.prerequisites.map((p) => techRu[p].name).join(', ') || r.noRequirements)));
-      if (def.eraGate) details.append(el('p', '', r.gate.replace('{era}', techEraRu[def.eraGate.previousEra])
+      if (def.eraGate) detailContent.append(el('p', '', r.gate.replace('{era}', techEraRu[def.eraGate.previousEra])
         .replace('{n}', String(completedCount(state.completed, def.eraGate.previousEra)))
         .replace('{total}', String(def.eraGate.requiredCount)).replace('{tech}', techRu[def.eraGate.requiredTechnology].name)));
-      details.append(el('p', '', r.baseCost + ': ' + def.baseCost + ' · ' + r.cost + ': ' + number(effectiveCost(state, id))
+      detailContent.append(el('p', '', r.baseCost + ': ' + def.baseCost + ' · ' + r.cost + ': ' + number(effectiveCost(state, id))
         + ' · ' + r.diffusion + ': −' + (state.diffusion[id] ?? 0) + '%'),
         el('p', '', r.practice + ': +' + practicePercent(id, inputs.counts) + '% · ' + r.progress + ': ' + number(state.progress[id] ?? 0)));
-      if (f?.id === id) details.append(el('p', '', r.capacity + ': ' + number(f.speed) + ' · ' + r.eta + ': '
+      if (f?.id === id) detailContent.append(el('p', '', r.capacity + ': ' + number(f.speed) + ' · ' + r.eta + ': '
         + (f.months === null ? r.noSpeed : f.months + ' ' + r.months)));
-      details.append(button(r.select, () => this.command(selectResearch(state, def.direction, id)),
-        !canResearch(state, id) || state.active[def.direction] === id));
-    } else details.append(el('p', '', r.empty));
-    this.element.replaceChildren(tabs, summary, slots, presets, treeScroll, details);
-    treeScroll.scrollLeft = oldScroll;
+    } else detailContent.append(el('p', '', r.chooseCard));
+    details.append(detailContent);
+    const body = el('div', 'research__body');
+    body.append(treeScroll, details);
+    this.element.replaceChildren(header, body);
+    treeScroll.scrollTop = oldScroll;
+    detailContent.scrollTop = oldDetails;
   }
 
   private comparison(data: PanelData, state: ResearchState): HTMLElement {
