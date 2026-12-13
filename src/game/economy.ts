@@ -307,13 +307,16 @@ export function foodProjection(eco: Economy, world: World, tick: number, months 
   const authCap = authorityCap(eco);
   const extraEat = (armyWarriors + otherMilitaryPeople(eco)) * FOOD_PER_PERSON;
   const path: number[] = [];
+  // Flint and research modifiers do not depend on the month: evaluate them once per province.
+  const flint = eco.provinces.map((province) => hasFlint(eco, world, province.id));
+  const research = eco.provinces.map((province) => provinceModifiers(eco, world, province));
   for (let elapsed = 0; elapsed < months; elapsed++) {
     const season = seasonOfMonth((month + elapsed) % 12 + 1);
     authority += authorityChange;
     const unrest = authority < 0;
     authority = Math.max(0, Math.min(authCap, authority));
-    const reports = eco.provinces.map((province) =>
-      report(world, province, season, elapsed, hasFlint(eco, world, province.id), unrest, provinceModifiers(eco, world, province)));
+    const reports = eco.provinces.map((province, i) =>
+      report(world, province, season, elapsed, flint[i]!, unrest, research[i]!));
     food = monthlyFood(food, reports, cap, protectedFood, spoilage, extraEat).food;
     path.push(food);
     if (food <= 0) break;

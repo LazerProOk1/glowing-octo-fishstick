@@ -60,7 +60,8 @@ export function upkeepForGovernance({ burden, overload }: Pick<GovernanceReport,
 }
 /** `researched: false` gives the upkeep before research discounts (for the breakdown). */
 export function governanceUpkeep(eco: Economy, world: World, researched = true): number {
-  return upkeepForGovernance(governance(eco, world), researched ? 100 + economyModifiers(eco).territorialUpkeep : 100);
+  const { capacity, burden } = governanceLoad(eco, world);
+  return upkeepForGovernance({ burden, overload: Math.max(0, burden - capacity) }, researched ? 100 + economyModifiers(eco).territorialUpkeep : 100);
 }
 /** All control changes use the same pre-update allocation. */
 export function updateControl(eco: Economy, world: World, unrest: boolean, famine: boolean, contested: ReadonlySet<number> = new Set()): Economy {
