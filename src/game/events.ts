@@ -35,7 +35,8 @@ export type GameEvent =
   | { kind: 'metTribe'; tick: number; tribe: number }
   | { kind: 'tribeRumours'; tick: number; tribe: number; province: number }
   | { kind: 'unrestWarning'; tick: number }
-  | { kind: 'relocationStarted' | 'relocationRedirected'; tick: number; province: number; target: number; people: number }
+  | { kind: 'relocationStarted'; tick: number; province: number; target: number; people: number }
+  | { kind: 'relocationRedirected'; tick: number; province: number; target: number; people: number }
   | { kind: 'relocationArrived'; tick: number; province: number; people: number; deaths: number }
   | { kind: 'relocationLost'; tick: number; province: number; deaths: number }
   | { kind: 'relocationRefuge'; tick: number; province: number; tribe: number; people: number; deaths: number }

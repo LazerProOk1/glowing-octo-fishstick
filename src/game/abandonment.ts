@@ -27,7 +27,7 @@ export function abandonProvince(state: AbandonState, world: World, owner: number
   if (eco.provinces.length <= 1) return 'lastProvince';
   if (capitalOf(eco) === province) return 'capital';
   const atWar = buildWarCheck(tribes);
-  if (battles.some(b => b.province === province) || armies.some(a => a.province === province && a.warriors > 0 && atWar(owner, a.owner))) return 'contested';
+  if (battles.some(b => b.province === province) || armies.some(a => a.province === province && a.warriors > 0 && (atWar(owner, a.owner) || (a.owner !== owner && a.occupyDays > 0)))) return 'contested';
   // Don't erase in-flight people or leave military detachments without their home.
   // Civilian relocation routes may reference the land and will replan on their next day.
   if (armies.some(a => a.owner === owner && (a.province === province || a.militiaHome === province))
