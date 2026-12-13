@@ -1,7 +1,7 @@
 import { createRng } from '../sim/rng';
 import type { World } from '../sim/world/types';
 import { slotCount } from './buildings';
-import { choiceOptions, isNeighbourChoiceId, type NeighbourChoiceId, type PendingChoice } from './choices';
+import { civilianChoiceReady, choiceOptions, isNeighbourChoiceId, type NeighbourChoiceId, type PendingChoice } from './choices';
 import { defaultWay, FOOD_PER_PERSON, foodCap, totalPop, type Economy } from './economy';
 import { SETTLER_POP } from './settlers';
 import type { Tribe } from './tribes';
@@ -62,7 +62,7 @@ function disputeSite(world: World, tribe: Tribe, land: ReadonlyMap<number, Reach
 export function rollNeighbourChoice(
   eco: Economy, tribes: readonly Tribe[], world: World, tick: number, busyTargets: Iterable<number> = [],
 ): Economy {
-  if (eco.pending !== null || (eco.pendingContacts?.length ?? 0) > 0 || !tribes.some(({ met }) => met)) return eco;
+  if (eco.pending !== null || (eco.pendingContacts?.length ?? 0) > 0 || !civilianChoiceReady(eco) || !tribes.some(({ met }) => met)) return eco;
   const rng = createRng(`${eco.seed}#neighbour#${eco.monthsRun}`);
   if (rng.int(0, 8) !== 0) return eco;
 

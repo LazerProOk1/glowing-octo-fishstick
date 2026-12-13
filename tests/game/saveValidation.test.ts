@@ -40,6 +40,9 @@ describe('parseGame rejects', () => {
     expect(parseGame(eco((e) => { e.lastChoiceMonth = { nope: 3 }; }))).toBeNull();
     expect(parseGame(eco((e) => { e.lastChoiceMonth = { quarrel: 'x' }; }))).toBeNull();
     expect(parseGame(eco((e) => { e.lastChoiceMonth = { quarrel: 30 }; }))?.eco.lastChoiceMonth).toEqual({ quarrel: 30 });
+    const civilian = { firstContact: 1, borderDispute: 2, defectors: 3, famineRequest: 3, marriage: 3 };
+    expect(parseGame(eco((e) => { e.lastChoiceMonth = civilian; }))?.eco.lastChoiceMonth).toEqual(civilian);
+    expect(parseGame(eco((e) => { e.lastChoiceMonth = { firstContact: 'x' }; }))).toBeNull();
   });
 
   it('a wrong shape', () => {

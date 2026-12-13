@@ -210,7 +210,8 @@ function validPending(v: unknown): boolean {
   return oneOf(CHOICE_IDS, v.id) && v.tribe === undefined;
 }
 
-const validChoiceMonths = (v: unknown): boolean => isObj(v) && Object.entries(v).every(([id, m]) => CHOICE_IDS.includes(id) && isInt(m));
+const validChoiceMonths = (v: unknown): boolean => isObj(v) && Object.entries(v).every(([id, m]) =>
+  (CHOICE_IDS.includes(id) || id === 'firstContact' || isNeighbourChoiceId(id)) && isInt(m));
 
 function validEconomy(v: unknown): v is Economy {
   return isObj(v)
