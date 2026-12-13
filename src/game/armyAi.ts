@@ -92,9 +92,11 @@ function findWeakestEnemyWithin(
 
 /** Per-owner search state shared by all of one owner's armies within one `stepArmyAi` call. */
 interface OwnerTargets {
-  /** `canEnterWith` for this owner, memoised per province (0 unknown, 1 yes, 2 no). */
   enter: (id: number) => boolean;
-  goals: ((id: number) => boolean)[];
+  /** Memo of `enter` per province (0 unknown, 1 yes, 2 no). */
+  enterKnown: Uint8Array;
+  /** Goal bits per province: 1 undefended player province (owner at war with the player), 2 undefended enemy, 4 enemy. */
+  goalBits: Uint8Array;
   /** Goals some province satisfies at all; absent ones can never be reached. */
   exists: boolean[];
   /** Exhausted component index per province (+1; 0 = unknown) and the goals each component lacks. */
@@ -103,6 +105,8 @@ interface OwnerTargets {
   /** Result per start province: it depends only on the owner and the start within one call. */
   routes: Map<number, number[] | null>;
 }
+
+const GOAL_MASKS = [1, 2, 4];
 
 function ownedProvinces(owners: Int16Array): number[] {
   const owned: number[] = [];
@@ -120,33 +124,25 @@ function ownerTargets(
   defendedByOwner: ReadonlyMap<number, ReadonlySet<number>>,
   playerArmyWithin3: ReadonlySet<number>,
 ): OwnerTargets {
-  const isEnemyProv = (id: number): boolean => {
-    const provOwner = owners[id] ?? 0;
-    return provOwner !== 0 && warCheck(owner, provOwner);
-  };
-  const isDefended = (id: number): boolean => defendedByOwner.get(owners[id] ?? 0)?.has(id) === true;
-  const goals = [
-    (id: number) => owners[id] === 1 && !playerArmyWithin3.has(id),
-    (id: number) => isEnemyProv(id) && !isDefended(id),
-    isEnemyProv,
-  ];
-  // Every goal needs an owned province, so scanning the owned ones tells whether a goal exists at all.
+  // Every goal needs an owned province: bits of unowned provinces stay 0.
+  const goalBits = new Uint8Array(world.provinces.length);
   const exists = [false, false, false];
-  for (const id of owned) {
-    for (let g = 0; g < goals.length; g++) if (!exists[g] && goals[g]!(id)) exists[g] = true;
-  }
   // Goal 0 applies only to owners at war with the player.
-  if (!warCheck(owner, 1)) exists[0] = false;
-  const known = new Uint8Array(world.provinces.length);
-  const enter = (id: number): boolean => {
-    const state = known[id];
-    if (state === 1) return true;
-    if (state === 2) return false;
-    const ok = canEnterWith(owner, id, world, owners, warCheck, allyCheck);
-    if (state === 0) known[id] = ok ? 1 : 2;
-    return ok;
+  const playerGoal = warCheck(owner, 1);
+  for (const id of owned) {
+    const provOwner = owners[id] ?? 0;
+    const enemy = provOwner !== 0 && warCheck(owner, provOwner);
+    const bits = (playerGoal && provOwner === 1 && !playerArmyWithin3.has(id) ? 1 : 0)
+      | (enemy && defendedByOwner.get(provOwner)?.has(id) !== true ? 2 : 0)
+      | (enemy ? 4 : 0);
+    goalBits[id] = bits;
+    for (let g = 0; g < GOAL_MASKS.length; g++) if ((bits & GOAL_MASKS[g]!) !== 0) exists[g] = true;
+  }
+  return {
+    enter: (id) => canEnterWith(owner, id, world, owners, warCheck, allyCheck),
+    enterKnown: new Uint8Array(world.provinces.length),
+    goalBits, exists, component: null, missing: [], routes: new Map(),
   };
-  return { enter, goals, exists, component: null, missing: [], routes: new Map() };
 }
 
 function findEnemyProvinceTarget(
@@ -165,15 +161,17 @@ function searchEnemyProvince(army: Army, world: World, targets: OwnerTargets): n
   // Priority: undefended player provinces (AI at war with the player), undefended enemy provinces, any enemy province.
   const known = targets.component?.[army.province] ?? 0;
   const ids: number[] = [];
-  for (let g = 0; g < targets.goals.length; g++) {
+  for (let g = 0; g < GOAL_MASKS.length; g++) {
     if (targets.exists[g] && !(known > 0 && targets.missing[known - 1]![g])) ids.push(g);
   }
   if (ids.length === 0) return null;
   const popped: number[] = [];
-  const found = findArmyPathByPriority(world, army.province, ids.map((g) => targets.goals[g]!), targets.enter, popped);
+  const found = findArmyPathByPriority(
+    world, army.province, targets.goalBits, ids.map((g) => GOAL_MASKS[g]!), targets.enter, targets.enterKnown, popped,
+  );
   if (found === null || found.goal > 0) {
     // The search exhausted the reachable component: goals better than the one found are absent there.
-    const missing = targets.goals.map((_, g) => !ids.includes(g) || ids.indexOf(g) < (found?.goal ?? ids.length));
+    const missing = GOAL_MASKS.map((_, g) => !ids.includes(g) || ids.indexOf(g) < (found?.goal ?? ids.length));
     targets.component ??= new Int32Array(world.provinces.length);
     targets.missing.push(missing);
     for (const id of popped) targets.component[id] = targets.missing.length;

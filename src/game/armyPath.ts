@@ -62,13 +62,29 @@ export function areAtWar(a: number, b: number, tribes: readonly Tribe[]): boolea
   return tribeA?.wars?.includes(b) === true;
 }
 
+type ProvinceList = Economy['provinces'];
+
+// Province lists are replaced, never edited in place, so a list's id set can be shared between days.
+const idSets = new WeakMap<ProvinceList, Set<number>>();
+
+/** Cached id set of a province list (shared: read only). */
+export function idSetOf(provinces: ProvinceList): Set<number> {
+  let set = idSets.get(provinces);
+  if (!set) {
+    set = new Set(provinces.map(({ id }) => id));
+    idSets.set(provinces, set);
+  }
+  return set;
+}
+
+/** Province id sets per owner. The sets are shared between calls for the same province list: read them only. */
 export function buildOwnSets(
   eco: Pick<Economy, 'provinces'>,
   tribes: readonly Pick<Tribe, 'id' | 'eco'>[],
 ): Map<number, Set<number>> {
   const sets = new Map<number, Set<number>>();
-  sets.set(1, new Set(eco.provinces.map(({ id }) => id)));
-  for (const tribe of tribes) sets.set(tribe.id, new Set(tribe.eco.provinces.map(({ id }) => id)));
+  sets.set(1, idSetOf(eco.provinces));
+  for (const tribe of tribes) sets.set(tribe.id, idSetOf(tribe.eco.provinces));
   return sets;
 }
 
@@ -220,19 +236,22 @@ export function findArmyPath(
 }
 
 /**
- * One Dijkstra for several goals in priority order (index 0 is best). Pops follow exactly the order of
- * `findArmyPath`, so the path for each goal is the one a separate `findArmyPath` call would return; the
- * result is the path of the best goal reachable at all. When the search runs out without reaching goal 0,
- * `popped` (if given) holds every province reached from `from` (its whole reachable component).
+ * One Dijkstra for several goals in priority order: goal `g` holds where `goalBits[id] & goalMasks[g]` is set
+ * (index 0 is best). Pops follow exactly the order of `findArmyPath`, so the path for each goal is the one a
+ * separate `findArmyPath` call would return; the result is the path of the best goal reachable at all.
+ * `enterKnown` memoises `canEnter` (0 unknown, 1 yes, 2 no) and may be shared by searches with the same `canEnter`.
+ * When the search runs out without reaching goal 0, `popped` (if given) holds every province reached from `from`.
  */
 export function findArmyPathByPriority(
   world: World,
   from: number,
-  goals: readonly ((id: number) => boolean)[],
+  goalBits: Uint8Array,
+  goalMasks: readonly number[],
   canEnter: (id: number) => boolean,
+  enterKnown: Uint8Array,
   popped?: number[],
 ): { path: number[]; goal: number } | null {
-  if (goals.length === 0 || !world.provinces[from]?.isLand) return null;
+  if (goalMasks.length === 0 || !world.provinces[from]?.isLand) return null;
   const days = stepTable(world);
   ensureBuffers(world.provinces.length);
   const stamp = stampCounter;
@@ -241,28 +260,38 @@ export function findArmyPathByPriority(
   distBuf[from] = 0;
   heap.push(0, from);
   let best: { path: number[]; goal: number } | null = null;
-  let limit = goals.length;
+  let limit = goalMasks.length;
 
   while (heap.size > 0) {
     const id = heap.pop();
     const cost = heap.lastKey;
     if (stampBuf[id] !== stamp || cost !== distBuf[id]) continue;
     popped?.push(id);
-    for (let g = 0; g < limit; g++) {
-      if (!goals[g]!(id)) continue;
-      const path: number[] = [];
-      for (let step = id; step !== from; step = prevBuf[step]!) path.push(step);
-      best = { path: path.reverse(), goal: g };
-      limit = g;
-      break;
+    const bits = goalBits[id] ?? 0;
+    if (bits !== 0) {
+      for (let g = 0; g < limit; g++) {
+        if ((bits & goalMasks[g]!) === 0) continue;
+        const path: number[] = [];
+        for (let step = id; step !== from; step = prevBuf[step]!) path.push(step);
+        best = { path: path.reverse(), goal: g };
+        limit = g;
+        break;
+      }
+      if (limit === 0) return best;
     }
-    if (limit === 0) return best;
     const neighbors = world.provinces[id]?.neighbors;
     if (!neighbors) continue;
     const stepDays = days[id]!;
     for (let k = 0; k < neighbors.length; k++) {
       const neighbor = neighbors[k]!;
-      if (!canEnter(neighbor)) continue;
+      let enter = enterKnown[neighbor];
+      if (enter === 0) {
+        enter = canEnter(neighbor) ? 1 : 2;
+        enterKnown[neighbor] = enter;
+      } else if (enter === undefined) {
+        enter = canEnter(neighbor) ? 1 : 2;
+      }
+      if (enter !== 1) continue;
       const stepCost = stepDays[k]!;
       if (!Number.isFinite(stepCost)) continue;
       const candidate = cost + stepCost;
