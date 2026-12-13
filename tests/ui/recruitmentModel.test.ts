@@ -8,7 +8,8 @@ import type { World } from '../../src/sim/world/types';
 import { militaryForecastLine, militaryFoodForecast, militaryStrengthHint, militarySummary, recruitmentPreview } from '../../src/ui/recruitmentModel';
 
 const world = { params: defaultParams('muster-preview'), biomes: BASE_BIOMES,
-  provinces: [{ id: 0, cellCount: 320, biome: 'plains', isLand: true, neighbors: [], coastal: false, lakeside: false }],
+  provinces: [{ id: 0, cellCount: 320, biome: 'plains', isLand: true, neighbors: [], center: { x: 0, y: 0 }, coastal: false, lakeside: false }],
+  adjacency: [], edgesOf: [[]],
 } as unknown as World;
 
 describe('military forecast text', () => {
