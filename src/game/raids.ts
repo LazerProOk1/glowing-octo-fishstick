@@ -154,45 +154,64 @@ function raid(
   return { people, food };
 }
 
-function armyNearbyZones(armies: readonly Army[] | undefined, world: World): Map<number, Set<number>> {
-  const zones = new Map<number, Set<number>>();
-  if (!armies || armies.length === 0) return zones;
-  for (const army of armies) {
+interface RaidZones {
+  covered: Map<number, Set<number>>;
+  guarded: Map<number, Set<number>>;
+  battles: Set<number>;
+}
+
+function armyNearbyZones(
+  armies: readonly Army[] | undefined, world: World, economies: ReadonlyMap<number, Economy>,
+): RaidZones {
+  const covered = new Map<number, Set<number>>();
+  const guarded = new Map<number, Set<number>>();
+  const battles = new Set<number>();
+  const own = new Map([...economies].map(([owner, eco]) => [owner, new Set(eco.provinces.map(p => p.id))]));
+  const add = (zones: Map<number, Set<number>>, owner: number, area: ReadonlySet<number>) => {
+    let set = zones.get(owner);
+    if (!set) { set = new Set(); zones.set(owner, set); }
+    for (const id of area) set.add(id);
+  };
+  for (const army of armies ?? []) {
     if (!combatReady(army)) continue;
-    let set = zones.get(army.owner);
-    if (!set) {
-      set = new Set<number>();
-      zones.set(army.owner, set);
-    }
-    const frontier: number[] = [army.province];
-    set.add(army.province);
-    for (let step = 0; step < 2; step++) {
-      const next: number[] = [];
-      for (const id of frontier) {
-        for (const n of world.provinces[id]?.neighbors ?? []) {
-          if (!world.provinces[n]?.isLand) continue;
-          set.add(n);
-          if (step === 0) next.push(n);
+    if (army.battle !== null) battles.add(army.province);
+    const area = new Set<number>([army.province]);
+    // Militia defends only its own settlement, not neighbouring borders.
+    if (army.kind !== 'militia') {
+      let frontier = [army.province];
+      for (let step = 0; step < 2; step++) {
+        const next: number[] = [];
+        for (const id of frontier) {
+          for (const n of world.provinces[id]?.neighbors ?? []) {
+            if (!world.provinces[n]?.isLand || area.has(n)) continue;
+            area.add(n);
+            next.push(n);
+          }
         }
+        frontier = next;
       }
-      frontier.length = 0;
-      frontier.push(...next);
+    }
+    add(covered, army.owner, area);
+    // Home guards prevent abstract raids on their frontier in either direction.
+    // Expeditionary forces can conduct outgoing raids; they must not suppress themselves.
+    if (army.kind !== 'militia' && army.task !== 'march' && own.get(army.owner)?.has(army.province)) {
+      add(guarded, army.owner, area);
     }
   }
-  return zones;
+  return { covered, guarded, battles };
 }
 
 function resolveRaids(
   borders: readonly Border[], tribes: ReadonlyMap<number, Tribe>,
   economies: Map<number, Economy>, powers: ReadonlyMap<number, number>, rng: Rng, tick: number, events: RelationEvent[],
-  armyZones: ReadonlyMap<number, ReadonlySet<number>>,
+  armyZones: RaidZones,
 ): void {
   const attempts = new Map<number, number>();
   for (const { a, b, edges } of borders) {
     if (a === PLAYER ? tribes.get(b)?.relation !== 'war' : !tribes.get(a)?.wars?.includes(b)) continue;
-    const zoneA = armyZones.get(a);
-    const zoneB = armyZones.get(b);
     for (const [attacker, defender] of [[a, b], [b, a]] as const) {
+      const defenderZone = armyZones.covered.get(defender);
+      const homeGuard = armyZones.guarded.get(attacker);
       const power = powers.get(attacker)!;
       if (power <= 0 || (attempts.get(attacker) ?? 0) >= MAX_RAIDS) continue;
       const defense = powers.get(defender)!;
@@ -207,7 +226,8 @@ function resolveRaids(
       let people = 0;
       let food = 0;
       for (const { from, to, draw } of order) {
-        if (zoneA?.has(from) || zoneA?.has(to) || zoneB?.has(from) || zoneB?.has(to)) continue;
+        if (defenderZone?.has(from) || defenderZone?.has(to) || homeGuard?.has(from) || homeGuard?.has(to)
+          || armyZones.battles.has(from) || armyZones.battles.has(to)) continue;
         const used = attempts.get(attacker) ?? 0;
         if (used >= MAX_RAIDS) break;
         attempts.set(attacker, used + 1);
@@ -313,7 +333,7 @@ export function stepRelations(state: DiplomacyState, world: World): { eco: Econo
   economies.set(PLAYER, afterDeclarations.eco);
   for (const tribe of afterDeclarations.tribes) tribes.set(tribe.id, tribe);
   const paidToPlayer = payTribute(afterDeclarations.tribes, before, economies, month);
-  resolveRaids(borders, tribes, economies, powers, rng.fork(String(month)), tick, events, armyNearbyZones(state.armies, world));
+  resolveRaids(borders, tribes, economies, powers, rng.fork(String(month)), tick, events, armyNearbyZones(state.armies, world, economies));
   let eco = economies.get(PLAYER)!;
   if (afterDeclarations.tribes.some(({ relation }) => relation === 'war')) {
     eco = { ...eco, authority: Math.max(0, eco.authority - WAR_EXHAUSTION) };

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BASE_BIOMES } from '../../src/content/packs/base/biomes';
+import type { Army } from '../../src/game/armies';
 import { newEconomy, totalPop } from '../../src/game/economy';
 import { stepRelations } from '../../src/game/raids';
 import type { Tribe } from '../../src/game/tribes';
@@ -56,6 +57,36 @@ describe('monthly relations', () => {
     expect(sawPlayerWin && sawTribeWin).toBe(true);
     expect(totalPop(player)).toBe(1000);
     expect(totalPop(enemy.eco)).toBe(1000);
+  });
+
+  it.each([1, 2])('owner %i can raid with a ready expedition but not through a guarded frontier', (owner) => {
+    const world = tiny([[1], [0]]);
+    const player = tribe(world, 1, [0], 200).eco;
+    const enemy = tribe(world, 2, [1], 200, { relation: 'war', warSince: 0 });
+    const expedition: Army = { id: 1, owner, province: owner - 1, warriors: 20, startWarriors: 20,
+      task: 'march', target: 2 - owner, path: [2 - owner], daysLeft: 2, battle: null, occupyDays: 0 };
+    const by = owner === 1 ? 'player' : 'tribe';
+    let offensiveRaids = 0;
+    for (let month = 1; month <= 24; month++) {
+      const state = { eco: { ...player, monthsRun: month }, tribes: [enemy], tick: month * 30 };
+      const run = (armies: Army[]) => stepRelations({ ...state, armies }, world);
+      const raids = (result: ReturnType<typeof run>) => result.eco.events.filter(e => e.kind === 'raid');
+      const offensive = run([expedition]);
+      expect(run([expedition])).toEqual(offensive);
+      const events = raids(offensive);
+      expect(events.every(e => e.by === by)).toBe(true);
+      offensiveRaids += events.reduce((n, e) => n + e.raids, 0);
+      if (events.length > 0) {
+        const victim = owner === 1 ? offensive.tribes[0]!.eco : offensive.eco;
+        expect(totalPop(victim)).toBeLessThan(200);
+        expect(victim.food).toBeLessThan(60_000);
+      }
+      expect(raids(run([{ ...expedition, task: 'defend', target: null, path: [], daysLeft: 0 }]))).toEqual([]);
+      expect(raids(run([{ ...expedition, battle: 1 }]))).toEqual([]);
+      // An unfinished legacy formation is neither offensive strength nor a blocking zone.
+      expect(run([{ ...expedition, gatherDays: 10 }])).toEqual(run([]));
+    }
+    expect(offensiveRaids).toBeGreaterThan(0);
   });
 
   it('attacks only bordering tribes and respects pacts and truces until expiry', () => {
