@@ -2,6 +2,7 @@ import { OCCUPY_DAYS, buildWarCheck, type Army } from '../game/armies';
 import { dateOfTick } from '../game/calendar';
 import type { Clock } from '../game/clock';
 import type { Economy } from '../game/economy';
+import { controlOf, governance } from '../game/governance';
 import { foodOutlook } from '../game/foodOutlook';
 import { provinceName } from '../game/names';
 import { armyWarriorsByOwner } from '../game/strength';
@@ -44,6 +45,9 @@ export class ThreatMonitor {
   pauseFood = false;
   pauseReady = false;
   private lastReadyTick = -1;
+  pauseControl = true;
+  private lowControl = new Set<number>();
+  governanceWarning: string | null = null;
 
   check(state: ThreatState, world: World, tick: number): boolean {
     const active = invasionDays(state);
@@ -54,6 +58,16 @@ export class ThreatMonitor {
     const warriors = armyWarriorsByOwner(state.armies).get(1) ?? 0;
     const previous = this.lastFood;
     let newFoodRisk = false;
+    const low = new Set(eco.provinces.filter(p => controlOf(p) < 20).map(p => p.id));
+    const newLow = [...low].some(id => !this.lowControl.has(id));
+    this.lowControl = low;
+    if (eco !== previous?.eco) {
+      const g = governance(eco, world);
+      this.governanceWarning = [
+        ...(g.overload > 0 ? [t('governance.overload').replace('{burden}', String(g.burden)).replace('{capacity}', String(g.capacity))] : []),
+        ...(low.size > 0 ? [t('governance.low').replace('{n}', String(low.size))] : []),
+      ].join(' · ') || null;
+    }
     if (eco !== previous?.eco || month !== previous.month || warriors !== previous.warriors) {
       const forecast = foodOutlook(eco, world, tick, warriors);
       const risk = eco.provinces.length > 0 && forecast.monthsUntilEmpty !== null && forecast.monthsUntilEmpty <= FOOD_WARNING_MONTHS;
@@ -63,7 +77,8 @@ export class ThreatMonitor {
     }
     const ready = tick !== this.lastReadyTick && eco.events.some(e => e.kind === 'armyReady' && e.tick === tick);
     if (ready) this.lastReadyTick = tick;
-    return (newInvasion && this.pauseInvasion) || (newFoodRisk && this.pauseFood) || (ready && this.pauseReady);
+    return (newInvasion && this.pauseInvasion) || (newFoodRisk && this.pauseFood) || (ready && this.pauseReady)
+      || (newLow && this.pauseControl);
   }
 
   invasionRows(seed: string): { province: number; text: string }[] {
@@ -76,6 +91,8 @@ export class ThreatMonitor {
 
   reset(): void {
     this.invasions.clear();
+    this.lowControl.clear();
+    this.governanceWarning = null;
     this.food = null;
     this.lastFood = null;
     this.lastReadyTick = -1;
@@ -87,6 +104,7 @@ export class ThreatAlerts {
   readonly element = el('div', 'threat-alerts ui-panel');
   private readonly rows = el('div', 'threat-alerts__rows');
   private readonly food = el('p', 'threat-alerts__food');
+  private readonly governance = el('p', 'threat-alerts__food');
   private readonly buttons = new Map<number, HTMLButtonElement>();
   /** Pause preferences; mounted by the owner (the army panel), not in the floating strip. */
   readonly settings = el('details', 'threat-alerts__settings');
@@ -98,10 +116,15 @@ export class ThreatAlerts {
   constructor(parent: HTMLElement, above: readonly HTMLElement[], private readonly onProvince: (id: number) => void) {
     this.element.hidden = true;
     this.food.hidden = true;
+    this.governance.hidden = true;
+    this.governance.setAttribute('role', 'status');
     this.food.setAttribute('role', 'status');
     const settings = this.settings;
     settings.append(el('summary', undefined, t('threat.preferences')));
-    for (const [key, label] of [['pauseInvasion', 'threat.pauseInvasion'], ['pauseFood', 'threat.pauseFood'], ['pauseReady', 'military.pauseReady']] as const) {
+    for (const [key, label] of [
+      ['pauseInvasion', 'threat.pauseInvasion'], ['pauseFood', 'threat.pauseFood'],
+      ['pauseReady', 'military.pauseReady'], ['pauseControl', 'governance.pause'],
+    ] as const) {
       const field = el('input');
       field.type = 'checkbox';
       field.checked = this.monitor[key];
@@ -110,7 +133,7 @@ export class ThreatAlerts {
       row.append(field, t(label));
       settings.append(row);
     }
-    this.element.append(this.rows, this.food);
+    this.element.append(this.rows, this.food, this.governance);
     parent.append(this.element);
 
     const align = (): void => {
@@ -146,12 +169,15 @@ export class ThreatAlerts {
     if (this.food.textContent !== (warning ?? '')) this.food.textContent = warning ?? '';
     this.food.hidden = warning === null;
     this.food.title = warning === null ? '' : t('outlook.conditional');
-    this.element.hidden = !this.shown || (this.buttons.size === 0 && warning === null);
+    const governance = this.monitor.governanceWarning;
+    if (this.governance.textContent !== (governance ?? '')) this.governance.textContent = governance ?? '';
+    this.governance.hidden = governance === null;
+    this.element.hidden = !this.shown || (this.buttons.size === 0 && warning === null && governance === null);
   }
 
   setVisible(on: boolean): void {
     this.shown = on;
-    this.element.hidden = !on || (this.buttons.size === 0 && this.monitor.foodWarning === null);
+    this.element.hidden = !on || (this.buttons.size === 0 && this.monitor.foodWarning === null && this.monitor.governanceWarning === null);
   }
 
   sync(state: ThreatState, world: World, clock: Clock): Clock {

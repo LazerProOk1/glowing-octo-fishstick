@@ -138,7 +138,7 @@ function moveSettlers(
     }
 
     const village: ProvinceEco = {
-      id: target, pop: SETTLER_POP, carry: 0, settling: 6, way: defaultWay(world, target),
+      id: target, pop: SETTLER_POP, carry: 0, control: 75, settling: 6, way: defaultWay(world, target),
       slots: Array.from({ length: slotCount(world.provinces[target]!.cellCount, SETTLER_POP) }, () => null),
     };
     nextEco = { ...nextEco, provinces: [...nextEco.provinces, village] };

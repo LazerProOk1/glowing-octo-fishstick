@@ -85,7 +85,7 @@ export interface ArmyView {
   gatherDays?: number;
 }
 
-export type RecruitError = 'notOwn' | 'noPeople' | 'noWood' | 'limit';
+export type RecruitError = 'notOwn' | 'noPeople' | 'noWood' | 'limit' | 'control';
 export type DisbandError = 'notFound' | 'inBattle' | 'notOwn';
 export type MarchError = 'notFound' | 'inBattle' | 'gathering' | 'notLand' | 'notAllowed' | 'unreachable' | 'blocked';
 

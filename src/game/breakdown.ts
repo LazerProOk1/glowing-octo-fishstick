@@ -2,10 +2,10 @@ import { otherMilitaryPeople } from './manpower';
 import type { World } from '../sim/world/types';
 import { buildingDef } from './buildings';
 import { dateOfTick } from './calendar';
-import { distantUpkeep } from './distantUpkeep';
+import { governance, governanceUpkeep } from './governance';
 import {
-  authorityCap, authorityUpkeep, builtFoodCap, diseaseChance, DISEASE_CHANCE, famineOf, foodCap, FOOD_PER_PERSON,
-  isWellFed, materialCap, monthlyAuthority, monthlyFood, monthlyPop, populationAuthority, report, shrineAuthority,
+  authorityCap, builtFoodCap, diseaseChance, DISEASE_CHANCE, famineOf, foodCap, FOOD_PER_PERSON,
+  isWellFed, materialCap, monthlyAuthority, monthlyFood, monthlyPop, localPopulationAuthority, report, shrineAuthority,
   starvationLosses, totalPop, winterFirewood,
   type Economy, type ProvinceEco, type ProvinceReport,
 } from './economy';
@@ -72,9 +72,11 @@ function section(lines: readonly BreakdownLine[]): BreakdownSection {
 function provinceParts(
   world: World, province: ProvinceEco, season: Season, flint: boolean, unrest: boolean, eco: Economy,
 ): Parts & { eat: BreakdownLine; actual: ProvinceReport } {
-  const plain = { ...province, settling: 0, retrain: 0 };
-  const calm = report(world, province, season, 0, flint);
-  const beforeResearch = unrest ? report(world, province, season, 0, flint, true) : calm;
+  const loyal = { ...province, control: 100 };
+  const plain = { ...loyal, settling: 0, retrain: 0 };
+  const calm = report(world, loyal, season, 0, flint);
+  const controlled = report(world, province, season, 0, flint);
+  const beforeResearch = unrest ? report(world, province, season, 0, flint, true) : controlled;
   const actual = report(world, province, season, 0, flint, unrest, provinceModifiers(eco, world, province));
   const technologyLine = (kind: keyof Parts): BreakdownLine => ({ key: 'research', amount: actual.produce[kind] - beforeResearch.produce[kind] });
   const full = report(world, plain, season, 0, flint);
@@ -93,15 +95,16 @@ function provinceParts(
     });
   }
   const unrestLine = (kind: keyof Parts): BreakdownLine => ({
-    key: 'unrest', amount: beforeResearch.produce[kind] - calm.produce[kind], detail: { percent: kind === 'food' ? 10 : 20 },
+    key: 'unrest', amount: beforeResearch.produce[kind] - controlled.produce[kind], detail: { percent: kind === 'food' ? 10 : 20 },
   });
-  food.push(penalty(calm.produce.food - full.produce.food), unrestLine('food'), technologyLine('food'));
+  const controlLine = (kind: keyof Parts): BreakdownLine => ({ key: 'control', amount: controlled.produce[kind] - calm.produce[kind] });
+  food.push(penalty(calm.produce.food - full.produce.food), controlLine('food'), unrestLine('food'), technologyLine('food'));
   const material = (kind: 'wood' | 'stone'): BreakdownLine[] => [
     { key: 'work', amount: noFlint.produce[kind] - (kind === 'stone' ? quarryAmount : 0), detail: { n: 1 } },
     ...(kind === 'stone' ? [{ key: 'quarry', amount: quarryAmount }] : []),
     { key: 'flint', amount: full.produce[kind] - noFlint.produce[kind], detail: { n: 1 } },
     { key: 'settling', amount: calm.produce[kind] - full.produce[kind], detail: { n: 1 } },
-    unrestLine(kind), technologyLine(kind),
+    controlLine(kind), unrestLine(kind), technologyLine(kind),
   ];
   return {
     food, wood: material('wood'), stone: material('stone'), actual,
@@ -192,14 +195,14 @@ export function monthBreakdown(eco: Economy, world: World, tick: number, armyWar
 
   const shrineCount = eco.provinces.reduce((n, { slots }) =>
     n + slots.filter((slot) => slot?.monthsLeft === 0 && buildingDef(slot.building).authority > 0).length, 0);
+  const g = governance(eco, world);
   const authorityLines: BreakdownLine[] = [
-    { key: 'people', amount: populationAuthority(population), detail: { people: population } },
+    { key: 'people', amount: localPopulationAuthority(eco), detail: { people: population } },
     { key: 'finds', amount: findAuthority(eco, world) },
     { key: 'shrines', amount: shrineAuthority(eco), detail: { n: shrineCount } },
-    { key: 'upkeep', amount: -authorityUpkeep(eco.provinces.length), detail: { provinces: eco.provinces.length } },
-    { key: 'distantVillages', amount: -distantUpkeep(eco, world) },
-    { key: 'research', amount: Math.floor(populationAuthority(population) * (100 + mods.populationAuthority) / 100) - populationAuthority(population)
-      + prestigeResearchIncome(eco, world) + authorityUpkeep(eco.provinces.length) - Math.floor(authorityUpkeep(eco.provinces.length) * (100 + mods.territorialUpkeep) / 100) },
+    { key: 'upkeep', amount: -governanceUpkeep(eco, world, false), detail: { burden: g.burden, capacity: g.capacity } },
+    { key: 'research', amount: Math.floor(localPopulationAuthority(eco) * (100 + mods.populationAuthority) / 100) - localPopulationAuthority(eco)
+      + prestigeResearchIncome(eco, world) + governanceUpkeep(eco, world, false) - governanceUpkeep(eco, world) },
     { key: 'unrestAuthority', amount: Math.max(0, -rawAuthority) },
     { key: 'bound', amount: Math.min(0, authorityCap(eco) - rawAuthority) },
   ];

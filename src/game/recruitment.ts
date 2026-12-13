@@ -3,6 +3,7 @@ import { nextArmyId, GATHER_DAYS, WOOD_PER_WARRIOR, DISBAND_RETURN_DAYS } from '
 import { nextOwnerNumber } from './armyMerge';
 import { buildWarCheck } from './armyPath';
 import { pushEvents, type Economy } from './economy';
+import { controlOf } from './governance';
 import { localAvailable, manpower, MIN_RESIDENTS } from './manpower';
 
 export interface MusterOrder {
@@ -25,7 +26,8 @@ export function contested(state: Pick<ArmyState, 'armies' | 'tribes'>, owner: nu
 export function musterError(eco: Economy, armies: readonly Army[], owner: number, province: number, size: number): RecruitError | null {
   const p = eco.provinces.find(p => p.id === province);
   if (!p) return 'notOwn';
-  if (!Number.isSafeInteger(size) || size < 5 || size > localAvailable(p) || (p.control ?? 100) < 70) return 'noPeople';
+  if (controlOf(p) < 70) return 'control';
+  if (!Number.isSafeInteger(size) || size < 5 || size > localAvailable(p)) return 'noPeople';
   const m = manpower(eco, armies, owner);
   if (m.slots >= m.armyLimit || size > m.available || (eco.musterOrders ?? []).some(o => o.province === province)) return 'limit';
   return eco.wood < size * WOOD_PER_WARRIOR ? 'noWood' : null;

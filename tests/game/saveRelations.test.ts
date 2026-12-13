@@ -48,6 +48,9 @@ describe('save v8 relations', () => {
     const saved = parseGame(serializeGame(state));
     expect(saved?.version).toBe(SAVE_VERSION);
     expect(saved?.eco).toEqual(state.eco);
+    expect(Object.hasOwn(state.eco, 'capitalId')).toBe(false);
+    expect(Object.hasOwn(saved!.eco, 'capitalId')).toBe(false);
+    expect(Object.hasOwn(saved!.tribes![0]!.eco, 'capitalId')).toBe(false);
     expect(saved?.tribes?.[0]).toMatchObject(state.tribes[0]!);
     expect(saved?.tribes?.[1]).toMatchObject(state.tribes[1]!);
     expect(saved && validSaveNeighboursForWorld(saved, world)).toBe(true);

@@ -62,7 +62,8 @@ export function lineLabel(line: BreakdownLine): string {
     case 'shrines': return countText('bd.shrines', line);
     case 'firewood': return t('bd.firewood');
     case 'cold': return t('bd.cold');
-    case 'upkeep': return countText('bd.upkeep', line);
+    case 'upkeep': return detail?.burden === undefined ? countText('bd.upkeep', line) : countText('governance.upkeep', line);
+    case 'control': return t('governance.production');
     case 'unrestAuthority': return t('bd.unrestAuthority');
     case 'bound': return t('bd.bound');
     case 'growth': return t('bd.growth');

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BASE_BIOMES } from '../../src/content/packs/base/biomes';
 import { stepTribes } from '../../src/game/ai';
-import { newEconomy, totalPop } from '../../src/game/economy';
+import { newEconomy, stepEconomy, totalPop } from '../../src/game/economy';
 import { settlerDays, type Settlers } from '../../src/game/settlers';
 import type { Tribe } from '../../src/game/tribes';
 import { defaultParams } from '../../src/sim/world/params';
@@ -42,6 +42,17 @@ describe('neighbour AI', () => {
     expect(tribes[0]!.eco.monthsRun).toBe(1);
     expect(tribes[0]!.eco.events).toEqual([]);
     expect(vis).toEqual(new Uint8Array(world.provinces.length));
+  });
+
+  it('prioritizes a shrine when a loyal compact nation approaches its capacity', () => {
+    const world = tiny([[[1, 2, 3, 4]], [[0]], [[0]], [[0]], [[0, 5]], [[4]]]);
+    const eco = newEconomy(world, [0, 1, 2, 3, 4]);
+    const nation = { ...tribe(world, 2, 0), eco: { ...eco, stone: 2000, wood: 20000, authority: 1000,
+      provinces: eco.provinces.map(p => ({ ...p, pop: 12 })) } };
+    const player = newEconomy(world, [5]);
+    const next = stepTribes([nation], world, player, new Uint8Array(6), [], 31)[0]!;
+    expect(next.eco.provinces[0]!.slots[0]).toEqual({ building: 'shrine', monthsLeft: 3 });
+    expect(next.eco.stone).toBe(stepEconomy(nation.eco, world, 31, false).stone - 1000);
   });
 
   it('reserves the player’s active destination without preventing other departures', () => {

@@ -1,3 +1,4 @@
+import { capitalOf } from './governance';
 import type { World } from '../sim/world/types';
 import type { Economy } from './economy';
 import { totalPop } from './economy';
@@ -59,7 +60,7 @@ export const MIN_OWN_LAND = 15;
 
 export function victoryProgress(state: OutcomeState): VictoryProgress {
   const { eco, tribes = [], world } = state;
-  const first = eco.provinces[0]?.id;
+  const first = capitalOf(eco);
   if (first === undefined) {
     return {
       landShare: 0,

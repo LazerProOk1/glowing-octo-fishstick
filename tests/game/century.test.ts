@@ -5,13 +5,14 @@ import { buildingDef, startBuilding, type BuildingId } from '../../src/game/buil
 import { MONTH_DAYS } from '../../src/game/calendar';
 import { canAfford, choiceDef, resolveChoice, rollChoice } from '../../src/game/choices';
 import {
-  FOOD_PER_PERSON, WATER_CAPACITY, authorityUpkeep, foodForecast, monthlyAuthority,
+  FOOD_PER_PERSON, WATER_CAPACITY, foodForecast, monthlyAuthority,
   newEconomy, report, stepEconomy, totalPop, type Economy,
 } from '../../src/game/economy';
 import {
   SETTLER_AUTHORITY, SETTLER_FOOD, SETTLER_POP, SETTLER_WOOD,
   canSendSettlers, sendSettlers, settleTargetError, stepSettlers, type Settlers,
 } from '../../src/game/settlers';
+import { governance, projectedSettlement, upkeepForGovernance } from '../../src/game/governance';
 import { discoverFinds } from '../../src/game/finds';
 import { ownersArray } from '../../src/game/owners';
 import { pickStartGroup } from '../../src/game/start';
@@ -28,13 +29,11 @@ const CENTURY_BUDGET_MS = 60_000;
 function sendNextSettlers(
   eco: Economy, world: World, vis: Uint8Array, groups: readonly Settlers[], tick: number, owners: Int16Array,
 ) {
-  const count = eco.provinces.length + groups.length;
-  const addedUpkeep = authorityUpkeep(count + 1) - authorityUpkeep(count);
-  // Account for both the new upkeep and the authority production lost while settlers travel.
-  const nextBalance = monthlyAuthority(eco, world) - SETTLER_AUTHORITY - SETTLER_POP - addedUpkeep;
+  const current = governance(eco, world);
+  const nextBalance = monthlyAuthority(eco, world) - SETTLER_AUTHORITY - SETTLER_POP;
   if (nextBalance < 0) return null;
 
-  const homes = eco.provinces.filter(({ id }) => canSendSettlers(eco, groups, id) === null);
+  const homes = eco.provinces.filter(p => (p.control ?? 100) >= 70 && canSendSettlers(eco, groups, p.id) === null);
   if (homes.length === 0) return null;
 
   const claimed = new Set(groups.map(({ target }) => target));
@@ -48,6 +47,8 @@ function sendNextSettlers(
       return { target, capacity };
     }).sort((a, b) => b.capacity - a.capacity || a.target - b.target);
   for (const { target } of frontier) {
+    const plan = projectedSettlement(eco, world, [...claimed, target], homes[0]!.id);
+    if (plan.overload > 0 || nextBalance < upkeepForGovernance(plan) - upkeepForGovernance(current)) continue;
     // Prefer a short trip from a neighbouring village, then try the other homes in founding order.
     const neighbors = world.provinces[target]!.neighbors;
     const ordered = [...homes.filter(({ id }) => neighbors.includes(id)),
@@ -75,6 +76,7 @@ function playCentury(world: World) {
   let settled = 0;
   const snapshots = [];
   let ownedCount = 0;
+  let lastAttemptEco: Economy | undefined;
 
   for (let tick = 0; tick <= 100 * YEAR_DAYS; tick++) {
     const month = eco.monthsRun;
@@ -113,28 +115,40 @@ function playCentury(world: World) {
     }
 
     let reservedWood = 0;
+    const management = governance(eco, world);
     for (const province of eco.provinces) {
-      const building = BUILD_ORDER.find((id) => !province.slots.some((slot) => slot?.building === id));
-      if (!building) continue;
       const slot = province.slots.indexOf(null);
-      if (slot < 0) continue;
-      const result = startBuilding(eco, world, province.id, slot, building);
-      if (typeof result !== 'string') {
-        eco = result;
-      } else if (province.id === start[0] && tick < YEAR_DAYS) {
-        reservedWood = buildingDef(building).wood * 100;
+      if (slot < 0 || province.slots.some(s => (s?.monthsLeft ?? 0) > 0)) {
+        // Preserve the initial food-building reserve even while the capital is busy.
+        if (province.id === start[0] && tick < YEAR_DAYS && slot >= 0) {
+          const pending = BUILD_ORDER.find(id => !province.slots.some(s => s?.building === id));
+          if (pending) reservedWood = buildingDef(pending).wood * 100;
+        }
+        continue;
+      }
+      const local = report(world, province, eco.season);
+      const order: readonly BuildingId[] = management.burden + 2 >= management.capacity
+        ? [...BUILD_ORDER, 'shrine', ...(province.pop * 100 >= local.cap * 85 ? ['housing' as const] : [])]
+        : [...BUILD_ORDER, ...(province.pop * 100 >= local.cap * 85 ? ['housing' as const] : [])];
+      for (const candidate of order.filter(id => !province.slots.some(s => s?.building === id))) {
+        const result = startBuilding(eco, world, province.id, slot, candidate);
+        if (typeof result !== 'string') { eco = result; break; }
+        if (province.id === start[0] && tick < YEAR_DAYS) { reservedWood = buildingDef(candidate).wood * 100; break; }
       }
     }
 
-    if (
-      tick < 100 * YEAR_DAYS
-      && eco.wood >= SETTLER_WOOD + reservedWood
-      // Leave three months of food behind so a new village does not interrupt bonus growth.
-      && eco.food >= SETTLER_FOOD + population * FOOD_PER_PERSON * 3
-      && foodForecast(eco, world, tick) >= 9
-    ) {
-      const order = sendNextSettlers(eco, world, vis, groups, tick, ownersArray({ eco, tribes, vis }));
-      if (order) ({ eco, groups } = order);
+    if (eco !== lastAttemptEco) {
+      lastAttemptEco = eco;
+      if (
+        tick < 100 * YEAR_DAYS
+        && eco.wood >= SETTLER_WOOD + reservedWood
+        // Leave three months of food behind so a new village does not interrupt bonus growth.
+        && eco.food >= SETTLER_FOOD + population * FOOD_PER_PERSON * 3
+        && foodForecast(eco, world, tick) >= 9
+      ) {
+        const order = sendNextSettlers(eco, world, vis, groups, tick, ownersArray({ eco, tribes, vis }));
+        if (order) ({ eco, groups } = order);
+      }
     }
     tribes = stepTribes(tribes, world, eco, vis, groups, tick);
     const count = tribes.reduce((sum, tribe) => sum + tribe.eco.provinces.length, eco.provinces.length);
@@ -151,7 +165,7 @@ function playCentury(world: World) {
     if (tick === 10 * YEAR_DAYS || tick === 20 * YEAR_DAYS || tick === 30 * YEAR_DAYS) {
       snapshots.push({
         year: tick / YEAR_DAYS, player: { population: totalPop(eco), provinces: eco.provinces.length },
-        tribes: tribes.map(({ id, eco }) => ({ id, population: totalPop(eco), provinces: eco.provinces.length })),
+        tribes: tribes.map(({ id, eco }) => ({ id, population: totalPop(eco), provinces: eco.provinces.length, capacity: governance(eco, world).capacity })),
       });
     }
     min = Math.min(min, totalPop(eco));
@@ -197,7 +211,8 @@ function expectTribesToGrow(result: ReturnType<typeof playCentury>, context: str
   for (const tribe of year30.tribes) {
     expect(tribe.population, detail).toBeGreaterThan(0);
     expect(tribe.provinces, detail).toBeGreaterThanOrEqual(3);
-    expect(tribe.provinces, detail).toBeLessThanOrEqual(15);
+    // The specification replaces the arbitrary AI-only cap with shared capacity.
+    expect(tribe.provinces, detail).toBeLessThanOrEqual(tribe.capacity + 1);
   }
 }
 

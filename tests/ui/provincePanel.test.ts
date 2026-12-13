@@ -80,7 +80,7 @@ describe('provincePanelModel', () => {
     const world = tiny();
 
     expect(provincePanelModel(world, newEconomy(world, [0]), Uint8Array.of(1, 1), 0)?.owned).toEqual({
-      pop: 90, cap: 220, population: '90 из 220', fill: 90 / 220,
+      control: 100, pop: 90, cap: 220, population: '90 из 220', fill: 90 / 220,
       growth: '+1,2 в мес.', // well fed: the start store covers at least two months of eating
       tier: {
         label: 'деревня',

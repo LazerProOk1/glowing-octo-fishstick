@@ -136,7 +136,7 @@ export function landWithin(
 
 function startingProvince(world: World, id: number, pop: number): ProvinceEco {
   return {
-    id, pop, carry: 0, way: defaultWay(world, id),
+    id, pop, carry: 0, control: 100, way: defaultWay(world, id),
     slots: Array.from({ length: slotCount(world.provinces[id]!.cellCount, pop) }, () => null),
   };
 }

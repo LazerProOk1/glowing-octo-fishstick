@@ -181,6 +181,7 @@ export function provincePanelModel(
       })),
     },
     owned: {
+      control: owned.control ?? 100,
       pop: report.pop,
       cap: report.cap,
       population: t('province.population').replace('{pop}', String(report.pop)).replace('{cap}', String(report.cap)),

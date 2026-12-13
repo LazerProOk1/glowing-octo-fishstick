@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { BiomeDef } from '../../src/content/biomes/types';
 import {
-  authorityUpkeep, foodForecast, growthTenths, isWellFed, materialCap, monthlyAuthority, monthlyPop,
+  foodForecast, growthTenths, isWellFed, materialCap, monthlyAuthority, monthlyPop,
   newEconomy, provinceReport, stepEconomy, totalPop, type Economy,
 } from '../../src/game/economy';
+import { governanceUpkeep } from '../../src/game/governance';
 import { GOALS } from '../../src/game/goals';
 import { defaultParams } from '../../src/sim/world/params';
 import type { Province, World } from '../../src/sim/world/types';
@@ -39,18 +40,20 @@ function compactWorld(count: number): World {
 }
 
 describe('mid-game economy', () => {
-  it.each([[0, 0], [3, 0], [4, 35], [7, 200], [10, 455], [13, 800]])(
-    'charges %i owned provinces %i hundredths of authority per month', (count, cost) => {
-      expect(authorityUpkeep(count)).toBe(cost);
+  it.each([[0, 0], [3, 0], [4, 30], [7, 120], [10, 210], [13, 300]])(
+    'charges %i compact fully covered provinces %i hundredths per month', (count, cost) => {
+      const world = compactWorld(count);
+      const eco = startWith(world, Array.from({ length: count }, (_, id): [number, number] => [id, 100]));
+      expect(governanceUpkeep(eco, world)).toBe(cost);
     },
   );
 
   it.each([
     { pops: [91], stock: 1_000, next: 1_136 },
     { pops: [90, 40, 30], stock: 1_000, next: 1_240 },
-    { pops: [90, 40, 30, 15, 15], stock: 1_000, next: 1_205 },
+    { pops: [90, 40, 30, 15, 15], stock: 1_000, next: 1_225 },
     { pops: [90], stock: 5_980, next: 6_000 },
-    { pops: [5, 5, 5, 6], stock: 1_000, next: 996 },
+    { pops: [5, 5, 5, 6], stock: 1_000, next: 1_001 },
     { pops: [4, 4, 4, 4], stock: 5, next: 0 },
   ])('updates authority from populations $pops with stock $stock', ({ pops, stock, next }) => {
     const world = compactWorld(pops.length);
@@ -64,9 +67,10 @@ describe('mid-game economy', () => {
     const world = compactWorld(7);
     const start = {
       ...startWith(world, [[0, 30], [1, 10], [2, 10], [3, 10], [4, 10], [5, 10], [6, 10]]),
-      authority: 64,
+      authority: 34,
     };
-    const exact = { ...start, authority: 65 };
+    // 90 people: income 135, capacity 6, burden 7, upkeep 120 + 50 = 170.
+    const exact = { ...start, authority: 35 };
     expect(monthlyAuthority(start, world)).toBe(-1);
     expect(monthlyAuthority(exact, world)).toBe(0);
     const atZero = stepEconomy(exact, world, 31);

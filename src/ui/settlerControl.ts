@@ -1,4 +1,5 @@
-import { allowedWays, authorityUpkeep, monthlyAuthority, report, type Economy } from '../game/economy';
+import { governance, projectedSettlement, upkeepForGovernance } from '../game/governance';
+import { allowedWays, monthlyAuthority, report, type Economy } from '../game/economy';
 import { provinceName } from '../game/names';
 import { economyModifiers } from '../game/tech/economyEffects';
 import { findPath } from '../game/scouts';
@@ -165,9 +166,9 @@ export function settleFacts(world: World, eco: Economy, to: number): { rows: Car
     const year = yearlyPercent(way);
     return top === null || year > top.year ? { way: t(`way.${way}`), year } : top;
   }, null);
-  const n = eco.provinces.length;
-  const multiplier = 100 + economyModifiers(eco).territorialUpkeep;
-  const upkeep = Math.floor(authorityUpkeep(n + 1) * multiplier / 100) - Math.floor(authorityUpkeep(n) * multiplier / 100);
+  const projected = projectedSettlement(eco, world, [to], eco.provinces.find(p => p.pop >= 30 && (p.control ?? 100) >= 70)?.id);
+  const percent = 100 + economyModifiers(eco).territorialUpkeep;
+  const upkeep = upkeepForGovernance(projected, percent) - upkeepForGovernance(governance(eco, world), percent);
   const net = monthlyAuthority(eco, world) - eco.authority - upkeep;
   const note = eco.authority - settlerCosts(eco).authority + net < 0 ? t('settleCard.unrest')
     : net < 0 ? t('settleCard.drain') : undefined;

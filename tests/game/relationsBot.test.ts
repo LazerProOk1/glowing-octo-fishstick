@@ -2,6 +2,7 @@ import { expect, it } from 'vitest';
 import { startBuilding } from '../../src/game/buildings';
 import { canAfford, choiceOptions } from '../../src/game/choices';
 import { FOOD_PER_PERSON, newEconomy, totalPop, WATER_CAPACITY } from '../../src/game/economy';
+import { controlOf, governance, projectedSettlement } from '../../src/game/governance';
 import { holdFeast } from '../../src/game/feast';
 import { ownersArray } from '../../src/game/owners';
 import { declareWar, demandTribute, relationOf, WAR_COST } from '../../src/game/relations';
@@ -24,7 +25,7 @@ const YEAR_DAYS = 365;
 function trySettle(state: ReturnType<typeof stepDay>, world: World, tick: number): void {
   if (state.settlers.length > 0 || state.eco.authority < 1500) return;
   const { eco, vis, settlers } = state;
-  const homes = eco.provinces.filter(({ id }) => canSendSettlers(eco, settlers, id) === null)
+  const homes = eco.provinces.filter(p => controlOf(p) >= 70 && canSendSettlers(eco, settlers, p.id) === null)
     .sort((a, b) => b.pop - a.pop || a.id - b.id);
   if (homes.length === 0) return;
   const owners = ownersArray(state);
@@ -37,6 +38,7 @@ function trySettle(state: ReturnType<typeof stepDay>, world: World, tick: number
     }).sort((a, b) => b.capacity - a.capacity || a.id - b.id);
   for (const { id: target } of targets) {
     for (const { id: home } of homes) {
+      if (projectedSettlement(eco, world, [target], home).overload > 0) continue;
       const result = sendSettlers(eco, world, vis, settlers, home, target, tick, owners);
       if (typeof result === 'string') continue;
       state.eco = result.eco;
@@ -90,10 +92,12 @@ function play(world: World) {
         if ([eco.food, eco.authority, eco.wood, eco.stone, ...eco.provinces.map(({ pop }) => pop)]
           .some((stock) => !Number.isFinite(stock) || stock < 0)) failures.push(`month ${month}, owner ${id}: invalid stock`);
       }
+      const plan = governance(state.eco, world);
+      const order = plan.burden + 1 >= plan.capacity ? ['shrine', 'granary', 'farm'] as const : ['granary', 'farm'] as const;
       for (const { id, slots } of state.eco.provinces) {
         const slot = slots.indexOf(null);
         if (slot < 0) continue;
-        for (const building of ['granary', 'farm'] as const) {
+        for (const building of order) {
           if (slots.some((entry) => entry?.building === building)) continue;
           const result = startBuilding(state.eco, world, id, slot, building);
           if (typeof result === 'string') continue;

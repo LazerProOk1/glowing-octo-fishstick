@@ -33,6 +33,13 @@ describe('gradual muster', () => {
     expect(manpower(next.eco, next.armies, 1).population).toBe(160);
   });
 
+  it('refuses musters below 70 local control with a control error', () => {
+    const initial = newEconomy(world, [0]);
+    const low = { ...initial, provinces: initial.provinces.map(p => ({ ...p, control: 69 })) };
+    expect(orderMuster(low, { armies: [], tribes: [] }, 1, 0, 10)).toBe('control');
+    expect(typeof orderMuster({ ...low, provinces: low.provinces.map(p => ({ ...p, control: 70 })) }, { armies: [], tribes: [] }, 1, 0, 10)).toBe('object');
+  });
+
   it('cancels only unpaid equipment and returns gathered people', () => {
     const initial = newEconomy(world, [0]);
     const state = { armies: [], tribes: [] };
