@@ -1,10 +1,10 @@
-import type { ArmyState } from '../game/armies';
+import { GATHER_DAYS, type ArmyState } from '../game/armies';
 import { provinceName } from '../game/names';
 import { formatInt, t } from '../i18n/ru';
 import { ArmyPanel, type ArmyPanelHandlers } from './armyPanel';
 import { signedAmount } from './breakdownModel';
 import { el } from './dom';
-import { militarySummary, musterStatus, recruitmentPreview, recruitSite } from './recruitmentModel';
+import { militaryFoodForecast, militarySummary, musterStatus, recruitmentPreview, recruitSite } from './recruitmentModel';
 import './militaryWindow.css';
 
 export interface MilitaryHandlers extends ArmyPanelHandlers {
@@ -46,10 +46,10 @@ export class MilitaryWindow {
   private sitesKey = '';
   private preview: ReturnType<typeof recruitmentPreview> = null;
 
-  constructor(parent: HTMLElement, private readonly handlers: MilitaryHandlers) {
+  constructor(parent: HTMLElement, private readonly handlers: MilitaryHandlers, settings?: HTMLElement) {
     const header = el('div', 'military__header');
     header.append(el('strong', 'ui-label', t('military.title')), button(t('military.close'), handlers.onClose));
-    const left = el('section', 'military__column');
+    const left = el('section', 'military__column ui-panel');
     const siteLabel = el('label', 'military__field', t('military.site'));
     this.site.setAttribute('aria-label', t('military.site'));
     siteLabel.append(this.site);
@@ -62,13 +62,14 @@ export class MilitaryWindow {
     this.confirm.type = 'checkbox';
     this.confirm.addEventListener('change', () => this.syncSubmit());
     this.confirmRow.append(this.confirm, el('span', '', t('military.confirm')));
-    left.append(el('h3', '', t('military.recruit')), siteLabel, button(t('military.mapPick'), handlers.onMapPick),
+    this.start.classList.add('ui-button--primary');
+    left.append(header, this.summary, el('h3', '', t('military.recruit')), siteLabel, button(t('military.mapPick'), handlers.onMapPick),
       el('label', 'ui-label', t('military.size')), controls, this.info, this.confirmRow, this.start);
-    const right = el('section', 'military__column');
+    const right = el('section', 'military__column ui-panel');
     right.append(el('h3', '', t('military.queue')), this.queue, el('h3', '', t('military.units')));
     this.armyPanel = new ArmyPanel(right, handlers);
-    const columns = el('div', 'military__columns'); columns.append(left, right);
-    this.element.append(header, this.summary, columns); parent.append(this.element);
+    if (settings) right.append(settings);
+    this.element.append(left, right); parent.append(this.element);
   }
 
   update(state: ArmyState, ordering: number | null, selected: number | null, hint: string | null = null): void {
@@ -102,15 +103,15 @@ export class MilitaryWindow {
       const status = musterStatus(state, o);
       const card = el('section', 'military__order');
       const progress = el('progress', 'military__progress');
-      progress.max = o.phase === 'training' ? 20 : o.requested;
-      progress.value = o.phase === 'training' ? 20 - o.trainingDaysLeft : o.gathered;
+      progress.max = o.phase === 'training' ? GATHER_DAYS : o.requested;
+      progress.value = o.phase === 'training' ? GATHER_DAYS - o.trainingDaysLeft : o.gathered;
       card.append(el('strong', '', provinceName(state.eco.seed, o.province)),
         line(t('military.requested'), formatInt(o.requested)),
         line(t('military.gathered'), formatInt(o.gathered)),
         el('span', '', o.phase === 'training' ? t('army.musterTraining').replace('{n}', String(o.trainingDaysLeft)) : t('military.gathering')),
         progress, el('p', 'military__note', status.blocker ?? t('military.eta').replace('{n}', String(status.days))),
         el('p', 'military__note', t('military.refund').replace('{n}', amount(status.refund))),
-        button(t('military.cancel'), () => handlersCancel(this.handlers, o.id)));
+        button(t('military.cancel'), () => this.handlers.onCancel(o.id)));
       return card;
     }));
     if (!state.eco.musterOrders?.length) this.queue.append(el('p', 'military__note', t('military.empty')));
@@ -132,10 +133,12 @@ export class MilitaryWindow {
   private clampSize(): void {
     const max = this.limit();
     this.size.max = String(Math.max(5, max));
-    this.size.value = String(Math.max(5, Math.min(max, Number(this.size.value) || 5)));
+    const next = String(Math.max(5, Math.min(max, Math.round(Number(this.size.value)) || 5)));
+    if (next !== this.size.value) this.confirm.checked = false;
+    this.size.value = next;
   }
   private adjust(delta: number): void {
-    this.size.value = String(Math.max(5, Math.min(this.limit(), (Number(this.size.value) || 5) + delta)));
+    this.size.value = String(Math.max(5, Math.min(this.limit(), (Math.round(Number(this.size.value)) || 5) + delta)));
     this.confirm.checked = false; this.renderPreview();
   }
   private renderPreview(): void {
@@ -154,14 +157,19 @@ export class MilitaryWindow {
         el('h4', '', t('military.monthly')),
         line(t('resource.food'), signedAmount(p.food) + ' (' + signedAmount(p.foodDelta) + ')'),
         line(t('resource.wood'), signedAmount(p.wood) + ' (' + signedAmount(p.woodDelta) + ')'),
-        line(t('resource.stone'), signedAmount(p.stone) + ' (' + signedAmount(p.stoneDelta) + ')'),
-        el('h4', '', t('military.forecast')), line(t('military.minimum'), amount(p.minimum)),
-        el('p', p.firstShortage === null ? 'military__note' : 'military__warning', p.firstShortage === null ? t('army.recruitSafe')
-          : p.firstShortage === 0 ? t('outlook.none') : t('military.shortage').replace('{n}', String(p.firstShortage))),
+        line(t('resource.stone'), signedAmount(p.stone) + ' (' + signedAmount(p.stoneDelta) + ')'));
+    }
+    const forecast = p ?? (state ? militaryFoodForecast(state, this.tick) : null);
+    if (forecast) {
+      this.info.append(el('h4', '', t(p ? 'military.forecast' : 'military.currentForecast')),
+        line(t('military.minimum'), amount(forecast.minimum)),
+        el('p', forecast.firstShortage === null ? 'military__note' : 'military__warning', forecast.firstShortage === null ? t('army.recruitSafe')
+          : forecast.firstShortage === 0 ? t('outlook.none') : t('military.shortage').replace('{n}', String(forecast.firstShortage))),
         el('p', 'military__note', t('military.assumption')));
       const chart = el('div', 'military__stocks');
-      for (const [i, stock] of p.stock.entries()) chart.append(line(String(i + 1), amount(stock)));
+      for (const [i, stock] of forecast.stock.entries()) chart.append(line(String(i + 1), stock === null ? '—' : amount(stock)));
       this.info.append(chart);
+      if (forecast.stock.includes(null)) this.info.append(el('p', 'military__note', t('military.afterShortage')));
     }
     this.confirmRow.hidden = !p || p.firstShortage === null;
     if (this.confirmRow.hidden) this.confirm.checked = false;
@@ -176,4 +184,3 @@ export class MilitaryWindow {
     this.confirm.checked = false; this.syncSubmit();
   }
 }
-function handlersCancel(handlers: MilitaryHandlers, id: number): void { handlers.onCancel(id); }

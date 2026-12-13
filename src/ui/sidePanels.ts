@@ -115,8 +115,7 @@ export class SidePanels {
     this.armiesPanel = new MilitaryWindow(this.section('armies'), { ...armyHandlers,
       onRecruit: (p, n, confirmed) => handlers.onArmyRecruit?.(p, n, confirmed),
       onCancel: (id) => handlers.onArmyCancel?.(id), onMapPick: () => handlers.onMusterMap?.(true), onClose: () => this.close(),
-    });
-    if (handlers.armySettings) this.section('armies').append(handlers.armySettings);
+    }, handlers.armySettings);
     this.neighbours = new NeighboursPanel({
       onGift: handlers.onGift,
       onTrade: handlers.onTrade,
@@ -183,9 +182,10 @@ export class SidePanels {
     tribes?: readonly Tribe[],
     owners?: Int16Array,
     history?: HistoryState,
-    tick = this.tick,
+    tick = this.tick, armies?: readonly Army[],
   ): void {
     this.tick = tick;
+    if (armies !== undefined) this.armyList = armies;
     this.history = history;
     this.data = { eco, world, settlers, owners };
     if (tribes !== undefined) {

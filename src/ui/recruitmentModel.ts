@@ -4,7 +4,7 @@ import { foodProjection } from '../game/economy';
 import { localAvailable, manpower, MIN_RESIDENTS } from '../game/manpower';
 import { contested, projectMusters, type MusterOrder } from '../game/recruitment';
 import { combatReady } from '../game/militia';
-import { armyWarriorsByOwner, musterByOwner, strength } from '../game/strength';
+import { armyWarriorsByOwner, readinessStrength } from '../game/strength';
 import { t } from '../i18n/ru';
 import { MARK_DIM, MARK_VALID } from '../render/provinceState';
 import { recruitErrorText } from './armyControl';
@@ -23,7 +23,7 @@ export function militarySummary(state: ArmyState) {
     gathered: gathering.reduce((n, o) => n + o.gathered, 0),
     gatheringRequested: gathering.reduce((n, o) => n + o.requested, 0),
     returning: (state.eco.returningWarriors ?? []).reduce((n, o) => n + o.warriors, 0),
-    strength: strength(state.eco, musterByOwner(own).get(1)?.ready ?? 0) };
+    strength: readinessStrength(state.eco, state.armies, 1) };
 }
 
 export function recruitSite(state: ArmyState, province: number): { max: number; blocker: string | null } {
@@ -60,6 +60,17 @@ export function musterStatus(state: ArmyState, order: MusterOrder) {
     refund: (order.requested - order.gathered) * WOOD_PER_WARRIOR };
 }
 
+/** Forecast only until first depletion, just like the economy's existing model. */
+export function militaryFoodForecast(state: ArmyState, tick: number) {
+  const field = armyWarriorsByOwner(state.armies).get(1) ?? 0;
+  const projected = projectMusters(state.eco, field);
+  const path = foodProjection(projected.eco, state.world, tick, 12, projected.warriors);
+  const stock = Array.from({ length: 12 }, (_, i) => path[i] === undefined ? null : Math.max(0, path[i]!));
+  const empty = stock.findIndex(n => n === 0);
+  return { stock, firstShortage: state.eco.food <= 0 ? 0 : empty < 0 ? null : empty + 1,
+    minimum: state.eco.food <= 0 ? 0 : Math.min(...path.map(n => Math.max(0, n))) };
+}
+
 export function recruitmentPreview(state: ArmyState, province: number, size: number, tick: number) {
   const ordered = recruitArmy(state, province, size);
   if (typeof ordered === 'string') return null;
@@ -68,12 +79,8 @@ export function recruitmentPreview(state: ArmyState, province: number, size: num
   const projected = projectMusters(ordered.eco, field);
   const before = monthBreakdown(baseline.eco, state.world, tick, baseline.warriors);
   const after = monthBreakdown(projected.eco, state.world, tick, projected.warriors);
-  const path = foodProjection(projected.eco, state.world, tick, 12, projected.warriors);
-  const stock = Array.from({ length: 12 }, (_, i) => Math.max(0, path[i] ?? 0));
-  const empty = stock.findIndex(n => n === 0);
   const local = state.eco.provinces.find(p => p.id === province)!;
-  return { stock, firstShortage: state.eco.food <= 0 ? 0 : empty < 0 ? null : empty + 1,
-    minimum: Math.min(...stock), cost: state.eco.wood - ordered.eco.wood,
+  return { ...militaryFoodForecast(ordered, tick), cost: state.eco.wood - ordered.eco.wood,
     before: militarySummary(state).civilians, after: projected.eco.provinces.reduce((n, p) => n + p.pop, 0),
     food: after.food.total, wood: after.wood.total, stone: after.stone.total,
     foodDelta: after.food.total - before.food.total, woodDelta: after.wood.total - before.wood.total,

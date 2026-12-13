@@ -69,3 +69,8 @@ export function dangerWord(tribeStrength: number, playerStrength: number): Dange
   if (other * 5 > own * 3) return 'weaker';
   return 'muchWeaker';
 }
+
+/** Shared readiness estimate for military and diplomatic displays; excludes unfinished formations. */
+export function readinessStrength(eco: Pick<Economy, 'provinces'>, armies: readonly Army[], owner: number): number {
+  return strength(eco, readyWarriorsByOwner(armies).get(owner) ?? 0);
+}

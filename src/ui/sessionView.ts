@@ -98,7 +98,7 @@ export function syncEconomyViews(
   targets.hud.update(eco, world, tick, tribes, armyWarriors, owners, settlers, clock?.history);
   targets.bar.updateEra(eraOf(eco.research?.completed ?? {}));
   targets.bar.updateWars(tribes, eco.monthsRun, world.params.seed);
-  targets.side.updateEconomy(eco, world, settlers, tribes, owners, clock?.history, tick);
+  targets.side.updateEconomy(eco, world, settlers, tribes, owners, clock?.history, tick, armies);
   targets.tribeWindow.update(eco, tribes, world, armies);
   let nextShown = shownFinds;
   if (eco.knownFinds !== shownFinds) {

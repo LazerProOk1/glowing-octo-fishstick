@@ -42,6 +42,8 @@ export class ThreatMonitor {
   private lastFood: { eco: Economy; month: number; warriors: number } | null = null;
   pauseInvasion = true;
   pauseFood = false;
+  pauseReady = false;
+  private lastReadyTick = -1;
 
   check(state: ThreatState, world: World, tick: number): boolean {
     const active = invasionDays(state);
@@ -59,7 +61,9 @@ export class ThreatMonitor {
       this.food = risk ? t('threat.food').replace('{forecast}', eco.food <= 0 ? t('outlook.none') : outlookLine(forecast)) : null;
       this.lastFood = { eco, month, warriors };
     }
-    return (newInvasion && this.pauseInvasion) || (newFoodRisk && this.pauseFood);
+    const ready = tick !== this.lastReadyTick && eco.events.some(e => e.kind === 'armyReady' && e.tick === tick);
+    if (ready) this.lastReadyTick = tick;
+    return (newInvasion && this.pauseInvasion) || (newFoodRisk && this.pauseFood) || (ready && this.pauseReady);
   }
 
   invasionRows(seed: string): { province: number; text: string }[] {
@@ -74,6 +78,7 @@ export class ThreatMonitor {
     this.invasions.clear();
     this.food = null;
     this.lastFood = null;
+    this.lastReadyTick = -1;
   }
 }
 
@@ -96,7 +101,7 @@ export class ThreatAlerts {
     this.food.setAttribute('role', 'status');
     const settings = this.settings;
     settings.append(el('summary', undefined, t('threat.preferences')));
-    for (const [key, label] of [['pauseInvasion', 'threat.pauseInvasion'], ['pauseFood', 'threat.pauseFood']] as const) {
+    for (const [key, label] of [['pauseInvasion', 'threat.pauseInvasion'], ['pauseFood', 'threat.pauseFood'], ['pauseReady', 'military.pauseReady']] as const) {
       const field = el('input');
       field.type = 'checkbox';
       field.checked = this.monitor[key];

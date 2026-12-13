@@ -17,7 +17,8 @@ import {
 import { totalPop, type Economy } from '../game/economy';
 import { relationOf } from '../game/relations';
 import { fillText } from '../game/choices';
-import { dangerWord, levy, musterByOwner, strength, warriors, type DangerWord, type Muster } from '../game/strength';
+import { manpower } from '../game/manpower';
+import { dangerWord, musterByOwner, readinessStrength, strength, warriors, type DangerWord, type Muster } from '../game/strength';
 import type { Relation, Tribe } from '../game/tribes';
 import { formatInt, t } from '../i18n/ru';
 import type { World } from '../sim/world/types';
@@ -140,7 +141,7 @@ const EMPTY_MUSTER: Muster = { ready: 0, gathering: 0 };
 
 function forceText(eco: Economy, muster: Muster): string {
   return fillText(t('tribe.force'), {
-    ready: formatInt(muster.ready), gathering: formatInt(muster.gathering), militia: formatInt(warriors(eco)),
+    ready: formatInt(muster.ready), gathering: formatInt(muster.gathering + (eco.musterOrders ?? []).reduce((n, o) => n + o.gathered, 0)), militia: formatInt(warriors(eco)),
   });
 }
 
@@ -195,11 +196,11 @@ export function tribeCardModel(
   const counts = musters ?? (armies ? musterByOwner(armies) : undefined);
   const own = counts?.get(1) ?? EMPTY_MUSTER;
   const other = counts?.get(tribe.id) ?? EMPTY_MUSTER;
-  const ownStrength = strength(eco, own.ready);
-  const tribeStrength = strength(tribe.eco, other.ready);
+  const ownStrength = armies ? readinessStrength(eco, armies, 1) : strength(eco, own.ready);
+  const tribeStrength = armies ? readinessStrength(tribe.eco, armies, tribe.id) : strength(tribe.eco, other.ready);
   const danger = dangerWord(tribeStrength, ownStrength);
   const dangerLabel = t(`danger.${danger}`);
-  const levyCount = Math.max(0, levy(tribe.eco) - other.ready - other.gathering);
+  const levyCount = manpower(tribe.eco, armies ?? [], tribe.id).available;
 
   return {
     id: tribe.id,

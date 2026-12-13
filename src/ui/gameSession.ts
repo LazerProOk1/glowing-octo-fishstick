@@ -329,6 +329,7 @@ export class GameSession {
 
   private refreshEconomy(eco: Economy): void {
     if (!this.world) return;
+    const musterChanged = this.eco?.musterOrders !== eco.musterOrders;
     this.eco = eco;
     const synced = syncEconomyViews(
       { view: this.view, hud: this.hud, bar: this.bar, side: this.side, tribeWindow: this.tribeWindow,
@@ -338,9 +339,8 @@ export class GameSession {
     this.shownFinds = synced.shownFinds;
     this.clock = synced.clock;
     if (this.selection !== null) this.selectProvince(this.selection);
-    if (this.orders.order?.kind === 'settlers' || this.orders.order?.kind === 'recruit' || eco.musterOrders?.length) this.orders.draw();
+    if (this.orders.order?.kind === 'settlers' || this.orders.order?.kind === 'recruit' || musterChanged) this.orders.draw();
   }
-
   private readonly pick = (index: number): void => {
     if (!this.world || !this.eco || !this.clock) return;
     const result = performChoice(this.eco, this.tribes, this.world, this.clock.tick, index, undefined, this.armies);
@@ -402,12 +402,10 @@ export class GameSession {
     if (this.orders.order?.kind === 'scout' && this.orders.order.id === id) this.orders.set(null);
     else { this.refreshScoutPanel(); this.orders.draw(); }
   };
-
   private readonly onProvinceClick = (id: number | null): void => {
     if (this.orders.order === null) this.selectProvince(id);
     else if (id !== null) this.orders.issue(this.orders.order, id);
   };
-
   private commitOrder = (outcome: Extract<OrderClickOutcome, { kind: 'done' }>): void => {
     if (outcome.scouts) this.scouts = outcome.scouts;
     if (outcome.settlers) this.settlers = outcome.settlers;
@@ -431,7 +429,6 @@ export class GameSession {
     this.side.updateScouts(this.world, this.scouts, this.orders.order?.kind === 'scout' ? this.orders.order.id : null);
     this.hud.watchScouts(this.scouts, this.clock?.tick ?? 0, this.clock?.history);
   }
-
   private clearUnits(): void {
     this.hud.threats.reset();
     this.departurePreview.clear();

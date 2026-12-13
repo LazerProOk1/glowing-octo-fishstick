@@ -84,7 +84,7 @@ describe('strength readability', () => {
     expect(card.forceText).toContain('Готовы: 10');
     expect(card.forceText).toContain('собираются: 10');
     expect(card.forceText).toContain('ополчение: 10');
-    expect(card.forceText).toContain('призыв: около 5');
+    expect(card.forceText).toContain('призыв: около 10'); // T04: national levy includes detached people.
   });
 });
 

@@ -3,9 +3,9 @@ import { SCOUT_URL } from './assets';
 import { MAP_COLORS, hexColor } from './palette';
 
 type Point = { x: number; y: number };
-type TokenKind = 'scout' | 'settlers';
+type TokenKind = 'scout' | 'settlers' | 'muster';
 /** lift 0..1: how far the token steps aside (down) from a town drawn at the same province centre. */
-export type ScoutToken = Point & { id: number; selected: boolean; lift?: number; kind?: TokenKind };
+export type ScoutToken = Point & { id: number; selected: boolean; lift?: number; kind?: TokenKind; progress?: number };
 export type ScoutPath = { points: readonly Point[]; preview: boolean };
 
 const INK = 0x1f1d1a;
@@ -19,6 +19,7 @@ const LIFT_PX = 15;
 const GLYPH_URLS: Record<TokenKind, string> = {
   scout: SCOUT_URL,
   settlers: new URL('../../assets/icons/settlers.svg', import.meta.url).href,
+  muster: new URL('../../assets/icons/sword.svg', import.meta.url).href,
 };
 
 let users = 0;
@@ -53,11 +54,13 @@ class Token {
   readonly container = new Container();
   private readonly disc = new SmoothGraphics();
   private selected: boolean | null = null;
+  private progress: number | undefined;
+  private readonly progressBar = new SmoothGraphics();
   private glyph: Sprite | null = null;
   kind: TokenKind = 'scout';
 
   constructor() {
-    this.container.addChild(this.disc);
+    this.container.addChild(this.disc, this.progressBar);
   }
 
   setGlyph(texture: Texture | null): void {
@@ -72,9 +75,17 @@ class Token {
     this.glyph = glyph;
   }
 
-  set({ x, y, selected, lift = 0 }: ScoutToken): void {
+  set({ x, y, selected, lift = 0, progress }: ScoutToken): void {
     this.container.position.set(x, y);
     this.container.pivot.y = -LIFT_PX * lift;
+    if (this.progress !== progress) {
+      this.progress = progress;
+      this.progressBar.clear();
+      if (progress !== undefined) {
+        this.progressBar.rect(-10, 12, 20, 4).fill(INK);
+        this.progressBar.rect(-9, 13, 18 * Math.max(0, Math.min(1, progress)), 2).fill(PARCHMENT);
+      }
+    }
     if (this.selected === selected) return;
     this.selected = selected;
     const g = this.disc.clear();

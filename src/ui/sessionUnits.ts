@@ -1,4 +1,4 @@
-import { marchArmy, mergeArmies, type Army, type ArmyState } from '../game/armies';
+import { GATHER_DAYS, marchArmy, mergeArmies, type Army, type ArmyState } from '../game/armies';
 import type { Clock } from '../game/clock';
 import type { Economy } from '../game/economy';
 import { cancelMuster } from '../game/recruitment';
@@ -15,7 +15,7 @@ import type { World } from '../sim/world/types';
 import { armyMarchTarget, marchErrorText } from './armyControl';
 import type { ArmyRender } from './armyRender';
 import { disbandPlayerArmy, recruitPlayerArmy, taskPlayerArmy } from './armySession';
-import { dayFraction, ScoutPreview, scoutOrderHint, scoutTokens } from './scoutControl';
+import { dayFraction, provinceCenter, ScoutPreview, scoutOrderHint, scoutTokens } from './scoutControl';
 import { settleHint, SettleMode, SettlePreview, settlerMarker } from './settlerControl';
 import type { SidePanels } from './sidePanels';
 import type { ProvinceTooltip } from './tooltip';
@@ -181,6 +181,11 @@ export function drawSessionUnits({
   const selected = order?.kind === 'scout' ? order.id : null;
   const tokens = scoutTokens(world, eco, scouts, { fraction, selected, hovered, vis }, preview, paths);
   if (eco) {
+    for (const muster of eco.musterOrders ?? []) {
+      tokens.push({ ...provinceCenter(world, muster.province), id: -1 - world.provinces.length - muster.province,
+        kind: 'muster', selected: false, lift: 1.8,
+        progress: muster.phase === 'training' ? 1 - muster.trainingDaysLeft / GATHER_DAYS : muster.gathered / muster.requested });
+    }
     for (const group of settlers) {
       const { token, path } = settlerMarker(world, eco, group, fraction);
       tokens.push(token);
