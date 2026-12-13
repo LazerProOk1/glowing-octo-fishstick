@@ -12,7 +12,8 @@ import { armyWarriorsByOwner } from '../game/strength';
 import { provinceModifiers } from '../game/tech/economyEffects';
 import type { Tribe } from '../game/tribes';
 import type { World } from '../sim/world/types';
-import { t } from '../i18n/ru';
+import { formatInt, t } from '../i18n/ru';
+import { amount, fill, signed } from './landsElements';
 
 export interface LandsState extends AbandonState { world: World; tick: number; tribes: Tribe[] }
 export type LandsFilter = 'all' | 'troubled' | 'captured' | 'disconnected';
@@ -77,6 +78,56 @@ export function landsModel(state: LandsState) {
     atRisk: rows.filter(p => p.control < 20 && !p.capital).length };
 }
 export type LandRow = ReturnType<typeof landsModel>['rows'][number];
+export interface LandTextRow { label: string; value: string; hint?: string }
+export function landsRatio(used: number, limit: number): string {
+  return fill('lands.ratio', { used: formatInt(used), limit: formatInt(limit) });
+}
+/** Governance measures edges of the owned-province graph, not travel time. */
+export function landsDistance(distance: number | null): string {
+  if (distance === null) return t('lands.disconnected');
+  if (distance === 0) return t('lands.capital');
+  const ending = distance % 10, teens = distance % 100 >= 11 && distance % 100 <= 14;
+  const form = !teens && ending === 1 ? 'one' : !teens && ending >= 2 && ending <= 4 ? 'few' : 'many';
+  return fill(`lands.distance.${form}`, { n: formatInt(distance) });
+}
+export function landsListText(p: Pick<LandRow, 'burden' | 'distance' | 'capital'>): string {
+  const burden = t('lands.burden') + ': ' + formatInt(p.burden);
+  return p.capital ? burden : burden + ' · ' + (p.distance === null ? t('lands.disconnected') : t('lands.distance') + ': ' + landsDistance(p.distance));
+}
+export function landsSummaryRows(model: Pick<ReturnType<typeof landsModel>, 'burden' | 'capacity' | 'authority' | 'authorityCap' | 'upkeep' | 'grossUpkeep' | 'overload' | 'loyalPopulation' | 'shrineBonus'>): LandTextRow[] {
+  const capacityHint = [t('lands.capacityHelp'), t('lands.loyal') + ': ' + formatInt(model.loyalPopulation),
+    ...(model.shrineBonus ? [t('lands.shrines') + ': +' + model.shrineBonus] : [])].join('\n');
+  const base = 30 * Math.max(0, model.burden - 3), extra = 50 * model.overload;
+  const upkeepHint = [t('lands.upkeepFormula'),
+    ...(base ? [t('lands.upkeepBase') + ': ' + amount(base)] : []),
+    ...(extra ? [t('lands.upkeepExtra') + ': ' + amount(extra)] : []),
+    ...(model.grossUpkeep > model.upkeep ? [fill('lands.discount', { n: amount(model.grossUpkeep - model.upkeep) })] : [])].join('\n');
+  return [
+    { label: t('lands.capacity'), value: landsRatio(model.burden, model.capacity), hint: capacityHint },
+    { label: t('lands.authority'), value: landsRatioAmount(model.authority, model.authorityCap) },
+    { label: t('lands.upkeep'), value: model.upkeep === 0 ? '0' : '−' + amount(model.upkeep), hint: upkeepHint },
+  ];
+}
+function landsRatioAmount(used: number, limit: number): string {
+  return fill('lands.ratio', { used: amount(used), limit: amount(limit) });
+}
+export function landsBurdenRows(p: Pick<LandRow, 'burden' | 'distancePenalty' | 'integrationPenalty' | 'uncovered' | 'distance' | 'capital'>): LandTextRow[] {
+  return [
+    { label: t('lands.burden'), value: formatInt(p.burden), hint: t('lands.base') + ': 1' },
+    ...(!p.capital ? [{ label: t('lands.distance'), value: landsDistance(p.distance), hint: t('lands.distanceHelp') }] : []),
+    ...(p.distancePenalty ? [{ label: t('lands.distancePenalty'), value: '+' + p.distancePenalty }] : []),
+    ...(p.integrationPenalty ? [{ label: t('lands.integrationPenalty'), value: '+' + p.integrationPenalty }] : []),
+    ...(p.uncovered ? [{ label: t('lands.uncovered'), value: formatInt(p.uncovered) }] : []),
+  ];
+}
+export function landsControlRow(p: Pick<LandRow, 'control' | 'change' | 'reasons'>): LandTextRow {
+  const hint = [...p.reasons.filter(r => r.delta !== 0).map(r => t(`lands.reason.${r.kind}`) + ': ' + signed(r.delta)), t('lands.conditional')].join('\n');
+  return { label: t('lands.monthlyControl'), value: fill('lands.controlForecast', { now: p.control, next: p.control + p.change, delta: signed(p.change) }), hint };
+}
+export function landsOutputRows(p: Pick<LandRow, 'food' | 'wood' | 'stone'>): LandTextRow[] {
+  return (['food', 'wood', 'stone'] as const).filter(resource => p[resource] !== 0)
+    .map(resource => ({ label: t(`resource.${resource}`), value: amount(p[resource]) }));
+}
 export function filterLands(rows: readonly LandRow[], filter: LandsFilter): LandRow[] {
   return rows.filter(p => filter === 'all' || (filter === 'troubled' && (p.control < 70 || p.change < 0))
     || (filter === 'captured' && p.recent) || (filter === 'disconnected' && p.distance === null));

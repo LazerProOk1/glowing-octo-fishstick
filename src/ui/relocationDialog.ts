@@ -3,7 +3,7 @@ import { provinceName } from '../game/names';
 import { t, formatInt } from '../i18n/ru';
 import { el } from './dom';
 import { amount, button, fill, line, note } from './landsElements';
-import { abandonmentModel, landsError, relocationModel, type LandsState } from './landsModel';
+import { abandonmentModel, landsError, relocationModel, landsRatio, type LandsState } from './landsModel';
 
 export type LandsCommand =
   | { kind: 'strengthen'; id: number }
@@ -121,7 +121,7 @@ export class RelocationDialog {
             line(t('lands.refusals'), formatInt(v.refusals)), line(t('lands.duration'), fill('lands.days', { n: v.days })),
             line(t('lands.losses'), formatInt(p.deaths)), line(t('lands.survivors'), formatInt(p.survivors)),
             line(t('lands.sourceAfter'), p.sourceBefore + ' → ' + p.sourceAfter),
-            line(t('lands.targetAfter'), p.targetBefore + ' → ' + p.targetAfter + ' / ' + p.cap),
+            line(t('lands.targetAfter'), p.targetBefore + ' → ' + landsRatio(p.targetAfter, p.cap)),
             line(t('lands.foodBalance'), amount(p.foodBalance)), el('h4', '', t('lands.cost')),
             line(t('resource.food'), amount(v.food)), line(t('resource.wood'), amount(v.wood)), line(t('resource.authority'), amount(v.authority)),
             note(t('lands.route') + ': ' + [this.home, ...v.route].map(id => provinceName(state.eco.seed, id)).join(' → ')),
@@ -143,12 +143,18 @@ export class RelocationDialog {
         else {
           this.preview.append(note(t(p.independent ? 'lands.abandonPopulated' : 'lands.abandonEmpty'), true),
             line(t('lands.population'), formatInt(p.population)), line(t('lands.buildings'), String(p.buildings)),
-            line(t('lands.capacity'), p.burdenBefore + '/' + p.capacityBefore + ' → ' + p.burdenAfter + '/' + p.capacityAfter),
-            line(t('lands.upkeep'), amount(p.upkeepBefore) + ' → ' + amount(p.upkeepAfter)),
-            note(fill('lands.abandonProjects', { n: p.projects, m: p.musters })),
-            note(fill('lands.abandonGroups', { n: p.affectedGroups })));
-          if (p.independent) this.preview.append(el('h4', '', t('lands.abandonShare')), line(t('resource.food'), amount(p.foodShare)),
-            line(t('resource.wood'), amount(p.woodShare)), line(t('resource.stone'), amount(p.stoneShare)));
+            line(t('lands.capacity'), landsRatio(p.burdenBefore, p.capacityBefore) + ' → ' + landsRatio(p.burdenAfter, p.capacityAfter)),
+            line(t('lands.upkeep'), amount(p.upkeepBefore) + ' → ' + amount(p.upkeepAfter)));
+          if (p.projects) this.preview.append(note(fill('lands.abandonWork', { n: p.projects })));
+          if (p.musters) this.preview.append(note(fill('lands.abandonMusters', { n: p.musters })));
+          if (!p.projects && !p.musters) this.preview.append(note(t('lands.abandonNoOrders')));
+          if (p.affectedGroups) this.preview.append(note(fill('lands.abandonGroups', { n: p.affectedGroups }), true));
+          if (p.independent) {
+            this.preview.append(el('h4', '', t('lands.abandonShare')));
+            const resources = [['food', p.foodShare], ['wood', p.woodShare], ['stone', p.stoneShare]] as const;
+            for (const [resource, value] of resources) if (value) this.preview.append(line(t(`resource.${resource}`), amount(value)));
+            if (!resources.some(([, value]) => value)) this.preview.append(note(t('lands.noResources')));
+          }
           if (p.disconnected.length) this.preview.append(note(fill('lands.abandonConnections', {
             names: p.disconnected.map(id => provinceName(state.eco.seed, id)).join(', '),
           }), true));
