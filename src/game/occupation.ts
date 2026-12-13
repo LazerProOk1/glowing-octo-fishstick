@@ -390,7 +390,7 @@ export function validReturningWarriors(v: unknown): v is ReturningWarriors {
 }
 
 export function validArmyRecord(v: unknown): v is Army {
-  return isObj(v) && onlyKeys(v, ['id', 'num', 'owner', 'province', 'warriors', 'startWarriors', 'task', 'target', 'path', 'daysLeft', 'battle', 'occupyDays', 'gatherDays', 'attrition'])
+  return isObj(v) && onlyKeys(v, ['id', 'num', 'owner', 'province', 'warriors', 'startWarriors', 'task', 'target', 'path', 'daysLeft', 'battle', 'occupyDays', 'gatherDays', 'attrition', 'kind', 'recruitmentOriginCounts'])
     && isNonnegInt(v.id) && v.id >= 1 && (v.num === undefined || (isNonnegInt(v.num) && v.num >= 1))
     && validOwnerId(v.owner) && isNonnegInt(v.province)
     && isNonnegInt(v.warriors) && v.warriors >= 1 && isNonnegInt(v.startWarriors) && v.startWarriors >= 1
@@ -399,7 +399,9 @@ export function validArmyRecord(v: unknown): v is Army {
     && (v.battle === null || (isNonnegInt(v.battle) && v.battle >= 1))
     && isNonnegInt(v.occupyDays) && v.occupyDays <= OCCUPY_DAYS
     && (v.gatherDays === undefined || (isNonnegInt(v.gatherDays) && v.gatherDays <= GATHER_DAYS))
-    && (v.attrition === undefined || typeof v.attrition === 'boolean');
+    && (v.attrition === undefined || typeof v.attrition === 'boolean')
+    && (v.kind === undefined || v.kind === 'regular' || v.kind === 'militia')
+    && (v.recruitmentOriginCounts === undefined || (Array.isArray(v.recruitmentOriginCounts) && v.recruitmentOriginCounts.every((o: unknown) => isObj(o) && isNonnegInt(o.province) && isNonnegInt(o.warriors))));
 }
 
 export function validBattleRecord(v: unknown): v is Battle {

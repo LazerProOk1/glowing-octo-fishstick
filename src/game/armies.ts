@@ -3,7 +3,7 @@ import {
   areAtWar, armyStepDays, buildAllyCheck, buildOwnSets, buildWarCheck, canArmyEnter, canEnterWith, findArmyPath,
   landStepsWithin, ownersFromState, pathTravelDays, routeHome,
 } from './armyPath';
-import { nextOwnerNumber } from './armyMerge';
+import { contested, musterError, orderMuster } from './recruitment';
 import type { Battle } from './battles';
 import type { Economy } from './economy';
 import type { Tribe } from './tribes';
@@ -48,6 +48,8 @@ export interface Army {
   gatherDays?: number;
   /** True if the army suffered attrition away from own land. */
   attrition?: boolean;
+  kind?: 'regular' | 'militia';
+  recruitmentOriginCounts?: { province: number; warriors: number }[];
 }
 
 export interface ArmyState {
@@ -86,44 +88,14 @@ export function nextArmyId(armies: readonly Pick<Army, 'id'>[]): number {
   return maxId + 1;
 }
 
-export function recruitError(state: Pick<ArmyState, 'eco' | 'armies'>, province: number, size: RecruitSize): RecruitError | null {
-  const owned = state.eco.provinces.find((entry) => entry.id === province);
-  if (!owned) return 'notOwn';
-  if (owned.pop < MIN_RECRUIT_POP || owned.pop < size) return 'noPeople';
-  if (state.eco.wood < size * WOOD_PER_WARRIOR) return 'noWood';
-  if (state.armies.filter((army) => army.owner === 1).length >= MAX_PLAYER_ARMIES) return 'limit';
-  return null;
+export function recruitError(state: Pick<ArmyState, 'eco' | 'armies'> & Partial<Pick<ArmyState, 'tribes'>>, province: number, size: number): RecruitError | null {
+  return musterError(state.eco, state.armies, 1, province, size)
+    ?? (state.tribes && contested({ armies: state.armies, tribes: state.tribes }, 1, province) ? 'noPeople' : null);
 }
 
-export function recruitArmy<T extends ArmyState>(
-  state: T,
-  province: number,
-  size: RecruitSize,
-): T | RecruitError {
-  const error = recruitError(state, province, size);
-  if (error !== null) return error;
-  const nextEco: Economy = {
-    ...state.eco,
-    wood: state.eco.wood - size * WOOD_PER_WARRIOR,
-    provinces: state.eco.provinces.map((entry) =>
-      entry.id === province ? { ...entry, pop: entry.pop - size } : entry),
-  };
-  const army: Army = {
-    id: nextArmyId(state.armies),
-    num: nextOwnerNumber(state.armies, 1),
-    owner: 1,
-    province,
-    warriors: size,
-    startWarriors: size,
-    task: 'defend',
-    target: null,
-    path: [],
-    daysLeft: 0,
-    battle: null,
-    occupyDays: 0,
-    gatherDays: GATHER_DAYS,
-  };
-  return { ...state, eco: nextEco, armies: [...state.armies, army] };
+export function recruitArmy<T extends ArmyState>(state: T, province: number, size: number): T | RecruitError {
+  const eco = orderMuster(state.eco, state, 1, province, size);
+  return typeof eco === 'string' ? eco : { ...state, eco };
 }
 
 export function disbandError(state: Pick<ArmyState, 'eco' | 'armies'>, armyId: number): DisbandError | null {

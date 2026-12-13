@@ -9,7 +9,8 @@ export function warriors(eco: Pick<Economy, 'provinces'>, armyWarriors = 0): num
 }
 
 /** Population percentage used for the AI's wartime army target. */
-export const LEVY_PERCENT = 25;
+import { LEVY_PERCENT } from './manpower';
+export { LEVY_PERCENT };
 
 export function levy(eco: Pick<Economy, 'provinces'>): number {
   return Math.floor(eco.provinces.reduce((sum, { pop }) => sum + pop, 0) * LEVY_PERCENT / 100);

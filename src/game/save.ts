@@ -19,12 +19,14 @@ import { SETTLER_POP, settlerDays, type Settlers } from './settlers';
 import { newStats, validStats, type GameStats } from './stats';
 import { MAX_ATTITUDE_MEMORY, MEMORY_REASONS, type Tribe } from './tribes';
 import { defaultWay } from './ways';
+import { validMusterOrders } from './recruitment';
 
 // 2: `lastChoiceMonth` per-choice; 3: unrest, feast, migration; 4: `settlers` list; 5: tribes;
 // 6: unrestMonths, pendingContacts, origin, trade cooldown; 7: neighbour choices, grudge, reservations;
 // 8: war, treaties, tribute, AI relations, memory; 9: armies, battles, fallenTribes; 10: stats, outcome;
 // 11: battle reasons {ours, theirs}, per-side attrition, gathering/returning warriors, growthBonus, tributeMonths, tribeRumours.
-export const SAVE_VERSION = 11;
+// 12: gradual muster orders and military origin records; absent optional fields retain legacy semantics.
+export const SAVE_VERSION = 12;
 
 function relationDefaults(): Pick<Tribe, 'relation' | 'wars' | 'allies' | 'memory' | 'warEnds'> {
   return { relation: 'peace', wars: [], allies: [], memory: [], warEnds: {} };
@@ -230,7 +232,7 @@ function validEconomy(v: unknown): v is Economy {
     && isInt(v.famineStreak) && Array.isArray(v.events) && v.events.every(validEvent)
     && isIntList(v.knownFinds) && Array.isArray(v.goalsDone) && v.goalsDone.every((g) => oneOf(GOAL_IDS, g))
     && validPending(v.pending) && Array.isArray(v.pendingContacts) && v.pendingContacts.every(validTribeId)
-    && validChoiceMonths(v.lastChoiceMonth)
+    && validChoiceMonths(v.lastChoiceMonth) && validMusterOrders(v)
     && (v.fallenTribes === undefined || (Array.isArray(v.fallenTribes) && v.fallenTribes.every(validFallenTribe)))
     && (v.returningWarriors === undefined || (Array.isArray(v.returningWarriors) && v.returningWarriors.every(validReturningWarriors)))
     && (v.lastContactMonth === undefined || isNonnegativeInt(v.lastContactMonth));
@@ -434,7 +436,7 @@ export function parseGame(text: string): GameSave | null {
   let tribes: Tribe[] | null = null;
   if (version >= 5) {
     if (!Array.isArray(rawTribes)) return null;
-    const migratedTribes = version === SAVE_VERSION ? rawTribes : rawTribes.map((tribe: unknown) =>
+    const migratedTribes = version >= 11 ? rawTribes : rawTribes.map((tribe: unknown) =>
       migrateToV8Tribe(version < 6 ? migrateToV6Tribe(tribe) : tribe));
     if (!migratedTribes.every(validTribe)) return null;
     if (new Set(migratedTribes.map(({ id }) => id)).size !== migratedTribes.length) return null;

@@ -2,6 +2,8 @@ import type { Way } from '../content/biomes/types';
 import { createRng } from '../sim/rng';
 import type { World } from '../sim/world/types';
 import type { ReturningWarriors } from './armies';
+import type { MusterOrder } from './recruitment';
+import { otherMilitaryPeople } from './manpower';
 import { buildingDef, expandSlots, slotCount, type BuildingId } from './buildings';
 import { dateOfTick } from './calendar';
 import type { ChoiceMonths, PendingChoice } from './choices';
@@ -39,6 +41,8 @@ export interface ProvinceEco {
   /** Net people arriving through migration in the last month. */
   moved?: number;
   shortMonths?: never;
+  control?: number;
+  lastMilitiaTick?: number;
 }
 
 /** Resource changes in hundredths per month. */
@@ -81,6 +85,8 @@ export interface Economy {
   fallenTribes?: FallenTribe[];
   /** Disbanded warriors returning to their province over 20 days. */
   returningWarriors?: ReturningWarriors[];
+  musterOrders?: MusterOrder[];
+  nextMusterId?: number;
   /** `monthsRun` when the player last met a tribe or heard rumours. */
   lastContactMonth?: number;
 }
@@ -282,7 +288,7 @@ export function foodProjection(eco: Economy, world: World, tick: number, months 
   const { month } = dateOfTick(tick);
   const authorityChange = monthlyAuthority(eco, world) - authority;
   const authCap = authorityCap(eco);
-  const extraEat = armyWarriors * FOOD_PER_PERSON;
+  const extraEat = (armyWarriors + otherMilitaryPeople(eco)) * FOOD_PER_PERSON;
   const path: number[] = [];
   for (let elapsed = 0; elapsed < months; elapsed++) {
     const season = seasonOfMonth((month + elapsed) % 12 + 1);
@@ -393,7 +399,7 @@ export function stepEconomy(
     stone += produce.stone;
   }
   const { food: foodAfterSpoilage, spoiled } = monthlyFood(
-    eco.food, reports, foodCap(eco), builtFoodCap(eco), spoilagePercent(eco, world), armyWarriors * FOOD_PER_PERSON,
+    eco.food, reports, foodCap(eco), builtFoodCap(eco), spoilagePercent(eco, world), (armyWarriors + otherMilitaryPeople(eco)) * FOOD_PER_PERSON,
   );
   const population = totalPop(eco);
   const firewood = winterFirewood(season, population);

@@ -21,6 +21,7 @@ import type { Tribe } from '../game/tribes';
 import { sameVisibility, updateVisibility } from '../game/visibility';
 import type { World } from '../sim/world/types';
 import { stepArmyDay } from './armySession';
+import { stepMusters } from '../game/recruitment';
 
 export interface DayState {
   eco: Economy;
@@ -51,6 +52,15 @@ export function stepDay(
   let stats = state.stats ?? newStats(eco, Math.max(0, tick - 1));
   let outcome: GameOutcome | null = state.outcome ?? null;
   const prevEvents = eco.events;
+  if (tick > 0) {
+    ({ eco, armies } = stepMusters(eco, 1, { armies, tribes }));
+    tribes = tribes.map(tribe => {
+      if (!tribe.eco.musterOrders?.length) return tribe;
+      const next = stepMusters(tribe.eco, tribe.id, { armies, tribes });
+      armies = next.armies;
+      return { ...tribe, eco: next.eco };
+    });
+  }
   const previousTribes = tribes;
   const month = eco.monthsRun;
   const playerWarriors = armies.length > 0 ? (armyWarriorsByOwner(armies).get(1) ?? 0) : 0;

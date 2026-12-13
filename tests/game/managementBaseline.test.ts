@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { BASE_BIOMES } from '../../src/content/packs/base/biomes';
 import { disbandArmy, recruitArmy, stepReturningWarriors, type ArmyState } from '../../src/game/armies';
+import { stepMusters } from '../../src/game/recruitment';
+import { otherMilitaryPeople } from '../../src/game/manpower';
 import { newEconomy, totalPop } from '../../src/game/economy';
 import { SETTLER_POP, sendSettlers, stepSettlers } from '../../src/game/settlers';
 import { startVisibility } from '../../src/game/visibility';
@@ -21,13 +23,18 @@ describe('management baseline: uninterrupted population transfers', () => {
     const start: ArmyState = { eco: newEconomy(world, [0]), world, tribes: [], armies: [] };
     const census = (state: ArmyState): number => totalPop(state.eco)
       + state.armies.reduce((sum, a) => sum + a.warriors, 0)
-      + (state.eco.returningWarriors ?? []).reduce((sum, r) => sum + r.warriors, 0);
+      + otherMilitaryPeople(state.eco);
     const before = structuredClone(start);
     const recruited = recruitArmy(start, 0, 20);
     if (typeof recruited === 'string') throw new Error(recruited);
     expect(census(recruited)).toBe(census(start));
     expect(start).toEqual(before);
-    const disbanded = disbandArmy(recruited, recruited.armies[0]!.id);
+    let ready = recruited;
+    for (let day = 0; day < 40; day++) {
+      ready = { ...ready, ...stepMusters(ready.eco, 1, ready) };
+      expect(census(ready)).toBe(census(start));
+    }
+    const disbanded = disbandArmy(ready, ready.armies[0]!.id);
     if (typeof disbanded === 'string') throw new Error(disbanded);
     expect(census(disbanded)).toBe(census(start));
     let state = disbanded;
