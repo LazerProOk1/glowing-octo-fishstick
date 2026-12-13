@@ -31,6 +31,11 @@ interface OrderHost {
 export class SessionOrders {
   order: Order | null = null;
   hovered: number | null = null;
+  private landsRoute: readonly number[] = [];
+  setLandsRoute(ids: readonly number[]): void {
+    if (ids.length === this.landsRoute.length && ids.every((id, i) => id === this.landsRoute[i])) return;
+    this.landsRoute = [...ids]; this.draw();
+  }
   private readonly preview = new ScoutPreview();
   private readonly settlePreview = new SettlePreview();
   private readonly settleMode: SettleMode;
@@ -90,7 +95,7 @@ export class SessionOrders {
     const { world, clock, ...state } = this.host.state();
     if (!world || !clock) return;
     const hint = drawSessionUnits({
-      ...state, world, clock, order: this.order, hovered: this.hovered, preview: this.preview,
+      ...state, world, clock, landsRoute: this.landsRoute, order: this.order, hovered: this.hovered, preview: this.preview,
       settlePreview: this.settlePreview, settleMode: this.settleMode, view: this.view, tooltip: this.tooltip,
     });
     if (this.order?.kind === 'recruit' && state.eco) {
@@ -110,6 +115,7 @@ export class SessionOrders {
     if (this.order?.kind === 'recruit') this.view.setSettleMarks(null);
     this.order = null;
     this.hovered = null;
+    this.landsRoute = [];
     this.settleMode.clearTimer();
     resetUnitOverlays(this.hint, this.preview, this.settlePreview, this.view, this.tooltip);
   }

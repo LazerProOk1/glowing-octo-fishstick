@@ -8,12 +8,12 @@ const ev = (tick: number): GameEvent => ({ kind: 'springStarts', tick });
 describe('menuBadges', () => {
   it('shows unread entries and unseen tribes; provinces, scouts, armies and chronicle have none', () => {
     expect(menuBadges({ scouts: 2, unread: 5, goalsDone: 3, goalsTotal: 10, unseenTribes: 2 }))
-      .toEqual({ provinces: null, scouts: null, armies: null, neighbours: '2', technologies: null, chronicle: null, journal: '5' });
+      .toEqual({ provinces: null, scouts: null, armies: null, lands: null, neighbours: '2', technologies: null, chronicle: null, journal: '5' });
   });
 
   it('hides empty counts and caps large ones', () => {
     expect(menuBadges({ scouts: 0, unread: 0, goalsDone: 0, goalsTotal: 10 }))
-      .toEqual({ provinces: null, scouts: null, armies: null, neighbours: null, technologies: null, chronicle: null, journal: null });
+      .toEqual({ provinces: null, scouts: null, armies: null, lands: null, neighbours: null, technologies: null, chronicle: null, journal: null });
     expect(menuBadges({ scouts: 0, unread: 150, goalsDone: 0, goalsTotal: 10 }).journal).toBe('99+');
   });
 });
@@ -34,14 +34,14 @@ describe('unreadCount', () => {
 });
 
 describe('menu hotkeys', () => {
-  it('binds P, R, B, C, T, L, J to the seven panels', () => {
+  it('binds P, R, B, G, C, T, L, J to the eight panels', () => {
     const opened: string[] = [];
     const keys = appHotkeys({
       toggleMenu: (id) => opened.push(id),
       toggleDebug() {}, nextMapMode() {}, togglePause() {}, setSpeed() {}, faster() {}, slower() {}, toggleFog() {},
     });
-    expect(MENU_ITEMS.map(({ code }) => code)).toEqual(['KeyP', 'KeyR', 'KeyB', 'KeyC', 'KeyT', 'KeyL', 'KeyJ']);
+    expect(MENU_ITEMS.map(({ code }) => code)).toEqual(['KeyP', 'KeyR', 'KeyB', 'KeyG', 'KeyC', 'KeyT', 'KeyL', 'KeyJ']);
     for (const { code } of MENU_ITEMS) keys.find((key) => key.code === code)?.action();
-    expect(opened).toEqual(['provinces', 'scouts', 'armies', 'neighbours', 'technologies', 'chronicle', 'journal']);
+    expect(opened).toEqual(['provinces', 'scouts', 'armies', 'lands', 'neighbours', 'technologies', 'chronicle', 'journal']);
   });
 });

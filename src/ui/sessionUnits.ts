@@ -154,6 +154,7 @@ export function syncOrderOverlays(
 }
 
 export interface DrawUnitsInput {
+  landsRoute?: readonly number[];
   clock: Clock;
   world: World;
   eco: Economy | null;
@@ -174,10 +175,11 @@ export interface DrawUnitsInput {
 
 export function drawSessionUnits({
   clock, world, eco, vis, scouts, settlers, tribes, armies = [], order, hovered, owners,
-  preview, settlePreview, settleMode, view, tooltip,
+  preview, settlePreview, settleMode, view, tooltip, landsRoute = [],
 }: DrawUnitsInput): string | null {
   const fraction = dayFraction(clock);
   const paths: ScoutPath[] = [];
+  if (landsRoute.length > 1) paths.push({ points: landsRoute.map(id => provinceCenter(world, id)), preview: true });
   const selected = order?.kind === 'scout' ? order.id : null;
   const tokens = scoutTokens(world, eco, scouts, { fraction, selected, hovered, vis }, preview, paths);
   if (eco) {
@@ -185,6 +187,9 @@ export function drawSessionUnits({
       tokens.push({ ...provinceCenter(world, muster.province), id: -1 - world.provinces.length - muster.province,
         kind: 'muster', selected: false, lift: 1.8,
         progress: muster.phase === 'training' ? 1 - muster.trainingDaysLeft / GATHER_DAYS : muster.gathered / muster.requested });
+    }
+    for (const group of eco.relocationGroups ?? []) {
+      if (group.next !== null) paths.push({ points: [group.province, group.next, ...group.path].map(id => provinceCenter(world, id)), preview: false });
     }
     for (const group of settlers) {
       const { token, path } = settlerMarker(world, eco, group, fraction);
