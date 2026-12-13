@@ -11,6 +11,7 @@ import type { Tribe } from '../game/tribes';
 import { formatYear, t, type RuKey } from '../i18n/ru';
 import { digestFinds, digestText } from './findDigest';
 import { tribeNameById } from './tribeSession';
+import { researchRu, techEraRu, techRu } from '../i18n/techRu';
 import type { Settlers } from '../game/settlers';
 import type { World } from '../sim/world/types';
 
@@ -78,6 +79,9 @@ function chronicleText(
 ): string | null {
   const place = (province: number): string => provinceName(seed, province);
   switch (event.kind) {
+    case 'eraAdvanced': return researchRu.eraEvent.replace('{era}', techEraRu[event.era]).replace('{tech}', techRu[event.technology].name);
+    case 'knownTribeEraAdvanced': return researchRu.knownEraEvent.replace('{tribe}', tribeNameById(tribes, event.tribe, seed, fallen)).replace('{era}', techEraRu[event.era]);
+    case 'technologyCompleted': return researchRu.techEvent.replace('{tech}', techRu[event.technology].name).replace('{description}', techRu[event.technology].description);
     case 'settled':
       return t('chronicle.settled').replace('{name}', place(event.province));
     case 'found':
