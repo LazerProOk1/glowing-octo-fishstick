@@ -63,6 +63,28 @@ function depart(
   return { ...tribe, eco: order.eco, settlers: order.groups };
 }
 
+/** Monthly peaceful policy, using the same public commands for a human-controlled bot.
+ * Territory recovery, diplomacy and military planning are separate world decisions.
+ */
+export function planPeacefulOrders(
+  tribe: Tribe, world: World, load: ReturnType<typeof governanceLoad>, contested: ReadonlySet<number>,
+  field: number, owners: Int16Array, reserved: Set<number>, nearCapital: ReadonlySet<number>, tick: number,
+): Tribe {
+  let economy = planConstruction(tribe.eco, world, load, contested, tick, field);
+  if (economy.authority * 5 < authorityCap(economy) * 2
+    && economy.food >= totalPop(economy) * FOOD_PER_PERSON * 2 + 10_000) {
+    const feast = holdFeast(economy);
+    if (typeof feast !== 'string') economy = feast;
+  }
+  const next = { ...tribe, eco: economy };
+  // A weak but connected province does not freeze all peaceful colonisation.
+  // The existing projectedSettlementLoad check still limits every new departure.
+  const crisis = economy.unrest || economy.famineStreak > 0 || load.burden > load.capacity + 1
+    || (load.burden > load.capacity && recoveryNeeded(economy, load));
+  return crisis || economy.provinces.some(p => contested.has(p.id))
+    ? next : depart(next, world, owners, reserved, nearCapital, tick);
+}
+
 /** Runs after the player's actions. A claim is recorded before another tribe can found the same province. */
 export function stepTribes(
   tribes: Tribe[], world: World, eco: Economy, vis: Uint8Array, settlers: Settlers[], tick: number,
@@ -188,19 +210,7 @@ export function stepTribes(
       }
       load = governanceLoad(tribe.eco, world);
     }
-    let economy = planConstruction(tribe.eco, world, load, contested, tick, field);
-    if (economy.authority * 5 < authorityCap(economy) * 2
-      && economy.food >= totalPop(economy) * FOOD_PER_PERSON * 2 + 10_000) {
-      const feast = holdFeast(economy);
-      if (typeof feast !== 'string') economy = feast;
-    }
-    const next = { ...tribe, eco: economy };
-    // A weak but connected province does not freeze all peaceful colonisation.
-    // The existing projectedSettlementLoad check still limits every new departure.
-    const crisis = economy.unrest || economy.famineStreak > 0 || load.burden > load.capacity + 1
-      || (load.burden > load.capacity && recoveryNeeded(economy, load));
-    planned[i] = crisis || economy.provinces.some(p => contested.has(p.id))
-      ? next : depart(next, world, owners, reserved, nearCapital, tick);
+    planned[i] = planPeacefulOrders(tribe, world, load, contested, field, owners, reserved, nearCapital, tick);
   }
   return planned;
 }

@@ -1,8 +1,9 @@
 import { createRng } from '../sim/rng';
 import type { World } from '../sim/world/types';
 import { slotCount } from './buildings';
-import { defaultWay, FOOD_PER_PERSON, foodProjection, newEconomy, report, type Economy, type ProvinceEco } from './economy';
+import { defaultWay, newEconomy, report, type Economy, type ProvinceEco } from './economy';
 import type { Settlers } from './settlers';
+import { hasSafeStartingFood } from './startFood';
 
 export type Relation = 'peace' | 'war' | 'truce';
 
@@ -267,11 +268,9 @@ export function spawnTribes(world: World, playerIds: readonly number[]): Tribe[]
     if (checked.has(candidate)) return checked.get(candidate) ?? null;
     const provinces = candidateProvinces(candidate);
     const pops = candidate.third === undefined ? [CORE_POP, VILLAGE_POP] : NEAR_POPS;
-    const total = pops.reduce((s, p) => s + p, 0);
     const eco = newEconomy(world, provinces);
     eco.provinces = provinces.map((id, i) => startingProvince(world, id, pops[i]!));
-    const food = foodProjection(eco, world, 0);
-    const safe = food.length >= 12 && food.every((stock) => stock > total * FOOD_PER_PERSON);
+    const safe = hasSafeStartingFood(eco, world);
     if (candidate.near) checked.set(candidate, safe ? eco : null);
     return safe ? eco : null;
   };

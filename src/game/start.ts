@@ -1,6 +1,8 @@
 import { CodedError } from '../content/errors';
 import { createRng } from '../sim/rng';
 import type { Province, World } from '../sim/world/types';
+import { newEconomy } from './economy';
+import { hasSafeStartingFood } from './startFood';
 
 /** Start group size, and the minimum total cells of that group (default-size median land province ~230). */
 const GROUP_SIZE = 3;
@@ -92,7 +94,7 @@ export function pickStartGroup(world: World): number[] {
 
   // Within a tier, groups without glacier/desert members win when there are any.
   const clean = (g: number[]): boolean => g.every((id) => !harsh(prov(id)));
-  const tier = [
+  const tiers = [
     big.filter((g) => touchesWater(g) && hasRoom(g) && roomy(g)),
     big.filter((g) => hasRoom(g) && roomy(g)),
     big.filter((g) => touchesWater(g) && hasRoom(g)),
@@ -100,7 +102,8 @@ export function pickStartGroup(world: World): number[] {
     big.filter(touchesWater),
     big,
     full,
-  ].find((t) => t.length > 0);
+  ];
+  const tier = tiers.find(t => t.length > 0);
   const pool = tier
     ? tier.some(clean)
       ? tier.filter(clean)
@@ -112,7 +115,28 @@ export function pickStartGroup(world: World): number[] {
     g.some((id) => stony.has(prov(id).biome) || prov(id).neighbors.some((n) => prov(n).isLand && stony.has(prov(n).biome)));
   const withStone = pool.filter(nearStone);
   const picks = withStone.length > 0 ? withStone : pool;
-  return picks[createRng(`${world.params.seed}:start`).int(0, picks.length)]!;
+  const first = createRng(`${world.params.seed}:start`).int(0, picks.length);
+  const fallback = picks[first]!;
+  // Keep the original seed choice whenever it already meets the neighbours' food test.
+  // Search other eligible starts, not an easier economy or bonus resources.
+  // Tiny/special maps without a viable group retain the old land-only fallback.
+  if (!world.biomes.some(b => (b.economy?.food ?? 0) > 0)) return fallback;
+  const checked = new Set<number>();
+  const safe = (group: number[]): boolean => {
+    const core = group[0]!;
+    if (checked.has(core)) return false;
+    checked.add(core);
+    return hasSafeStartingFood(newEconomy(world, group), world);
+  };
+  for (let i = 0; i < picks.length; i++) {
+    const group = picks[(first + i) % picks.length]!;
+    if (safe(group)) return group;
+  }
+  for (const candidates of tiers) {
+    // Preserve the geographic priorities as far as the food requirement allows.
+    for (const group of candidates.filter(clean)) if (safe(group)) return group;
+  }
+  return fallback;
 }
 
 function cmp(a: number[], b: number[]): number {
