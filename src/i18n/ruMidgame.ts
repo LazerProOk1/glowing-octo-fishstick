@@ -8,6 +8,10 @@ export const ruMidgame = {
   'threat.food': 'Риск голода · {forecast}',
   'threat.pauseFood': 'Пауза при новом риске голода',
   'resource.zero': '±0',
+  'resource.populationTravel': 'В поселениях: {settled}. В пути: {travelling}. Добыча и цели роста учитывают жителей поселений.',
+  'authority.overCap': 'сверх предела',
+  'authority.overCapNote': 'Лимит мог уменьшиться после потери земли. В следующем месяце лишняя власть сверх предела будет списана, если её не потратить.',
+  'relocation.defaultCountHint': 'Для начала — четверть жителей, но не менее 15 остаются дома. Число можно изменить.',
 
   'tracker.label': 'Цели племени',
   'tracker.hint': 'Открыть летопись',

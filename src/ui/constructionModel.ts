@@ -6,7 +6,7 @@ import { builtFoodCap, foodCap, monthlyFood, FOOD_PER_PERSON, materialCap, provi
 import { hasFlint } from '../game/finds';
 import { otherMilitaryPeople } from '../game/manpower';
 import { provinceName } from '../game/names';
-import { seasonOfMonth } from '../game/seasons';
+import { seasonOfMonth, type Season } from '../game/seasons';
 import { economySpoilage, provinceModifiers } from '../game/tech/economyEffects';
 import type { Tribe } from '../game/tribes';
 import type { World } from '../sim/world/types';
@@ -31,7 +31,7 @@ function workBlock(p: ProvinceEco, contested: ReadonlySet<number>): WorkBlock | 
 }
 
 type GainKind = 'food' | 'wood' | 'stone' | 'capacity' | 'storage' | 'authority';
-export interface BuildGain { kind: GainKind; value: number; annualFood?: number; materialStorage?: number; spoilageSaved?: number }
+export interface BuildGain { kind: GainKind; value: number; season?: Season; annualFood?: number; materialStorage?: number; spoilageSaved?: number }
 /** Granary capacity and protection are national; the forecast is the current-season monthly balance. */
 function granaryGain(state: BuildState, hypothetical: Economy): BuildGain {
   const { eco, world } = state;
@@ -61,7 +61,7 @@ function gainOf(state: BuildState, p: ProvinceEco, building: BuildingId): BuildG
   const annualFood = Array.from({ length: 12 }, (_, i) => seasonOfMonth(i + 1)).reduce((sum, season) =>
     sum + report(world, built, season, 0, flint, eco.unrest, modifiers).produce.food
       - report(world, p, season, 0, flint, eco.unrest, modifiers).produce.food, 0);
-  return { kind, value, annualFood };
+  return { kind, value, season: eco.season, annualFood };
 }
 
 interface Timing { start: number; finish: number }

@@ -79,7 +79,7 @@ export class Hud {
     settlers?: readonly Settlers[],
     history?: HistoryState,
   ): void {
-    this.updateStocks(eco, world, tick, armyWarriors);
+    this.updateStocks(eco, world, tick, armyWarriors, settlers);
     this.updateGoals(eco, world, owners, settlers);
     this.feed.update(eco.events, eco.seed, nearOwnLand(eco, world), tribes, history);
   }
@@ -88,8 +88,8 @@ export class Hud {
     this.tracker.update(eco, world, owners, settlers);
   }
 
-  updateStocks(eco: Economy, world: World, tick: number, armyWarriors: number): void {
-    this.resources.update(eco, world, tick, armyWarriors);
+  updateStocks(eco: Economy, world: World, tick: number, armyWarriors: number, settlers?: readonly Settlers[]): void {
+    this.resources.update(eco, world, tick, armyWarriors, settlers);
   }
 
   /** A toast when a scout is left without orders, repeated every ~3 months while any stays idle. */

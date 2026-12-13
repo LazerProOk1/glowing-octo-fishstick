@@ -1,7 +1,7 @@
 import type { BuildingId } from '../game/buildings';
 import { MAX_BUILD_ORDERS } from '../game/construction';
 import { t } from '../i18n/ru';
-import { amount, button, candidateStatus, fill, gainText, line, priceText, syncNodes } from './constructionElements';
+import { button, candidateStatus, fill, gainAmount, gainText, line, priceText, syncNodes } from './constructionElements';
 import { BUILD_CATEGORIES, constructionMarks, constructionModel, sortBuildCandidates, type BuildCandidate, type BuildSort, type BuildState } from './constructionModel';
 import { ConstructionQueue } from './constructionQueue';
 import { el } from './dom';
@@ -165,9 +165,10 @@ export class ConstructionWindow {
     this.details.replaceChildren(el('h4', '', t(`building.${this.building}`) + ' · ' + row.name),
       el('p', 'construction__note', fill('construction.copies', { built: row.built, reserved: row.reserved })),
       el('p', '', gainText(row.gain)), el('p', 'construction__note', candidateStatus(row)));
-    if (row.gain.materialStorage !== undefined) this.details.append(line(t('construction.gain.materialStorage'), '+' + amount(row.gain.materialStorage)));
-    if (row.gain.spoilageSaved !== undefined) this.details.append(line(t('construction.gain.spoilage'), amount(row.gain.spoilageSaved)));
-    if (row.gain.annualFood !== undefined) this.details.append(line(t('construction.gain.annualFood'), '+' + amount(row.gain.annualFood)));
+    if (row.gain.materialStorage !== undefined) this.details.append(line(t('construction.gain.materialStorage'), gainAmount(row.gain.materialStorage)));
+    if (row.gain.spoilageSaved !== undefined) this.details.append(line(t('construction.gain.spoilage'), gainAmount(row.gain.spoilageSaved)));
+    if (row.gain.annualFood !== undefined) this.details.append(line(t('construction.gain.annualFood'), gainAmount(row.gain.annualFood)),
+      el('p', 'construction__note', t('construction.gain.seasonNote')));
     if (row.timing) this.details.append(el('p', 'construction__note', fill('construction.startIn', { n: row.timing.start }) + ' · ' + fill('construction.eta', { n: row.timing.finish })),
       el('p', 'construction__note', t('construction.estimate')));
     else if (!row.error) this.details.append(el('p', 'construction__note', t('construction.etaUnknown')));

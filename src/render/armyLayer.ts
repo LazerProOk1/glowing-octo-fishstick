@@ -1,4 +1,5 @@
 import { Container, DashLineShader, SmoothGraphics, Sprite, Text, TextStyle, type Texture } from 'pixi.js';
+import { t } from '../i18n/ru';
 import type { World } from '../sim/world/types';
 import { MAP_COLORS, hexColor } from './palette';
 import { rasterGlyph } from './scoutLayer';
@@ -24,6 +25,7 @@ export interface ArmyFigure extends Point {
   id: number;
   ink: number;
   warriors: number;
+  badge: string;
   selected: boolean;
   occupy: number;
   gathering: boolean;
@@ -37,7 +39,7 @@ const BATTLE = 0x8a3b2e;
 const RADIUS = 12;
 const GLYPH_SIZE = 18;
 /** Screen px between figures sharing a province. */
-const SPACING = 26;
+const SPACING = 44;
 /** Screen px the figures stand above the province centre (towns and scouts sit at or below it). */
 const LIFT = 14;
 const BATTLE_LIFT = 34;
@@ -85,6 +87,7 @@ export function layoutArmies(
         y: from.y + (to.y - from.y) * t,
         ink: colours(view.owner),
         warriors: view.warriors,
+        badge: t('army.mapWarriors').replace('{n}', String(view.warriors)),
         selected: view.id === selectedId,
         occupy: Math.max(0, Math.min(1, view.occupyProgress)),
         gathering: view.gathering ?? false,
@@ -152,7 +155,7 @@ class Figure {
     }
     if (f.warriors !== this.warriors) {
       this.warriors = f.warriors;
-      this.label.text = String(f.warriors);
+      this.label.text = f.badge;
       const w = Math.max(16, this.label.width + 8);
       this.pill.clear().roundRect(-w / 2, -6.5, w, 13, 6.5).fill({ color: PARCHMENT }).stroke({ color: INK, width: 1, alpha: 0.85 });
       this.pill.position.set(RADIUS * 0.85, RADIUS * 0.8);

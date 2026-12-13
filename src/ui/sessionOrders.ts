@@ -33,6 +33,7 @@ export class SessionOrders {
   order: Order | null = null;
   hovered: number | null = null;
   private landsRoute: readonly number[] = [];
+  private travelDrawn: { settlers: DrawUnitsInput['settlers']; groups: NonNullable<DrawUnitsInput['eco']>['relocationGroups'] } | null = null;
   private administrativeMarks: Uint8Array | null = null;
   setLandsMarks(marks: Uint8Array | null): void {
     if (marks && !this.administrativeMarks && this.order !== null) this.set(null);
@@ -101,6 +102,12 @@ export class SessionOrders {
     if (source === 'departure') this.draw();
   }
 
+  /** Reconcile against the last rendered groups, not a previous simulation frame. */
+  syncTravel(): void {
+    const { settlers, eco } = this.host.state();
+    if (!this.travelDrawn || this.travelDrawn.settlers !== settlers || this.travelDrawn.groups !== eco?.relocationGroups) this.draw();
+  }
+
   draw(): void {
     const { world, clock, ...state } = this.host.state();
     if (!world || !clock) return;
@@ -108,6 +115,7 @@ export class SessionOrders {
       ...state, world, clock, landsRoute: this.landsRoute, order: this.order, hovered: this.hovered, preview: this.preview,
       settlePreview: this.settlePreview, settleMode: this.settleMode, view: this.view, tooltip: this.tooltip,
     });
+    this.travelDrawn = { settlers: state.settlers, groups: state.eco?.relocationGroups };
     if (this.order?.kind === 'recruit' && state.eco) {
       const armyState = { eco: state.eco, world, armies: state.armies, tribes: state.tribes };
       this.view.setSettleMarks(recruitmentMarks(armyState));
@@ -127,6 +135,7 @@ export class SessionOrders {
     this.order = null;
     this.hovered = null;
     this.landsRoute = [];
+    this.travelDrawn = null;
     if (this.administrativeMarks) this.view.setSettleMarks(null);
     this.administrativeMarks = null;
     this.settleMode.clearTimer();

@@ -254,24 +254,24 @@ export class GameSession {
       if (this.selection !== null) this.selectProvince(this.selection);
     }
     if (updated === eco && stepped.tick !== clock.tick) { this.hud.threats.update(updated.seed); this.side.updateLands(); }
-    const scoutsChanged = this.scouts.list.some((scout, index) => scout !== before.list[index]);
+    const scoutsChanged = this.scouts.list.length !== before.list.length || this.scouts.list.some((scout, index) => scout !== before.list[index]);
     const armiesChanged = this.armies !== beforeArmies;
     const moving = stepped.carryMs !== clock.carryMs
-      && (this.settlers.length > 0 || this.scouts.list.some((scout) => scout.next !== null) || eco.relocationGroups?.some(group => group.next !== null));
+      && (this.settlers.length > 0 || this.scouts.list.some((scout) => scout.next !== null) || updated.relocationGroups?.some(group => group.next !== null));
     if (scoutsChanged) this.refreshScoutPanel();
     if (armiesChanged) {
       this.armyCtrl.refresh();
       if (updated === eco) {
         const warriors = armyWarriorsByOwner(this.armies).get(1) ?? 0;
         if (warriors !== (armyWarriorsByOwner(beforeArmies).get(1) ?? 0)) {
-          this.hud.updateStocks(updated, world, stepped.tick, warriors);
+          this.hud.updateStocks(updated, world, stepped.tick, warriors, this.settlers);
           if (this.selection !== null) this.selectProvince(this.selection);
         }
         if (!synced.tribesChanged) this.tribeWindow.update(updated, this.tribes, world, this.armies);
       }
     }
     const previewChanged = (synced.visChanged || synced.tribesChanged) && this.orders.order?.kind === 'settlers' && updated === eco;
-    if (scoutsChanged || this.settlers !== beforeSettlers || moving || previewChanged || updated.relocationGroups !== eco.relocationGroups) this.orders.draw();
+    if (scoutsChanged || moving || previewChanged) this.orders.draw(); else this.orders.syncTravel();
     this.armyCtrl.draw();
     this.outcomes.update(day.stats, day.outcome);
     this.battleAuto.update(eco.events, updated.events, (battle) => { if (!this.outcomes.isOpen) this.openBattle(battle); });
@@ -405,6 +405,7 @@ export class GameSession {
     if (outcome.armies) this.setArmies(outcome.armies);
     this.orders.set(null);
     if (outcome.eco) this.refreshEconomy(outcome.eco);
+    this.orders.syncTravel();
   };
   private readonly setArmies = (armies: Army[], eco?: Economy): void => {
     this.armies = armies;
