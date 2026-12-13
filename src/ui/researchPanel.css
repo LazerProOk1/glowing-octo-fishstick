@@ -44,7 +44,7 @@
 @media (max-height: 600px) {
   .research__header { gap: 2px; }
   .research__status-row { padding: 2px var(--sp-1); }
-  .research__recent { display: none; }
+  .research__recent { max-height: 2.8em; overflow-y: auto; }
 }
 @media (max-width: 650px) {
   .research__status { grid-template-columns: 1fr; max-height: 84px; overflow-y: auto; }

@@ -1,4 +1,4 @@
-import { TECHNOLOGIES, techDef, type DirectionId, type TechId } from '../../content/technologies';
+import { DIRECTIONS, TECHNOLOGIES, techDef, type DirectionId, type TechId } from '../../content/technologies';
 import { effectiveCost } from './speed';
 import { canResearch, selectResearch, type ResearchState } from './state';
 
@@ -28,12 +28,22 @@ export function nextResearchCandidate(state: ResearchState, direction: Direction
  */
 export function continueResearch(state: ResearchState, completed: readonly TechId[]): ResearchState {
   if (!autoContinuationEnabled(state)) return state;
+  if (!completed.length && !state.autoWaiting?.length) return state;
   let next = state;
-  for (const id of completed) {
-    const direction = techDef(id).direction;
-    if (next.active[direction] !== null) continue;
+  const waiting = new Set([...state.autoWaiting ?? [], ...completed.map(id => techDef(id).direction)]);
+  for (const direction of DIRECTIONS) {
+    if (!waiting.has(direction)) continue;
+    if (next.active[direction] !== null) { waiting.delete(direction); continue; }
     const candidate = nextResearchCandidate(next, direction);
-    if (candidate) next = selectResearch(next, direction, candidate) ?? next;
+    if (candidate) {
+      next = selectResearch(next, direction, candidate) ?? next;
+      waiting.delete(direction);
+    } else if (TECHNOLOGIES.every(t => t.direction !== direction || next.completed[t.id] !== undefined)) {
+      waiting.delete(direction);
+    }
   }
-  return next;
+  const result = { ...next };
+  if (waiting.size) result.autoWaiting = DIRECTIONS.filter(d => waiting.has(d));
+  else delete result.autoWaiting;
+  return result;
 }

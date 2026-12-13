@@ -5,7 +5,7 @@ import { autoContinuationEnabled, nextResearchCandidate } from '../game/tech/con
 import { activateResearchFocus } from '../game/tech/focus';
 import { researchInputs, researchOf } from '../game/tech/integration';
 import { effectiveCost, practicePercent, researchCapacity, researchForecasts } from '../game/tech/speed';
-import { canResearch, completedCount, EFFORT_PRESETS, eraOf, pauseResearch, selectResearch, setResearchEffort, type ResearchState } from '../game/tech/state';
+import { canResearch, completedCount, EFFORT_PRESETS, eraOf, pauseResearch, selectResearch, setAutoContinuation, setResearchEffort, type ResearchState } from '../game/tech/state';
 import type { Tribe } from '../game/tribes';
 import { researchRu as r, techDirectionRu, techEraRu, techRu } from '../i18n/techRu';
 import type { World } from '../sim/world/types';
@@ -78,7 +78,7 @@ export class ResearchPanel {
     const check = el('input');
     check.type = 'checkbox';
     check.checked = autoContinuationEnabled(state);
-    check.addEventListener('change', () => this.command({ ...state, autoContinue: check.checked }));
+    check.addEventListener('change', () => this.command(setAutoContinuation(state, check.checked)));
     auto.title = r.autoHint;
     auto.append(check, el('span', '', r.autoContinue));
     const header = el('header', 'research__header');
@@ -93,7 +93,7 @@ export class ResearchPanel {
     }
     header.append(status);
     const discoveries = latestResearchCompletions(state);
-    if (discoveries.length) header.append(el('small', 'research__recent', researchNoticeText(state, discoveries)));
+    if (discoveries.length) header.append(el('small', 'research__recent', researchNoticeText(state, discoveries, false)));
     if (this.tab === 'peoples') {
       const panel = this.comparison(data, state);
       panel.classList.add('research__pane');
@@ -110,39 +110,41 @@ export class ResearchPanel {
       + ' · ' + r.houses + ': ' + capacity.scholarlyGroups + ' · ' + r.literacy + ': +' + number(capacity.literacyBonus)
       + ' · ' + r.crisis + ': ' + capacity.crisisPercent + '%');
     if (this.tab === 'directions') {
-    const slots = el('div', 'research__slots');
-    for (const d of DIRECTIONS) {
-      const current = forecasts[d];
-      const card = el('section', 'research__slot');
-      card.append(el('strong', '', techDirectionRu[d]), el('div', '', current ? techRu[current.id].name : r.empty));
-      const progress = el('progress', 'research__progress');
-      progress.max = current?.cost ?? 1;
-      progress.value = Math.min(progress.max, current?.progress ?? 0);
-      card.append(progress, el('div', '', current ? Math.min(100, Math.floor(current.progress * 100 / current.cost)) + '% · '
-        + (current.months === null ? r.noSpeed : current.months + ' ' + r.months) : r.noSpeed));
-      const effort = el('div', 'research__effort');
-      effort.append(
-        button('−', () => this.command(setResearchEffort(state, adjustResearchEffort(state.effort, d, -5))), state.effort[d] === 0),
-        el('span', '', state.effort[d] + '%'),
-        button('+', () => this.command(setResearchEffort(state, adjustResearchEffort(state.effort, d, 5))), state.effort[d] === 100),
-      );
-      const focus = activateResearchFocus(state, d, eco.monthsRun);
-      card.append(effort, el('div', '', r.effective + ': ' + number(current?.allocated ?? 0)),
-        button(r.focus, () => this.command(focus), focus === null),
-        el('small', 'research__focus-hint', researchFocusHint(state, d, eco.monthsRun)));
-      if (current) card.append(button(r.pause, () => this.command(pauseResearch(state, d))));
-      slots.append(card);
-    }
-    const presets = el('div', 'research__tabs');
-    for (const key of ['balanced', 'economic', 'social', 'military', 'equal'] as const) {
-      presets.append(button(r[key], () => this.command(setResearchEffort(state, EFFORT_PRESETS[key]))));
-    }
-    const controls = el('div', 'research__pane research__controls');
-    controls.append(summary, slots, presets, el('p', 'research__note', r.redistributed));
-    const oldTop = this.element.querySelector('.research__controls')?.scrollTop ?? 0;
-    this.element.replaceChildren(header, controls);
-    controls.scrollTop = oldTop;
-    return;
+      const slots = el('div', 'research__slots');
+      for (const d of DIRECTIONS) {
+        const current = forecasts[d];
+        const card = el('section', 'research__slot');
+        card.append(el('strong', '', techDirectionRu[d]), el('div', '', current ? techRu[current.id].name : r.empty));
+        const progress = el('progress', 'research__progress');
+        progress.max = current?.cost ?? 1;
+        progress.value = Math.min(progress.max, current?.progress ?? 0);
+        card.append(progress, el('div', '', current ? Math.min(100, Math.floor(current.progress * 100 / current.cost)) + '% · '
+          + (current.months === null ? r.noSpeed : current.months + ' ' + r.months) : r.noSpeed));
+        const effort = el('div', 'research__effort');
+        effort.append(
+          button('−', () => this.command(setResearchEffort(state, adjustResearchEffort(state.effort, d, -5))), state.effort[d] === 0),
+          el('span', '', state.effort[d] + '%'),
+          button('+', () => this.command(setResearchEffort(state, adjustResearchEffort(state.effort, d, 5))), state.effort[d] === 100),
+        );
+        const focus = activateResearchFocus(state, d, eco.monthsRun);
+        const hint = researchFocusHint(state, d, eco.monthsRun);
+        const focusButton = button(r.focus, () => this.command(focus), focus === null);
+        focusButton.title = hint;
+        card.append(effort, el('div', '', r.effective + ': ' + number(current?.allocated ?? 0)),
+          focusButton, el('small', 'research__focus-hint', hint));
+        if (current) card.append(button(r.pause, () => this.command(pauseResearch(state, d))));
+        slots.append(card);
+      }
+      const presets = el('div', 'research__tabs');
+      for (const key of ['balanced', 'economic', 'social', 'military', 'equal'] as const) {
+        presets.append(button(r[key], () => this.command(setResearchEffort(state, EFFORT_PRESETS[key]))));
+      }
+      const controls = el('div', 'research__pane research__controls');
+      controls.append(summary, slots, presets, el('p', 'research__note', r.redistributed));
+      const oldTop = this.element.querySelector('.research__controls')?.scrollTop ?? 0;
+      this.element.replaceChildren(header, controls);
+      controls.scrollTop = oldTop;
+      return;
     }
     const treeScroll = el('div', 'research__scroll research__pane');
     if (!this.selected) {

@@ -48,6 +48,7 @@ export function serializeResearch(state: ResearchState): ResearchState {
   }
   return {
     ...(state.autoContinue === undefined ? {} : { autoContinue: state.autoContinue }),
+    ...(state.autoWaiting === undefined ? {} : { autoWaiting: DIRECTIONS.filter(d => state.autoWaiting?.includes(d)) }),
     completed: canonicalNumbers(state.completed), progress: canonicalNumbers(state.progress),
     active: { economy: state.active.economy, society: state.active.society, warfare: state.active.warfare },
     effort: { economy: state.effort.economy, society: state.effort.society, warfare: state.effort.warfare },
@@ -168,6 +169,7 @@ export function deserializeResearch(raw: unknown, context: ResearchSaveContext):
       'completed', 'progress', 'active', 'effort', 'diffusion', 'focusUntil',
       'focusOpportunities', 'claimedMilestones', 'intelligence',
       ...(Object.hasOwn(raw, 'autoContinue') ? ['autoContinue'] : []),
+      ...(Object.hasOwn(raw, 'autoWaiting') ? ['autoWaiting'] : []),
     ]) || (Object.hasOwn(raw, 'autoContinue') && typeof raw.autoContinue !== 'boolean')) return null;
   const completed = techNumbers(raw.completed, () => context.tick);
   const progress = techNumbers(raw.progress, (id) => techDef(id).baseCost * 100);
@@ -188,6 +190,18 @@ export function deserializeResearch(raw: unknown, context: ResearchSaveContext):
   }
   for (const id of TECH_IDS) {
     if (progress[id] !== undefined && !canResearch(state, id)) return null;
+  }
+  if (Object.hasOwn(raw, 'autoWaiting')) {
+    if (state.autoContinue === false || !Array.isArray(raw.autoWaiting) || !raw.autoWaiting.length) return null;
+    const waiting: DirectionId[] = [];
+    for (const value of raw.autoWaiting as unknown[]) {
+      const d = DIRECTIONS.find(direction => direction === value);
+      if (!d || waiting.includes(d) || active[d] !== null
+        || !TECH_IDS.some(id => techDef(id).direction === d && completed[id] !== undefined)
+        || !TECH_IDS.some(id => techDef(id).direction === d && completed[id] === undefined)) return null;
+      waiting.push(d);
+    }
+    state.autoWaiting = waiting;
   }
   return serializeResearch(state);
 }

@@ -20,7 +20,8 @@ export function idleResearchDirections(state: ResearchState): DirectionId[] {
 }
 
 export function idleResearchText(state: ResearchState, direction: DirectionId): string {
-  if (nextResearchCandidate(state, direction)) return r.idle.replace('{direction}', techDirectionRu[direction]);
+  if (nextResearchCandidate(state, direction)) return r.idle;
+  if (state.autoWaiting?.includes(direction)) return r.waiting;
   return TECHNOLOGIES.every(t => t.direction !== direction || state.completed[t.id] !== undefined) ? r.allDone : r.noAvailable;
 }
 
@@ -30,7 +31,7 @@ export function latestResearchCompletions(state: ResearchState): TechId[] {
   return latest < 0 ? [] : TECHNOLOGIES.filter(t => state.completed[t.id] === latest).map(t => t.id);
 }
 
-export function researchNoticeText(state: ResearchState, completed: readonly TechId[]): string {
+export function researchNoticeText(state: ResearchState, completed: readonly TechId[], includeIdle = true): string {
   const idle = idleResearchDirections(state);
   const lines: string[] = [];
   if (completed.length) {
@@ -38,7 +39,7 @@ export function researchNoticeText(state: ResearchState, completed: readonly Tec
     const next = completed.map(id => state.active[techDef(id).direction]).filter((id): id is TechId => id !== null);
     if (next.length) lines.push(r.continuing.replace('{tech}', next.map(id => techRu[id].name).join(', ')));
   }
-  if (idle.length) lines.push(r.idleNotice.replace('{directions}', idle.map(d => techDirectionRu[d]).join(', ')));
+  if (includeIdle && idle.length) lines.push(r.idleNotice.replace('{directions}', idle.map(d => techDirectionRu[d]).join(', ')));
   return lines.join(' ');
 }
 
