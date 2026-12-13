@@ -346,3 +346,7 @@
   .topbar--history .topbar__date { min-width: 0; }
   .topbar--history .topbar__year { font-size: var(--fs-s); }
 }
+
+.topbar__cycle-marks { display: none; position: absolute; inset: auto 0 0; height: 4px; pointer-events: none; }
+.topbar--history .topbar__cycle-marks { display: block; }
+.topbar__cycle-mark { position: absolute; bottom: 0; height: 4px; width: 1px; background: var(--text-faint); opacity: 0.6; }

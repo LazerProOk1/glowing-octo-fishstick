@@ -1,4 +1,4 @@
-import { dateOfTick, type GameDate } from './calendar';
+import { dateOfTick, START_DAY_OF_YEAR, YEAR_DAYS, type GameDate } from './calendar';
 import {
   consensusEra, DEFAULT_PROFILE, HISTORY_Q, nextBoostQ, nominalPaceQ, targetBoostQ,
   type CampaignProfile, type EraRank, type LateCalendar,
@@ -88,8 +88,8 @@ export function retainEventDates(
  * Purely derived from the saved clock, so loading never duplicates a marker.
  */
 export function centuryMarkers(state: HistoryState): number[] {
-  const period = 36500 * Q;
-  const offset = 59 * Q;
+  const period = 100 * YEAR_DAYS * Q;
+  const offset = START_DAY_OF_YEAR * Q;
   const baseline = (state.legacyThroughTick ?? 0) * Q;
   const first = Math.floor((baseline + offset) / period) + 1;
   const last = Math.floor((state.historyDayQ + offset) / period);

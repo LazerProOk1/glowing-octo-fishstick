@@ -1,4 +1,5 @@
 /** Fixed-point historical pacing; never used for economic calculations. */
+import { START_YEAR, YEAR_DAYS } from './calendar';
 export const HISTORY_Q = 10_000;
 export type CampaignProfile = 'short' | 'standard' | 'epic';
 export type LateCalendar = 'profile' | 'oneToOne';
@@ -8,7 +9,7 @@ const Q = HISTORY_Q;
 
 /** Elapsed historical days on 1 March of a signed, nonzero calendar year. */
 export function historicalAnchor(year: number): number {
-  return (year < 0 ? year + 3000 : year + 2999) * 365;
+  return (year - START_YEAR - (year > 0 ? 1 : 0)) * YEAR_DAYS;
 }
 
 const ANCHORS = [-2500, -1200, 500, 1750, 2000].map(historicalAnchor);
@@ -28,11 +29,11 @@ export function nominalPaceQ(dayQ: number, profile: CampaignProfile, late: LateC
     ? Q : SHORT_PACES[index]! * PROFILE_SCALE[profile];
   for (let i = 0; i < ANCHORS.length; i++) {
     const center = ANCHORS[i]! * Q;
-    const half = HALF_WIDTHS[i]! * 365 * Q;
+    const half = HALF_WIDTHS[i]! * YEAR_DAYS * Q;
     if (dayQ < center - half) return pace(i);
     if (dayQ <= center + half) {
       // Divide out Q before multiplying to keep all intermediates safe.
-      const x = Math.floor((dayQ - center + half) / (2 * HALF_WIDTHS[i]! * 365));
+      const x = Math.floor((dayQ - center + half) / (2 * HALF_WIDTHS[i]! * YEAR_DAYS));
       const w = smoothstepQ(x);
       return pace(i) + Math.floor((pace(i + 1) - pace(i)) * w / Q);
     }
@@ -51,11 +52,11 @@ export function consensusEra(levels: readonly EraRank[]): EraRank {
 export function targetBoostQ(dayQ: number, era: EraRank): number {
   if (era === 0) return Q;
   const lead = Math.max(0, ANCHORS[era - 1]! * Q - dayQ);
-  const x = Math.min(Q, Math.floor(lead / (FULL_LEAD[era]! * 365)));
+  const x = Math.min(Q, Math.floor(lead / (FULL_LEAD[era]! * YEAR_DAYS)));
   return Q + 2 * smoothstepQ(x);
 }
 
 export function nextBoostQ(current: number, target: number): number {
-  const step = Math.ceil(Q / 365);
+  const step = Math.ceil(Q / YEAR_DAYS);
   return current + Math.max(-step, Math.min(step, target - current));
 }

@@ -77,9 +77,9 @@ describe('tribeWindowModel', () => {
     const model = tribeWindowModel(eco, tribe, world);
     expect(model.strengthText).toContain('сильнее');
     expect(model.relation).toBe('truce');
-    expect(model.relationText).toBe('Перемирие до марта 2998 г. до н. э.');
-    expect(model.pactText).toBe('Договор о ненападении до марта 2997 г. до н. э.');
-    expect(model.tributeText).toBe('Платят нам: 13 еды/мес. (до сентября 2998 г. до н. э.)');
+    expect(model.relationText).toBe('Перемирие до марта 3-го хозяйственного года');
+    expect(model.pactText).toBe('Договор о ненападении до марта 4-го хозяйственного года');
+    expect(model.tributeText).toBe('Платят нам: 13 еды/мес. (до сентября 3-го хозяйственного года)');
     expect(model.tributeTone).toBe('positive');
     expect(model.memory).toEqual([
       { text: '+10 заключён мир · в этом месяце', tone: 'positive' },
@@ -128,7 +128,7 @@ describe('tribeWindowModel', () => {
     const earlyWarTribe = makeTribe(world, { relation: 'war', warSince: 9 });
     const m3 = tribeWindowModel(richEco, earlyWarTribe, world);
     expect(m3.relationText).toMatch(/^Война · сменилось месяцев: 3 · мир с/);
-    expect(m3.peaceWhite).toMatchObject({ disabled: true, reason: expect.stringContaining('1 июня 2999') });
+    expect(m3.peaceWhite).toMatchObject({ disabled: true, reason: expect.stringContaining('1 июня 2-го хозяйственного года') });
     expect(m3.peaceTribute).toMatchObject({ disabled: true, reason: m3.peaceWhite.reason });
 
     const laterWarTribe = makeTribe(world, { relation: 'war', warSince: 4 });
@@ -146,7 +146,7 @@ describe('tribeWindowModel', () => {
     if (typeof declared === 'string') throw new Error(declared);
     const enemy = declared.tribes[0]!;
     const july = tribeWindowModel({ ...declared.eco, monthsRun: 4 }, enemy);
-    expect(july.peaceWhite.reason).toBe('Мир можно предложить с 1 декабря 3000 г. до н. э. Срок обновляется в начале месяца.');
+    expect(july.peaceWhite.reason).toBe('Мир можно предложить с 1 декабря 1-го хозяйственного года Срок обновляется в начале месяца.');
     expect(peaceError({ ...declared, eco: { ...declared.eco, monthsRun: 8 } }, 2, 'white')).toBe('tooSoon');
     expect(peaceError({ ...declared, eco: { ...declared.eco, monthsRun: 9 } }, 2, 'white')).not.toBe('tooSoon');
   });

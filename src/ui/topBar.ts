@@ -11,7 +11,7 @@ import { calendarPresentation } from './historyModel';
 import { tribeDisplayName } from './tribeSession';
 
 /** The calendar and clock values shown by the panel. */
-export function topBarState(c: Clock): {
+export function topBarState(c: Clock, presentation = c.history ? calendarPresentation(c) : undefined): {
   dayMonth: string;
   year: string;
   yearProgress: number;
@@ -22,8 +22,8 @@ export function topBarState(c: Clock): {
   const date = dateOfTick(c.tick);
   const elapsedDays = MONTH_DAYS.slice(0, date.month - 1).reduce((sum, days) => sum + days, date.day - 1);
   return {
-    dayMonth: c.history ? calendarPresentation(c).economicLabel : formatDayMonth(date),
-    year: c.history ? calendarPresentation(c).historicalLabel : formatYear(date),
+    dayMonth: presentation?.economicLabel ?? formatDayMonth(date),
+    year: presentation?.historicalLabel ?? formatYear(date),
     yearProgress: c.history ? (c.tick % 365) / 365 : elapsedDays / 365,
     season: currentSeason(c.tick),
     speed: c.speed,
@@ -115,7 +115,14 @@ export class TopBar {
       pips.append(b);
     });
     speed.append(pips, this.mult);
-    this.root.append(pauseCell, this.seasonCell, this.date, speed, this.progress, this.wars);
+    const cycleMarks = el('div', 'topbar__cycle-marks');
+    cycleMarks.setAttribute('aria-hidden', 'true');
+    for (const day of [92, 184, 275]) {
+      const mark = el('span', 'topbar__cycle-mark');
+      mark.style.left = `${100 * day / 365}%`;
+      cycleMarks.append(mark);
+    }
+    this.root.append(pauseCell, this.seasonCell, this.date, speed, this.progress, cycleMarks, this.wars);
     parent.append(this.root);
   }
 
@@ -178,12 +185,12 @@ export class TopBar {
     const key = `${c.tick}|${c.speed}|${c.paused}|${c.history?.historyDayQ ?? ''}|${c.history?.boostQ ?? ''}`;
     if (key === this.last) return;
     this.last = key;
-    const s = topBarState(c);
+    const presentation = c.history ? calendarPresentation(c) : undefined;
+    const s = topBarState(c, presentation);
     this.updateSeason(s.season);
     this.dayMonth.textContent = s.dayMonth;
     if (this.year.textContent !== s.year) this.year.textContent = s.year;
-    if (c.history) {
-      const presentation = calendarPresentation(c);
+    if (presentation) {
       this.date.title = presentation.tooltip;
       this.date.setAttribute('aria-label', presentation.tooltip);
       this.date.tabIndex = 0;

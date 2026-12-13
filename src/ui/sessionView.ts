@@ -13,6 +13,7 @@ import type { ChoiceModal } from './choiceModal';
 import { findMarkers, knownFindNames } from './findModel';
 import type { Hud } from './hud';
 import type { SidePanels } from './sidePanels';
+import { stampSessionEvents } from './sessionHistory';
 import type { TopBar } from './topBar';
 import type { ProvinceTooltip } from './tooltip';
 import { sameProvinceIds, syncTribeView } from './tribeRender';
@@ -87,6 +88,7 @@ export function syncEconomyViews(
   shownFinds: readonly number[] | null,
   armies?: readonly Army[],
 ): { shownFinds: readonly number[] | null; clock: Clock | null } {
+  if (clock?.history) clock = { ...clock, history: stampSessionEvents(clock.history, eco, tribes) };
   const tick = clock?.tick ?? 0;
   const armyWarriors = armyWarriorsByOwner(armies ?? []).get(1) ?? 0;
   targets.view.setTowns(eco.provinces.map(({ id, pop }) => ({ province: id, pop })));

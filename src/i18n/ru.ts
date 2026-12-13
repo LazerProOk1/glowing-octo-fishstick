@@ -39,6 +39,7 @@ export const ru = {
   'history.profile.epic': 'эпический',
   'history.accelerated': 'История ускорена: развитие мира опережает календарь.',
   'history.cycle': 'Хозяйственный цикл',
+  'history.treatyMonth': '{month} {year}-го хозяйственного года',
   'history.stone': 'Каменный век',
   'history.centuryBC': 'Начало {n}-го века до н. э.',
   'history.centuryAD': 'Начало {n}-го века н. э.',
@@ -77,7 +78,6 @@ export const ru = {
   'province.emptySlots': 'Свободных мест: {n}',
   'province.buildingsHint': 'Строить можно будет в следующем обновлении',
   'province.close': 'Закрыть',
-
   'scout.panel': 'Разведчики',
   'scout.name': 'Разведчик {n}',
   'scout.waiting': 'Ждёт приказа',

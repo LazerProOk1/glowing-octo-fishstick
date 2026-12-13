@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { advanceHistory, centuryMarkers, eventHistoryDayQ, historicalDate, legacyHistory, newHistory, retainEventDates, updateDevelopment } from '../../src/game/history';
-import { consensusEra, historicalAnchor, HISTORY_Q as Q, nominalPaceQ, targetBoostQ } from '../../src/game/historyPacing';
+import { consensusEra, historicalAnchor, HISTORY_Q as Q, nominalPaceQ, targetBoostQ, type EraRank } from '../../src/game/historyPacing';
 
 describe('historical calendar', () => {
   it('starts on 1 March and runs 25 historical years per economic cycle', () => {
@@ -21,12 +21,34 @@ describe('historical calendar', () => {
     expect(consensusEra([0, 0, 0, 0, 0, 2])).toBe(0);
     expect(consensusEra([0, 0, 1, 1, 1, 1])).toBe(1);
     let h = newHistory([1, 2, 3]);
-    h = updateDevelopment(h, new Map([[1, 2], [4, 5]]), true);
+    h = updateDevelopment(h, new Map<number, EraRank>([[1, 2], [4, 5]]), true);
     expect(h.consensusEra).toBe(0);
-    h = updateDevelopment(h, new Map([[2, 2]]), true);
+    h = updateDevelopment(h, new Map<number, EraRank>([[2, 2]]), true);
     expect(h.consensusEra).toBe(2);
     expect(advanceHistory(h).boostQ).toBe(Q + 28);
     expect(targetBoostQ(historicalAnchor(2000) * Q, 5)).toBe(Q);
+  });
+  it.each([['short', 269.98], ['standard', 539.96], ['epic', 1079.92]] as const)(
+    '%s reaches the reference horizon within 1% of its cycle budget', (profile, budget) => {
+      let state = newHistory([1], profile);
+      const target = historicalAnchor(2100) * Q;
+      while (state.historyDayQ < target && state.lastProcessedTick < 400_000) state = advanceHistory(state);
+      expect(state.historyDayQ).toBeGreaterThanOrEqual(target);
+      expect(Math.abs(state.lastProcessedTick / 365 - budget) / budget).toBeLessThan(0.01);
+    },
+  );
+  it('caps acceleration and fades back to one once history catches up', () => {
+    let h = updateDevelopment(newHistory([1, 2, 3]), new Map<number, EraRank>([[1, 2], [2, 2]]), true);
+    for (let i = 0; i < 800; i++) h = advanceHistory(h);
+    expect(h.boostQ).toBe(3 * Q);
+    h = { ...h, historyDayQ: historicalAnchor(-1200) * Q };
+    for (let i = 0; i < 800; i++) h = advanceHistory(h);
+    expect(h.boostQ).toBe(Q);
+  });
+  it('crosses from 1 BC to 1 AD without a year zero', () => {
+    const boundary = (3000 * 365 - 59) * Q;
+    expect(historicalDate(boundary - Q)).toEqual({ day: 31, month: 12, year: -1 });
+    expect(historicalDate(boundary)).toEqual({ day: 1, month: 1, year: 1 });
   });
   it('keeps event dates through migration and produces unique century markers', () => {
     const before = legacyHistory(100);
