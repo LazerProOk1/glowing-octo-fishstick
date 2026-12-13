@@ -2,8 +2,9 @@ import { abandonProvince } from '../game/abandonment';
 import { cancelWorldRelocation, orderWorldRelocation } from '../game/relocationWorld';
 import { t } from '../i18n/ru';
 import { abandonmentModel, landsError, relocationModel, strengthenError, strengthenLand, type LandsState } from './landsModel';
-import { previewFingerprint, type LandsCommand } from './relocationDialog';
+import { previewFingerprint, type DialogHandlers, type LandsCommand } from './relocationDialog';
 
+export type LandsHost = DialogHandlers;
 export type LandsResult = { eco: LandsState['eco']; tribes: LandsState['tribes']; settlers: LandsState['settlers'] };
 /** Revalidate against live state, including the preview acknowledged by the player. */
 export function applyLandsCommand(state: LandsState, action: LandsCommand): LandsResult | string {

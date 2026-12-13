@@ -3,6 +3,7 @@ import { buildWarCheck } from '../game/armyPath';
 import { monthBreakdown } from '../game/breakdown';
 import { authorityCap, monthlyAuthority, report } from '../game/economy';
 import { capitalOf, controlOf, governance, governanceUpkeep, productionPercent, strengthenControl, updateControl } from '../game/governance';
+import { hasFlint } from '../game/finds';
 import { provinceName } from '../game/names';
 import { stepRelocations, type RelocationRequest, type RelocationError } from '../game/relocation';
 import { orderWorldRelocation, previewWorldRelocation } from '../game/relocationWorld';
@@ -48,6 +49,8 @@ export function landsModel(state: LandsState) {
   const next = updateControl(eco, world, unrest, famine, blocked);
   const byId = new Map(eco.provinces.map(p => [p.id, p]));
   const nextById = new Map(next.provinces.map(p => [p.id, p]));
+  const captures = new Map<number, number>();
+  for (const e of eco.events) if (e.kind === 'provinceCaptured') captures.set(e.province, e.tick);
   const rows = g.provinces.map(entry => {
     const p = byId.get(entry.id)!;
     const control = controlOf(p);
@@ -57,13 +60,13 @@ export function landsModel(state: LandsState) {
     if (unrest) reasons.push({ kind: 'unrest', delta: -5 });
     if (famine) reasons.push({ kind: 'famine', delta: -3 });
     if (blocked.has(p.id)) reasons.push({ kind: 'contested', delta: -5 });
-    const output = report(world, p, eco.season, 0, false, eco.unrest ?? false, provinceModifiers(eco, world, p));
-    const lastCapture = [...eco.events].reverse().find(e => e.kind === 'provinceCaptured' && e.province === p.id);
+    const output = report(world, p, breakdown.season, 0, hasFlint(eco, world, p.id), unrest, provinceModifiers(eco, world, p));
+    const lastCapture = captures.get(p.id);
     return { ...entry, name: provinceName(eco.seed, p.id), capital: p.id === capital, population: p.pop, cap: output.cap,
       control, change: controlOf(nextById.get(p.id)!) - control, reasons, production: productionPercent(p),
       distancePenalty: entry.distance === null ? 3 : entry.distance >= 7 ? 2 : entry.distance >= 4 ? 1 : 0,
       integrationPenalty: Number(control < 70), lowMonths: p.lowControlMonths ?? 0,
-      recent: lastCapture !== undefined && tick - lastCapture.tick <= 365,
+      recent: lastCapture !== undefined && tick - lastCapture <= 365,
       contested: blocked.has(p.id), buildings: p.slots.filter(s => s?.monthsLeft === 0).map(s => s!.building),
       food: output.produce.food - output.eat, wood: output.produce.wood, stone: output.produce.stone };
   });
@@ -103,8 +106,10 @@ export function relocationModel(state: LandsState, request: RelocationRequest) {
   }
   const survivors = moving.provinces.find(p => p.id === target.id)!.pop - target.pop;
   const field = armyWarriorsByOwner(state.armies).get(1) ?? 0;
-  const future = { ...moving, food: eco.food - preview.food + (moving.food - projected.eco.food) };
-  const foodBalance = monthBreakdown(future, world, tick, field).food.total;
+  const future = { ...moving, food: Math.max(0, eco.food - preview.food + (moving.food - projected.eco.food)),
+    provinces: moving.provinces.map(p => p.id === target.id ? { ...p, pop: p.pop + incoming } : p) };
+  const projectedFood = monthBreakdown(future, world, tick + preview.days, field).food;
+  const foodBalance = projectedFood.lines.filter(l => l.key !== 'unmet' && l.key !== 'cap').reduce((n, l) => n + l.amount, 0);
   const error: RelocationError | null = eco.food < preview.food ? 'noFood' : eco.wood < preview.wood ? 'noWood'
     : eco.authority < preview.authority ? 'noAuthority' : null;
   return { error, preview, survivors, deaths: preview.departures - survivors, sourceBefore: source.pop, sourceAfter: source.pop - preview.departures,
