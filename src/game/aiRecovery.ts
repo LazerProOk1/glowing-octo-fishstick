@@ -1,7 +1,7 @@
 import type { World } from '../sim/world/types';
 import { abandonProvince, type AbandonState } from './abandonment';
 import { FOOD_PER_PERSON, report, totalPop, type Economy } from './economy';
-import { capitalOf, controlOf, governance, governanceLoad, provinceBurden, strengthenControl, type GovernanceReport } from './governance';
+import { capitalOf, controlOf, governanceLoad, provinceBurden, strengthenControl, type GovernanceReport } from './governance';
 import { orderWorldRelocation, previewWorldRelocation, type RelocationWorldState } from './relocationWorld';
 import type { Tribe } from './tribes';
 
@@ -21,9 +21,9 @@ export function canStartExpansionWar(eco: Economy, world: World): boolean {
  * not one projected governance calculation per enemy province or search node.
  */
 export function conquestPolicy(eco: Economy, world: World) {
-  const plan = governance(eco, world);
+  const distances = new Map<number, number>();
+  const plan = governanceLoad(eco, world, distances);
   const own = new Set(eco.provinces.map(p => p.id));
-  const distances = new Map(plan.provinces.map(p => [p.id, p.distance]));
   const memo = new Map<number, number>();
   const reserved = new Set<number>();
   const recovering = recoveryNeeded(eco, plan);
@@ -56,7 +56,7 @@ export function conquestPolicy(eco: Economy, world: World) {
     commitExisting(target);
     return true;
   };
-  return { allows, reserve, commitExisting };
+  return { allows, reserve, commitExisting, canExpand: !recovering && fits(provinceBurden(0, 40)) };
 }
 
 type RecoveryState = RelocationWorldState & Pick<AbandonState, 'settlers'>;

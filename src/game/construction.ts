@@ -79,8 +79,12 @@ function eligible(p: ProvinceEco, contested: ReadonlySet<number>): boolean {
 }
 
 export function constructionCrews(eco: Economy, contested: ReadonlySet<number> = new Set()): number {
-  const population = eco.provinces.reduce((sum, p) => sum + (eligible(p, contested) ? p.pop : 0), 0);
-  return Math.max(1, Math.min(4, Math.floor(population / 120)));
+  let population = 0;
+  for (const p of eco.provinces) {
+    if (eligible(p, contested)) population += p.pop;
+    if (population >= 480) return 4;
+  }
+  return Math.max(1, Math.floor(population / 120));
 }
 
 function matchingSlot(eco: Economy, order: BuildOrder): boolean {
@@ -107,24 +111,28 @@ export function stepConstruction(
   eco: ConstructionEconomy, tick: number, player = true, contested: ReadonlySet<number> = new Set(),
 ): ConstructionEconomy {
   if (tick <= 0 || !eco.constructionQueue?.length) return eco;
-  const active = new Set(activeBuildOrders(eco, contested).map(o => o.id));
+  const crews = constructionCrews(eco, contested);
+  const busy = new Set<number>();
   const queue: BuildOrder[] = [];
   const events: GameEvent[] = [];
   let next = eco;
   for (const order of eco.constructionQueue) {
-    if (!matchingSlot(eco, order)) continue; // Lost ownership/reservation: no refund.
-    if (!active.has(order.id)) { queue.push(order); continue; }
+    // Match and test eligibility against the start-of-day snapshot, exactly as activeBuildOrders.
+    const province = eco.provinces.find(p => p.id === order.province);
+    const slot = province?.slots[order.slot];
+    if (!province || slot?.building !== order.building || slot.monthsLeft <= 0) continue;
+    if (busy.size >= crews || busy.has(province.id) || !eligible(province, contested)) { queue.push(order); continue; }
+    busy.add(province.id);
     const doneDays = order.doneDays + 1;
     const remaining = order.totalDays - doneDays;
     const monthsLeft = Math.ceil(remaining / 30);
-    // The displayed month count changes about once a month; skip the daily province copy otherwise.
-    if (next.provinces.find(p => p.id === order.province)?.slots[order.slot]?.monthsLeft !== monthsLeft) {
+    if (slot.monthsLeft !== monthsLeft) {
       next = setSlot(next, order.province, order.slot, { building: order.building, monthsLeft });
     }
     if (remaining > 0) queue.push({ ...order, doneDays });
     else if (player) events.push({ kind: 'built', tick, province: order.province, building: order.building });
   }
-  if (active.size === 0 && queue.length === eco.constructionQueue.length) return eco;
+  if (busy.size === 0 && queue.length === eco.constructionQueue.length) return eco;
   return pushEvents({ ...next, constructionQueue: queue }, events) as ConstructionEconomy;
 }
 

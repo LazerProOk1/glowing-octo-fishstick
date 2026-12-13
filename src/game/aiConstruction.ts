@@ -8,7 +8,7 @@ import { projectMusters } from './recruitment';
 interface Candidate { province: number; slot: number; building: BuildingId; score: number }
 
 /** Monthly priority, not an alternative construction system. All orders use the public command. */
-export function planConstruction(eco: Economy, world: World, plan: GovernanceReport, contested: ReadonlySet<number>,
+export function planConstruction(eco: Economy, world: World, plan: Pick<GovernanceReport, 'capacity' | 'burden'>, contested: ReadonlySet<number>,
   tick: number, field: number): Economy {
   if (eco.wood < 1000) return eco; // Even the cheapest researched building costs more.
   const queued = eco.constructionQueue?.length ?? 0;
@@ -17,22 +17,25 @@ export function planConstruction(eco: Economy, world: World, plan: GovernanceRep
   const eligible = eco.provinces.filter(p => p.pop > 0 && controlOf(p) >= 70 && !contested.has(p.id)
     && p.slots.includes(null) && !p.slots.some(s => (s?.monthsLeft ?? 0) > 0));
   if (!eligible.length) return eco;
-  // The cheap reserve test skips the full forecast for healthy stockpiles and fully occupied crews.
   const population = totalPop(eco);
-  const lowFood = eco.food < (population + field) * FOOD_PER_PERSON * 6 || eco.famineStreak > 0;
-  const cap = foodCap(eco);
-  let shortage = false;
-  let storagePressure = eco.food * 4 >= cap * 3 || eco.lastMonth.spoiled >= population * 10;
-  if (lowFood || eco.food + 12 * eco.lastMonth.food < 0) {
-    const projected = projectMusters(eco, field);
-    const forecast = foodProjection(projected.eco, world, tick, 12, projected.warriors);
-    shortage = forecast.some(stock => stock <= 0);
-    storagePressure ||= forecast.some(stock => stock * 4 >= cap * 3);
-  }
+  const mouths = (population + field) * FOOD_PER_PERSON;
   const shrines = eco.provinces.reduce((n, p) => n + (controlOf(p) >= 70
     ? p.slots.filter(s => s?.building === 'shrine').length : 0), 0);
   const constrained = plan.burden + 1 >= plan.capacity && shrines < 3;
-  if (queued >= crews && !shortage && !constrained) return eco;
+  const cap = foodCap(eco);
+  // Only an imminent shortage warrants a separate forecast here. Research and recruitment
+  // already evaluate the whole year; construction needs to decide what to start now.
+  let shortage = eco.food <= 0 || eco.famineStreak > 0;
+  let storagePressure = eco.food * 4 >= cap * 3 || eco.lastMonth.spoiled >= population * 10;
+  if (!shortage && (eco.food < mouths * 2 || eco.food + 3 * eco.lastMonth.food <= 0)) {
+    const projected = projectMusters(eco, field);
+    const forecast = foodProjection(projected.eco, world, tick, 3, projected.warriors);
+    shortage = forecast.some(stock => stock <= 0);
+    storagePressure ||= forecast.some(stock => stock * 4 >= cap * 3);
+  }
+  // Do not fill waiting places with routine projects: idle orders cost wood, block slots,
+  // and add daily queue work. Use the extra places only during a genuine crisis.
+  if (queued >= crews && !shortage && plan.burden <= plan.capacity) return eco;
   const needsStone = constrained && eco.stone < buildingDef('shrine').stone * 100;
   const candidates: Candidate[] = [];
   for (const p of eligible) {

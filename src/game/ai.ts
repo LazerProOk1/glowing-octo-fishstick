@@ -1,7 +1,7 @@
 import type { World } from '../sim/world/types';
 import type { Army } from './armies';
 import { buildWarCheck } from './armyPath';
-import { capitalOf, controlOf, governance, projectedSettlementLoad } from './governance';
+import { capitalOf, controlOf, governance, governanceLoad, projectedSettlementLoad } from './governance';
 import { planConstruction } from './aiConstruction';
 import { recoverTerritory, recoveryNeeded } from './aiRecovery';
 import type { Battle } from './battles';
@@ -68,21 +68,39 @@ export function stepTribes(
 ): Tribe[] {
   if (tick <= 0 || tribes.length === 0) return tribes;
   const monthly = dateOfTick(tick).day === 1;
+  // Build positions once, lazily. Several active queues must not rescan all armies separately.
+  let positions: Map<number, Set<number>> | undefined;
   let warCheck: ((a: number, b: number) => boolean) | undefined;
-  const hostile = (owner: number): Set<number> => {
-    if (!armies?.length) return new Set();
+  const empty: ReadonlySet<number> = new Set();
+  const hostile = (owner: number): ReadonlySet<number> => {
+    if (!armies.length) return empty;
+    if (!positions) {
+      positions = new Map();
+      for (const a of armies) {
+        if (a.warriors <= 0) continue;
+        let sites = positions.get(a.owner);
+        if (!sites) { sites = new Set(); positions.set(a.owner, sites); }
+        sites.add(a.province);
+      }
+    }
     const atWar = warCheck ??= buildWarCheck(tribes);
-    return new Set(armies.filter(a => a.warriors > 0 && atWar(a.owner, owner)).map(a => a.province));
+    const blocked = new Set<number>();
+    for (const [other, sites] of positions) if (atWar(other, owner)) for (const id of sites) blocked.add(id);
+    return blocked;
   };
   // Production is monthly; construction advances daily for AI as for the player.
   const daily = (tribe: Tribe): Economy => tribe.eco.constructionQueue?.length
     ? stepConstruction(tribe.eco, tick, false, hostile(tribe.id)) : tribe.eco;
   if (!monthly && !tribes.some((tribe) => tribe.settlers.length > 0)) {
     if (!tribes.some(tribe => tribe.eco.constructionQueue?.length)) return tribes;
-    return tribes.map(tribe => {
+    let changed = false;
+    const advanced = tribes.map(tribe => {
       const next = daily(tribe);
-      return next === tribe.eco ? tribe : { ...tribe, eco: next };
+      if (next === tribe.eco) return tribe;
+      changed = true;
+      return { ...tribe, eco: next };
     });
+    return changed ? advanced : tribes;
   }
   const warriorsByOwner = monthly && armies && armies.length > 0 ? armyWarriorsByOwner(armies) : undefined;
   const owners = ownersArray({ eco, tribes, vis });
@@ -119,11 +137,16 @@ export function stepTribes(
   for (let i = 0; i < moved.length; i++) {
     let tribe = planned[i]!;
     if (tribe.eco.provinces.length === 0) continue;
-    const contested = hostile(tribe.id);
-    for (const battle of battles) if (tribe.eco.provinces.some(p => p.id === battle.province)) contested.add(battle.province);
-    let load = governance(tribe.eco, world);
+    const threats = hostile(tribe.id);
+    const contested = battles.length ? new Set([...threats, ...battles.map(b => b.province)]) : threats;
+    // The full sorted allocation is needed only for a troubled nation. Healthy owners use the fast BFS.
+    const troubled = tribe.eco.provinces.some(p => controlOf(p) < 70);
+    const detail = troubled ? governance(tribe.eco, world) : null;
+    let load = detail ?? governanceLoad(tribe.eco, world);
     const field = warriorsByOwner?.get(tribe.id) ?? 0;
-    const recovered = recoverTerritory({ eco, tribes: planned, settlers, armies, battles }, tribe, world, load, tick, contested);
+    const recovered = detail
+      ? recoverTerritory({ eco, tribes: planned, settlers, armies, battles }, tribe, world, detail, tick, contested)
+      : null;
     if (recovered) {
       const before = tribe;
       planned = recovered;
@@ -135,7 +158,7 @@ export function stepTribes(
           reserved.add(p.id); // Do not recolonise an evacuated site in the same decision step.
         }
       }
-      load = governance(tribe.eco, world);
+      load = governanceLoad(tribe.eco, world);
     }
     let economy = planConstruction(tribe.eco, world, load, contested, tick, field);
     if (economy.authority * 5 < authorityCap(economy) * 2

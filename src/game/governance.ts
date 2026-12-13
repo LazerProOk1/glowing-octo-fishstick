@@ -95,7 +95,9 @@ let distOf = new Int32Array(0);
 const queueOf: number[] = [];
 
 /** `capacity` and `burden` of `governance()` without the per-province allocation (same rules, same numbers). */
-export function governanceLoad(eco: Pick<Economy, 'provinces' | 'capitalId'>, world: World): Pick<GovernanceReport, 'capacity' | 'burden'> {
+export function governanceLoad(eco: Pick<Economy, 'provinces' | 'capitalId'>, world: World,
+  distances?: Map<number, number>,
+): Pick<GovernanceReport, 'capacity' | 'burden'> {
   const size = world.provinces.length;
   if (stampOf.length < size) { stampOf = new Uint32Array(size); distOf = new Int32Array(size); loadStamp = 0; }
   // `own` marks members with stamp+1, BFS-reached ones with stamp+2.
@@ -115,6 +117,11 @@ export function governanceLoad(eco: Pick<Economy, 'provinces' | 'capitalId'>, wo
       distOf[n] = distOf[id]! + 1;
       queueOf.push(n);
     }
+  }
+  // Optional caller-owned snapshot; never expose the reusable stamped buffers.
+  if (distances) {
+    distances.clear();
+    for (const id of queueOf) distances.set(id, distOf[id]!);
   }
   let pop = 0;
   let shrines = 0;
