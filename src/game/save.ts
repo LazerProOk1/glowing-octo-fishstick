@@ -362,6 +362,7 @@ export function validSaveNeighboursForWorld(save: GameSave, world: World): boole
       if (event.kind === 'choiceMade') return event.tribe === undefined || known(event.tribe);
       if (event.kind === 'neighbourChoice') return known(event.tribe) && (event.province === undefined || land(event.province));
       if (event.kind === 'tribeRumours') return known(event.tribe) && land(event.province);
+      if (event.kind === 'knownTribeEraAdvanced') return known(event.tribe) && event.tick <= save.clock.tick;
       if (ARMY_EVENT_KINDS.includes(event.kind)) {
         if ('province' in event && !land(event.province)) return false;
         if ('enemy' in event && event.enemy !== 1 && !known(event.enemy)) return false;
