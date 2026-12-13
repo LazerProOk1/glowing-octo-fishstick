@@ -7,7 +7,7 @@ import type { Tribe } from '../tribes';
 import { TECH_IDS, techDef, type TechId } from '../../content/technologies';
 import { chooseAiResearch, type ResearchAiInputs } from './ai';
 import type { ResearchContact } from './diffusion';
-import { forgetResearchOwner } from './diffusion';
+import { forgetResearchOwner, refreshResearchIntel } from './diffusion';
 import { newResearch, type ResearchState } from './state';
 import type { PracticeCounts, ResearchInputs } from './speed';
 import { stepResearchWorld, type ResearchWorldOwner } from './world';
@@ -79,6 +79,7 @@ function applicability(eco: Economy, world: World, counts: PracticeCounts): Tech
 
 function aiInputs(
   tribe: Tribe, world: World, armies: readonly Army[], contacts: number, tick: number, previous?: Tribe,
+  immediateThreat = false,
 ): ResearchAiInputs {
   const eco = tribe.eco;
   const base = researchInputs(eco, world, armies, tribe.id, contacts);
@@ -86,7 +87,7 @@ function aiInputs(
   const warriors = armies.reduce((sum, a) => sum + (a.owner === tribe.id ? a.warriors : 0), 0);
   return {
     ...base, foodForecastMonths: foodForecast(eco, world, tick, warriors),
-    authorityBalance: eco.lastMonth.authority, atWar, immediateThreat: false,
+    authorityBalance: eco.lastMonth.authority, atWar, immediateThreat,
     recentPopulationLosses: previous !== undefined && totalPop(previous.eco) > base.population,
     newSevereCrisis: previous !== undefined && (
       (base.famine && previous.eco.famineStreak === 0) || (base.unrest && !previous.eco.unrest)
@@ -160,11 +161,17 @@ export function stepEconomyResearch(
   if (totalPop(eco) <= 0) return { eco, tribes: [...tribes] };
   const contacts = researchContacts(eco, living, world, previous);
   const count = (id: number): number => contacts.filter((c) => c.a === id || c.b === id).length;
+  const threat = (t: Tribe): boolean => {
+    const near = new Set(t.eco.provinces.flatMap(({ id }) => [id, ...(world.provinces[id]?.neighbors ?? [])]));
+    const foes = new Set(contacts.filter((c) => c.relation === 'war' && (c.a === t.id || c.b === t.id))
+      .map((c) => c.a === t.id ? c.b : c.a));
+    return armies.some((a) => foes.has(a.owner) && near.has(a.province) && (a.gatherDays ?? 0) === 0);
+  };
   const owners: ResearchWorldOwner[] = [
     { id: 1, kind: 'player', state: researchOf(eco), inputs: researchInputs(eco, world, armies, 1, count(1)) },
     ...living.map((t): ResearchWorldOwner => ({
       id: t.id, kind: 'ai', state: researchOf(t.eco),
-      inputs: aiInputs(t, world, armies, count(t.id), tick, previous.find((p) => p.id === t.id)),
+      inputs: aiInputs(t, world, armies, count(t.id), tick, previous.find((p) => p.id === t.id), threat(t)),
     })),
   ];
   const result = stepResearchWorld(owners, contacts, eco.monthsRun, tick);
@@ -192,5 +199,22 @@ export function stepEconomyResearch(
       const updated = living.find((l) => l.id === t.id);
       return research && updated ? { ...updated, eco: { ...updated.eco, research } } : t;
     }),
+  };
+}
+
+/** First contact on an ordinary day reveals achievements, but never grants a monthly discount. */
+export function observeNewResearchContacts(
+  eco: Economy, tribes: Tribe[], world: World, previous: readonly Tribe[],
+): { eco: Economy; tribes: Tribe[] } {
+  if (!tribes.some((t) => t.met && !previous.find((p) => p.id === t.id)?.met)) return { eco, tribes };
+  const contacts = researchContacts(eco, tribes, world, previous).filter((c) => c.firstContact);
+  const owners = refreshResearchIntel([
+    { id: 1, state: researchOf(eco) },
+    ...tribes.map((t) => ({ id: t.id, state: researchOf(t.eco) })),
+  ], contacts, eco.monthsRun);
+  const states = new Map(owners.map((o) => [o.id, o.state]));
+  return {
+    eco: { ...eco, research: states.get(1)! },
+    tribes: tribes.map((t) => ({ ...t, eco: { ...t.eco, research: states.get(t.id)! } })),
   };
 }
