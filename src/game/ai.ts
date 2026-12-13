@@ -120,6 +120,7 @@ export function stepTribes(
     let tribe = planned[i]!;
     if (tribe.eco.provinces.length === 0) continue;
     const contested = hostile(tribe.id);
+    for (const battle of battles) if (tribe.eco.provinces.some(p => p.id === battle.province)) contested.add(battle.province);
     let load = governance(tribe.eco, world);
     const field = warriorsByOwner?.get(tribe.id) ?? 0;
     const recovered = recoverTerritory({ eco, tribes: planned, settlers, armies, battles }, tribe, world, load, tick, contested);

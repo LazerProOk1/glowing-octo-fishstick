@@ -293,7 +293,7 @@ export function stepArmyAi(input: StepArmyAiInput): StepArmyAiResult {
   // Phase 2: Issue movement orders to ready AI armies at war.
   const defendingAssigned = new Set<number>();
   const targetsByOwner = new Map<number, OwnerTargets>();
-  const capturePolicies = new Map<number, (id: number) => boolean>();
+  const capturePolicies = new Map<number, ReturnType<typeof conquestPolicy>>();
   let owned: number[] | null = null;
   for (let i = 0; i < armies.length; i++) {
     const army = armies[i]!;
@@ -319,11 +319,20 @@ export function stepArmyAi(input: StepArmyAiInput): StepArmyAiResult {
     }
 
     // Cache one administration snapshot per owner for all target searches in this monthly step.
-    let canCapture = capturePolicies.get(army.owner);
-    if (!canCapture) { canCapture = conquestPolicy(tribe.eco, world); capturePolicies.set(army.owner, canCapture); }
+    let policy = capturePolicies.get(army.owner);
+    if (!policy) {
+      policy = conquestPolicy(tribe.eco, world);
+      for (const a of armies) {
+        if (a.owner === army.owner && a.occupyDays > 0 && a.path.length === 0
+          && warCheck(a.owner, owners[a.province] ?? 0)) policy.commitExisting(a.province);
+      }
+      capturePolicies.set(army.owner, policy);
+    }
+    const { allows, reserve } = policy;
+    const reserveTarget = (id: number): boolean => !warCheck(army.owner, owners[id] ?? 0) || reserve(id);
     // Defend own land first; an active occupation above can finish opportunistically.
     const enemyTarget = findWeakestEnemyWithin(army, armyByProvince, world, owners, warCheck, allyCheck, ownSet,
-      id => !warCheck(army.owner, owners[id] ?? 0) || canCapture!(id));
+      id => !warCheck(army.owner, owners[id] ?? 0) || allows(id));
     const readyCount = armies.filter(a => a.owner === army.owner && a.kind !== 'militia' && a.battle === null && combatReady(a)).length;
     if (readyCount >= 2 && ownSet.has(army.province) && !defendingAssigned.has(army.owner)
       && (enemyTarget === null || !ownSet.has(enemyTarget))) {
@@ -333,9 +342,9 @@ export function stepArmyAi(input: StepArmyAiInput): StepArmyAiResult {
     }
     if (enemyTarget !== null && (ownSet.has(enemyTarget) || !defendingAssigned.has(army.owner))) {
       if (ownSet.has(enemyTarget)) defendingAssigned.add(army.owner);
-      if (enemyTarget === army.province) continue;
-      const route = findArmyPath(world, army.province, enemyTarget, enter);
-      if (route) {
+      if (enemyTarget === army.province && reserveTarget(enemyTarget)) continue;
+      const route = enemyTarget === army.province ? null : findArmyPath(world, army.province, enemyTarget, enter);
+      if (route && reserveTarget(enemyTarget)) {
         armies[i] = applyTaskRoute(army, route, ownSet.has(enemyTarget) ? 'defend' : 'march', world);
         continue;
       }
@@ -351,13 +360,13 @@ export function stepArmyAi(input: StepArmyAiInput): StepArmyAiResult {
     let targets = targetsByOwner.get(army.owner);
     if (!targets) {
       owned ??= ownedProvinces(owners);
-      targets = ownerTargets(army.owner, owned, world, owners, warCheck, allyCheck, defendedByOwner, playerArmyWithin3, canCapture);
+      targets = ownerTargets(army.owner, owned, world, owners, warCheck, allyCheck, defendedByOwner, playerArmyWithin3, allows);
       targetsByOwner.set(army.owner, targets);
     }
     const provRoute = findEnemyProvinceTarget(army, world, targets);
-    if (provRoute && provRoute.length > 0) {
+    if (provRoute && provRoute.length > 0 && reserve(provRoute[provRoute.length - 1]!)) {
       armies[i] = applyTaskRoute(army, provRoute, 'march', world);
-    } else if (provRoute && provRoute.length === 0) {
+    } else if (provRoute && provRoute.length === 0 && reserve(army.province)) {
       armies[i] = { ...army, task: 'march', target: null, path: [], daysLeft: 0 };
     } else if (!ownSet.has(army.province)) {
       // No planned conquest fits the budget: bring a foreign expedition home, not to another enemy town.

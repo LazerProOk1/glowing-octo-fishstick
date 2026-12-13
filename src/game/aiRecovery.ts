@@ -20,15 +20,16 @@ export function canStartExpansionWar(eco: Economy, world: World): boolean {
  * Connecting other holdings can only lower this estimate. Reuse one capital BFS per owner,
  * not one projected governance calculation per enemy province or search node.
  */
-export function conquestPolicy(eco: Economy, world: World): (target: number) => boolean {
+export function conquestPolicy(eco: Economy, world: World) {
   const plan = governance(eco, world);
   const own = new Set(eco.provinces.map(p => p.id));
   const distances = new Map(plan.provinces.map(p => [p.id, p.distance]));
-  const memo = new Map<number, boolean>();
+  const memo = new Map<number, number>();
+  const reserved = new Set<number>();
   const recovering = recoveryNeeded(eco, plan);
-  return target => {
-    if (own.has(target)) return true;
-    if (recovering) return false;
+  let plannedBurden = 0;
+  const cost = (target: number): number => {
+    if (own.has(target)) return 0;
     const cached = memo.get(target);
     if (cached !== undefined) return cached;
     let distance: number | null = null;
@@ -36,10 +37,26 @@ export function conquestPolicy(eco: Economy, world: World): (target: number) => 
       const d = distances.get(id);
       if (d != null && (distance === null || d + 1 < distance)) distance = d + 1;
     }
-    const allowed = 4 * (plan.burden + provinceBurden(distance, 40)) <= 5 * plan.capacity;
-    memo.set(target, allowed);
-    return allowed;
+    const burden = provinceBurden(distance, 40);
+    memo.set(target, burden);
+    return burden;
   };
+  const fits = (burden: number) => 4 * (plan.burden + burden) <= 5 * plan.capacity;
+  // Search goals remain stable for the whole monthly pass (including cached paths).
+  const allows = (target: number) => own.has(target) || (!recovering && fits(cost(target)));
+  const commitExisting = (target: number): void => {
+    if (own.has(target) || reserved.has(target)) return;
+    reserved.add(target);
+    plannedBurden += cost(target);
+  };
+  const reserve = (target: number): boolean => {
+    if (!allows(target)) return false;
+    if (own.has(target) || reserved.has(target)) return true;
+    if (!fits(plannedBurden + cost(target))) return false;
+    commitExisting(target);
+    return true;
+  };
+  return { allows, reserve, commitExisting };
 }
 
 type RecoveryState = RelocationWorldState & Pick<AbandonState, 'settlers'>;

@@ -20,17 +20,20 @@ export function planConstruction(eco: Economy, world: World, plan: GovernanceRep
   // The cheap reserve test skips the full forecast for healthy stockpiles and fully occupied crews.
   const population = totalPop(eco);
   const lowFood = eco.food < (population + field) * FOOD_PER_PERSON * 6 || eco.famineStreak > 0;
+  const cap = foodCap(eco);
   let shortage = false;
-  if (lowFood) {
+  let storagePressure = eco.food * 4 >= cap * 3 || eco.lastMonth.spoiled >= population * 10;
+  if (lowFood || eco.food + 12 * eco.lastMonth.food < 0) {
     const projected = projectMusters(eco, field);
-    shortage = foodProjection(projected.eco, world, tick, 12, projected.warriors).some(stock => stock <= 0);
+    const forecast = foodProjection(projected.eco, world, tick, 12, projected.warriors);
+    shortage = forecast.some(stock => stock <= 0);
+    storagePressure ||= forecast.some(stock => stock * 4 >= cap * 3);
   }
   const shrines = eco.provinces.reduce((n, p) => n + (controlOf(p) >= 70
     ? p.slots.filter(s => s?.building === 'shrine').length : 0), 0);
   const constrained = plan.burden + 1 >= plan.capacity && shrines < 3;
   if (queued >= crews && !shortage && !constrained) return eco;
   const needsStone = constrained && eco.stone < buildingDef('shrine').stone * 100;
-  const storagePressure = eco.food * 4 >= foodCap(eco) * 3 || eco.lastMonth.spoiled >= population * 10;
   const candidates: Candidate[] = [];
   for (const p of eligible) {
     const slot = p.slots.indexOf(null);

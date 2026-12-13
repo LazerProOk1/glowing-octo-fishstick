@@ -1,16 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { stepTribes } from '../../src/game/ai';
 import { planConstruction } from '../../src/game/aiConstruction';
 import { conquestPolicy, recoverTerritory, recoveryNeeded } from '../../src/game/aiRecovery';
 import { stepArmyAi } from '../../src/game/armyAi';
 import type { Army } from '../../src/game/armies';
-import { dateOfTick } from '../../src/game/calendar';
 import { constructionCrews, queueBuilding } from '../../src/game/construction';
 import { newEconomy, type Economy } from '../../src/game/economy';
 import { governance, strengthenControl } from '../../src/game/governance';
 import { orderWorldRelocation } from '../../src/game/relocationWorld';
-import { stepRelations } from '../../src/game/raids';
-import { stepSecession } from '../../src/game/secession';
+import { newScouts } from '../../src/game/scouts';
+import { stepDay, type DayState } from '../../src/ui/sessionStep';
 import { newResearch } from '../../src/game/tech/state';
 import type { Tribe } from '../../src/game/tribes';
 import { startVisibility } from '../../src/game/visibility';
@@ -26,44 +24,41 @@ const army = (province: number, owner = 2): Army => ({
 });
 
 describe('AI recovery and shared commands', () => {
-  it('releases an unsustainable enclave before secession and does not recapture it in a three-year bot run', () => {
+  it('releases unsustainable enclaves before secession and avoids repeated capture and loss in a three-year bot run', () => {
     const world = line(12);
     const player = newEconomy(world, [11]);
     const initial = newEconomy(world, [0, 1, 2, 8, 9]);
     const eco = { ...initial, authority: 5000, food: 100_000,
-      provinces: initial.provinces.map(p => p.id >= 8 ? { ...p, control: 18, lowControlMonths: 2 } : p) };
+      provinces: initial.provinces.map(p => p.id >= 8 ? { ...p, control: 35, lowControlMonths: 0 } : p) };
     expect(governance(eco, world).overload).toBe(6);
-    let tribes = [nation(eco)];
-    let armies: Army[] = [];
-    let playerEco = player;
-    const vis = startVisibility(world, [11]);
-    let firstRelease = false;
-    const ownership = new Map<number, number[]>([[8, [2]], [9, [2]]]);
+    let state: DayState = { eco: player, tribes: [nation(eco)], armies: [], battles: [],
+      scouts: newScouts(), settlers: [], vis: startVisibility(world, [11]) };
+    const ownership = new Map<number, boolean[]>([[8, [true]], [9, [true]]]);
+    const released = new Set<number>();
     for (let tick = 1; tick <= 3 * 365; tick++) {
-      tribes = stepTribes(tribes, world, playerEco, vis, [], tick, armies);
-      if (dateOfTick(tick).day !== 1) continue;
-      const before = tribes.find(t => t.id === 2)!;
-      if (tick === 31) {
-        expect(before.eco.events.some(e => e.kind === 'provinceReleased')).toBe(true);
-        firstRelease = true;
-      }
-      ({ eco: playerEco, tribes } = stepSecession(playerEco, tribes, world, tick, armies));
-      // Exercise real diplomacy and army planning, including the release pact.
-      playerEco = { ...playerEco, monthsRun: before.eco.monthsRun };
-      ({ eco: playerEco, tribes } = stepRelations({ eco: playerEco, tribes, armies, tick }, world));
-      ({ tribes, armies } = stepArmyAi({ eco: playerEco, tribes, armies, world, tick }));
+      state = stepDay(state, world, tick);
+      const parent = state.tribes?.find(t => t.id === 2);
+      expect(parent).toBeDefined();
+      for (const e of parent!.eco.events) if (e.kind === 'provinceReleased') released.add(e.province);
+      // Track real ownership every day, including captures between monthly decisions.
       for (const [id, history] of ownership) {
-        const owner = tribes.find(t => t.eco.provinces.some(p => p.id === id))?.id ?? 0;
-        if (history.at(-1) !== owner) history.push(owner);
+        const owned = parent!.eco.provinces.some(p => p.id === id);
+        if (history.at(-1) !== owned) history.push(owned);
       }
+      if (tick === 31) {
+        const child = state.tribes?.find(t => t.parent === 2 && t.origin === 9);
+        expect(child?.releasePactUntil).toBe(parent!.eco.monthsRun + 24);
+        expect(released.has(9)).toBe(true);
+      }
+      if (tick === 61) expect(released.has(8)).toBe(true);
     }
-    const parent = tribes.find(t => t.id === 2)!;
-    expect(firstRelease).toBe(true);
-    expect(parent.eco.events.some(e => e.kind === 'provinceReleased')).toBe(true);
+    const parent = state.tribes!.find(t => t.id === 2)!;
+    expect([...released].sort((a, b) => a - b)).toEqual(expect.arrayContaining([8, 9]));
     expect(governance(parent.eco, world).overload).toBeLessThan(6);
     for (const history of ownership.values()) {
-      expect(history.slice(1)).not.toContain(2);
-      expect(history.length).toBeGreaterThan(1);
+      // A later sustainable reconquest is allowed, but a second loss is a collapse cycle.
+      expect(history.slice(0, 2)).toEqual([true, false]);
+      expect(history.length).toBeLessThanOrEqual(3);
     }
     expect(parent.eco.provinces.some(p => p.id === 0)).toBe(true);
   });
@@ -101,6 +96,7 @@ describe('AI recovery and shared commands', () => {
 
   it('keeps construction within crew plus two waiting orders and uses actual researched prices', () => {
     const world = line(10);
+    world.biomes = world.biomes.map(b => b.economy ? { ...b, economy: { ...b.economy, food: 1 } } : b);
     const base = newEconomy(world, [0, 1, 2, 3, 4, 5]);
     const eco = { ...base, food: 0, wood: 30_000, stone: 10_000,
       research: { ...newResearch(), completed: { B02: 1 } } };
@@ -112,6 +108,17 @@ describe('AI recovery and shared commands', () => {
     expect(next.constructionQueue!.every(o => o.paidWood === 3800)).toBe(true);
   });
 
+  it('reserves the same conquest only once and limits distinct targets cumulatively', () => {
+    const world = line(12);
+    const base = newEconomy(world, [0, 1, 2]);
+    // Capacity 7, burden 3, maximum planned burden 8 (125% rounded down).
+    const policy = conquestPolicy(base, world);
+    expect(policy.reserve(3)).toBe(true); // connected: +2
+    expect(policy.reserve(3)).toBe(true); // same destination, no duplicate reservation
+    expect(policy.allows(5)).toBe(true); // disconnected: +5, alone fits
+    expect(policy.reserve(5)).toBe(false); // jointly exceeds capacity
+  });
+
   it('declines further offensive orders during overload but can defend its own land', () => {
     const world = line(12);
     const player = newEconomy(world, [3, 4]);
@@ -119,8 +126,8 @@ describe('AI recovery and shared commands', () => {
     const eco = { ...base, provinces: base.provinces.map(p => p.id >= 8 ? { ...p, control: 30 } : p) };
     const policy = conquestPolicy(eco, world);
     expect(recoveryNeeded(eco, governance(eco, world))).toBe(true);
-    expect(policy(2)).toBe(true);
-    expect(policy(3)).toBe(false);
+    expect(policy.allows(2)).toBe(true);
+    expect(policy.allows(3)).toBe(false);
     const tribe = { ...nation(eco), relation: 'war' as const };
     const defended = stepArmyAi({ eco: player, tribes: [tribe], armies: [army(2)], world });
     expect(defended.armies.find(a => a.owner === 2)).toMatchObject({ task: 'defend', target: null });
