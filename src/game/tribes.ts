@@ -45,6 +45,8 @@ export interface Tribe {
   /** Peaceful release by another AI owner: non-aggression with parent until this economic month. */
   releasePactUntil?: number;
   tribute?: Tribute;
+  /** Original monthly demand in hundredths, retained only during the resulting war. */
+  refusedTributeFood?: number;
   wars?: number[];
   allies?: number[];
   memory?: AttitudeMemory[];

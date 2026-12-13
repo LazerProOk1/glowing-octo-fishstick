@@ -13,3 +13,20 @@
   fallen record (legacy missing origin uses the existing spawn fallback). Original
   tribes start in connected land components and cannot cross water in stage 2.
   No regeneration of the starting roster is introduced into the monthly hot path.
+
+- Ruling: a hostile neighbour may demand tribute only on a shared frontier, at
+  the existing 1.5:1 ready-strength threshold, and when its existing recovery
+  policy permits a voluntary war. Recheck strength when resolving the offer.
+  Refusal starts a war as before, but stores the original food demand on that
+  tribe. A stronger creditor will not accept white peace just because twelve
+  months elapsed; tribute peace costs at least the original monthly demand for
+  the existing 36-month term. Normal wars retain the existing peace rules.
+  When the player reverses the balance, normal peace terms apply again.
+- Ruling: during an ultimatum war a stronger creditor raids an exposed frontier
+  at least once per monthly pass if a raid is possible, using the existing
+  three-attempt budget and losses. A creditor's own home guard does not prevent
+  its outgoing abstract raid, but player army coverage and ongoing battles
+  still prevent it. No troops, food or additional raid events are fabricated.
+  Cost if wrong: adjust the raid pressure rule after bot tests and playtesting.
+  The original demand is optional in saves; wars already in progress in older
+  saves keep ordinary-war terms because their old offer amount is unavailable.

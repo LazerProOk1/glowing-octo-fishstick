@@ -3,7 +3,8 @@ import { createRng } from '../sim/rng';
 import type { Army } from './armies';
 import type { DiplomacyState } from './diplomacy';
 import { pushEvents, report, type Economy } from './economy';
-import { armyWarriorsByOwner, strengthHundredths } from './strength';
+import { armyWarriorsByOwner, readyWarriorsByOwner, strengthHundredths } from './strength';
+import { canDemandPlayerTribute, tributePressure } from './relationsPolicy';
 import { changeAttitude, type Relation, type Tribe, type Tribute } from './tribes';
 
 export type PeaceKind = 'white' | 'tribute';
@@ -106,6 +107,7 @@ export function beginWar<T extends DiplomacyState>(state: T, id: number, by: Sid
   delete next.tribute;
   delete next.tributeMonths;
   delete next.lastOfferMonth;
+  delete next.refusedTributeFood;
   const events: RelationEvent[] = [{ kind: 'warDeclared', tick, tribe: id, by }];
   if (tribe.tribute && tribe.tribute.until > month) {
     events.push({ kind: 'tributeEnds', tick, tribe: id, payer: tribe.tribute.payer });
@@ -165,6 +167,7 @@ export function peaceError(state: DiplomacyState, id: number, kind: PeaceKind): 
   if (state.eco.monthsRun < firstPeaceMonth(tribe, state.eco.monthsRun)) return 'tooSoon';
   if (kind === 'white') {
     const [own, other] = powerPair(state.eco, tribe, state.armies);
+    if (tributePressure(tribe, own, other)) return 'refused';
     return months >= 12 || other < own ? null : 'refused';
   }
   if (kind !== 'tribute') return 'refused';
@@ -179,10 +182,12 @@ function makePeace<T extends RelationState>(state: T, tribe: Tribe, kind: PeaceK
   };
   delete next.warSince;
   delete next.lastOfferMonth;
+  delete next.refusedTributeFood;
   const events: RelationEvent[] = [{ kind: 'peaceMade', tick, tribe: tribe.id, peaceKind: kind }];
   if (payer) {
     next.tribute = {
-      payer, food: tributeFood(payer === 'player' ? eco : tribe.eco, world, PEACE_TRIBUTE_PERCENT, TRIBUTE_MIN_FOOD),
+      payer, food: Math.max(payer === 'player' ? tribe.refusedTributeFood ?? 0 : 0,
+        tributeFood(payer === 'player' ? eco : tribe.eco, world, PEACE_TRIBUTE_PERCENT, TRIBUTE_MIN_FOOD)),
       until: month + PEACE_TRIBUTE_MONTHS,
     };
     if (payer === 'player') delete next.tributeMonths;
@@ -296,8 +301,21 @@ export function resolveRelationChoice<T extends RelationState>(
     const kind = extra ? extra.peaceKind : pending.peaceKind ?? 'white';
     // An incoming offer retains its original, symmetric 80% acceptance threshold.
     const payer = kind === 'tribute' ? tributePayer(eco, target, state.armies, 8) ?? undefined : undefined;
+    if (kind === 'white' && target.refusedTributeFood !== undefined) {
+      const [own, other] = powerPair(eco, target, state.armies);
+      if (tributePressure(target, own, other)) return next;
+    }
     return kind === 'white' || payer ? makePeace(next, target, kind, payer) : next;
   }
   if (demandError(tribe, eco.monthsRun)) return next;
-  return index === 0 ? imposeTribute(next, tribe, 'player') : beginWar(next, tribeId, 'tribe');
+  // A stale offer must not force a payment or war once the creditor has lost its advantage.
+  const ready = state.armies?.length ? readyWarriorsByOwner(state.armies) : undefined;
+  const own = strengthHundredths(eco, ready?.get(1) ?? 0);
+  const other = strengthHundredths(tribe.eco, ready?.get(tribeId) ?? 0);
+  if (!canDemandPlayerTribute(own, other)) return next;
+  if (index === 0) return imposeTribute(next, tribe, 'player');
+  const food = tributeFood(eco, state.world);
+  const war = beginWar(next, tribeId, 'tribe');
+  return { ...war, tribes: war.tribes.map(t => t.id === tribeId && t.relation === 'war'
+    ? { ...t, refusedTributeFood: food } : t) };
 }

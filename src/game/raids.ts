@@ -6,6 +6,7 @@ import type { DiplomacyState } from './diplomacy';
 import { foodCap, pushEvents, type Economy } from './economy';
 import { beginWar, PEACE_MIN_MONTHS, relationOf, type PeaceKind, type RelationEvent } from './relations';
 import { combatReady } from './militia';
+import { aiPeaceKind, canDemandPlayerTribute, tributeRaidPressure } from './relationsPolicy';
 import { readyWarriorsByOwner, strength } from './strength';
 import type { Tribe } from './tribes';
 import { hasReleasePact } from './territoryRelease';
@@ -218,6 +219,7 @@ function resolveRaids(
       const power = powers.get(attacker)!;
       if (power <= 0 || (attempts.get(attacker) ?? 0) >= MAX_RAIDS) continue;
       const defense = powers.get(defender)!;
+      const pressure = defender === PLAYER && tributeRaidPressure(tribes.get(attacker), defense, power);
       const chance = (defense > 0 ? Math.max(5, Math.min(60, 30 * power / defense)) : 60) / 2;
       // Stable variation spreads attempts over the whole frontier instead of always targeting the first provinces.
       const order = edges.map(([first, second]) => {
@@ -229,12 +231,12 @@ function resolveRaids(
       let people = 0;
       let food = 0;
       for (const { from, to, draw } of order) {
-        if (defenderZone?.has(from) || defenderZone?.has(to) || homeGuard?.has(from) || homeGuard?.has(to)
+        if (defenderZone?.has(from) || defenderZone?.has(to) || (!pressure && (homeGuard?.has(from) || homeGuard?.has(to)))
           || armyZones.battles.has(from) || armyZones.battles.has(to)) continue;
         const used = attempts.get(attacker) ?? 0;
         if (used >= MAX_RAIDS) break;
         attempts.set(attacker, used + 1);
-        if (draw.next() * 100 >= chance) continue;
+        if (draw.next() * 100 >= chance && !(pressure && count === 0)) continue;
         const losses = raid(economies, attacker, defender, from, to);
         count++;
         people += losses.people;
@@ -253,6 +255,7 @@ function safeFromWar(tribe: Tribe, month: number): boolean {
 
 function offerChoice(
   eco: Economy, tribes: Map<number, Tribe>, powers: ReadonlyMap<number, number>, tick: number,
+  bordering: ReadonlySet<number>, canExpand: (tribe: Tribe) => boolean,
 ): Economy {
   if (eco.pending !== null || (eco.pendingContacts?.length ?? 0) > 0) return eco;
   const month = eco.monthsRun;
@@ -264,14 +267,14 @@ function offerChoice(
     const power = powers.get(id)!;
     const warMonths = month - (warSince ?? month);
     if (relation === 'war' && warMonths >= PEACE_MIN_MONTHS) {
-      const peaceKind: PeaceKind | undefined = power !== player && Math.min(power, player) * 10 <= Math.max(power, player) * 7
-        ? 'tribute' : warMonths >= 12 || power < player ? 'white' : undefined;
+      const peaceKind = aiPeaceKind(tribe, warMonths, player, power);
       if (!peaceKind) continue;
       tribes.set(id, { ...tribe, lastOfferMonth: month });
       peace.push({ tribe: id, peaceKind });
       continue;
     }
-    if (peace.length === 0 && !safeFromWar(tribe, month) && !tribute && attitude < 0 && power > 0 && power * 2 >= player * 3) {
+    if (peace.length === 0 && !safeFromWar(tribe, month) && !tribute && attitude < 0
+      && bordering.has(id) && canDemandPlayerTribute(player, power) && canExpand(tribe)) {
       tribes.set(id, { ...tribe, lastOfferMonth: month });
       return { ...eco, pending: { id: 'tributeDemand', province: null, tick, tribe: id, month } };
     }
@@ -338,10 +341,11 @@ export function stepRelations(state: DiplomacyState, world: World): { eco: Econo
   };
   formAlliances(tribes, powers, tick, events);
   declareTribeWars(tribes, before, borders, powers, rng, month, tick, events, canExpand);
-  const player = offerChoice(state.eco, tribes, powers, tick);
+  const bordering = new Set(borders.filter(({ a }) => a === PLAYER).map(({ b }) => b));
+  const player = offerChoice(state.eco, tribes, powers, tick, bordering, canExpand);
   const afterDeclarations = warsAgainstPlayer(
     { eco: player, tribes: [...tribes.values()], tick },
-    new Set(borders.filter(({ a }) => a === PLAYER).map(({ b }) => b)), powers, canExpand,
+    bordering, powers, canExpand,
   );
   economies.set(PLAYER, afterDeclarations.eco);
   for (const tribe of afterDeclarations.tribes) tribes.set(tribe.id, tribe);

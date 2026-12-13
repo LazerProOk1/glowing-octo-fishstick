@@ -40,6 +40,7 @@ import { migrateConstruction, validConstructionQueue } from './saveConstruction'
 // 14: optional research state, validated whenever present. Optional governance fields (capitalId, control,
 //     lowControlMonths, lastControlActionTick) default to legacy semantics and need no bump.
 //     Optional constructionQueue: absent in older saves, rebuilt from reserved slots on load; no bump.
+//     Optional refusedTributeFood on warring tribes: absent for ordinary and pre-fix wars.
 export const SAVE_VERSION = 14;
 
 /** The game state of one world; the world itself is regenerated from its params (`worldKey`). */
@@ -267,6 +268,8 @@ function validRelations(v: Obj): boolean {
   return oneOf(['peace', 'war', 'truce'], v.relation)
     && optMonth(v.warSince) && optMonth(v.truceUntil) && optMonth(v.pactUntil) && optMonth(v.lastOfferMonth) && optMonth(v.releasePactUntil)
     && (v.relation !== 'war' || v.warSince !== undefined) && (v.relation !== 'truce' || v.truceUntil !== undefined)
+    && (v.refusedTributeFood === undefined || (v.relation === 'war' && isNonnegativeInt(v.refusedTributeFood)
+      && v.refusedTributeFood >= 100 && v.refusedTributeFood % 100 === 0))
     && (tribute === undefined || (isObj(tribute) && onlyKeys(tribute, ['payer', 'food', 'until'])
       && oneOf(SIDES, tribute.payer) && isNonnegativeInt(tribute.food) && isNonnegativeInt(tribute.until)))
     && others(v.wars) && others(v.allies)
