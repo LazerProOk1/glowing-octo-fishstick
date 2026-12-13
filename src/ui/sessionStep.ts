@@ -23,7 +23,7 @@ import { sameVisibility, updateVisibility } from '../game/visibility';
 import type { World } from '../sim/world/types';
 import { stepArmyDay } from './armySession';
 import { stepSessionHistory } from './sessionHistory';
-import { reconcileMusters, stepMusters } from '../game/recruitment';
+import { contested, reconcileMusters, stepMusters } from '../game/recruitment';
 
 export interface DayState {
   eco: Economy;
@@ -66,7 +66,9 @@ export function stepDay(
   const previousTribes = tribes;
   const month = eco.monthsRun;
   const playerWarriors = armies.length > 0 ? (armyWarriorsByOwner(armies).get(1) ?? 0) : 0;
-  eco = stepEconomy(eco, world, tick, true, playerWarriors);
+  const blocked = eco.constructionQueue?.length && armies.length
+    ? new Set(eco.provinces.filter(p => contested({ armies, tribes }, 1, p.id)).map(p => p.id)) : undefined;
+  eco = stepEconomy(eco, world, tick, true, playerWarriors, 0, blocked);
   const newMonth = eco.monthsRun !== month;
   if (newMonth) eco = nextQueuedContact(eco, tick);
   const count = eco.provinces.length;

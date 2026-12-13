@@ -1,5 +1,6 @@
 import type { World } from '../sim/world/types';
 import type { Economy, Slot } from './economy';
+import { canQueueBuilding, queueBuilding } from './construction';
 
 export type BuildingId = 'farm' | 'sawmill' | 'quarry' | 'housing' | 'granary' | 'shrine';
 
@@ -70,45 +71,25 @@ export function expandSlots(slots: readonly (Slot | null)[], cellCount: number, 
 
 export type BuildError = 'notOwn' | 'badSlot' | 'slotBusy' | 'maxReached' | 'noWood' | 'noStone' | 'noStoneHere' | 'busy';
 
-const STOCK_PER_UNIT = 100;
-
+/** Legacy province card retains its single local order interaction until T03. */
 export function canBuild(
   eco: Economy, world: World, province: number, slot: number, building: BuildingId,
 ): BuildError | null {
-  const owned = eco.provinces.find(({ id }) => id === province);
-  const land = world.provinces[province];
-  if (!owned || !land) return 'notOwn';
+  const owned = eco.provinces.find(p => p.id === province);
+  if (!owned || !world.provinces[province]?.isLand) return 'notOwn';
   if (!Number.isInteger(slot) || slot < 0 || slot >= owned.slots.length) return 'badSlot';
   if (owned.slots[slot] !== null) return 'slotBusy';
-  if (owned.slots.some((entry) => entry !== null && entry.monthsLeft > 0)) return 'busy';
-
-  const def = buildingDef(building);
-  if (owned.slots.filter((entry) => entry?.building === building).length >= def.maxPerProvince) return 'maxReached';
-  if (building === 'quarry' && (world.biomes?.find(({ id }) => id === land.biome)?.economy?.stone ?? 0) === 0) {
-    return 'noStoneHere';
-  }
-  if (eco.wood < def.wood * STOCK_PER_UNIT) return 'noWood';
-  if (eco.stone < def.stone * STOCK_PER_UNIT) return 'noStone';
-  return null;
+  if (owned.slots.some(s => s !== null && s.monthsLeft > 0)) return 'busy';
+  const error = canQueueBuilding(eco, world, province, slot, building);
+  return error === 'queueFull' ? 'busy' : error;
 }
 
-/** Pay upfront and start building without mutating the original economy. */
+/** Legacy entry point delegates payment and slot reservation to the daily queue. */
 export function startBuilding(
   eco: Economy, world: World, province: number, slot: number, building: BuildingId,
 ): Economy | BuildError {
   const error = canBuild(eco, world, province, slot, building);
   if (error !== null) return error;
-
-  const def = buildingDef(building);
-  return {
-    ...eco,
-    wood: eco.wood - def.wood * STOCK_PER_UNIT,
-    stone: eco.stone - def.stone * STOCK_PER_UNIT,
-    provinces: eco.provinces.map((owned) => {
-      if (owned.id !== province) return owned;
-      const slots = owned.slots.slice();
-      slots[slot] = { building, monthsLeft: def.months };
-      return { ...owned, slots };
-    }),
-  };
+  const result = queueBuilding(eco, world, province, slot, building);
+  return result === 'queueFull' ? 'busy' : result;
 }

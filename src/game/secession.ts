@@ -3,6 +3,7 @@ import type { World } from '../sim/world/types';
 import { FOOD_PER_PERSON, foodCap, materialCap, newEconomy, pushEvents, totalPop, type Economy } from './economy';
 import type { Tribe } from './tribes';
 import { inheritResearch } from './tech/state';
+import { clearUnfinishedBuildings, dropConstructionIn } from './construction';
 
 export const UNREST_WARNING_MONTHS = 6;
 export const SECESSION_MONTHS = 12;
@@ -126,7 +127,7 @@ export function stepSecession(
   const secedingSet = new Set(pick.seceding);
   const originProv = eco.provinces.find(({ id }) => id === pick.origin)!;
   const restSeceding = eco.provinces.filter(({ id }) => secedingSet.has(id) && id !== pick.origin);
-  const tribeProvinces = [originProv, ...restSeceding];
+  const tribeProvinces = [originProv, ...restSeceding].map(clearUnfinishedBuildings);
   const remaining = eco.provinces.filter(({ id }) => !secedingSet.has(id));
 
   const popAll = totalPop(eco);
@@ -178,7 +179,7 @@ export function stepSecession(
     : eco.pending;
 
   const nextEco = pushEvents({
-    ...eco,
+    ...dropConstructionIn(eco, secedingSet),
     provinces: remaining,
     food: Math.max(0, eco.food - foodShare),
     wood: Math.max(0, eco.wood - woodShare),

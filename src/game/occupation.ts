@@ -4,6 +4,7 @@ import { dateOfTick } from './calendar';
 import { withWarriors } from './armyOrigins';
 import { combatReady } from './militia';
 import { cancelMuster } from './recruitment';
+import { clearUnfinishedBuildings, dropConstructionIn } from './construction';
 export { stepMilitaryReturns as stepReturningWarriors } from './militaryReturn';
 import { pushEvents, type Economy, type FallenTribe } from './economy';
 import type { GameEvent } from './events';
@@ -115,7 +116,7 @@ export function stepOccupation(input: StepOccupationInput): StepOccupationResult
         const pending = eco.pending?.province === province ? null : eco.pending;
         for (const o of eco.musterOrders ?? []) if (o.province === province) eco = cancelMuster(eco, o.id);
         eco = {
-          ...eco,
+          ...dropConstructionIn(eco, new Set([province])),
           provinces: eco.provinces.filter((p) => p.id !== province),
           pending,
 
@@ -131,7 +132,7 @@ export function stepOccupation(input: StepOccupationInput): StepOccupationResult
           let updatedLoser: Tribe = {
             ...loser,
             eco: {
-              ...loser.eco,
+              ...dropConstructionIn(loser.eco, new Set([province])),
               provinces: loser.eco.provinces.filter((p) => p.id !== province),
             },
             settlers: loser.settlers.filter((group) => group.home !== province),
@@ -147,7 +148,7 @@ export function stepOccupation(input: StepOccupationInput): StepOccupationResult
     if (!movedProvince) continue;
 
     const capturedEco = {
-      ...movedProvince,
+      ...clearUnfinishedBuildings(movedProvince),
       pop: Math.floor(movedProvince.pop * 90 / 100),
       control: 40,
     };

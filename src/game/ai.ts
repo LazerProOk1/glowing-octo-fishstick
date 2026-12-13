@@ -1,6 +1,8 @@
 import type { World } from '../sim/world/types';
 import type { Army } from './armies';
-import { startBuilding, type BuildingId } from './buildings';
+import type { BuildingId } from './buildings';
+import { queueBuilding } from './construction';
+import { contested } from './recruitment';
 import { dateOfTick } from './calendar';
 import { WATER_CAPACITY, authorityCap, stepEconomy, type Economy } from './economy';
 import { holdFeast } from './feast';
@@ -24,7 +26,7 @@ function build(eco: Economy, world: World): Economy {
       if (slots.some((slot) => slot?.building === building)) continue;
       const slot = slots.indexOf(null);
       if (slot === -1) continue;
-      const result = startBuilding(eco, world, id, slot, building);
+      const result = queueBuilding(eco, world, id, slot, building);
       if (typeof result !== 'string') return result;
     }
   }
@@ -68,7 +70,15 @@ export function stepTribes(
 ): Tribe[] {
   if (tick <= 0 || tribes.length === 0) return tribes;
   const monthly = dateOfTick(tick).day === 1;
-  if (!monthly && !tribes.some((tribe) => tribe.settlers.length > 0)) return tribes;
+  const blocked = (tribe: Tribe): ReadonlySet<number> | undefined => armies?.length && tribe.eco.constructionQueue?.length
+    ? new Set(tribe.eco.provinces.filter(p => contested({ armies, tribes }, tribe.id, p.id)).map(p => p.id)) : undefined;
+  if (!monthly && !tribes.some(tribe => tribe.settlers.length > 0)) {
+    if (!tribes.some(tribe => tribe.eco.constructionQueue?.length)) return tribes;
+    return tribes.map(tribe => {
+      const next = stepEconomy(tribe.eco, world, tick, false, 0, 0, blocked(tribe));
+      return next === tribe.eco ? tribe : { ...tribe, eco: next };
+    });
+  }
   const warriorsByOwner = monthly && armies && armies.length > 0 ? armyWarriorsByOwner(armies) : undefined;
   const owners = ownersArray({ eco, tribes, vis });
   // Treat active reservations as player claims in this local AI map, including arrivals already underway.
@@ -80,10 +90,8 @@ export function stepTribes(
     }
   }
   const moved = tribes.map((tribe) => {
-    const economy = monthly
-      ? stepEconomy(tribe.eco, world, tick, false, warriorsByOwner?.get(tribe.id) ?? 0, tribe.growthBonus ?? 0)
-      : tribe.eco;
-    if (tribe.settlers.length === 0) return monthly ? { ...tribe, eco: economy } : tribe;
+    const economy = stepEconomy(tribe.eco, world, tick, false, warriorsByOwner?.get(tribe.id) ?? 0, tribe.growthBonus ?? 0, blocked(tribe));
+    if (tribe.settlers.length === 0) return economy !== tribe.eco ? { ...tribe, eco: economy } : tribe;
     const known = startVisibility(world, economy.provinces.map(({ id }) => id));
     const result = stepTribeSettlers(economy, world, known, tribe.settlers, tick, owners);
     for (let i = economy.provinces.length; i < result.eco.provinces.length; i++) {
