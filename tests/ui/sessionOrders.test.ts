@@ -68,9 +68,12 @@ describe('session order lifecycle', () => {
     }
     expect(state.settlers).toEqual([]);
     expect(state.eco.relocationGroups).toEqual([]);
-    orders.draw();
+    orders.syncTravel();
     expect(map.setScouts).toHaveBeenLastCalledWith([expect.objectContaining({ id: 1 })]);
     expect(map.setScoutPaths).toHaveBeenLastCalledWith([]);
+    const calls = map.setScouts.mock.calls.length;
+    orders.syncTravel();
+    expect(map.setScouts).toHaveBeenCalledTimes(calls);
   });
 
   it('updates administrative marks only on transitions and restores them after an order', () => {

@@ -136,6 +136,7 @@ export class ScoutLayer {
     }
     for (const [id, token] of this.tokens) {
       if (keep.has(id)) continue;
+      this.container.removeChild(token.container);
       token.container.destroy({ children: true });
       this.tokens.delete(id);
     }

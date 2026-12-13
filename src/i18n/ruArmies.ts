@@ -8,6 +8,7 @@ export const ruArmies = {
 
   'army.panel': 'Войско',
   'army.name': 'Отряд {n}',
+  'army.mapWarriors': '{n} воин.',
   'army.warriors.one': '{n} воин',
   'army.warriors.few': '{n} воина',
   'army.warriors.many': '{n} воинов',
