@@ -7,6 +7,7 @@ import type { Tribe } from '../game/tribes';
 import { formatDayMonth, formatInt, formatYear, t } from '../i18n/ru';
 import { el } from './dom';
 import { icon } from './icons';
+import { calendarPresentation } from './historyModel';
 import { tribeDisplayName } from './tribeSession';
 
 /** The calendar and clock values shown by the panel. */
@@ -21,9 +22,9 @@ export function topBarState(c: Clock): {
   const date = dateOfTick(c.tick);
   const elapsedDays = MONTH_DAYS.slice(0, date.month - 1).reduce((sum, days) => sum + days, date.day - 1);
   return {
-    dayMonth: formatDayMonth(date),
-    year: formatYear(date),
-    yearProgress: elapsedDays / 365,
+    dayMonth: c.history ? calendarPresentation(c).economicLabel : formatDayMonth(date),
+    year: c.history ? calendarPresentation(c).historicalLabel : formatYear(date),
+    yearProgress: c.history ? (c.tick % 365) / 365 : elapsedDays / 365,
     season: currentSeason(c.tick),
     speed: c.speed,
     paused: c.paused,
@@ -71,6 +72,7 @@ export class TopBar {
   private readonly seasonCell = el('div', 'topbar__season');
   private readonly dayMonth = el('div', 'topbar__daymonth');
   private readonly year = el('div', 'topbar__year');
+  private readonly date = el('div', 'topbar__date');
   private readonly progress = el('div', 'topbar__progress');
   private readonly mult = el('span', 'topbar__mult');
   private readonly wars = el('div', 'topbar__wars');
@@ -94,8 +96,11 @@ export class TopBar {
     this.pauseLabel.setAttribute('aria-hidden', 'true'); // The button exposes the same state via aria-pressed.
     pauseCell.append(this.pauseBtn, this.pauseLabel);
 
-    const date = el('div', 'topbar__date');
-    date.append(this.dayMonth, this.year);
+    this.date.append(this.dayMonth, this.year);
+    this.progress.setAttribute('role', 'progressbar');
+    this.progress.setAttribute('aria-label', t('history.cycle'));
+    this.progress.setAttribute('aria-valuemin', '0');
+    this.progress.setAttribute('aria-valuemax', '100');
 
     const speed = el('div', 'topbar__speed');
     const pips = el('div', 'topbar__pips');
@@ -110,7 +115,7 @@ export class TopBar {
       pips.append(b);
     });
     speed.append(pips, this.mult);
-    this.root.append(pauseCell, this.seasonCell, date, speed, this.progress, this.wars);
+    this.root.append(pauseCell, this.seasonCell, this.date, speed, this.progress, this.wars);
     parent.append(this.root);
   }
 
@@ -170,13 +175,24 @@ export class TopBar {
 
   /** Touches the DOM only when the date, speed or pause changed. */
   update(c: Clock): void {
-    const key = `${c.tick}|${c.speed}|${c.paused}`;
+    const key = `${c.tick}|${c.speed}|${c.paused}|${c.history?.historyDayQ ?? ''}|${c.history?.boostQ ?? ''}`;
     if (key === this.last) return;
     this.last = key;
     const s = topBarState(c);
     this.updateSeason(s.season);
     this.dayMonth.textContent = s.dayMonth;
-    this.year.textContent = s.year;
+    if (this.year.textContent !== s.year) this.year.textContent = s.year;
+    if (c.history) {
+      const presentation = calendarPresentation(c);
+      this.date.title = presentation.tooltip;
+      this.date.setAttribute('aria-label', presentation.tooltip);
+      this.date.tabIndex = 0;
+    } else {
+      this.date.title = '';
+      this.date.tabIndex = -1;
+    }
+    this.root.classList.toggle('topbar--history', c.history !== undefined);
+    this.progress.setAttribute('aria-valuenow', String(Math.floor(s.yearProgress * 100)));
     this.pauseLabel.hidden = !s.paused;
     this.progress.style.width = `${100 * s.yearProgress}%`;
     this.mult.textContent = `×${SPEEDS[s.speed]}`;

@@ -8,6 +8,7 @@ import { ruRelations } from './ruRelations';
 import { ruArmies } from './ruArmies';
 import { ruOutcome } from './ruOutcome';
 import { ruWarUi } from './ruWarUi';
+import { ruBreakdown } from './ruBreakdown';
 
 /** All UI strings. No Cyrillic in literals in src/ui/*.ts — only t(key). */
 export const ru = {
@@ -21,7 +22,32 @@ export const ru = {
   ...ruArmies,
   ...ruOutcome,
   ...ruWarUi,
+  ...ruBreakdown,
   'app.title': 'Стратегия поселения',
+  'history.economicDay': 'Хоз. день: {date}',
+  'history.date': 'История: {date}',
+  'history.decadeBC': '{year}-е гг. до н. э.',
+  'history.decadeAD': '{year}-е гг. н. э.',
+  'history.month': '{month} {year}',
+  'history.monthNames': 'Январь,Февраль,Март,Апрель,Май,Июнь,Июль,Август,Сентябрь,Октябрь,Ноябрь,Декабрь',
+  'history.economicTooltip': 'Хозяйственный календарь: {date} · {season} · цикл №{cycle}',
+  'history.historicalTooltip': 'Исторический календарь: {date}',
+  'history.compression': 'Один круг сезонов ≈ {years} ист. лет',
+  'history.explanation': 'Условная дата истории. Урожай, зима, стройка и война идут по хозяйственным дням.',
+  'history.profile': 'Режим партии: {profile}',
+  'history.profile.short': 'короткий',
+  'history.profile.standard': 'стандартный',
+  'history.profile.epic': 'эпический',
+  'history.accelerated': 'История ускорена: развитие мира опережает календарь.',
+  'history.cycle': 'Хозяйственный цикл',
+  'history.stone': 'Каменный век',
+  'history.centuryBC': 'Начало {n}-го века до н. э.',
+  'history.centuryAD': 'Начало {n}-го века н. э.',
+  'history.newEra': 'Началась наша эра.',
+  'history.millenniumBC': 'Начало {n}-го тысячелетия до н. э.',
+  'history.millenniumAD': 'Начало {n}-го тысячелетия н. э.',
+  'history.unknownDate': 'Историческая дата неизвестна',
+  'history.legacy': 'В этом сохранении прежние даты сохранены; далее история идёт по новому календарю.',
 
   'loading.title': 'Генерация мира',
   'loading.seed': 'Сид',
@@ -386,55 +412,6 @@ export const ru = {
 
   'seed.words': 'Альфа,Бета,Гамма,Дельта,Эпсилон,Дзета,Эта,Тета,Йота,Каппа,Лямбда,Сигма,Омега',
 
-  // Pack data stores name keys (`nameKey`); translations live here. Other languages use the same
-  // keys in their own file (future en.ts); external pack translations are merged into this table.
-  'pack.base': 'Базовый',
-
-  'biome.ocean': 'океан',
-  'biome.coast': 'побережье',
-  'biome.lake': 'озеро',
-  'biome.plains': 'равнины',
-  'biome.forest': 'лес',
-  'biome.taiga': 'тайга',
-  'biome.tundra': 'тундра',
-  'biome.glacier': 'ледник',
-  'biome.desert': 'пустыня',
-  'biome.steppe': 'степь',
-  'biome.swamp': 'болото',
-  'biome.hills': 'холмы',
-  'biome.mountains': 'горы',
-  'biome.jungle': 'джунгли',
-  'biome.mushroom_forest': 'грибной лес',
-  'biome.magic_forest': 'магический лес',
-  'biome.ash_wastes': 'пепельные пустоши',
-  'biome.crystal_mountains': 'кристальные горы',
-  // Breakdown cards (hover explanations of the numbers).
-  'bd.way': '{way} · {n} {provinces} · {season} ×{percent} %',
-  'bd.provinces.one': 'провинция',
-  'bd.provinces.few': 'провинции',
-  'bd.provinces.many': 'провинций',
-  'bd.eat': 'Едят {people} чел.',
-  'bd.spoil': 'Портится {percent} % сверх амбаров (защищено {protected})',
-  'bd.unmet': 'Запас пуст: не хватило на {people} чел.',
-  'bd.capFood': 'Не влезает в склады',
-  'bd.capMaterial': 'Не влезает в склады (вмещают {cap})',
-  'bd.settling': 'Новая стоянка работает вполсилы · {n} {provinces}',
-  'bd.retrain': 'Переучиваются, еды вдвое меньше · {n} {provinces}',
-  'bd.work': 'Работа · {n} {provinces}',
-  'bd.flint': 'Кремневые орудия (+20 %)',
-  'bd.people': 'От людей ({people} чел.)',
-  'bd.finds': 'Находки',
-  'bd.shrines': 'Святилища ({n}, убывают)',
-  'bd.firewood': 'Дрова на зиму',
-  'bd.cold': 'Холод: не хватило дров',
-  'bd.upkeep': 'Содержание провинций сверх трёх ({provinces})',
-  'bd.bound': 'Предел власти',
-  'bd.starve': 'Умирают от голода',
-  'bd.movedIn': 'Прибудут в другие селения племени',
-  'bd.movedOut': 'Уедут из своих селений',
-  'bd.disease': 'Болезнь в этом месяце: риск до {percent} % в провинции',
-  'bd.diseaseNone': 'Болезни в этом месяце почти не угрожают.',
-  'bd.total': 'Итого за месяц',
 } as const satisfies Record<string, string>;
 export type RuKey = keyof typeof ru;
 export function t(key: RuKey): string {

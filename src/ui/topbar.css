@@ -336,3 +336,13 @@
     max-width: calc(100vw - 20px);
   }
 }
+
+/* The prominent date is historical; the smaller line describes the economic day. */
+.topbar--history .topbar__date { min-width: 190px; }
+.topbar--history .topbar__daymonth { font-size: var(--fs-s); font-weight: 400; color: var(--text-dim); }
+.topbar--history .topbar__year { font-size: var(--fs-l); font-weight: 700; color: var(--text); letter-spacing: 0; }
+.topbar--history .topbar__progress { transition: none; }
+@media (max-width: 420px) {
+  .topbar--history .topbar__date { min-width: 0; }
+  .topbar--history .topbar__year { font-size: var(--fs-s); }
+}
