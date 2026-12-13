@@ -113,7 +113,7 @@ export function stepRelocations(eco: Economy, world: World, tick: number, contes
   let result = eco;
   for (const original of eco.relocationGroups) {
     let g = original;
-    const legal = safe.has(g.target) && (g.next === null ? g.province === g.target
+    const legal = g.displacedDays === 0 && safe.has(g.target) && (g.next === null ? g.province === g.target
       : safe.has(g.next) && g.path.every(id => safe.has(id)));
     if (!legal) {
       // Only the current physical province may be outside the safe set; every entered step must be safe.

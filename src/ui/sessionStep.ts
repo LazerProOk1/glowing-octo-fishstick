@@ -12,6 +12,7 @@ import { discoverFinds } from '../game/finds';
 import { rollNeighbourChoice } from '../game/neighbourEvents';
 import { ownersArray } from '../game/owners';
 import { gameOutcome, type GameOutcome } from '../game/outcome';
+import { lostRelocations, stepWorldRelocations } from '../game/relocationWorld';
 import { stepRelations } from '../game/raids';
 import { scoutEyes, stepScouts, type Scouts } from '../game/scouts';
 import { stepSecession } from '../game/secession';
@@ -65,6 +66,7 @@ export function stepDay(
     });
   }
   const previousTribes = tribes;
+  ({ eco, tribes } = stepWorldRelocations(eco, tribes, armies, battles, world, tick));
   const month = eco.monthsRun;
   const playerWarriors = armies.length > 0 ? (armyWarriorsByOwner(armies).get(1) ?? 0) : 0;
   const atWar = tick > 0 && dateOfTick(tick).day === 1 && armies.length > 0 ? buildWarCheck(tribes) : null;
@@ -134,7 +136,9 @@ export function stepDay(
   if (tick > 0 && (armies.length > 0 || battles.length > 0 || (eco.returningWarriors?.length ?? 0) > 0 || tribes.some(t => (t.eco.returningWarriors?.length ?? 0) > 0))) {
     const beforeProvinces = eco.provinces.length;
     const beforeArmyEvents = new Set(eco.events);
+    const beforeArmyTribes = tribes;
     ({ eco, tribes, armies, battles } = stepArmyDay({ eco, tribes, armies, battles, world, tick, newMonth }));
+    if (tribes.length < beforeArmyTribes.length) eco = lostRelocations(eco, beforeArmyTribes, tribes, tick);
     if (eco.provinces.length !== beforeProvinces) {
       const own = new Set(eco.provinces.map(({ id }) => id));
       settlers = settlers.filter((group) => own.has(group.home));
