@@ -5,6 +5,11 @@ import { gameOutcome, victoryProgress } from '../../src/game/outcome';
 import { stepRelations } from '../../src/game/raids';
 import { offerPeace, resolveRelationChoice } from '../../src/game/relations';
 import { stepSecession } from '../../src/game/secession';
+import { parseGame, serializeGame } from '../../src/game/save';
+import { newScouts } from '../../src/game/scouts';
+import { startVisibility } from '../../src/game/visibility';
+import { choiceModel } from '../../src/ui/choiceModal';
+import { tribeWindowModel } from '../../src/ui/tribeWindowModel';
 import type { Tribe } from '../../src/game/tribes';
 import type { World } from '../../src/sim/world/types';
 import { line } from './saveFixtures';
@@ -83,7 +88,42 @@ describe('refusing tribute is not a cheap peace shortcut', () => {
     const agreed = resolveRelationChoice({ ...incoming, world, tick: 1080 }, 'peaceOffer', 2, 0);
     expect(agreed.tribes[0]?.tribute?.food).toBeGreaterThanOrEqual(price);
     expect(agreed.tribes[0]?.tribute?.until).toBe(72);
+    expect(agreed.tribes[0]?.refusedTributeFood).toBeUndefined();
+    const modal = choiceModel(incoming.eco, incoming.eco.pending!, world, 1080, incoming.tribes);
+    expect(modal.options[0]?.effect).toContain('Платим ' + price / 100 + ' еды в месяц · 36 мес.');
+    expect(tribeWindowModel(later.eco, later.tribes[0]!, world).peaceTribute.note)
+      .toBe('После отказа от дани требуют не меньше ' + price / 100 + ' еды в месяц на 36 мес.');
     expect(offerPeace({ ...later, eco: { ...later.eco, monthsRun: 42 } }, 2, 'white')).toBe('refused');
+  });
+
+  it('preserves the demand across a save and restores ordinary peace when the player becomes stronger', () => {
+    const { refused, price, world } = demandSetup();
+    expect(refused.tribes[0]?.refusedTributeFood).toBe(price);
+    const snapshot = { worldKey: '#seed=1', clock: { tick: 900, speed: 0 as const }, eco: refused.eco,
+      vis: startVisibility(world, [0]), scouts: newScouts(), settlers: [], tribes: refused.tribes };
+    const saved = parseGame(serializeGame(snapshot));
+    expect(saved?.tribes?.[0]?.refusedTributeFood).toBe(price);
+    if (!saved?.tribes) throw new Error('save');
+    const later = { eco: { ...saved.eco, monthsRun: 36, season: 'winter' as const }, tribes: saved.tribes, world };
+    const peace = offerPeace(later, 2, 'tribute');
+    if (typeof peace === 'string') throw new Error(peace);
+    expect(peace.tribes[0]?.tribute?.food).toBe(price);
+    expect(peace.tribes[0]?.refusedTributeFood).toBeUndefined();
+
+    const playerWins = { ...later, eco: { ...later.eco, provinces: later.eco.provinces.map(p => ({ ...p, pop: 1200 })) } };
+    const white = offerPeace(playerWins, 2, 'white');
+    if (typeof white === 'string') throw new Error(white);
+    expect(white.tribes[0]?.relation).toBe('truce');
+    expect(white.tribes[0]?.refusedTributeFood).toBeUndefined();
+
+    const ordinary = { ...refused.tribes[0]! };
+    delete ordinary.refusedTributeFood;
+    const legacy = parseGame(serializeGame({ ...snapshot, tribes: [ordinary] }));
+    expect(legacy?.tribes?.[0]?.refusedTributeFood).toBeUndefined();
+    for (const invalid of [-100, 0, 101, 100.5]) {
+      expect(parseGame(serializeGame({ ...snapshot, tribes: [{ ...refused.tribes[0]!, refusedTributeFood: invalid }] }))).toBeNull();
+    }
+    expect(parseGame(serializeGame({ ...snapshot, tribes: [{ ...refused.tribes[0]!, relation: 'peace' }] }))).toBeNull();
   });
 
   it('puts pressure on an undefended border even if the demanding tribe has a home guard', () => {
