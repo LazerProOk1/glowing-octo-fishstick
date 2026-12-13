@@ -1,5 +1,6 @@
 import type { Army } from '../game/armies';
 import type { Clock } from '../game/clock';
+import { winterness } from '../game/calendar';
 import type { Economy } from '../game/economy';
 import { eraOf } from '../game/tech/state';
 import { ownersArray } from '../game/owners';
@@ -39,6 +40,25 @@ export function resetSessionViews(
   view.setWarOwners([]);
   tooltip.setFinds(new Map());
   tooltip.setTribes([]);
+}
+
+/** Initial and restored map setup, in the same order as the session's previous mount method. */
+export function mountSessionMap(
+  view: MapView, tooltip: ProvinceTooltip, bar: TopBar,
+  state: {
+    ids: readonly number[]; vis: Uint8Array; eco: Economy; tick: number; focus: readonly number[];
+    clock: Clock | null; world: World | null; tribes: readonly Tribe[]; owners: Int16Array | null;
+  },
+  resetFog: () => void,
+): Int16Array | null {
+  const { ids, vis, eco, tick, focus, clock, world, tribes, owners } = state;
+  view.setOwnProvinces(ids); view.setVisibility(vis);
+  resetFog();
+  const to = view.startView(focus);
+  if (to) view.flyTo(to.cell, to.zoom, 0);
+  view.setWinter(winterness(tick));
+  if (clock) bar.update(clock);
+  return world ? syncTribeView(view, eco, tribes, vis, world.params.seed, true, tooltip) : owners;
 }
 
 export function syncWorldOverlays(
