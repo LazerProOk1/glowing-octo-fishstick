@@ -20,6 +20,8 @@ import { NeighboursPanel } from './neighboursPanel';
 import { ProvinceListPanel } from './provinceListPanel';
 import { hideRichTooltip } from './richTooltip';
 import { ScoutPanel } from './scoutPanel';
+import { ResearchPanel } from './researchPanel';
+import type { ResearchState } from '../game/tech/state';
 import { followBar, SideMenu } from './sideMenu';
 import './sidePanels.css';
 
@@ -37,6 +39,7 @@ export interface SidePanelHandlers {
   onArmyShow?(id: number): void;
   onBattle?(event: BattleEndedEvent): void;
   onFeast(): void;
+  onResearch?(state: ResearchState): void;
   onGift(tribeId: number, kind: GiftKind): void;
   onTrade(tribeId: number, get: TradeGet): void;
   onShowTribe?(ids: readonly number[]): void;
@@ -60,6 +63,7 @@ export class SidePanels {
   private readonly neighbours: NeighboursPanel;
   private readonly chronicle: ChroniclePanel;
   private readonly journal: JournalPanel;
+  private readonly research: ResearchPanel;
   private opened: MenuId | null = null;
   private data: {
     eco: Economy;
@@ -91,6 +95,8 @@ export class SidePanels {
     }
     this.chronicle = new ChroniclePanel(handlers.onFeast);
     this.journal = new JournalPanel(handlers.onBattle);
+    this.research = new ResearchPanel((state) => handlers.onResearch?.(state), () => this.close());
+    this.section('technologies').append(this.research.element);
     this.list = new ProvinceListPanel((id) => this.handlers.onProvince(id));
     this.scouts = new ScoutPanel(this.section('scouts'), handlers.onLead, handlers.onAuto);
     const armyHandlers: ArmyPanelHandlers = {
@@ -138,6 +144,7 @@ export class SidePanels {
     if (!this.data) return;
     this.handlers.onOpen();
     this.opened = id;
+    this.root.classList.toggle('side-panel--research', id === 'technologies');
     const item = MENU_ITEMS.find((entry) => entry.id === id)!;
     this.title.textContent = t(item.name);
     for (const [key, section] of this.sections) section.hidden = key !== id;
@@ -238,6 +245,7 @@ export class SidePanels {
     this.scouts.clear();
     this.armiesPanel.clear();
     this.neighbours.clear();
+    this.research.clear();
   }
 
   setVisible(on: boolean): void {
@@ -267,6 +275,7 @@ export class SidePanels {
     }
     else if (opened === 'neighbours') this.neighbours.update(eco, this.tribes, world, this.armyList);
     else if (opened === 'chronicle') this.chronicle.update(eco, world, this.tribes, owners, settlers, this.history);
+    else if (opened === 'technologies') this.research.update(eco, world, this.tribes, this.armyList);
     else if (opened === 'journal') this.journal.update(eco.events, eco.seed, this.tribes, this.history);
   }
 
