@@ -1,4 +1,4 @@
-import { t, type RuKey } from '../i18n/ru';
+import { formatInt, t, type RuKey } from '../i18n/ru';
 import { el } from './dom';
 import type { BuildCandidate, BuildGain } from './constructionModel';
 
@@ -24,8 +24,16 @@ export function priceText(price: { wood: number; stone: number }): string {
   return [price.wood ? fill('build.wood', { n: amount(price.wood) }) : '',
     price.stone ? fill('build.stone', { n: amount(price.stone) }) : ''].filter(Boolean).join(' · ');
 }
+/** Estimates are rounded to whole units; actual payment/refund text keeps its precision. */
+export function gainAmount(value: number, people = false): string {
+  const whole = Math.round(Math.abs(value) / (people ? 1 : 100));
+  return whole === 0 ? '0' : (value < 0 ? '−' : '+') + formatInt(whole);
+}
 export function gainText(gain: BuildGain): string {
-  return t(`construction.gain.${gain.kind}`) + ': ' + (gain.value >= 0 ? '+' : '') + (gain.kind === 'capacity' ? number.format(gain.value) : amount(gain.value));
+  const label = gain.kind === 'food' && gain.season
+    ? fill('construction.gain.seasonalFood', { season: t(`season.${gain.season}`) })
+    : t(`construction.gain.${gain.kind}`);
+  return label + ': ' + gainAmount(gain.value, gain.kind === 'capacity');
 }
 export function candidateStatus(row: BuildCandidate): string {
   if (row.error) return t(`construction.error.${row.error}`);

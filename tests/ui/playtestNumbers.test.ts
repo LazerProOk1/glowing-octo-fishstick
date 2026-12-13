@@ -5,7 +5,7 @@ import { orderRelocation, stepRelocations } from '../../src/game/relocation';
 import { sendSettlers, settlerDays, stepSettlers } from '../../src/game/settlers';
 import { startVisibility } from '../../src/game/visibility';
 import { layoutArmies } from '../../src/render/armyLayer';
-import { gainText } from '../../src/ui/constructionElements';
+import { gainAmount, gainText } from '../../src/ui/constructionElements';
 import { constructionModel } from '../../src/ui/constructionModel';
 import { defaultRelocationCount } from '../../src/ui/relocationDialogModel';
 import { resourceBarModel } from '../../src/ui/resourceBar';
@@ -66,6 +66,8 @@ describe('novice playtest numbers', () => {
     expect(winter.annualFood).toBe(summer.annualFood);
     expect(winter.annualFood).toBeGreaterThan(summer.value * 12);
     expect(gainText(winter)).toBe('Еда в месяц (зима): 0');
+    expect(gainAmount(22863)).toBe('+229');
+    expect(gainAmount(847)).toBe('+8');
     expect(gainText(summer)).toMatch(/^Еда в месяц \(лето\): \+[0-9]+$/);
   });
 
