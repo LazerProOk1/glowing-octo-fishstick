@@ -1,8 +1,8 @@
 // Entry point (stage 1): the world is generated in the worker, the interface is the loading screen,
 // the tooltip at the cursor, the debug panel (F3), the map modes (M), the game clock, top bar and fog (ui/gameSession.ts). Keys live in ui/hotkeys.ts.
 import { Application, RendererType, type WebGLRenderer } from 'pixi.js';
-import { dateOfTick } from './game/calendar';
-import { formatDate, t, translate } from './i18n/ru';
+import { eventDate } from './ui/historyModel';
+import { t, translate } from './i18n/ru';
 import { nextMapMode } from './render/mapModes';
 import { MapView } from './render/MapView';
 import { DebugPanel } from './ui/debugPanel';
@@ -187,8 +187,10 @@ async function start(root: HTMLElement): Promise<void> {
       const key = requestKey(current);
       const resumed = game.start(world, key);
       if (resumed !== null) {
-        const date = formatDate(dateOfTick(resumed));
-        notice.show(t('save.resumed').replace('{date}', date), {
+        const history = game.snapshot()?.history;
+        const date = eventDate(resumed, history);
+        const migration = history?.legacyThroughTick === resumed ? ` · ${t('history.legacy')}` : '';
+        notice.show(t('save.resumed').replace('{date}', date) + migration, {
           label: t('save.restart'),
           onClick: () => {
             clearSave(key);

@@ -1,5 +1,6 @@
 import type { Economy, FallenTribe } from '../game/economy';
 import type { GameEvent } from '../game/events';
+import type { HistoryState } from '../game/history';
 import { provinceName } from '../game/names';
 import { DEFEAT_MIN_POP, MIN_OWN_LAND, type GameOutcome, type VictoryProgress } from '../game/outcome';
 import type { GameStats } from '../game/stats';
@@ -39,6 +40,7 @@ export interface ResultsContext {
   stats: GameStats;
   progress: VictoryProgress;
   tick: number;
+  history?: HistoryState;
 }
 
 /** ‰ → «12,5» (one decimal only when needed). */
@@ -87,7 +89,7 @@ interface SummaryItem { tick: number; text: string }
  * The journal keeps only recent events, so early ones may be gone.
  */
 export function chronicleSummary(
-  events: readonly GameEvent[], seed: string, tribes?: readonly Tribe[], fallen?: readonly FallenTribe[],
+  events: readonly GameEvent[], seed: string, tribes?: readonly Tribe[], fallen?: readonly FallenTribe[], history?: HistoryState,
 ): string[] {
   const name = (id: number): string => tribeNameById(tribes, id, seed, fallen);
   const items: SummaryItem[] = [];
@@ -126,12 +128,12 @@ export function chronicleSummary(
   const lines = items
     .sort((a, b) => a.tick - b.tick)
     .slice(0, MAX_SUMMARY)
-    .map(({ tick, text }) => t('chronicle.line').replace('{date}', chronicleDate(tick)).replace('{text}', text));
+    .map(({ tick, text }) => t('chronicle.line').replace('{date}', chronicleDate(tick, history)).replace('{text}', text));
   return lines.length > 0 ? lines : [t('results.summary.empty')];
 }
 
 export function resultsModel(outcome: GameOutcome, ctx: ResultsContext): ResultsModel {
-  const { eco, tribes, stats, progress, tick } = ctx;
+  const { eco, tribes, stats, progress, tick, history } = ctx;
   const victory = outcome.kind === 'victory';
   const ownLand = progress.ownLand ?? eco.provinces.length;
   const totalLand = progress.totalLand ?? 0;
@@ -146,7 +148,7 @@ export function resultsModel(outcome: GameOutcome, ctx: ResultsContext): Results
     victory,
     title: t(victory ? 'results.victory' : 'results.defeat'),
     reason: t(`results.reason.${outcome.reason}`),
-    years: yearsText(tick - stats.startTick),
+    years: history ? t('history.resultsDuration').replace('{duration}', yearsText(tick - stats.startTick)) : yearsText(tick - stats.startTick),
     stats: [
       { label: t('results.stat.peakPop'), value: formatInt(stats.peakPop) },
       { label: t('results.stat.peakProvinces'), value: formatInt(stats.peakProvinces) },
@@ -155,7 +157,7 @@ export function resultsModel(outcome: GameOutcome, ctx: ResultsContext): Results
       { label: t('results.stat.tribes'), value: pair(progress.rivalsSubdued, stats.tribesDestroyed) },
       { label: t('results.stat.wars'), value: formatInt(stats.wars) },
     ],
-    summary: chronicleSummary(eco.events, eco.seed, tribes, eco.fallenTribes),
+    summary: chronicleSummary(eco.events, eco.seed, tribes, eco.fallenTribes, history),
     victoryText,
     victoryNote,
   };

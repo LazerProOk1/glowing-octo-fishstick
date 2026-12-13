@@ -189,3 +189,5 @@
     width: calc(100% - 68px);
   }
 }
+
+.chronicle__line--marker { color: var(--text-faint); border-top: 1px solid var(--line-soft); padding-top: var(--sp-1); }

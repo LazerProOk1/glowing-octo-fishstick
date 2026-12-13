@@ -30,6 +30,7 @@ import { loadSave, onPageLeave, persistSnapshot, saveVisibility } from './saveCo
 import { clearSave } from './saveStore';
 import { changeClock, hireAutoScout, provinceCenter, scoutHireError } from './scoutControl';
 import { SessionOutcome } from './sessionOutcome';
+import { initialSessionHistory, restoredSessionHistory } from './sessionHistory';
 import { stepSessionClock } from './sessionStep';
 import { ArmyController, type OrderClickOutcome } from './sessionUnits';
 import { SessionOrders } from './sessionOrders';
@@ -43,7 +44,6 @@ import { performChoice, restoreTribes, tribeDiplomacyHandlers } from './tribeSes
 import { TribeWindow } from './tribeWindow';
 
 const FLIGHT_MS = 0, PROVINCE_FLIGHT_MS = 600;
-
 export interface FlyTarget { flyToProvinces?(ids: readonly number[]): void; }
 
 /** Per-world game state on the main thread; reset drops it before a new world. */
@@ -100,7 +100,7 @@ export class GameSession {
     }, this.openTribe);
     this.tribeWindow = new TribeWindow(parent, diplomacy);
     this.outcomes = new SessionOutcome(parent, {
-      context: () => this.eco && this.world && this.clock ? { eco: this.eco, tribes: this.tribes, world: this.world, tick: this.clock.tick } : null,
+      context: () => this.eco && this.world && this.clock ? { eco: this.eco, tribes: this.tribes, world: this.world, tick: this.clock.tick, history: this.clock.history } : null,
       pause: () => { if (this.clock) { this.clock = { ...this.clock, paused: true }; this.bar.update(this.clock); } },
       resume: () => this.change((c) => ({ ...c, paused: false })),
       newGame: () => { if (this.world && this.worldKey) { clearSave(this.worldKey); this.start(this.world, this.worldKey, true); } },
@@ -160,7 +160,7 @@ export class GameSession {
     if (save && this.restore(save)) return save.clock.tick;
     const group = pickStartGroup(world);
     this.tribes = spawnTribes(world, group);
-    const vis = startVisibility(world, group); this.clock = newClock();
+    const vis = startVisibility(world, group); this.clock = { ...newClock(), history: initialSessionHistory(this.tribes) };
     const eco = discoverFinds(newEconomy(world, group), world, vis, 0);
     this.outcomes.begin(eco, 0);
     this.mountWorld(group, vis, eco, 0, group);
@@ -172,7 +172,7 @@ export class GameSession {
     const { worldKey, clock, eco, vis, scouts, settlers, tribes, armies, battles } = this;
     if (worldKey === null || !clock || !eco || !vis) return null;
     const clockState = { tick: clock.tick, speed: clock.speed };
-    return { worldKey, clock: clockState, eco, vis, scouts, settlers, tribes, armies, battles, ...this.outcomes.state() };
+    return { worldKey, clock: clockState, history: clock.history, eco, vis, scouts, settlers, tribes, armies, battles, ...this.outcomes.state() };
   }
 
   /** Puts a saved game in place (paused); false when it does not fit the current world. */
@@ -190,7 +190,7 @@ export class GameSession {
     this.battles = save.battles;
     this.battleAuto.markSeen(save.eco.events);
     const speed = Math.min(Math.max(save.clock.speed, 0), SPEEDS.length - 1);
-    this.clock = { ...newClock(), tick: save.clock.tick, speed };
+    this.clock = { ...newClock(), tick: save.clock.tick, speed, history: save.tribes === null ? restoredSessionHistory(save.clock.tick, tribes) : save.history ?? restoredSessionHistory(save.clock.tick, tribes) };
     this.outcomes.begin(save.eco, save.clock.tick, save);
     this.mountWorld(ids, vis, save.eco, save.clock.tick, ids.slice(0, 1));
     this.refreshScoutPanel();
@@ -234,7 +234,7 @@ export class GameSession {
         || (this.outcomes.outcome === null && state.outcome !== null),
     );
     this.clock = stepped;
-    this.bar.update(stepped);
+    this.bar.update(stepped); this.side.updateHistory(stepped.history);
     this.view.setWinter(winterness(stepped.tick));
     const { eco: updated, vis: visibility } = day;
     this.scouts = day.scouts;
@@ -277,7 +277,7 @@ export class GameSession {
     this.armyCtrl.draw();
     this.outcomes.update(day.stats, day.outcome);
     this.battleAuto.update(eco.events, updated.events, (battle) => { if (!this.outcomes.isOpen) this.openBattle(battle); });
-    if (updated.monthsRun !== eco.monthsRun) { this.hud.watchScouts(this.scouts, stepped.tick); this.autosave(); }
+    if (updated.monthsRun !== eco.monthsRun) { this.hud.watchScouts(this.scouts, stepped.tick, stepped.history); this.autosave(); }
   }
 
   private build = (province: number, slot: number, building: BuildingId): void => {
@@ -299,7 +299,7 @@ export class GameSession {
     if (this.eco && this.world) this.tribeWindow.open(id, this.eco, this.tribes, this.world, this.armies);
   };
   private readonly openBattle = (event: BattleEndedEvent): void => {
-    if (this.eco) this.battleModal.open(event, this.eco.seed, this.tribes, this.eco.fallenTribes);
+    if (this.eco) this.battleModal.open(event, this.eco.seed, this.tribes, this.eco.fallenTribes, this.clock?.history);
   };
 
   /** Escape first cancels a pending order, leaving the province panel unchanged. */
@@ -424,7 +424,7 @@ export class GameSession {
   private refreshScoutPanel(): void {
     if (!this.world) return;
     this.side.updateScouts(this.world, this.scouts, this.orders.order?.kind === 'scout' ? this.orders.order.id : null);
-    this.hud.watchScouts(this.scouts, this.clock?.tick ?? 0);
+    this.hud.watchScouts(this.scouts, this.clock?.tick ?? 0, this.clock?.history);
   }
 
   private clearUnits(): void {

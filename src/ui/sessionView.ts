@@ -13,6 +13,7 @@ import type { ChoiceModal } from './choiceModal';
 import { findMarkers, knownFindNames } from './findModel';
 import type { Hud } from './hud';
 import type { SidePanels } from './sidePanels';
+import { stampSessionEvents } from './sessionHistory';
 import type { TopBar } from './topBar';
 import type { ProvinceTooltip } from './tooltip';
 import { sameProvinceIds, syncTribeView } from './tribeRender';
@@ -87,14 +88,15 @@ export function syncEconomyViews(
   shownFinds: readonly number[] | null,
   armies?: readonly Army[],
 ): { shownFinds: readonly number[] | null; clock: Clock | null } {
+  if (clock?.history) clock = { ...clock, history: stampSessionEvents(clock.history, eco, tribes) };
   const tick = clock?.tick ?? 0;
   const armyWarriors = armyWarriorsByOwner(armies ?? []).get(1) ?? 0;
   targets.view.setTowns(eco.provinces.map(({ id, pop }) => ({ province: id, pop })));
   const territory = targets.alertVisibility ?? new Uint8Array(world.provinces.length);
   const owners = ownersArray({ eco, tribes, vis: territory });
-  targets.hud.update(eco, world, tick, tribes, armyWarriors, owners, settlers);
+  targets.hud.update(eco, world, tick, tribes, armyWarriors, owners, settlers, clock?.history);
   targets.bar.updateWars(tribes, eco.monthsRun, world.params.seed);
-  targets.side.updateEconomy(eco, world, settlers, tribes, owners);
+  targets.side.updateEconomy(eco, world, settlers, tribes, owners, clock?.history);
   targets.tribeWindow.update(eco, tribes, world, armies);
   let nextShown = shownFinds;
   if (eco.knownFinds !== shownFinds) {

@@ -2,6 +2,7 @@ import type { Army } from '../game/armies';
 import type { GiftKind, TradeGet } from '../game/diplomacy';
 import type { Economy } from '../game/economy';
 import type { GameEvent } from '../game/events';
+import { centuryMarkers, type HistoryState } from '../game/history';
 import type { Scouts } from '../game/scouts';
 import type { Settlers } from '../game/settlers';
 import type { Tribe } from '../game/tribes';
@@ -67,6 +68,7 @@ export class SidePanels {
     owners?: Int16Array;
   } | null = null;
   private tribes: readonly Tribe[] = [];
+  private history?: HistoryState;
   private armyList: readonly Army[] = [];
   private orderingArmyId: number | null = null;
   private selectedArmyId: number | null = null;
@@ -161,7 +163,9 @@ export class SidePanels {
     settlers: readonly Settlers[] = [],
     tribes?: readonly Tribe[],
     owners?: Int16Array,
+    history?: HistoryState,
   ): void {
+    this.history = history;
     this.data = { eco, world, settlers, owners };
     if (tribes !== undefined) {
       this.tribes = tribes;
@@ -170,6 +174,15 @@ export class SidePanels {
       }
     }
     this.render();
+  }
+
+  /** A century can pass on a day without any economic events. */
+  updateHistory(history: HistoryState | undefined): void {
+    const previous = this.history;
+    this.history = history;
+    if (!history || history === previous || this.opened !== 'chronicle') return;
+    const oldMarker = previous ? centuryMarkers(previous).at(-1) : undefined;
+    if (centuryMarkers(history).at(-1) !== oldMarker) this.render();
   }
 
   updateTribes(tribes: readonly Tribe[], owners?: Int16Array, settlers?: readonly Settlers[]): void {
@@ -213,6 +226,7 @@ export class SidePanels {
   clear(): void {
     this.close();
     this.data = null;
+    this.history = undefined;
     this.tribes = [];
     this.armyList = [];
     this.orderingArmyId = null;
@@ -252,8 +266,8 @@ export class SidePanels {
       );
     }
     else if (opened === 'neighbours') this.neighbours.update(eco, this.tribes, world, this.armyList);
-    else if (opened === 'chronicle') this.chronicle.update(eco, world, this.tribes, owners, settlers);
-    else if (opened === 'journal') this.journal.update(eco.events, eco.seed, this.tribes);
+    else if (opened === 'chronicle') this.chronicle.update(eco, world, this.tribes, owners, settlers, this.history);
+    else if (opened === 'journal') this.journal.update(eco.events, eco.seed, this.tribes, this.history);
   }
 
   private refreshBadges(): void {

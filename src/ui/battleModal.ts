@@ -1,4 +1,5 @@
 import type { FallenTribe } from '../game/economy';
+import type { HistoryState } from '../game/history';
 import type { Tribe } from '../game/tribes';
 import { formatInt, t } from '../i18n/ru';
 import { battleReportModel, type BattleEndedEvent } from './armyControl';
@@ -33,8 +34,9 @@ export class BattleModal {
     seed: string,
     tribes?: readonly Tribe[],
     fallen?: readonly FallenTribe[],
+    history?: HistoryState,
   ): void {
-    const model = battleReportModel(event, seed, tribes, fallen);
+    const model = battleReportModel(event, seed, tribes, fallen, history);
     this.root.hidden = false;
 
     const closeBtn = el('button', 'ui-button battle-modal__close', '×');

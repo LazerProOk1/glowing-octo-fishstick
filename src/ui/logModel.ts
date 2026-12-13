@@ -1,8 +1,9 @@
-import { dateOfTick } from '../game/calendar';
+import type { HistoryState } from '../game/history';
+import { eventDate } from './historyModel';
 import type { FallenTribe } from '../game/economy';
 import type { GameEvent } from '../game/events';
 import type { Tribe } from '../game/tribes';
-import { formatDate, type RuKey } from '../i18n/ru';
+import { type RuKey } from '../i18n/ru';
 import type { BattleEndedEvent } from './armyControl';
 import { eventRow, isKeyEvent, isKeyEventKind, type EventRow } from './eventFeed';
 import { digestFinds, digestText, type LogItem } from './findDigest';
@@ -28,10 +29,10 @@ export function matchesFilter(kind: Kind, filter: LogFilter): boolean {
   }
 }
 
-function itemRow(item: LogItem, seed: string, tribes?: readonly Tribe[], fallen?: readonly FallenTribe[]): EventRow {
-  if (item.kind !== 'findDigest') return eventRow(item, seed, tribes, fallen);
+function itemRow(item: LogItem, seed: string, tribes?: readonly Tribe[], fallen?: readonly FallenTribe[], history?: HistoryState): EventRow {
+  if (item.kind !== 'findDigest') return eventRow(item, seed, tribes, fallen, history);
   return {
-    date: formatDate(dateOfTick(item.tick)), text: digestText(item), tone: 'neutral', icon: `find-${item.finds[0]!.find}`,
+    date: eventDate(item.tick, history), text: digestText(item), tone: 'neutral', icon: `find-${item.finds[0]!.find}`,
   };
 }
 
@@ -42,11 +43,11 @@ export interface LogEntryItem {
 
 /** Log rows with optional battle report link, newest first. */
 export function logEntryItems(
-  events: readonly GameEvent[], seed: string, filter: LogFilter, tribes?: readonly Tribe[], fallen?: readonly FallenTribe[],
+  events: readonly GameEvent[], seed: string, filter: LogFilter, tribes?: readonly Tribe[], fallen?: readonly FallenTribe[], history?: HistoryState,
 ): LogEntryItem[] {
   const items = digestFinds(events.filter((event) => filter === 'key' ? isKeyEvent(event) : matchesFilter(event.kind, filter)));
   return items.reverse().map((item) => ({
-    row: itemRow(item, seed, tribes, fallen),
+    row: itemRow(item, seed, tribes, fallen, history),
     ...(item.kind === 'battleEnded' ? { battle: item } : {}),
   }));
 }

@@ -1,5 +1,7 @@
 /** Game clock: pure functions, the caller feeds real frame time. */
 
+import type { HistoryState } from './history';
+
 /** Game days per real second, by speed index. */
 export const SPEEDS = [1, 2, 5, 10, 30] as const;
 
@@ -10,6 +12,8 @@ export interface Clock {
   paused: boolean;
   /** Real milliseconds not yet turned into a tick. */
   carryMs: number;
+  /** Present in live sessions; isolated economic simulations may omit it. */
+  history?: HistoryState;
 }
 
 export function newClock(): Clock {

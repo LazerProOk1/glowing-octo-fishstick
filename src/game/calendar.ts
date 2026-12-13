@@ -11,9 +11,9 @@ export interface GameDate {
 }
 
 export const MONTH_DAYS = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31] as const;
-const YEAR_DAYS = 365;
+export const YEAR_DAYS = 365;
 /** Days from 1 January to 1 March. */
-const START_DAY_OF_YEAR = 59;
+export const START_DAY_OF_YEAR = 59;
 
 export function dateOfTick(tick: number): GameDate {
   const total = tick + START_DAY_OF_YEAR;

@@ -1,4 +1,5 @@
 import type { Economy } from '../game/economy';
+import type { HistoryState } from '../game/history';
 import { victoryProgress } from '../game/outcome';
 import type { Settlers } from '../game/settlers';
 import type { Tribe } from '../game/tribes';
@@ -60,6 +61,7 @@ export class ChroniclePanel {
     tribes?: readonly Tribe[],
     owners?: Int16Array,
     settlers?: readonly Settlers[],
+    calendar?: HistoryState,
   ): void {
     const blocker = feastBlocker(eco);
     const chips = feastChips(eco);
@@ -77,9 +79,9 @@ export class ChroniclePanel {
       goals.append(item);
     }
     const path = victoryPath(eco, world, tribes);
-    const lines = chronicleLines(eco.events, eco.seed, tribes, eco.fallenTribes);
+    const lines = chronicleLines(eco.events, eco.seed, tribes, eco.fallenTribes, calendar);
     const history = el('ol', 'chronicle__history');
-    for (const { line } of lines) history.append(el('li', 'chronicle__line', line));
+    for (const { line, marker } of lines) history.append(el('li', marker ? 'chronicle__line chronicle__line--marker' : 'chronicle__line', line));
     if (lines.length === 0) history.append(el('li', 'side-panel__empty', t('chronicle.empty')));
     this.element.replaceChildren(
       el('p', 'chronicle__text', t('chronicle.subtitle')),

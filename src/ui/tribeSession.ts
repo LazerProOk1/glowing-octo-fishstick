@@ -1,5 +1,4 @@
 import type { Army } from '../game/armies';
-import { START_YEAR } from '../game/calendar';
 import { resolveChoice } from '../game/choices';
 import { applyContactChoice, giveGift, trade, type GiftKind, type TradeGet } from '../game/diplomacy';
 import type { Economy, FallenTribe } from '../game/economy';
@@ -11,7 +10,7 @@ import { validSaveNeighboursForWorld, validTribesForWorld, type GameSave } from 
 import { updateStats, type GameStats } from '../game/stats';
 import { spawnTribes, tribeName, type Tribe } from '../game/tribes';
 import { isVisible } from '../game/visibility';
-import { formatInt, formatYear, MONTHS_GENITIVE, t } from '../i18n/ru';
+import { formatInt, MONTHS_GENITIVE, t } from '../i18n/ru';
 import type { World } from '../sim/world/types';
 import type { TribeWindowHandlers } from './tribeWindowModel';
 
@@ -47,12 +46,10 @@ export function formatRelationFood(food: number): string {
 }
 
 export function formatMonthYear(monthsRun: number): string {
-  const total = 2 + Math.max(0, monthsRun);
-  const yearIndex = Math.floor(total / 12);
-  const month = (total % 12) + 1;
-  const rawYear = START_YEAR + yearIndex;
-  const year = rawYear >= 0 ? rawYear + 1 : rawYear;
-  return `${MONTHS_GENITIVE[month - 1] ?? ''} ${formatYear({ year })}`;
+  const elapsed = Math.max(0, monthsRun);
+  const month = (elapsed + 2) % 12;
+  const year = Math.floor(elapsed / 12) + 1;
+  return t('history.treatyMonth').replace('{month}', MONTHS_GENITIVE[month] ?? '').replace('{year}', String(year));
 }
 
 function withDiplomacyStats(

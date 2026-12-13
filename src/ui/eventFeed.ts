@@ -1,13 +1,14 @@
 import type { BattleReport } from '../game/battles';
 import { battleReasonLines } from './battleReasons';
-import { dateOfTick } from '../game/calendar';
+import type { HistoryState } from '../game/history';
+import { eventDate } from './historyModel';
 import type { BuildingId } from '../game/buildings';
 import { fillText } from '../game/choices';
 import type { FallenTribe } from '../game/economy';
 import type { GameEvent } from '../game/events';
 import { provinceName } from '../game/names';
 import type { Tribe } from '../game/tribes';
-import { formatDate, formatInt, t, type RuKey } from '../i18n/ru';
+import { formatInt, t, type RuKey } from '../i18n/ru';
 import type { BattleEndedEvent } from './armyControl';
 import { el } from './dom';
 import { icon, type IconName } from './icons';
@@ -262,9 +263,9 @@ function eventMessage(
 }
 
 export function eventRow(
-  event: GameEvent, seed: string, tribes?: readonly Tribe[], fallen?: readonly FallenTribe[],
+  event: GameEvent, seed: string, tribes?: readonly Tribe[], fallen?: readonly FallenTribe[], history?: HistoryState,
 ): EventRow {
-  return { date: formatDate(dateOfTick(event.tick)), ...eventMessage(event, seed, tribes, fallen) };
+  return { date: eventDate(event.tick, history), ...eventMessage(event, seed, tribes, fallen) };
 }
 
 function visibleEvents(events: readonly GameEvent[]): GameEvent[] {
@@ -353,7 +354,7 @@ export class EventFeed {
     parent.append(this.root);
   }
 
-  update(events: readonly GameEvent[], seed: string, near?: (province: number) => boolean, tribes?: readonly Tribe[]): void {
+  update(events: readonly GameEvent[], seed: string, near?: (province: number) => boolean, tribes?: readonly Tribe[], history?: HistoryState): void {
     if (events === this.events && seed === this.seed) return;
     const previous = this.events;
     const sameWorld = seed === this.seed && previous !== undefined;
@@ -366,7 +367,7 @@ export class EventFeed {
     }
     for (const event of newToasts(previous, events, near)) {
       const click = event.kind === 'battleEnded' && this.onBattle ? () => this.onBattle?.(event) : undefined;
-      this.push(createRow(eventRow(event, seed, tribes), click));
+      this.push(createRow(eventRow(event, seed, tribes, undefined, history), click));
     }
   }
 
