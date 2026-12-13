@@ -3,9 +3,9 @@ import type { Army } from './armies';
 import { buildWarCheck } from './armyPath';
 import { stepReturningWarriors } from './occupation';
 import { capitalOf, controlOf, governance, projectedSettlement, strengthenControl } from './governance';
-import { startBuilding, type BuildingId } from './buildings';
+import { buildingDef, startBuilding, type BuildingId } from './buildings';
 import { dateOfTick } from './calendar';
-import { WATER_CAPACITY, authorityCap, stepEconomy, type Economy } from './economy';
+import { FOOD_PER_PERSON, WATER_CAPACITY, authorityCap, stepEconomy, totalPop, type Economy } from './economy';
 import { holdFeast } from './feast';
 import { ownersArray } from './owners';
 import { canSendSettlers, sendSettlers, stepTribeSettlers, type Settlers } from './settlers';
@@ -21,8 +21,17 @@ const CAPITAL_PRESSURE_BONUS = 30;
 
 function build(eco: Economy, world: World): Economy {
   if (eco.provinces.some(({ slots }) => slots.some((slot) => (slot?.monthsLeft ?? 0) > 0))) return eco;
-  for (const building of BUILD_ORDER) {
-    for (const { id, slots } of eco.provinces) {
+  const plan = governance(eco, world);
+  const shrines = eco.provinces.reduce((n, p) => n + (controlOf(p) >= 70
+    ? p.slots.filter(s => s?.building === 'shrine' && s.monthsLeft === 0).length : 0), 0);
+  const constrained = plan.burden + 1 >= plan.capacity && shrines < 3 && eco.food >= totalPop(eco) * FOOD_PER_PERSON * 2;
+  const order: readonly BuildingId[] = constrained
+    ? eco.stone < buildingDef('shrine').stone * 100 ? ['quarry', 'shrine', ...BUILD_ORDER] : ['shrine', ...BUILD_ORDER]
+    : BUILD_ORDER;
+  for (const building of order) {
+    for (const p of eco.provinces) {
+      const { id, slots } = p;
+      if (building === 'shrine' && controlOf(p) < 70) continue;
       if (slots.some((slot) => slot?.building === building)) continue;
       const slot = slots.indexOf(null);
       if (slot === -1) continue;
@@ -38,11 +47,9 @@ function depart(
 ): Tribe {
   const { eco, settlers } = tribe;
   if (eco.authority < MIN_SETTLER_AUTHORITY || eco.unrest) return tribe;
-  const plan = governance(eco, world);
-  if (plan.overload > 0) return tribe;
   const pending = settlers.map(g => g.target);
-  const checked = new Map<string, boolean>();
-  let best: { home: number; target: number; score: number } | undefined;
+  const checked = new Map<number, ReturnType<typeof governance>>();
+  let best: { home: number; target: number; score: number; burden: number } | undefined;
   for (const p of eco.provinces) {
     const { id, pop } = p;
     if (controlOf(p) < 70 || pop < MIN_SETTLER_HOME_POP || canSendSettlers(eco, settlers, id) !== null) continue;
@@ -52,18 +59,19 @@ function depart(
       if (!province?.isLand) continue;
       const base = world.biomes.find(({ id }) => id === province.biome)?.economy?.capacity ?? 0;
       if (base <= 0) continue;
-      const key = String(target); // All eligible homes contribute equally to loyal population.
-      let fits = checked.get(key);
-      if (fits === undefined) {
-        const projected = projectedSettlement(eco, world, [...pending, target], id);
-        fits = projected.burden <= projected.capacity + 1;
-        checked.set(key, fits);
+      // All eligible homes contribute equally to loyal population.
+      let projected = checked.get(target);
+      if (!projected) {
+        projected = projectedSettlement(eco, world, [...pending, target], id);
+        checked.set(target, projected);
       }
-      if (!fits) continue;
+      if (projected.burden > projected.capacity + 1) continue;
       const capacity = base + (province.coastal || province.lakeside ? WATER_CAPACITY : 0);
       const score = capacity + (nearCapital.has(target) ? CAPITAL_PRESSURE_BONUS : 0);
-      if (!best || score > best.score || (score === best.score && target < best.target)) {
-        best = { home: id, target, score };
+      // Compact land leaves more capacity for the next village; retain the existing target-quality tie-break.
+      if (!best || projected.burden < best.burden || (projected.burden === best.burden
+        && (score > best.score || (score === best.score && target < best.target)))) {
+        best = { home: id, target, score, burden: projected.burden };
       }
     }
   }

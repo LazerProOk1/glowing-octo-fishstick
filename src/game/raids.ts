@@ -157,6 +157,8 @@ function armyNearbyZones(armies: readonly Army[] | undefined, world: World): Map
   const zones = new Map<number, Set<number>>();
   if (!armies || armies.length === 0) return zones;
   for (const army of armies) {
+    // Gathering recruits cannot fight, so they cannot suppress local frontier raids either.
+    if (army.warriors <= 0 || (army.gatherDays ?? 0) > 0) continue;
     let set = zones.get(army.owner);
     if (!set) {
       set = new Set<number>();

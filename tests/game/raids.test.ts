@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { BASE_BIOMES } from '../../src/content/packs/base/biomes';
 import { newEconomy, totalPop } from '../../src/game/economy';
+import type { Army } from '../../src/game/armies';
+import { governance } from '../../src/game/governance';
 import { stepRelations } from '../../src/game/raids';
 import type { Tribe } from '../../src/game/tribes';
 import { defaultParams } from '../../src/sim/world/params';
@@ -56,6 +58,25 @@ describe('monthly relations', () => {
     expect(sawPlayerWin && sawTribeWin).toBe(true);
     expect(totalPop(player)).toBe(1000);
     expect(totalPop(enemy.eco)).toBe(1000);
+  });
+
+  it('does not suppress frontier raids because an owner is overloaded or its recruits are gathering', () => {
+    const world = tiny([[1], [0], [], [], []]);
+    const player = tribe(world, 1, [0], 100).eco;
+    const enemy = tribe(world, 2, [1, 2, 3, 4], 100, { relation: 'war', warSince: 0 });
+    expect(governance(enemy.eco, world).overload).toBe(2); // burden 13, capacity 11
+    const army: Army = { id: 1, owner: 2, province: 1, warriors: 20, startWarriors: 20, task: 'defend',
+      target: null, path: [], daysLeft: 0, battle: null, occupyDays: 0, gatherDays: 10 };
+    let incoming = 0;
+    for (let month = 1; month <= 24; month++) {
+      const state = { eco: { ...player, monthsRun: month }, tribes: [enemy], tick: month * 30 };
+      const gathering = stepRelations({ ...state, armies: [army] }, world);
+      const ready = stepRelations({ ...state, armies: [{ ...army, gatherDays: 0 }] }, world);
+      expect(ready.eco.events.some(e => e.kind === 'raid')).toBe(false);
+      expect(gathering.tribes[0]!.eco.provinces.map(p => p.id)).toEqual([1, 2, 3, 4]);
+      for (const e of gathering.eco.events) if (e.kind === 'raid' && e.by === 'tribe') incoming += e.raids;
+    }
+    expect(incoming).toBeGreaterThan(0);
   });
 
   it('attacks only bordering tribes and respects pacts and truces until expiry', () => {
