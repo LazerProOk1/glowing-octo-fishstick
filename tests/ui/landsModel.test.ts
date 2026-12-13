@@ -4,6 +4,7 @@ import { governanceUpkeep, updateControl } from '../../src/game/governance';
 import { orderRelocation, stepRelocations } from '../../src/game/relocation';
 import { t } from '../../src/i18n/ru';
 import { abandonmentModel, filterLands, landsModel, relocationModel, strengthenError, type LandsState } from '../../src/ui/landsModel';
+import { landsMarks } from '../../src/ui/landsMap';
 import { previewFingerprint } from '../../src/ui/relocationDialog';
 import { applyLandsCommand } from '../../src/ui/sessionLands';
 import { line } from '../game/saveFixtures';
@@ -36,6 +37,7 @@ describe('lands window model', () => {
     for (const p of model.rows) expect(p.control + p.change).toBe(next.provinces.find(q => q.id === p.id)?.control);
     expect(filterLands(model.rows, 'disconnected').map(p => p.id)).toEqual([3, 4, 5]);
     expect(model.atRisk).toBe(1);
+    expect([...landsMarks(world.provinces.length, model.rows)]).toEqual([16, 32, 0, 40, 40, 56, 0]);
     expect(eco).toEqual(before);
   });
 

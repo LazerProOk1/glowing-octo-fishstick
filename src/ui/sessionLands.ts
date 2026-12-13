@@ -4,7 +4,7 @@ import { t } from '../i18n/ru';
 import { abandonmentModel, landsError, relocationModel, strengthenError, strengthenLand, type LandsState } from './landsModel';
 import { previewFingerprint, type DialogHandlers, type LandsCommand } from './relocationDialog';
 
-export type LandsHost = DialogHandlers;
+export type LandsHost = DialogHandlers & { marks(marks: Uint8Array | null): void };
 export type LandsResult = { eco: LandsState['eco']; tribes: LandsState['tribes']; settlers: LandsState['settlers'] };
 /** Revalidate against live state, including the preview acknowledged by the player. */
 export function applyLandsCommand(state: LandsState, action: LandsCommand): LandsResult | string {

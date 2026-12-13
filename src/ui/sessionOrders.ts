@@ -32,6 +32,12 @@ export class SessionOrders {
   order: Order | null = null;
   hovered: number | null = null;
   private landsRoute: readonly number[] = [];
+  private administrativeMarks: Uint8Array | null = null;
+  setLandsMarks(marks: Uint8Array | null): void {
+    if (marks && this.order !== null) this.set(null);
+    this.administrativeMarks = marks;
+    if (this.order === null) this.view.setSettleMarks(marks);
+  }
   setLandsRoute(ids: readonly number[]): void {
     if (ids.length === this.landsRoute.length && ids.every((id, i) => id === this.landsRoute[i])) return;
     this.landsRoute = [...ids]; this.draw();
@@ -108,6 +114,7 @@ export class SessionOrders {
       this.tooltip.setOrderInfo(id, order ? (info?.blocker ?? t('army.musterProgress').replace('{n}', String(order.gathered)).replace('{total}', String(order.requested)))
         : site ? site.blocker ?? t('military.mapLimit').replace('{n}', String(site.max)) : null);
     }
+    if (this.order === null && this.administrativeMarks) this.view.setSettleMarks(this.administrativeMarks);
     if (this.order?.kind === 'army') this.showHint(hint ?? orderHintText(this.order) ?? '', true);
   }
 
@@ -116,6 +123,8 @@ export class SessionOrders {
     this.order = null;
     this.hovered = null;
     this.landsRoute = [];
+    if (this.administrativeMarks) this.view.setSettleMarks(null);
+    this.administrativeMarks = null;
     this.settleMode.clearTimer();
     resetUnitOverlays(this.hint, this.preview, this.settlePreview, this.view, this.tooltip);
   }

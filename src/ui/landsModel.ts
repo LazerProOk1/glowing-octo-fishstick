@@ -129,7 +129,7 @@ export function abandonmentModel(state: LandsState, id: number) {
     affectedGroups: (state.eco.relocationGroups ?? []).filter(g => g.home === id || g.target === id || g.province === id || g.next === id || g.path.includes(id)).length,
     burdenBefore: before.burden, capacityBefore: before.capacity, burdenAfter: after.burden, capacityAfter: after.capacity,
     upkeepBefore: governanceUpkeep(state.eco, state.world), upkeepAfter: governanceUpkeep(result.eco, state.world), disconnected,
-    foodShare: state.eco.food - result.eco.food, woodShare: state.eco.wood - result.eco.wood, stoneShare: state.eco.stone - result.eco.stone };
+    foodShare: child?.eco.food ?? 0, woodShare: child?.eco.wood ?? 0, stoneShare: child?.eco.stone ?? 0 };
 }
 export function journeyDays(world: World, g: NonNullable<LandsState['eco']['relocationGroups']>[number]): number | null {
   return g.displacedDays > 0 ? null : g.daysLeft + g.path.reduce((sum, id) => sum + settlerDays(world, id), 0);

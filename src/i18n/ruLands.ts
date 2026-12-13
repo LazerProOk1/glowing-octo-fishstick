@@ -133,4 +133,6 @@ export const ruLands = {
   'lands.error.fullControl': "Контроль уже максимальный.",
   'lands.error.disconnected': "Нет связи со столицей.",
   'lands.error.cooldown': "Укрепление ещё недоступно.",
+  'lands.mapLegend': 'Карта: цвет владений — контроль от 70%; охра — 40–69%; красная штриховка — ниже 40%; встречная штриховка — нет связи со столицей.',
+  'lands.upkeepFormula': 'Содержание до скидок: {base} за нагрузку свыше 3 + {extra} за перегруз.',
 } as const satisfies Record<string, string>;

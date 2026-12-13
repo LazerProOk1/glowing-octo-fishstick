@@ -16,6 +16,7 @@ export interface DialogHandlers {
   state(): LandsState | null;
   command(action: LandsCommand): string | null;
   route(ids: readonly number[]): void;
+  pause?(): void;
 }
 
 /** One inline dialog in the right column; controls survive simulation refreshes. */
@@ -65,7 +66,7 @@ export class RelocationDialog {
   }
 
   open(mode: 'relocate' | 'abandon', home: number): void {
-    this.close(); this.mode = mode; this.home = home; this.element.hidden = false;
+    this.close(); this.handlers.pause?.(); this.mode = mode; this.home = home; this.element.hidden = false;
     this.fields.hidden = mode !== 'relocate';
     this.heading.textContent = t(mode === 'relocate' ? 'lands.relocate' : 'lands.abandon');
     this.submit.textContent = t(mode === 'relocate' ? 'lands.send' : 'lands.abandonSubmit');
@@ -73,6 +74,7 @@ export class RelocationDialog {
     const p = this.handlers.state()?.eco.provinces.find(p => p.id === home);
     this.count.value = String(Math.max(1, (p?.pop ?? 0) - 15));
     this.update();
+    this.element.scrollIntoView({ block: 'nearest' });
     if (mode === 'relocate') this.destination.focus(); else this.confirm.focus();
   }
   close(): boolean {

@@ -288,7 +288,7 @@ export class GameSession {
     const state = () => this.eco && this.world && this.clock ? { eco: this.eco, world: this.world, tick: this.clock.tick, tribes: this.tribes, settlers: this.settlers, armies: this.armies, battles: this.battles } : null;
     return { state, command: action => { const current = state(); if (!current) return null;
       const result = applyLandsCommand(current, action); if (typeof result === 'string') return result;
-      this.settlers = [...result.settlers]; this.commitDiplomacy(result); this.orders.draw(); return null; }, route: ids => this.orders.setLandsRoute(ids) };
+      this.settlers = [...result.settlers]; this.commitDiplomacy(result); this.orders.draw(); return null; }, route: ids => this.orders.setLandsRoute(ids), marks: marks => this.orders.setLandsMarks(marks), pause: () => this.change(c => ({ ...c, paused: true })) };
   }
   private commitDiplomacy(result: { eco: Economy; tribes: Tribe[] }): void {
     const before = this.tribes; this.tribes = result.tribes;

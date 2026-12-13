@@ -107,7 +107,7 @@ export class SidePanels {
     this.section('technologies').append(this.research.element);
     this.lands = new LandsWindow(this.section('lands'), { state: () => handlers.lands?.state() ?? null,
       command: action => handlers.lands?.command(action) ?? null, route: ids => handlers.lands?.route(ids),
-      close: () => this.close(), showMap: handlers.onProvince });
+      close: () => this.close(), showMap: handlers.onProvince, marks: marks => handlers.lands?.marks(marks), pause: () => handlers.lands?.pause?.() });
     this.list = new ProvinceListPanel((id) => this.handlers.onProvince(id));
     this.scouts = new ScoutPanel(this.section('scouts'), handlers.onLead, handlers.onAuto);
     const armyHandlers: ArmyPanelHandlers = {
@@ -156,7 +156,7 @@ export class SidePanels {
     }
     if (!this.data) return;
     if (this.opened === 'armies') this.handlers.onMusterMap?.(false);
-    if (this.opened === 'lands') this.lands.closeDialog();
+    if (this.opened === 'lands') this.lands.hide();
     this.handlers.onOpen();
     this.opened = id;
     this.root.classList.toggle('side-panel--research', id === 'technologies');
@@ -175,7 +175,7 @@ export class SidePanels {
   close(): boolean {
     if (this.opened === null) return false;
     const military = this.opened === 'armies';
-    if (this.opened === 'lands') this.lands.closeDialog();
+    if (this.opened === 'lands') this.lands.hide();
     this.opened = null;
     if (military) this.handlers.onMusterMap?.(false);
     this.root.hidden = true;

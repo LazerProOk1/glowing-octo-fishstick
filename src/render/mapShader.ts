@@ -8,6 +8,7 @@ import { WAVE_GLSL } from './seaWaves';
 import { FOG_GLSL, FOG_STATE_GLSL } from './shaders/fog';
 import { SOFT_GLSL } from './shaders/softProvince';
 import { OWNER_GLSL } from './shaders/owners';
+import { LANDS_GLSL } from './shaders/lands';
 
 /** A number as a GLSL float literal. */
 const f = (n: number): string => n.toFixed(4);
@@ -205,6 +206,7 @@ ${SOFT_GLSL}
 ${FOG_STATE_GLSL}
 ${FOG_GLSL}
 ${OWNER_GLSL}
+${LANDS_GLSL}
 // Map mode fill on one side: best province, blended into the runner-up across 1 px at their edge.
 vec4 sideFill(Side sd) {
   if (sd.best < 0.0) return vec4(0.0);
@@ -373,6 +375,8 @@ void main() {
     float dim = mix(step(0.25, ms) - step(0.75, ms), step(0.25, mb) - step(0.75, mb), w);
     col = mix(col, PLAYER, 0.22 * valid * landMask);
     col *= 1.0 - 0.3 * dim * landMask;
+    vec4 admin = mix(landAdminPaint(ms, vUV * uView), landAdminPaint(mb, vUV * uView), w);
+    col = col * (1.0 - admin.a * landMask) + admin.rgb * landMask;
   }
 
   // ---- own land: interior keeps its colours; "mine" reads from a ribbon of the player colour
