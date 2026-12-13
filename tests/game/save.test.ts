@@ -118,7 +118,10 @@ describe('save round trip', () => {
     ];
     const saved = parseGame(serializeGame(state));
     expect(saved?.version).toBe(SAVE_VERSION);
-    expect(saved?.eco).toEqual(state.eco);
+    expect(saved?.eco).toEqual({ ...state.eco, constructionQueue: [{
+      id: 1, province: state.eco.provinces[0]!.id, slot: 0, building: 'shrine',
+      totalDays: 90, doneDays: 60, paidWood: 4000, paidStone: 1000,
+    }] });
     expect(saved?.tribes).toEqual(state.tribes);
   });
 

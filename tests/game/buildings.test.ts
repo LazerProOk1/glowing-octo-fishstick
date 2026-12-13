@@ -23,6 +23,12 @@ function setup(cellCount = 450) {
   return { world, eco };
 }
 
+/** Construction now advances on every economic day, not on sparse month boundaries. */
+function advance(eco: ReturnType<typeof newEconomy>, world: World, from: number, through: number) {
+  for (let tick = from; tick <= through; tick++) eco = stepEconomy(eco, world, tick);
+  return eco;
+}
+
 describe('buildings', () => {
   it.each([[0, 1], [149, 1], [150, 2], [299, 2], [300, 3], [449, 3], [450, 4], [900, 4]])(
     'allocates %i cells to %i base slots and adds +1 for a village at 90 pop', (cells, slots) => {
@@ -87,9 +93,17 @@ describe('buildings', () => {
     const baseStone = pop === 1 ? 0 : 150;
     expect(provinceReport(start, world, 0)?.produce.stone).toBe(baseStone);
     expect(provinceReport(unfinished, world, 0)?.produce.stone).toBe(baseStone);
-    const complete = stepEconomy(stepEconomy(unfinished, world, 31), world, 61);
-    expect(complete.events).toContainEqual({ kind: 'built', tick: 61, province: 0, building: 'quarry' });
-    const without = stepEconomy(stepEconomy(start, world, 31), world, 61);
+    const day60 = advance(unfinished, world, 1, 60);
+    if (pop === 1) {
+      expect(day60.constructionQueue?.[0]?.doneDays).toBe(0);
+      expect(day60.events.filter(e => e.kind === 'built')).toEqual([]);
+    } else {
+      expect(day60.events).toContainEqual({ kind: 'built', tick: 60, province: 0, building: 'quarry' });
+    }
+    // The effect of an already finished quarry remains independent of population.
+    const without = advance(start, world, 1, 60);
+    const complete = pop === 1 ? { ...without, provinces: without.provinces.map(p => p.id === 0
+      ? { ...p, slots: [{ building: 'quarry' as const, monthsLeft: 0 }, ...p.slots.slice(1)] } : p) } : day60;
     expect(provinceReport(complete, world, 0)?.produce.stone)
       .toBe(provinceReport(without, world, 0)!.produce.stone + 300);
   });
@@ -105,12 +119,14 @@ describe('buildings', () => {
 
     let withShrine = started;
     let without = funded;
-    for (const tick of [31, 61, 92, 122]) {
+    for (let tick = 1; tick <= 122; tick++) {
       withShrine = stepEconomy(withShrine, world, tick);
       without = stepEconomy(without, world, tick);
-      expect(withShrine.lastMonth.authority - without.lastMonth.authority).toBe(tick === 122 ? 100 : 0);
+      if ([31, 61, 92, 122].includes(tick)) {
+        expect(withShrine.lastMonth.authority - without.lastMonth.authority).toBe(tick >= 92 ? 100 : 0);
+      }
     }
-    expect(withShrine.events).toContainEqual({ kind: 'built', tick: 92, province: 0, building: 'shrine' });
+    expect(withShrine.events).toContainEqual({ kind: 'built', tick: 90, province: 0, building: 'shrine' });
     expect(canBuild(withShrine, world, 0, 1, 'shrine')).toBe('maxReached');
   });
 
@@ -122,30 +138,36 @@ describe('buildings', () => {
     expect(startBuilding(started, world, 0, 1, 'farm')).toBe('busy');
     expect(canBuild(started, world, 1, 0, 'farm')).toBeNull();
 
-    const april = stepEconomy(started, world, 31);
+    const april = advance(started, world, 1, 31);
     expect(canBuild(april, world, 0, 0, 'farm')).toBe('slotBusy');
     expect(startBuilding(april, world, 0, 0, 'farm')).toBe('slotBusy');
     expect(canBuild(april, world, 0, 1, 'sawmill')).toBe('maxReached');
     expect(startBuilding(april, world, 0, 1, 'sawmill')).toBe('maxReached');
   });
 
-  it('finishes a farm after two month starts and increases food yield only once built', () => {
+  it('finishes a farm after exactly 60 days and increases food yield only once built', () => {
     const { world, eco } = setup();
     const started = startBuilding(eco, world, 0, 0, 'farm');
     if (typeof started === 'string') throw new Error(started);
     const before = structuredClone(started);
-    expect(stepEconomy(started, world, 30)).toBe(started);
+    const day30 = advance(started, world, 1, 30);
+    expect(day30.constructionQueue?.[0]?.doneDays).toBe(30);
+    expect(day30.monthsRun).toBe(started.monthsRun);
 
-    const april = stepEconomy(started, world, 31);
+    const april = stepEconomy(day30, world, 31);
     expect(april.provinces[0]?.slots[0]).toEqual({ building: 'farm', monthsLeft: 1 });
     expect(april.events.filter(({ kind }) => kind === 'built')).toEqual([]);
     const aprilReport = provinceReport(april, world, 0)!;
     expect(aprilReport.produce.food).toBe(aprilReport.foodWorkers * 60);
 
-    const may = stepEconomy(april, world, 61);
+    const day59 = advance(april, world, 32, 59);
+    expect(day59.provinces[0]?.slots[0]?.monthsLeft).toBe(1);
+    const day60 = stepEconomy(day59, world, 60);
+    expect(day60.provinces[0]?.slots[0]?.monthsLeft).toBe(0);
+    const may = stepEconomy(day60, world, 61);
     expect(may.provinces[0]?.slots[0]).toEqual({ building: 'farm', monthsLeft: 0 });
     expect(may.events.filter(({ kind }) => kind === 'built')).toEqual([
-      { kind: 'built', tick: 61, province: 0, building: 'farm' },
+      { kind: 'built', tick: 60, province: 0, building: 'farm' },
     ]);
     const mayReport = provinceReport(may, world, 0)!;
     expect(mayReport.produce.food).toBe(mayReport.foodWorkers * 75);
@@ -177,12 +199,12 @@ describe('buildings', () => {
     const one = startBuilding({ ...eco, wood: 20_000 }, world, 0, 0, 'housing');
     if (typeof one === 'string') throw new Error(one);
     expect(provinceReport(one, world, 0)?.cap).toBe(120);
-    const may = stepEconomy(stepEconomy(one, world, 31), world, 61);
+    const may = advance(one, world, 1, 61);
     expect(provinceReport(may, world, 0)?.cap).toBe(150);
 
     const two = startBuilding(may, world, 0, 1, 'housing');
     if (typeof two === 'string') throw new Error(two);
-    const july = stepEconomy(stepEconomy(two, world, 92), world, 122);
+    const july = advance(two, world, 62, 122);
     expect(provinceReport(july, world, 0)?.cap).toBe(180);
     expect(provinceReport(july, world, 1)?.cap).toBe(120);
   });
@@ -193,10 +215,10 @@ describe('buildings', () => {
     if (typeof started === 'string') throw new Error(started);
     let without = eco;
     let withGranary = started;
-    for (const tick of [31, 61, 92]) {
+    for (let tick = 1; tick <= 92; tick++) {
       without = stepEconomy(without, world, tick);
       withGranary = stepEconomy(withGranary, world, tick);
-      expect(foodCap(withGranary) - foodCap(without)).toBe(tick === 92 ? 20_000 : 0);
+      expect(foodCap(withGranary) - foodCap(without)).toBe(tick >= 90 ? 20_000 : 0);
     }
   });
 });

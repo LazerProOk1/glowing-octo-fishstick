@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { abandonProvince } from '../../src/game/abandonment';
+import { queueBuilding, stepConstruction } from '../../src/game/construction';
 import { newEconomy, totalPop, type Economy } from '../../src/game/economy';
 import { ownersArray } from '../../src/game/owners';
 import { orderRelocation, stepRelocations } from '../../src/game/relocation';
@@ -59,6 +60,30 @@ describe('explicit abandonment', () => {
     expect(child.returningWarriors).toEqual([{ province: 1, warriors: 4, daysLeft: 20 }]);
     expect(totalPop(result.eco) + totalPop(child) + 4).toBe(totalPop(eco) + 4);
     expect(result.eco.wood + child.wood).toBe(eco.wood + 600);
+  });
+
+  it('cancels queued construction in the abandoned province with the unused share refunded', () => {
+    const base = { ...newEconomy(world, [0, 1]), wood: 10_000 };
+    const queue = (eco: Economy, province: number): Economy => {
+      const next = queueBuilding(eco, world, province, 0, 'farm');
+      if (typeof next === 'string') throw Error(next);
+      return next;
+    };
+    let eco = queue(queue(base, 1), 0); // One crew: the doomed province works first.
+    for (let tick = 1; tick <= 15; tick++) eco = stepConstruction(eco, tick);
+    expect(eco.constructionQueue?.map(o => [o.province, o.doneDays])).toEqual([[1, 15], [0, 0]]);
+    const released = abandonProvince(state(eco), world, 1, 1, 16);
+    if (typeof released === 'string') throw Error(released);
+    const child = released.tribes[0]!.eco;
+    expect(released.eco.constructionQueue?.map(o => o.province)).toEqual([0]);
+    expect(child.constructionQueue).toBeUndefined();
+    expect(child.provinces[0]!.slots[0]).toBeNull();
+    expect(released.eco.wood + child.wood).toBe(eco.wood + 3000);
+    const empty = { ...eco, provinces: eco.provinces.map(p => p.id === 1 ? { ...p, pop: 0 } : p) };
+    const removed = abandonProvince(state(empty), world, 1, 1, 16);
+    if (typeof removed === 'string') throw Error(removed);
+    expect(removed.eco.constructionQueue?.map(o => o.province)).toEqual([0]);
+    expect(removed.eco.wood).toBe(eco.wood + 3000);
   });
 
   it('protects the capital, last province, active journeys and insufficient authority', () => {

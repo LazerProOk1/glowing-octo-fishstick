@@ -69,7 +69,9 @@ export function stepDay(
   ({ eco, tribes } = stepWorldRelocations(eco, tribes, armies, battles, world, tick));
   const month = eco.monthsRun;
   const playerWarriors = armies.length > 0 ? (armyWarriorsByOwner(armies).get(1) ?? 0) : 0;
-  const atWar = tick > 0 && dateOfTick(tick).day === 1 && armies.length > 0 ? buildWarCheck(tribes) : null;
+  // Control needs hostile armies monthly; construction needs them daily while the queue is not empty.
+  const needsContested = tick > 0 && armies.length > 0 && (dateOfTick(tick).day === 1 || (eco.constructionQueue?.length ?? 0) > 0);
+  const atWar = needsContested ? buildWarCheck(tribes) : null;
   const contested = atWar ? new Set(armies.filter(a => a.warriors > 0 && atWar(a.owner, 1)).map(a => a.province)) : undefined;
   eco = stepEconomy(eco, world, tick, true, playerWarriors, 0, contested);
   const newMonth = eco.monthsRun !== month;
