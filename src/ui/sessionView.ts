@@ -7,7 +7,8 @@ import { ownersArray } from '../game/owners';
 import type { Settlers } from '../game/settlers';
 import { armyWarriorsByOwner } from '../game/strength';
 import type { Tribe } from '../game/tribes';
-import { sameVisibility } from '../game/visibility';
+import { sameVisibility, updateVisibility } from '../game/visibility';
+import { scoutEyes, type Scouts } from '../game/scouts';
 import type { MapView } from '../render/MapView';
 import type { World } from '../sim/world/types';
 import type { BattleModal } from './battleModal';
@@ -86,6 +87,22 @@ export function syncWorldOverlays(
     ? syncTribeView(view, updated, tribes, nextVis, world.params.seed, tribes.length !== beforeTribes.length, tooltip)
     : owners;
   return { owners: nextOwners, visChanged, tribesChanged };
+}
+
+/** Refresh territory and visibility after a diplomacy command. */
+export function syncDiplomacyMap(
+  view: MapView, tooltip: ProvinceTooltip,
+  state: {
+    eco: Economy | null; world: World | null; vis: Uint8Array | null; scouts: Scouts;
+    tribes: readonly Tribe[]; before: readonly Tribe[]; fogOff: boolean; owners: Int16Array | null;
+  },
+  updated: Economy,
+): { owners: Int16Array | null; vis: Uint8Array | null } {
+  const { eco, world, vis, scouts, tribes, before, fogOff, owners } = state;
+  if (!eco || !world || !vis) return { owners, vis };
+  const nextVis = sameProvinceIds(eco.provinces, updated.provinces)
+    ? vis : updateVisibility(world, vis, updated.provinces.map(p => p.id), scoutEyes(scouts));
+  return { owners: syncWorldOverlays(view, tooltip, world, eco, updated, tribes, before, vis, nextVis, fogOff, owners).owners, vis: nextVis };
 }
 
 export interface EconomyViewTargets {
