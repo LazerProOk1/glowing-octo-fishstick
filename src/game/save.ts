@@ -13,7 +13,7 @@ import type { Economy } from './economy';
 import type { GameEvent } from './events';
 import { GOALS } from './goals';
 import {
-  ARMY_EVENT_KINDS, migrateArmyEvent, validArmiesForWorld, validArmyEvent, validArmyRecord,
+  ARMY_EVENT_KINDS, validArmiesForWorld, validArmyEvent, validArmyRecord,
   validBattleRecord, validFallenTribe, validReturningWarriors,
 } from './occupation';
 import { validOutcome, validOutcomeEvent, type GameOutcome } from './outcome';
@@ -26,6 +26,8 @@ import { defaultWay } from './ways';
 import { validMusterOrders } from './recruitment';
 import { deserializeResearch, serializeResearch } from './tech/save';
 import { validResearchEvent } from './tech/saveEvents';
+import { migrateV2, migrateToV6Eco, migrateToV11Eco, migrateToV6Tribe, migrateToV8Tribe } from './saveMigrations';
+import { migrateConstruction, validConstructionQueue, validConstructionForWorld, validMilitaryReturnsForWorld } from './saveConstruction';
 
 // 2: `lastChoiceMonth` per-choice; 3: unrest, feast, migration; 4: `settlers` list; 5: tribes;
 // 6: unrestMonths, pendingContacts, origin, trade cooldown; 7: neighbour choices, grudge, reservations;
@@ -35,10 +37,6 @@ import { validResearchEvent } from './tech/saveEvents';
 // 13: gradual muster orders and military origin records; absent optional fields retain legacy semantics.
 // 14: optional research state, validated whenever present.
 export const SAVE_VERSION = 14;
-
-function relationDefaults(): Pick<Tribe, 'relation' | 'wars' | 'allies' | 'memory' | 'warEnds'> {
-  return { relation: 'peace', wars: [], allies: [], memory: [], warEnds: {} };
-}
 
 /** The game state of one world; the world itself is regenerated from its params (`worldKey`). */
 export interface GameSave {
@@ -218,7 +216,7 @@ function validEconomy(v: unknown): v is Economy {
     && isInt(v.famineStreak) && Array.isArray(v.events) && v.events.every(validEvent)
     && isIntList(v.knownFinds) && Array.isArray(v.goalsDone) && v.goalsDone.every((g) => oneOf(GOAL_IDS, g))
     && validPending(v.pending) && Array.isArray(v.pendingContacts) && v.pendingContacts.every(validTribeId)
-    && validChoiceMonths(v.lastChoiceMonth) && validMusterOrders(v)
+    && validChoiceMonths(v.lastChoiceMonth) && validMusterOrders(v) && validConstructionQueue(v)
     && (v.fallenTribes === undefined || (Array.isArray(v.fallenTribes) && v.fallenTribes.every(validFallenTribe)))
     && (v.returningWarriors === undefined || (Array.isArray(v.returningWarriors) && v.returningWarriors.every(validReturningWarriors)))
     && (v.lastContactMonth === undefined || isNonnegativeInt(v.lastContactMonth));
@@ -373,37 +371,11 @@ export function validSaveNeighboursForWorld(save: GameSave, world: World): boole
       return 'tribe' in event && known(event.tribe) && (!('other' in event) || (validTribeId(event.other) && known(event.other)));
     });
   };
-  const validReturns = (eco: Economy) => (eco.returningWarriors ?? []).every(r => {
-    if (!land(r.province) || !land(r.current ?? r.province)) return false;
-    let prev = r.current ?? r.province;
-    for (const id of r.path ?? []) {
-      if (!land(id) || !world.provinces[prev]?.neighbors.includes(id)) return false;
-      prev = id;
-    }
-    return !r.path?.length || prev === r.province;
-  });
   return validArmiesForWorld(save.armies, save.battles, world, byId) && fits(save.eco)
-    && validReturns(save.eco)
+    && validMilitaryReturnsForWorld(save.eco, world) && validConstructionForWorld(save.eco, world)
     && tribes.every(({ eco, wars, allies, warEnds }) =>
-      fits(eco) && validReturns(eco) && [...(wars ?? []), ...(allies ?? []), ...Object.keys(warEnds ?? {}).map(Number)].every((id) => byId.has(id)));
+      fits(eco) && validMilitaryReturnsForWorld(eco, world) && validConstructionForWorld(eco, world) && [...(wars ?? []), ...(allies ?? []), ...Object.keys(warEnds ?? {}).map(Number)].every((id) => byId.has(id)));
 }
-
-function migrateV2(eco: unknown): unknown {
-  if (!isObj(eco) || !Array.isArray(eco.provinces)) return eco;
-  const provinces = eco.provinces.map((p: unknown) => {
-    if (!isObj(p)) return p;
-    const migrated = { ...p };
-    delete migrated.moved;
-    return migrated;
-  });
-  return { ...eco, provinces, unrest: false, lastFeastMonth: -12 };
-}
-const migrateToV6Eco = (eco: unknown): unknown => isObj(eco) ? { unrestMonths: 0, pendingContacts: [], ...eco } : eco;
-const migrateToV11Eco = (eco: unknown): unknown => isObj(eco) && Array.isArray(eco.events)
-  ? { ...eco, events: eco.events.map(migrateArmyEvent) }
-  : eco;
-const migrateToV6Tribe = (tribe: unknown): unknown => isObj(tribe) ? { lastTradeMonth: -99, ...tribe, eco: migrateToV6Eco(tribe.eco) } : tribe;
-const migrateToV8Tribe = (tribe: unknown): unknown => isObj(tribe) ? { ...relationDefaults(), grudge: 0, ...tribe } : tribe;
 
 /** Never throws: null for bad JSON, a wrong version or a wrong shape. */
 export function parseGame(text: string): GameSave | null {
@@ -447,6 +419,8 @@ export function parseGame(text: string): GameSave | null {
     return true;
   };
   if (!validateResearch(eco, 1) || tribes?.some((tribe) => !validateResearch(tribe.eco, tribe.id))) return null;
+  migrateConstruction(eco);
+  for (const tribe of tribes ?? []) migrateConstruction(tribe.eco);
   let armies: Army[] = [];
   let battles: Battle[] = [];
   if (version >= 9) {
