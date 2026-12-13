@@ -91,9 +91,6 @@ export class ProvinceListPanel {
         this.sort = id;
         this.render();
       });
-      chip.addEventListener('keydown', (event) => {
-        if (event.code === 'Space') event.stopPropagation();
-      });
       this.chips.set(id, chip);
       this.sortBar.append(chip);
     }

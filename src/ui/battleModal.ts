@@ -42,9 +42,6 @@ export class BattleModal {
     closeBtn.title = t('battle.close');
     closeBtn.setAttribute('aria-label', t('battle.close'));
     closeBtn.addEventListener('click', () => this.close());
-    closeBtn.addEventListener('keydown', (ev) => {
-      if (ev.code === 'Space') ev.stopPropagation();
-    });
 
     const head = el('header', 'battle-modal__head');
     const titleWrap = el('div', 'battle-modal__title-wrap');

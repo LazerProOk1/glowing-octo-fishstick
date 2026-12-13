@@ -101,7 +101,6 @@ export class ThreatAlerts {
       row.append(field, t(label));
       settings.append(row);
     }
-    this.element.addEventListener('keydown', (event) => { if (event.code === 'Space') event.stopPropagation(); });
     this.element.append(this.rows, this.food, settings);
     parent.append(this.element);
 

@@ -46,9 +46,6 @@ export class SideMenu {
         hideRichTooltip();
         this.onPick(item.id);
       });
-      button.addEventListener('keydown', (event) => {
-        if (event.code === 'Space') event.stopPropagation();
-      });
       const badge = el('span', 'side-menu__badge ui-num');
       badge.hidden = true;
       button.append(icon(item.icon, 'side-menu__icon'), el('span', 'side-menu__key', t(item.key)), badge);

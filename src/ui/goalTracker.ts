@@ -33,9 +33,6 @@ export class GoalTracker {
       if (this.guide) this.onGranary?.(this.guide);
     });
     this.root.append(chronicle, this.list);
-    this.root.addEventListener('keydown', (event) => {
-      if (event.code === 'Space') event.stopPropagation();
-    });
     parent.append(this.root);
   }
 

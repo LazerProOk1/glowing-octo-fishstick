@@ -17,9 +17,6 @@ export function actionButton(
   button.addEventListener('click', () => {
     if (!button.disabled) onClick();
   });
-  button.addEventListener('keydown', (event) => {
-    if (event.code === 'Space') event.stopPropagation();
-  });
   return button;
 }
 

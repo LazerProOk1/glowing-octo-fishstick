@@ -41,9 +41,6 @@ export class NeighboursPanel {
         this.sort = id;
         this.render();
       });
-      chip.addEventListener('keydown', (event) => {
-        if (event.code === 'Space') event.stopPropagation();
-      });
       this.chips.set(id, chip);
       this.sortBar.append(chip);
     }
@@ -90,9 +87,6 @@ export class NeighboursPanel {
         openBtn.type = 'button';
         openBtn.dataset.tribeAction = `${card.id}:open`;
         openBtn.addEventListener('click', () => this.handlers.onOpenTribe?.(card.id));
-        openBtn.addEventListener('keydown', (event) => {
-          if (event.code === 'Space') event.stopPropagation();
-        });
         headActions.append(openBtn);
       }
       if (this.handlers.onShow && card.provinceIds.length > 0) {
@@ -100,9 +94,6 @@ export class NeighboursPanel {
         showBtn.type = 'button';
         showBtn.dataset.tribeAction = `${card.id}:show`;
         showBtn.addEventListener('click', () => this.handlers.onShow?.(card.provinceIds));
-        showBtn.addEventListener('keydown', (event) => {
-          if (event.code === 'Space') event.stopPropagation();
-        });
         headActions.append(showBtn);
       }
       if (headActions.childElementCount > 0) head.append(headActions);

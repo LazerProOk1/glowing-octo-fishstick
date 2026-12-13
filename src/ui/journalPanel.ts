@@ -57,9 +57,6 @@ export class JournalPanel {
         this.filter = id;
         this.update(this.last.events, this.last.seed, this.last.tribes);
       });
-      chip.addEventListener('keydown', (event) => {
-        if (event.code === 'Space') event.stopPropagation();
-      });
       this.chips.set(id, chip);
       bar.append(chip);
     }
@@ -81,7 +78,7 @@ export class JournalPanel {
         row.title = t('battle.openHint');
         row.addEventListener('click', open);
         row.addEventListener('keydown', (event) => {
-          if (event.code === 'Space' || event.code === 'Enter') {
+          if (event.code === 'Enter') {
             event.preventDefault();
             event.stopPropagation();
             open();

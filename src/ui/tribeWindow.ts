@@ -92,9 +92,6 @@ export class TribeWindow {
     closeBtn.title = t('tribe.close');
     closeBtn.setAttribute('aria-label', t('tribe.close'));
     closeBtn.addEventListener('click', () => this.close());
-    closeBtn.addEventListener('keydown', (event) => {
-      if (event.code === 'Space') event.stopPropagation();
-    });
 
     const head = el('header', 'tribe-window__head');
     head.append(renderTribeTitle(model.card), closeBtn);

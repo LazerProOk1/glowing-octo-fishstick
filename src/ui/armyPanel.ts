@@ -38,9 +38,6 @@ function actionButton(label: string, handler: () => void): HTMLButtonElement {
   button.addEventListener('click', () => {
     if (!button.disabled) handler();
   });
-  button.addEventListener('keydown', (event) => {
-    if (event.code === 'Space') event.stopPropagation();
-  });
   return button;
 }
 

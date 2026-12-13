@@ -26,10 +26,6 @@ function action(label: string, handler: () => void): HTMLButtonElement {
   const button = el('button', 'ui-button scout-panel__button', label);
   button.type = 'button';
   button.addEventListener('click', handler);
-  button.addEventListener('keydown', (event) => {
-    // Space should activate the button, not the global pause shortcut.
-    if (event.code === 'Space') event.stopPropagation();
-  });
   return button;
 }
 

@@ -117,7 +117,6 @@ export class ProvincePanel {
     this.picker = new WayPicker((way) => {
       if (this.construction) onWay(this.construction.province, way);
     });
-    this.root.addEventListener('keydown', this.keepSpaceOnButton);
     this.tierEl.hidden = true;
     this.tierTip = attachRichTooltip(this.tierEl, () => this.tierCard);
     this.tierEl.tabIndex = -1;
@@ -373,11 +372,6 @@ export class ProvincePanel {
       ...(find === null ? [] : [el('p', 'province-panel__find', find)]),
     );
   }
-
-  private readonly keepSpaceOnButton = (event: KeyboardEvent): void => {
-    // Let Space activate the focused button instead of reaching the global pause shortcut.
-    if (event.code === 'Space' && (event.target instanceof HTMLButtonElement || event.target instanceof HTMLInputElement)) event.stopPropagation();
-  };
 
   private showMenu(slot: number, focus = false, suggested?: BuildingId): void {
     const construction = this.construction;

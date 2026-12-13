@@ -325,7 +325,7 @@ function createRow({ date, text, tone, icon: iconName }: EventRow, onClick?: () 
     row.title = t('battle.openHint');
     row.addEventListener('click', onClick);
     row.addEventListener('keydown', (event) => {
-      if (event.code === 'Space' || event.code === 'Enter') {
+      if (event.code === 'Enter') {
         event.preventDefault();
         event.stopPropagation();
         onClick();
