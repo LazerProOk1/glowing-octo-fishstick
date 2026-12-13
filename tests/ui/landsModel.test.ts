@@ -3,7 +3,7 @@ import { newEconomy, type Economy } from '../../src/game/economy';
 import { governanceUpkeep, updateControl } from '../../src/game/governance';
 import { orderRelocation, stepRelocations } from '../../src/game/relocation';
 import { t } from '../../src/i18n/ru';
-import { abandonmentModel, filterLands, landsModel, relocationModel, strengthenError, type LandsState } from '../../src/ui/landsModel';
+import { abandonmentModel, filterLands, landsModel, relocationModel, strengthenError, landsSummaryRows, landsBurdenRows, landsControlRow, landsDistance, landsListText, landsOutputRows, type LandsState } from '../../src/ui/landsModel';
 import { landsMarks } from '../../src/ui/landsMap';
 import { previewFingerprint } from '../../src/ui/relocationDialog';
 import { applyLandsCommand } from '../../src/ui/sessionLands';
@@ -31,6 +31,12 @@ describe('lands window model', () => {
     expect(model.overload).toBe(13);
     const far = model.rows.find(p => p.id === 5)!;
     expect(far).toMatchObject({ distance: null, burden: 5, uncovered: 5, distancePenalty: 3, integrationPenalty: 1, production: 40, change: -10 });
+    expect(landsBurdenRows(far).map(({ label, value }) => [label, value])).toEqual([
+      ['Нужно для управления', '5'], ['До столицы', 'Нет пути по своим землям'],
+      ['За расстояние до столицы', '+3'], ['За контроль ниже 70%', '+1'], ['Не хватает управления', '5'],
+    ]);
+    expect(landsControlRow(far).value).toBe('10% → 0% (−10 п. п.)');
+    expect(landsControlRow(far).hint).toBe('Обычное восстановление: +6\nНе хватает управления: −40\nНет связи со столицей: −6\nНе хватает власти: −5\nГолод: −3\nВраг на земле или бой: −5\nЕсли ничего не изменится. Контроль не может быть ниже 0% или выше 100%.');
     expect(far.reasons).toEqual([{ kind: 'recovery', delta: 6 }, { kind: 'uncovered', delta: -40 },
       { kind: 'disconnected', delta: -6 }, { kind: 'unrest', delta: -5 }, { kind: 'famine', delta: -3 }, { kind: 'contested', delta: -5 }]);
     const next = updateControl(eco, world, true, true, new Set([5]));
@@ -39,6 +45,38 @@ describe('lands window model', () => {
     expect(model.atRisk).toBe(1);
     expect([...landsMarks(world.provinces.length, model.rows)]).toEqual([16, 32, 0, 40, 40, 56, 0]);
     expect(eco).toEqual(before);
+  });
+
+  it('uses short labels and hides zero management terms without losing the underlying figures', () => {
+    const base = state();
+    const model = landsModel({ ...base, eco: { ...base.eco, provinces: base.eco.provinces.slice(0, 3) } });
+    const capital = model.rows[0]!, nearby = model.rows.find(p => p.id === 2)!;
+    expect(landsListText(capital)).toBe('Нужно для управления: 1');
+    expect(landsListText(nearby)).toBe('Нужно для управления: 1 · До столицы: 2 перехода');
+    expect(landsDistance(0)).toBe('Столица');
+    expect(landsDistance(1)).toBe('1 переход');
+    expect(landsDistance(5)).toBe('5 переходов');
+    expect(landsDistance(11)).toBe('11 переходов');
+    expect(landsDistance(21)).toBe('21 переход');
+    expect(landsDistance(24)).toBe('24 перехода');
+    expect(landsBurdenRows(capital)).toEqual([{ label: 'Нужно для управления', value: '1', hint: 'За само поселение: 1' }]);
+    expect(landsBurdenRows(nearby)).toEqual([
+      { label: 'Нужно для управления', value: '1', hint: 'За само поселение: 1' },
+      { label: 'До столицы', value: '2 перехода', hint: 'Число переходов между соседними своими землями, а не дни пути.' },
+    ]);
+    expect(landsControlRow(capital).value).toBe('100% → 100% (0 п. п.)');
+    const summary = landsSummaryRows({ ...model, burden: 3, capacity: 7, authority: 5000, authorityCap: 8000, upkeep: 0, grossUpkeep: 0, overload: 0, shrineBonus: 0 });
+    expect(summary.map(({ label, value }) => [label, value])).toEqual([
+      ['Управление землями', '3 из 7'], ['Власть', '50 из 80'], ['Расход власти в месяц', '0'],
+    ]);
+    expect(summary[2]?.hint).toBe('Первые 3 единицы управления бесплатны. Дальше — 0,3 власти в месяц за каждую. За каждую единицу сверх предела — ещё 0,5.');
+    const overloaded = landsSummaryRows({ ...model, burden: 10, capacity: 7, overload: 3, grossUpkeep: 360, upkeep: 300 });
+    expect(overloaded[2]).toEqual({ label: 'Расход власти в месяц', value: '−3',
+      hint: summary[2]!.hint + '\nРасход за управление: 2,1\nДоплата сверх предела: 1,5\nТехнологии экономят 0,6 власти в месяц' });
+    expect(landsOutputRows({ food: -200, wood: 0, stone: 100 })).toEqual([
+      { label: t('resource.food'), value: '-2' }, { label: t('resource.stone'), value: '1' },
+    ]);
+    expect(landsOutputRows({ food: 0, wood: 0, stone: 0 })).toEqual([]);
   });
 
   it('shows exact capped strengthening, funds and cooldown from the actual command', () => {

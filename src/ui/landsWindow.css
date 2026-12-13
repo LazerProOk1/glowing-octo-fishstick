@@ -13,7 +13,16 @@
 .lands h3 { font-size: var(--fs-m); }
 .lands h4 { font-size: var(--fs-s); }
 .lands__summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-1) var(--sp-3); }
-.lands__summary > p { grid-column: 1 / -1; }
+.lands__summary > p, .lands__legend { grid-column: 1 / -1; }
+.lands__help { cursor: help; }
+.lands__help > span { text-decoration: underline dotted; text-underline-offset: 3px; }
+.lands__help:focus-visible { outline: 1px solid var(--accent); }
+.lands__legend { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-3); font-size: var(--fs-s); color: var(--text-dim); }
+.lands__legend-item { display: inline-flex; align-items: center; gap: var(--sp-1); cursor: help; }
+.lands__swatch { display: inline-block; flex: 0 0 10px; height: 10px; border: 1px solid var(--line); background: #965046; }
+.lands__swatch[data-kind="medium"] { background: #a38a55; }
+.lands__swatch[data-kind="low"] { background: repeating-linear-gradient(45deg, #8a3b2a 0 2px, #b27b68 2px 4px); }
+.lands__swatch[data-kind="disconnected"] { background: repeating-linear-gradient(-45deg, #74685b 0 2px, transparent 2px 4px); }
 .lands__line { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--sp-1); border-bottom: 1px solid var(--line-soft); padding-block: 2px; }
 .lands__column, .lands__details, .lands__fields, .lands__field, .lands__list, .lands__journey { min-width: 0; display: grid; gap: var(--sp-1); align-content: start; }
 .lands__column { gap: var(--sp-2); }
