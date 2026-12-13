@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { BASE_BIOMES } from '../../src/content/packs/base/biomes';
-import { newEconomy, provinceReport, stepEconomy } from '../../src/game/economy';
-import { researchInputs, stepEconomyResearch } from '../../src/game/tech/integration';
-import { newResearch, selectResearch } from '../../src/game/tech/state';
+import { foodCap, materialCap, newEconomy, provinceReport, stepEconomy } from '../../src/game/economy';
+import { initializeTribeResearch, researchInputs, stepEconomyResearch } from '../../src/game/tech/integration';
+import { eraOf, newResearch, selectResearch } from '../../src/game/tech/state';
 import { defaultParams } from '../../src/sim/world/params';
+import { dateOfTick } from '../../src/game/calendar';
+import type { Tribe } from '../../src/game/tribes';
 import type { World } from '../../src/sim/world/types';
 
 const world = {
@@ -39,5 +41,54 @@ describe('research integration', () => {
     expect(provinceReport(advanced, world, 0)!.produce.food).toBeGreaterThan(base);
     expect(provinceReport(eco, world, 0)!.produce.food).toBe(base);
     expect(stepEconomy(advanced, world, 0)).toBe(advanced);
+  });
+});
+
+describe('century research pacing with a real settled economy', () => {
+  it('reaches new eras gradually and completes research within a century', () => {
+    const land = { ...world, provinces: Array.from({ length: 5 }, (_, id) => ({
+      ...world.provinces[0]!, id, neighbors: [],
+    })), adjacency: [], edgesOf: [[], [], [], [], []] } as World;
+    const settled = newEconomy(land, [1, 2, 3, 4]);
+    for (const p of settled.provinces) {
+      p.pop = 90;
+      p.way = 'fields';
+      p.slots = [
+        { building: 'farm', monthsLeft: 0 }, { building: 'farm', monthsLeft: 0 },
+        { building: 'granary', monthsLeft: 0 }, { building: 'shrine', monthsLeft: 0 },
+      ];
+    }
+    settled.food = foodCap(settled);
+    settled.wood = materialCap(settled);
+    let eco = newEconomy(land, [0]);
+    let tribe: Tribe = initializeTribeResearch({
+      id: 2, name: 'Test', colour: 0, eco: settled, settlers: [], kin: false,
+      parent: null, attitude: 0, met: false, lastGiftMonth: -12,
+    }, land, 0);
+    let first = 0, bronze = 0, iron = 0, all = 0;
+    for (let tick = 1; tick <= 36500; tick++) {
+      if (dateOfTick(tick).day !== 1) continue;
+      const previous = tribe;
+      eco = { ...eco, monthsRun: eco.monthsRun + 1 };
+      tribe = { ...tribe, eco: stepEconomy(tribe.eco, land, tick) };
+      const next = stepEconomyResearch(eco, [tribe], land, [], [previous], tick);
+      eco = next.eco;
+      tribe = next.tribes[0]!;
+      const done = tribe.eco.research!.completed;
+      const month = eco.monthsRun;
+      if (!first && Object.keys(done).length) first = month;
+      if (!bronze && eraOf(done) !== 'stone') bronze = month;
+      if (!iron && eraOf(done) === 'iron') iron = month;
+      if (!all && Object.keys(done).length === 26) all = month;
+    }
+    expect(first).toBeGreaterThanOrEqual(8);
+    expect(first).toBeLessThanOrEqual(30);
+    expect(bronze).toBeGreaterThanOrEqual(48);
+    expect(bronze).toBeLessThanOrEqual(144);
+    expect(iron).toBeGreaterThanOrEqual(120);
+    expect(iron).toBeLessThanOrEqual(300);
+    expect(all).toBeGreaterThanOrEqual(300);
+    expect(all).toBeLessThanOrEqual(720);
+    expect(tribe.eco.research?.completed.I04).toBeDefined();
   });
 });
