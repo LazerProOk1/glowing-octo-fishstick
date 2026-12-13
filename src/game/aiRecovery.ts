@@ -73,6 +73,7 @@ function evacuate(state: RecoveryState, tribe: Tribe, world: World, source: numb
 export function recoverTerritory(state: RecoveryState, tribe: Tribe, world: World, plan: GovernanceReport,
   tick: number, contested: ReadonlySet<number>): Tribe[] | null {
   const { eco } = tribe;
+  if (!eco.provinces.some(p => controlOf(p) < 70)) return null;
   const capital = capitalOf(eco);
   const byId = new Map(plan.provinces.map(p => [p.id, p]));
   const troubled = eco.provinces.filter(p => controlOf(p) < 70 && !contested.has(p.id))

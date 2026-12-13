@@ -10,6 +10,7 @@ interface Candidate { province: number; slot: number; building: BuildingId; scor
 /** Monthly priority, not an alternative construction system. All orders use the public command. */
 export function planConstruction(eco: Economy, world: World, plan: GovernanceReport, contested: ReadonlySet<number>,
   tick: number, field: number): Economy {
+  if (eco.wood < 1000) return eco; // Even the cheapest researched building costs more.
   const queued = eco.constructionQueue?.length ?? 0;
   const crews = constructionCrews(eco, contested);
   if (queued >= crews + 2) return eco;
