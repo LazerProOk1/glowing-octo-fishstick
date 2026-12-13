@@ -1,9 +1,9 @@
 import type { Way } from '../content/biomes/types';
-import { restoreArmyOrigins, type Army } from '../game/armies';
+import type { Army } from '../game/armies';
 import type { Battle } from '../game/battles';
 import type { BuildingId } from '../game/buildings';
 import { winterness } from '../game/calendar';
-import { faster, newClock, setSpeed, slower, SPEEDS, togglePause, type Clock } from '../game/clock';
+import { faster, newClock, setSpeed, slower, togglePause, type Clock } from '../game/clock';
 import { newEconomy, setWay, startBuilding, type Economy } from '../game/economy';
 import { holdFeast } from '../game/feast';
 import { discoverFinds } from '../game/finds';
@@ -27,11 +27,12 @@ import { Hud } from './hud';
 import type { MenuId } from './menuModel';
 import { ProvincePanel, provincePanelModel } from './provincePanel';
 import { hideRichTooltip } from './richTooltip';
-import { loadSave, onPageLeave, persistSnapshot, saveVisibility } from './saveControl';
+import { loadSave, onPageLeave, persistSnapshot } from './saveControl';
 import { clearSave } from './saveStore';
 import { changeClock, hireAutoScout, provinceCenter, scoutHireError } from './scoutControl';
 import { SessionOutcome } from './sessionOutcome';
-import { initialSessionHistory, restoredSessionHistory } from './sessionHistory';
+import { initialSessionHistory } from './sessionHistory';
+import { restoreSessionState } from './sessionRestore';
 import { stepSessionClock } from './sessionStep';
 import { ArmyController, type OrderClickOutcome } from './sessionUnits';
 import { applyLandsCommand, type LandsHost } from './sessionLands';
@@ -43,7 +44,7 @@ import { SidePanels } from './sidePanels';
 import { TopBar } from './topBar';
 import type { ProvinceTooltip } from './tooltip';
 import { sameProvinceIds, syncTribeView, warOwnerIds } from './tribeRender';
-import { performChoice, restoreTribes, tribeDiplomacyHandlers } from './tribeSession';
+import { performChoice, tribeDiplomacyHandlers } from './tribeSession';
 import { TribeWindow } from './tribeWindow';
 const FLIGHT_MS = 0, PROVINCE_FLIGHT_MS = 600;
 export interface FlyTarget { flyToProvinces?(ids: readonly number[]): void; }
@@ -184,22 +185,16 @@ export class GameSession {
   }
   /** Puts a saved game in place (paused); false when it does not fit the current world. */
   restore(save: GameSave): boolean {
-    const { world } = this;
-    const vis = world ? saveVisibility(save, world) : null;
-    if (!world || !vis) return false;
-    const ids = save.eco.provinces.map(({ id }) => id);
-    const tribes = restoreTribes(save, world, ids);
-    if (tribes === null) return false;
-    this.scouts = save.scouts;
-    this.settlers = save.settlers;
-    this.tribes = tribes.map((tribe) => tribe.eco.research ? tribe : initializeTribeResearch(tribe, world, save.clock.tick));
-    this.armies = restoreArmyOrigins(save.armies, save.eco, this.tribes, world);
-    this.battles = save.battles;
-    this.battleAuto.markSeen(save.eco.events);
-    const speed = Math.min(Math.max(save.clock.speed, 0), SPEEDS.length - 1);
-    this.clock = { ...newClock(), tick: save.clock.tick, speed, history: save.tribes === null ? restoredSessionHistory(save.clock.tick, tribes) : save.history ?? restoredSessionHistory(save.clock.tick, tribes) };
-    this.outcomes.begin(save.eco, save.clock.tick, save);
-    this.mountWorld(ids, vis, { ...save.eco, research: researchOf(save.eco) }, save.clock.tick, ids.slice(0, 1));
+    const restored = this.world ? restoreSessionState(save, this.world) : null;
+    if (!restored) return false;
+    const { day, clock } = restored;
+    const ids = day.eco.provinces.map(p => p.id);
+    this.scouts = day.scouts; this.settlers = day.settlers;
+    this.tribes = day.tribes; this.armies = day.armies; this.battles = day.battles;
+    this.battleAuto.markSeen(day.eco.events);
+    this.clock = clock;
+    this.outcomes.begin(save.eco, clock.tick, save);
+    this.mountWorld(ids, day.vis, day.eco, clock.tick, ids.slice(0, 1));
     this.refreshScoutPanel();
     this.armyCtrl.refresh();
     this.orders.draw();
