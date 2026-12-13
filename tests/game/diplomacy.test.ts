@@ -78,6 +78,22 @@ describe('contact and firstContact choice', () => {
     expect(result.tribes[1]!.met).toBe(false);
   });
 
+  it('keeps new contacts visible but queues their decisions during the shared quiet period', () => {
+    const world = graphWorld([[1], [0, 2], [1]]);
+    const eco = { ...newEconomy(world, [0]), monthsRun: 10, lastChoiceMonth: { drought: 8 } };
+    const tribes = [makeTribe(world, 2, [1])];
+    const met = checkContacts(eco, tribes, new Uint8Array([VISIBLE, VISIBLE, UNKNOWN]), 300);
+    expect(met.tribes[0]?.met).toBe(true);
+    expect(met.eco.pending).toBeNull();
+    expect(met.eco.pendingContacts).toEqual([2]);
+    expect(nextQueuedContact({ ...met.eco, monthsRun: 13 }, 400).pending).toBeNull();
+    const ready = nextQueuedContact({ ...met.eco, monthsRun: 14 }, 430);
+    expect(ready.pending).toMatchObject({ id: 'firstContact', tribe: 2 });
+    const decided = resolveChoice(ready, world, 1, 430);
+    if (typeof decided === 'string') throw Error(decided);
+    expect(decided.lastChoiceMonth.firstContact).toBe(14);
+  });
+
   it('defers queued contact choices until next month while keeping one pending choice at a time', () => {
     const world = graphWorld([[1], [0], [3], [2], []]);
     const base = { ...newEconomy(world, [0]), pending: { id: 'drought' as const, province: null, tick: 1 } };
