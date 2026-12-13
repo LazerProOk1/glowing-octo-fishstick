@@ -2,6 +2,7 @@ import type { Army } from '../game/armies';
 import type { Economy } from '../game/economy';
 import type { Tribe } from '../game/tribes';
 import { t } from '../i18n/ru';
+import { researchRu, techEraRu } from '../i18n/techRu';
 import type { World } from '../sim/world/types';
 import { renderChips } from './actionChips';
 import { el } from './dom';
@@ -112,6 +113,12 @@ export class TribeWindow {
     const ourForces = el('div', 'tribe-window__stat');
     ourForces.append(el('dt', undefined, t('tribe.ourForces')), el('dd', 'ui-num', model.card.ownForceText));
     stats.append(strRow, theirForces, ourForces);
+    const intel = last.eco.research?.intelligence.find((entry) => entry.ownerId === tribe.id);
+    const researchRow = el('div', 'tribe-window__stat');
+    const researchText = intel ? techEraRu[intel.era] + ' · ' + intel.completed.length + ' / 26' : researchRu.unknown;
+    researchRow.append(el('dt', undefined, researchRu.title), el('dd', 'ui-num', researchText));
+    if (intel) researchRow.title = researchRu.observed.replace('{n}', String(Math.max(0, last.eco.monthsRun - intel.month)));
+    stats.append(researchRow);
 
     const relRow = el('div', 'tribe-window__stat');
     const relVal = el('dd', 'ui-num', model.relationText);
