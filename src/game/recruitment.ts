@@ -112,7 +112,7 @@ export function validMusterOrders(eco: Record<string, unknown>): boolean {
       || !integer(o.province) || sites.has(o.province) || !integer(o.requested) || o.requested < 5
       || !integer(o.gathered) || o.gathered > o.requested || !integer(o.gatherCarry) || o.gatherCarry >= 10
       || !integer(o.trainingDaysLeft) || o.trainingDaysLeft < 1 || o.trainingDaysLeft > GATHER_DAYS
-      || o.paidWood !== o.requested * WOOD_PER_WARRIOR
+      || !integer(o.paidWood) || o.paidWood !== o.requested * WOOD_PER_WARRIOR
       || (o.phase !== 'gathering' && o.phase !== 'training')
       || (o.phase === 'training' ? o.gathered !== o.requested : o.gathered === o.requested || o.trainingDaysLeft !== GATHER_DAYS)) return false;
     ids.add(o.id); sites.add(o.province);

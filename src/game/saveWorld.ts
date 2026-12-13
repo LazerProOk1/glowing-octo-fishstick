@@ -41,6 +41,7 @@ function validTribeRoute(group: Settlers, world: World): boolean {
 export function validTribesForWorld(tribes: readonly Tribe[], world: World, playerIds: readonly number[]): boolean {
   const claims = new Set(playerIds);
   const land = (id: number): boolean => world.provinces[id]?.isLand === true;
+  if (claims.size !== playerIds.length || !playerIds.every(land)) return false;
   return tribes.every(({ eco, settlers, origin, reservations }) => {
     if (origin !== undefined && !land(origin)) return false;
     if (!Object.keys(reservations ?? {}).every((id) => land(Number(id)))) return false;
@@ -109,7 +110,10 @@ export function validSaveNeighboursForWorld(save: GameSave, world: World): boole
       return 'tribe' in event && known(event.tribe) && (!('other' in event) || (validTribeId(event.other) && known(event.other)));
     });
   };
-  return validArmiesForWorld(save.armies, save.battles, world, byId) && fits(save.eco)
+  const playerIds = save.eco.provinces.map(p => p.id);
+  return playerIds.every(land) && new Set(playerIds).size === playerIds.length
+    && save.settlers.every(g => playerIds.includes(g.home) && validTribeRoute(g, world))
+    && validArmiesForWorld(save.armies, save.battles, world, byId) && fits(save.eco)
     && validMilitaryReturnsForWorld(save.eco, world) && validConstructionForWorld(save.eco, world) && validRelocationsForWorld(save.eco, world, save.clock.tick)
     && tribes.every(({ eco, wars, allies, warEnds }) =>
       fits(eco) && validMilitaryReturnsForWorld(eco, world) && validConstructionForWorld(eco, world) && validRelocationsForWorld(eco, world, save.clock.tick) && [...(wars ?? []), ...(allies ?? []), ...Object.keys(warEnds ?? {}).map(Number)].every((id) => byId.has(id)));

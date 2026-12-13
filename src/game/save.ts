@@ -119,7 +119,7 @@ function validSlot(v: unknown): boolean {
 }
 
 function validProvince(v: unknown): boolean {
-  return isObj(v) && isInt(v.id) && isNum(v.pop) && isNum(v.carry)
+  return isObj(v) && isNonnegativeInt(v.id) && isNonnegativeInt(v.pop) && isNonnegativeInt(v.carry)
     && (v.control === undefined || (isNonnegativeInt(v.control) && v.control <= 100))
     && optMonth(v.lowControlMonths) && optMonth(v.lastControlActionTick)
     && Array.isArray(v.slots) && v.slots.every(validSlot)
@@ -215,8 +215,9 @@ const validChoiceMonths = (v: unknown): boolean => isObj(v) && Object.entries(v)
 function validEconomy(v: unknown): v is Economy {
   return isObj(v)
     && Array.isArray(v.provinces) && v.provinces.every(validProvince)
+    && new Set(v.provinces.map((p: unknown) => isObj(p) ? p.id : undefined)).size === v.provinces.length
     && (v.capitalId === undefined || (isNonnegativeInt(v.capitalId) && v.provinces.some(p => isObj(p) && p.id === v.capitalId)))
-    && ['food', 'wood', 'stone', 'authority'].every((k) => isNum(v[k]))
+    && ['food', 'wood', 'stone', 'authority'].every((k) => isNonnegativeInt(v[k]))
     && typeof v.unrest === 'boolean' && isInt(v.unrestMonths) && v.unrestMonths >= 0 && isInt(v.lastFeastMonth)
     && validFlow(v.lastMonth) && isInt(v.monthsRun) && isStr(v.seed) && oneOf(SEASONS, v.season)
     && isInt(v.famineStreak) && Array.isArray(v.events) && v.events.every(validEvent)
@@ -239,8 +240,12 @@ function validScouts(v: unknown): v is Scouts {
 }
 
 function validSettlers(v: unknown): v is Settlers {
-  return isObj(v) && isInt(v.home) && isInt(v.province) && (v.next === null || isInt(v.next))
-    && isNum(v.progress) && isIntList(v.path) && isInt(v.target);
+  return isObj(v) && isNonnegativeInt(v.home) && isNonnegativeInt(v.province) && (v.next === null || isNonnegativeInt(v.next))
+    && isNonnegativeInt(v.progress) && Array.isArray(v.path) && v.path.every(isNonnegativeInt) && isNonnegativeInt(v.target);
+}
+
+function validSettlerList(v: unknown): v is Settlers[] {
+  return Array.isArray(v) && v.every(validSettlers) && new Set(v.map(g => g.home)).size === v.length;
 }
 
 function validNeighbourMonths(v: unknown): boolean {
@@ -287,8 +292,7 @@ function validTribe(v: unknown): v is Tribe {
     && validRelations(v)
     && (v.growthBonus === undefined || (isInt(v.growthBonus) && v.growthBonus >= 0 && v.growthBonus <= 200))
     && (v.tributeMonths === undefined || isNonnegativeInt(v.tributeMonths))
-    && Array.isArray(v.settlers)
-    && v.settlers.every((group: unknown) => validSettlers(group) && isInt(group.progress) && group.progress >= 0);
+    && validSettlerList(v.settlers);
 }
 
 
@@ -310,7 +314,7 @@ export function parseGame(text: string): GameSave | null {
   if (!validEconomy(eco) || !validScouts(scouts) || !isStr(vis)) return null;
   let settlers: Settlers[];
   if (version >= 4) {
-    if (!Array.isArray(rawSettlers) || !rawSettlers.every(validSettlers)) return null;
+    if (!validSettlerList(rawSettlers)) return null;
     settlers = rawSettlers;
   } else {
     if (rawSettlers !== null && !validSettlers(rawSettlers)) return null;
