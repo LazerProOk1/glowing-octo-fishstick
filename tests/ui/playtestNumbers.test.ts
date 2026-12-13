@@ -40,7 +40,7 @@ describe('novice playtest numbers', () => {
     expect(arrived.groups).toEqual([]);
     expect(arrived.eco.relocationGroups).toEqual([]);
     expect(resourceBarModel(arrived.eco, world, 10, 0, arrived.groups)[0]?.value).toBe('130');
-    expect(resourceBarModel(arrived.eco, world, 10, 0, arrived.groups)[0]?.card?.note).not.toContain('В пути: 25');
+    expect(resourceBarModel(arrived.eco, world, 10, 0, arrived.groups)[0]?.card?.note ?? '').not.toContain('В пути:');
   });
 
   it('explains the 88/80 authority overflow after releasing a settlement and the next monthly clamp', () => {
