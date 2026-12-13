@@ -171,7 +171,7 @@ export function provincePanelModel(
   return {
     ...location,
     hire: { chips: scoutChips(eco, id), blocker: scoutBlocker(hireError), disabled: hireError !== null },
-    recruit: recruitPanelModel(eco, armies, id, world, tick),
+    recruit: recruitPanelModel(eco, armies, id, world, tick, tribes),
     construction: {
       province: id,
       settleChips: settleChips(eco, id),

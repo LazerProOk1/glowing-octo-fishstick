@@ -9,6 +9,7 @@ import {
   shrineAuthority, stepEconomy, totalPop, winterFirewood, type Economy, type Way,
 } from '../../src/game/economy';
 import { foodOutlook } from '../../src/game/foodOutlook';
+import { stepMusters } from '../../src/game/recruitment';
 import { SETTLER_POP, canSendSettlers, sendSettlers, stepSettlers } from '../../src/game/settlers';
 import { pickStartGroup } from '../../src/game/start';
 import { startVisibility } from '../../src/game/visibility';
@@ -416,15 +417,29 @@ describe('settlement economy', () => {
     expect(foodForecast({ ...seasonalBase, food: 90_000 }, seasonalWorld, 0)).toBe(12);
   });
 
-  it('projects the same food stock as the next monthly step after recruiting 30 warriors', () => {
+  it('projects the same food stock as the next monthly step after recruiting 20 warriors', () => {
     const world = tiny({ ...plains, food: 0 });
     const eco = { ...newEconomy(world, [0]), food: 9_500 };
-    const recruited = recruitArmy<ArmyState>({ eco, world, tribes: [], armies: [] }, 0, 30);
-    if (typeof recruited === 'string') throw new Error(recruited);
-    const warriors = recruited.armies[0]!.warriors;
+    const ordered = recruitArmy<ArmyState>({ eco, world, tribes: [], armies: [] }, 0, 20);
+    if (typeof ordered === 'string') throw new Error(ordered);
+    expect(totalPop(ordered.eco)).toBe(90);
+    expect(ordered.armies).toEqual([]);
     const monthStart = MONTH_DAYS[2]!;
+    let recruited = ordered;
+    // The total food demand must be unchanged throughout gathering, training and deployment.
+    for (let day = 1; day <= 40; day++) {
+      recruited = { ...recruited, ...stepMusters(recruited.eco, 1, recruited, day) };
+      const field = recruited.armies.reduce((sum, a) => sum + a.warriors, 0);
+      expect(foodProjection(recruited.eco, world, monthStart - 1, 1, field)[0]).toBe(480);
+      expect(stepEconomy(recruited.eco, world, monthStart, false, field).food).toBe(480);
+    }
+    expect(recruited.eco.musterOrders).toEqual([]);
+    expect(recruited.armies).toHaveLength(1);
+    expect(totalPop(recruited.eco)).toBe(70);
+    const warriors = recruited.armies[0]!.warriors;
+    expect(warriors).toBe(20);
     const projected = foodProjection(recruited.eco, world, monthStart - 1, 1, warriors)[0];
-    expect(projected).toBe(480); // 60 civilians and 30 warriors consume 9000 before spoilage.
+    expect(projected).toBe(480); // 70 civilians and 20 warriors consume 9000 before spoilage.
     expect(projected).toBe(stepEconomy(recruited.eco, world, monthStart, false, warriors).food);
     expect(foodOutlook(recruited.eco, world, monthStart - 1, warriors).emptyMonth).toBe(5);
     const lessFood = { ...recruited.eco, food: 8_000 };

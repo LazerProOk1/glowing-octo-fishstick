@@ -5,6 +5,7 @@ import {
   recruitArmy, recruitError, setArmyTask, stepArmies, stepArmyAttrition,
   type ArmyState,
 } from '../../src/game/armies';
+import { stepMusters } from '../../src/game/recruitment';
 import { armyStepDays } from '../../src/game/armyPath';
 import { FOOD_PER_PERSON, newEconomy, stepEconomy, totalPop } from '../../src/game/economy';
 import { ownersArray } from '../../src/game/owners';
@@ -72,46 +73,32 @@ function makeTribe(world: World, id: number, provinces: number[], overrides: Par
 }
 
 describe('army recruitment, disband, food and strength', () => {
-  it('recruits 10/20/30 warriors, deducts pop and wood, enforces max 3 armies, and disbands back to pop', () => {
+  it('reserves recruitment, gathers daily, and disbands the finished army', () => {
     const world = makeWorld([[1], [0]]);
-    let state: ArmyState = {
-      eco: { ...newEconomy(world, [0, 1]), wood: 10_000 },
-      tribes: [],
-      armies: [],
-      world,
-    };
-    expect(recruitError(state, 1, 10)).toBeNull();
-    const res1 = recruitArmy(state, 0, 30);
-    expect(typeof res1).not.toBe('string');
-    if (typeof res1 === 'string') throw new Error(res1);
-    state = res1;
-    expect(state.eco.provinces[0]!.pop).toBe(60); // 90 - 30
-    expect(state.eco.wood).toBe(7_000); // 10000 - 3000
-    expect(state.armies).toHaveLength(1);
-    expect(state.armies[0]).toMatchObject({ owner: 1, province: 0, warriors: 30, startWarriors: 30, task: 'defend' });
-
-    // Province 1 has pop 40 -> after 20 has 20 (<30), cannot recruit again there.
-    state = recruitArmy(state, 1, 20) as ArmyState;
-    expect(recruitError(state, 1, 10)).toBe('noPeople');
-
-    state = recruitArmy(state, 0, 10) as ArmyState;
-    expect(recruitError(state, 0, 10)).toBe('limit'); // Max 3 player armies
-    expect(recruitError({ ...state, eco: { ...state.eco, wood: 900 }, armies: [] }, 0, 10)).toBe('noWood');
-    expect(recruitError(state, 99, 10)).toBe('notOwn');
-
-    // Disband returns warriors to own province pop after 20 days (returningWarriors list).
-    const disbanded = disbandArmy(state, state.armies[0]!.id);
+    const initial: ArmyState = { eco: { ...newEconomy(world, [0, 1]), wood: 10_000 }, tribes: [], armies: [], world };
+    expect(recruitError(initial, 1, 10)).toBeNull();
+    const order = recruitArmy(initial, 0, 30);
+    if (typeof order === 'string') throw new Error(order);
+    expect(order.eco.provinces[0]!.pop).toBe(90);
+    expect(order.eco.wood).toBe(7000);
+    expect(order.armies).toHaveLength(0);
+    expect(recruitError(order, 0, 10)).toBe('limit');
+    expect(recruitError(initial, 1, 20)).toBe('noPeople');
+    expect(recruitError({ ...initial, eco: { ...initial.eco, wood: 900 } }, 0, 10)).toBe('noWood');
+    expect(recruitError(initial, 99, 10)).toBe('notOwn');
+    let state = order;
+    for (let day = 0; day < 60; day++) state = { ...state, ...stepMusters(state.eco, 1, state) };
+    expect(state.eco.provinces[0]!.pop).toBe(60);
+    expect(state.armies[0]).toMatchObject({ owner: 1, province: 0, warriors: 30, task: 'defend' });
+    const id = state.armies[0]!.id;
+    expect(disbandError({ ...state, armies: [{ ...state.armies[0]!, province: 5 }] }, id)).toBe('notOwn');
+    expect(disbandError({ ...state, armies: [{ ...state.armies[0]!, battle: 1 }] }, id)).toBe('inBattle');
+    const disbanded = disbandArmy(state, id);
     if (typeof disbanded === 'string') throw new Error(disbanded);
-    expect(disbanded.armies).toHaveLength(2);
-    expect(disbanded.eco.provinces[0]!.pop).toBe(50); // 90 - 30 - 10 (warriors not yet returned)
+    expect(disbanded.armies).toHaveLength(0);
+    expect(disbanded.eco.provinces[0]!.pop).toBe(60);
     expect(disbanded.eco.returningWarriors).toEqual([{ province: 0, warriors: 30, daysLeft: 20 }]);
     expect(disbandError(disbanded, 999)).toBe('notFound');
-
-    // Cannot disband in non-own province or during battle.
-    const abroad = { ...state, armies: [{ ...state.armies[0]!, province: 5 }] };
-    expect(disbandError(abroad, abroad.armies[0]!.id)).toBe('notOwn');
-    const fighting = { ...state, armies: [{ ...state.armies[0]!, battle: 1 }] };
-    expect(disbandError(fighting, fighting.armies[0]!.id)).toBe('inBattle');
   });
 
   it('feeds warriors from owner food without counting them in totalPop, and adds 1.0 strength per warrior', () => {
@@ -134,8 +121,10 @@ describe('army pathing, movement legality, tasks and attrition', () => {
   it('unlocks orders only after the twentieth day of gathering', () => {
     const world = makeWorld([[1], [0]]);
     const eco = newEconomy(world, [0]);
-    const recruited = recruitArmy<ArmyState>({ eco, world, tribes: [], armies: [] }, 0, 20);
-    if (typeof recruited === 'string') throw new Error(recruited);
+    const recruited: ArmyState = { eco, world, tribes: [], armies: [{
+      id: 1, owner: 1, province: 0, warriors: 20, startWarriors: 20, task: 'defend',
+      target: null, path: [], daysLeft: 0, battle: null, occupyDays: 0, gatherDays: 20,
+    }] };
     const owners = Int16Array.of(1, 0);
     const ownSets = new Map([[1, new Set([0])]]);
     const nextDay = (state: ArmyState): ArmyState => ({
@@ -197,6 +186,7 @@ describe('army pathing, movement legality, tasks and attrition', () => {
       expect(marchError(s, 1, 2)).toBe('blocked');
     }
 
+    warTribe.eco.provinces[0]!.control = 40;
     const warState: ArmyState = { eco: newEconomy(world, [0]), tribes: [warTribe], armies: [baseArmy], world };
     expect(marchError(warState, 1, 2)).toBeNull();
     const marched = marchArmy(warState, 1, 2) as ArmyState;

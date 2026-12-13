@@ -90,6 +90,10 @@ function chronicleText(
       return t('chronicle.famine').replace('{n}', String(event.deaths));
     case 'goalDone':
       return t('chronicle.goalDone').replace('{goal}', t(`goal.${event.goal}`).toLowerCase());
+    case 'armyReady':
+      return t('event.armyReady').replace('{name}', place(event.province)).replace('{n}', String(event.warriors));
+    case 'militaryLost':
+      return t('event.militaryLost').replace('{tribe}', tribeNameById(tribes, event.tribe, seed, fallen)).replace('{n}', String(event.warriors));
     case 'tribeDestroyed':
       return t('chronicle.tribeDestroyed').replace('{tribe}', tribeNameById(tribes, event.tribe, seed, fallen));
     default:

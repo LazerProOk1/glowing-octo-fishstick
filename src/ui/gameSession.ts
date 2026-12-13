@@ -1,5 +1,5 @@
 import type { Way } from '../content/biomes/types';
-import type { Army } from '../game/armies';
+import { restoreArmyOrigins, type Army } from '../game/armies';
 import type { Battle } from '../game/battles';
 import type { BuildingId } from '../game/buildings';
 import { winterness } from '../game/calendar';
@@ -186,7 +186,7 @@ export class GameSession {
     this.scouts = save.scouts;
     this.settlers = save.settlers;
     this.tribes = tribes;
-    this.armies = save.armies;
+    this.armies = restoreArmyOrigins(save.armies, save.eco, tribes, world);
     this.battles = save.battles;
     this.battleAuto.markSeen(save.eco.events);
     const speed = Math.min(Math.max(save.clock.speed, 0), SPEEDS.length - 1);

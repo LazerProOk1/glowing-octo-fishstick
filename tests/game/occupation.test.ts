@@ -214,18 +214,39 @@ describe('occupation, capture, tribe destruction and save v9', () => {
     const missingBattle = { ...snap, battles: [] };
     expect(validSaveNeighboursForWorld(parseGame(serializeGame(missingBattle))!, world)).toBe(false);
 
-    // Also verifies stepDay emits provinceLost when player loses a province.
-    const lost = stepDay({
+    // T05: fresh invasion must defeat the four local militia before occupation can start.
+    let lost = stepDay({
       eco: newEconomy(world, [0, 1]),
       vis: startVisibility(world, [0, 1]),
       scouts: newScouts(),
       settlers: [],
       tribes: [tribe],
-      armies: [{ id: 1, owner: 2, province: 1, warriors: 30, startWarriors: 30, task: 'march', target: null, path: [], daysLeft: 0, battle: null, occupyDays: 19 }],
+      armies: [{ id: 1, owner: 2, province: 1, warriors: 30, startWarriors: 30, task: 'march', target: null, path: [], daysLeft: 0, battle: null, occupyDays: 0 }],
       battles: [],
-    }, world, 2);
+    }, world, 1);
+    expect(lost.eco.provinces.map(p => p.id)).toEqual([0, 1]);
+    expect(lost.eco.provinces[1]).toMatchObject({ pop: 36, lastMilitiaTick: 1 });
+    expect(lost.battles[0]?.defender.startWarriors).toBe(4);
+    expect(lost.armies[0]?.occupyDays).toBe(0);
+    lost = stepDay(lost, world, 2);
+    expect(lost.battles).toHaveLength(1);
+    expect(lost.armies[0]?.occupyDays).toBe(0);
+    expect(lost.eco.provinces.map(p => p.id)).toEqual([0, 1]);
+    lost = stepDay(lost, world, 3);
+    expect(lost.battles).toEqual([]);
+    expect(lost.armies[0]?.occupyDays).toBe(1);
+    for (let tick = 4; tick <= 21; tick++) {
+      lost = stepDay(lost, world, tick);
+      expect(lost.eco.provinces.map(p => p.id)).toEqual([0, 1]);
+      expect(lost.armies[0]?.occupyDays).toBe(tick - 2);
+      expect(lost.eco.events.some(e => e.kind === 'provinceLost')).toBe(false);
+    }
+    lost = stepDay(lost, world, 22);
     expect(lost.eco.provinces.map((p) => p.id)).toEqual([0]);
-    expect(lost.eco.events).toContainEqual({ kind: 'provinceLost', tick: 2, province: 1, by: 2 });
+    expect(lost.tribes[0]!.eco.provinces.map(p => p.id)).toEqual([2, 3, 1]);
+    expect(lost.tribes[0]!.eco.provinces[2]).toMatchObject({ id: 1, pop: 32, control: 40 });
+    expect(ownersArray(lost)[1]).toBe(2);
+    expect(lost.eco.events).toContainEqual({ kind: 'provinceLost', tick: 22, province: 1, by: 2 });
   });
 
   it('round-trips occupationWarning event in save and validates its fields', () => {

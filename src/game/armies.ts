@@ -3,12 +3,14 @@ import {
   areAtWar, armyStepDays, buildAllyCheck, buildOwnSets, buildWarCheck, canArmyEnter, canEnterWith, findArmyPath,
   landStepsWithin, ownersFromState, pathTravelDays, routeHome,
 } from './armyPath';
-import { nextOwnerNumber } from './armyMerge';
+import { contested, musterError, orderMuster } from './recruitment';
+import { demobilise } from './militaryReturn';
 import type { Battle } from './battles';
 import type { Economy } from './economy';
 import type { Tribe } from './tribes';
 
 export { areAtWar, buildAllyCheck, buildOwnSets, buildWarCheck, canArmyEnter, canEnterWith, ownersFromState };
+export { restoreArmyOrigins } from './armyOrigins';
 export { armyNumber, mergeArmies, mergeError, type MergeError } from './armyMerge';
 export { stepArmyAttrition, stepReturningWarriors } from './occupation';
 
@@ -27,6 +29,10 @@ export interface ReturningWarriors {
   province: number;
   warriors: number;
   daysLeft: number;
+  current?: number;
+  path?: number[];
+  travelDaysLeft?: number;
+  displaced?: boolean;
 }
 
 export interface Army {
@@ -48,6 +54,9 @@ export interface Army {
   gatherDays?: number;
   /** True if the army suffered attrition away from own land. */
   attrition?: boolean;
+  kind?: 'regular' | 'militia';
+  militiaHome?: number;
+  recruitmentOriginCounts?: { province: number; warriors: number }[];
 }
 
 export interface ArmyState {
@@ -86,49 +95,19 @@ export function nextArmyId(armies: readonly Pick<Army, 'id'>[]): number {
   return maxId + 1;
 }
 
-export function recruitError(state: Pick<ArmyState, 'eco' | 'armies'>, province: number, size: RecruitSize): RecruitError | null {
-  const owned = state.eco.provinces.find((entry) => entry.id === province);
-  if (!owned) return 'notOwn';
-  if (owned.pop < MIN_RECRUIT_POP || owned.pop < size) return 'noPeople';
-  if (state.eco.wood < size * WOOD_PER_WARRIOR) return 'noWood';
-  if (state.armies.filter((army) => army.owner === 1).length >= MAX_PLAYER_ARMIES) return 'limit';
-  return null;
+export function recruitError(state: Pick<ArmyState, 'eco' | 'armies'> & Partial<Pick<ArmyState, 'tribes'>>, province: number, size: number): RecruitError | null {
+  return musterError(state.eco, state.armies, 1, province, size)
+    ?? (state.tribes && contested({ armies: state.armies, tribes: state.tribes }, 1, province) ? 'noPeople' : null);
 }
 
-export function recruitArmy<T extends ArmyState>(
-  state: T,
-  province: number,
-  size: RecruitSize,
-): T | RecruitError {
-  const error = recruitError(state, province, size);
-  if (error !== null) return error;
-  const nextEco: Economy = {
-    ...state.eco,
-    wood: state.eco.wood - size * WOOD_PER_WARRIOR,
-    provinces: state.eco.provinces.map((entry) =>
-      entry.id === province ? { ...entry, pop: entry.pop - size } : entry),
-  };
-  const army: Army = {
-    id: nextArmyId(state.armies),
-    num: nextOwnerNumber(state.armies, 1),
-    owner: 1,
-    province,
-    warriors: size,
-    startWarriors: size,
-    task: 'defend',
-    target: null,
-    path: [],
-    daysLeft: 0,
-    battle: null,
-    occupyDays: 0,
-    gatherDays: GATHER_DAYS,
-  };
-  return { ...state, eco: nextEco, armies: [...state.armies, army] };
+export function recruitArmy<T extends ArmyState>(state: T, province: number, size: number): T | RecruitError {
+  const eco = orderMuster(state.eco, state, 1, province, size);
+  return typeof eco === 'string' ? eco : { ...state, eco };
 }
 
 export function disbandError(state: Pick<ArmyState, 'eco' | 'armies'>, armyId: number): DisbandError | null {
   const army = state.armies.find((entry) => entry.id === armyId && entry.owner === 1);
-  if (!army) return 'notFound';
+  if (!army || army.kind === 'militia') return 'notFound';
   if (army.battle !== null) return 'inBattle';
   if (!state.eco.provinces.some((entry) => entry.id === army.province)) return 'notOwn';
   return null;
@@ -141,11 +120,7 @@ export function disbandArmy<T extends ArmyState>(
   const error = disbandError(state, armyId);
   if (error !== null) return error;
   const army = state.armies.find((entry) => entry.id === armyId && entry.owner === 1)!;
-  const returningWarriors: ReturningWarriors[] = [
-    ...(state.eco.returningWarriors ?? []),
-    { province: army.province, warriors: army.warriors, daysLeft: DISBAND_RETURN_DAYS },
-  ];
-  const nextEco: Economy = { ...state.eco, returningWarriors };
+  const nextEco = demobilise(state.eco, army);
   return {
     ...state,
     eco: nextEco,
@@ -172,7 +147,7 @@ export function marchError(state: ArmyState, armyId: number, target: number): Ma
   const army = state.armies.find((entry) => entry.id === armyId && entry.owner === 1);
   if (!army) return 'notFound';
   if (army.battle !== null) return 'inBattle';
-  if ((army.gatherDays ?? 0) > 0) return 'gathering';
+  if (army.kind === 'militia' || (army.gatherDays ?? 0) > 0) return 'gathering';
   const res = playerRoute(state, army, target);
   return 'error' in res ? res.error : null;
 }
@@ -181,7 +156,7 @@ export function marchArmy<T extends ArmyState>(state: T, armyId: number, target:
   const army = state.armies.find((entry) => entry.id === armyId && entry.owner === 1);
   if (!army) return 'notFound';
   if (army.battle !== null) return 'inBattle';
-  if ((army.gatherDays ?? 0) > 0) return 'gathering';
+  if (army.kind === 'militia' || (army.gatherDays ?? 0) > 0) return 'gathering';
   const res = playerRoute(state, army, target);
   if ('error' in res) return res.error;
   const { route } = res;
@@ -224,7 +199,7 @@ export function applyTaskRoute(army: Army, route: number[], task: ArmyTask, worl
 
 export function setArmyTask<T extends ArmyState>(state: T, armyId: number, task: 'defend' | 'home'): T {
   const army = state.armies.find((entry) => entry.id === armyId && entry.owner === 1);
-  if (!army || army.battle !== null || (army.gatherDays ?? 0) > 0) return state;
+  if (!army || army.kind === 'militia' || army.battle !== null || (army.gatherDays ?? 0) > 0) return state;
   if (task === 'defend') {
     const updated: Army = { ...army, task: 'defend', target: null, path: [], daysLeft: 0 };
     return { ...state, armies: state.armies.map((entry) => (entry.id === armyId ? updated : entry)) };
@@ -305,6 +280,7 @@ export function reconcileArmies(
     if (army.battle !== null && cancelledBattles.has(army.battle)) {
       army = { ...army, battle: null };
     }
+    if (army.kind === 'militia') { nextArmies.push(army); continue; }
     const provOwner = owners[army.province] ?? 0;
     const standingInPeace = provOwner !== 0 && provOwner !== army.owner && !warCheck(army.owner, provOwner)
       && !(allyCheck?.(army.owner, provOwner) ?? false);
@@ -379,6 +355,7 @@ export function stepArmies(
   const threateningByProvince = new Map<number, number[]>();
   const ownersUnderThreat = new Set<number>();
   for (const enemy of inputArmies) {
+    if (enemy.kind === 'militia' || (enemy.gatherDays ?? 0) > 0) continue;
     const provOwner = owners[enemy.province] ?? 0;
     if (provOwner !== 0 && warCheck(provOwner, enemy.owner)) {
       ownersUnderThreat.add(provOwner);
@@ -403,6 +380,7 @@ export function stepArmies(
   const arrivedFrom = new Map<number, number>();
   const armies = inputArmies.map((raw): Army => {
     let army = raw;
+    if (army.kind === 'militia') return army;
     if ((army.gatherDays ?? 0) > 0) {
       const nextGather = army.gatherDays! - 1;
       if (nextGather > 0) return { ...army, gatherDays: nextGather };

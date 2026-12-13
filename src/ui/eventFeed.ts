@@ -208,6 +208,10 @@ function eventMessage(
         tone: key === 'event.tribePeace' ? 'neutral' : 'warning', icon: 'users-three',
       };
     }
+    case 'armyReady':
+      return { text: fillText(t('event.armyReady'), { name: provinceName(seed, event.province), n: formatInt(event.warriors) }), tone: 'neutral', icon: 'users-three' };
+    case 'militaryLost':
+      return { text: fillText(t('event.militaryLost'), { tribe: name(event.tribe), n: formatInt(event.warriors) }), tone: 'warning', icon: 'authority' };
     case 'warriorsReturned':
       return {
         text: fillText(t('event.warriorsReturned'), { name: provinceName(seed, event.province), n: formatInt(event.warriors) }),

@@ -85,6 +85,8 @@ describe('logEntries', () => {
       tributeEnds: { ...base, kind: 'tributeEnds', tribe: 2, payer: 'tribe' },
       allianceFormed: { ...base, kind: 'allianceFormed', tribe: 2, other: 3 },
       tribeWar: { ...base, kind: 'tribeWar', tribe: 2, other: 3, atWar: true },
+      armyReady: { ...base, kind: 'armyReady', province: 0, warriors: 10 },
+      militaryLost: { ...base, kind: 'militaryLost', tribe: 2, warriors: 5 },
     } satisfies Record<GameEvent['kind'], GameEvent>;
     const keyKinds: ReadonlySet<GameEvent['kind']> = new Set<GameEvent['kind']>([
       'famine', 'disease', 'found', 'settled', 'settleFailed', 'goalDone', 'townGrew', 'mapExplored',

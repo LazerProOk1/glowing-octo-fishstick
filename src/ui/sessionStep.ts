@@ -22,6 +22,7 @@ import { sameVisibility, updateVisibility } from '../game/visibility';
 import type { World } from '../sim/world/types';
 import { stepArmyDay } from './armySession';
 import { stepSessionHistory } from './sessionHistory';
+import { reconcileMusters, stepMusters } from '../game/recruitment';
 
 export interface DayState {
   eco: Economy;
@@ -52,6 +53,15 @@ export function stepDay(
   let stats = state.stats ?? newStats(eco, Math.max(0, tick - 1));
   let outcome: GameOutcome | null = state.outcome ?? null;
   const prevEvents = eco.events;
+  if (tick > 0) {
+    ({ eco, armies } = stepMusters(eco, 1, { armies, tribes }, tick));
+    if (tribes.some(t => t.eco.musterOrders?.length)) tribes = tribes.map(tribe => {
+      if (!tribe.eco.musterOrders?.length) return tribe;
+      const next = stepMusters(tribe.eco, tribe.id, { armies, tribes }, tick);
+      armies = next.armies;
+      return { ...tribe, eco: next.eco };
+    });
+  }
   const previousTribes = tribes;
   const month = eco.monthsRun;
   const playerWarriors = armies.length > 0 ? (armyWarriorsByOwner(armies).get(1) ?? 0) : 0;
@@ -82,7 +92,7 @@ export function stepDay(
   if (newMonth && state.tribes !== undefined) {
     const beforeProvinces = eco.provinces.length;
     const seceded = stepSecession(eco, tribes, world, tick);
-    eco = seceded.eco;
+    eco = reconcileMusters(seceded.eco);
     tribes = seceded.tribes;
     if (eco.provinces.length !== beforeProvinces) {
       const own = new Set(eco.provinces.map(({ id }) => id));
@@ -116,7 +126,7 @@ export function stepDay(
     const playerWarriors = armyWarriorsByOwner(armies).get(1) ?? 0;
     eco = rollChoice(eco, { world, tick, scouts: scouts.list.length, armyWarriors: playerWarriors });
   }
-  if (tick > 0 && (armies.length > 0 || battles.length > 0 || (eco.returningWarriors?.length ?? 0) > 0)) {
+  if (tick > 0 && (armies.length > 0 || battles.length > 0 || (eco.returningWarriors?.length ?? 0) > 0 || tribes.some(t => (t.eco.returningWarriors?.length ?? 0) > 0))) {
     const beforeProvinces = eco.provinces.length;
     const beforeArmyEvents = new Set(eco.events);
     ({ eco, tribes, armies, battles } = stepArmyDay({ eco, tribes, armies, battles, world, tick, newMonth }));
@@ -142,8 +152,10 @@ export function stepDay(
   const warDeclaredNow = !newMonth && tribes.length > 0
     && eco.events.some((e) => e.kind === 'warDeclared' && e.tick >= tick - 1 && e.tick <= tick);
   if ((newMonth || warDeclaredNow) && tribes.length > 0) {
-    ({ tribes, armies } = stepArmyAi({ eco, tribes, armies, world }));
+    ({ tribes, armies } = stepArmyAi({ eco, tribes, armies, world, tick }));
   }
+  eco = reconcileMusters(eco);
+  if (tribes.some(t => t.eco.musterOrders?.length)) tribes = tribes.map(t => { const reconciled = reconcileMusters(t.eco); return reconciled === t.eco ? t : { ...t, eco: reconciled }; });
   stats = updateStats(stats, prevEvents, eco, { tributesReceived });
   if (newMonth && outcome === null) {
     const decided = gameOutcome({ eco, tribes, world });

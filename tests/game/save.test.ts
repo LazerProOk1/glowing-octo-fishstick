@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { disbandArmy, recruitArmy, stepArmies, type Army } from '../../src/game/armies';
+import { disbandArmy, recruitArmy, type Army } from '../../src/game/armies';
+import { stepMusters } from '../../src/game/recruitment';
 import { newEconomy } from '../../src/game/economy';
 import { legacyHistory } from '../../src/game/history';
 import { stepReturningWarriors } from '../../src/game/occupation';
@@ -37,18 +38,20 @@ describe('save round trip', () => {
     const setup = { ...state, world, eco, armies: [] as Army[], battles: [], settlers: [] };
     const recruited = recruitArmy(setup, 0, 20);
     if (typeof recruited === 'string') throw new Error(recruited);
-    const owners = new Int16Array(world.provinces.length);
-    owners[0] = 1;
-    const ownSets = new Map([[1, new Set([0])]]);
-    const day = (armies: typeof recruited.armies) => stepArmies(armies, world, owners, ownSets, () => false).armies;
-    const gathering = parseGame(serializeGame({ ...state, settlers: [], eco: recruited.eco, armies: day(recruited.armies) }))!;
+    const first = stepMusters(recruited.eco, 1, recruited);
+    const gathering = parseGame(serializeGame({ ...state, settlers: [], ...first }))!;
     expect(validSaveNeighboursForWorld(gathering, world)).toBe(true);
-    expect(gathering.armies[0]?.gatherDays).toBe(19);
-    let armies = gathering.armies;
-    for (let i = 0; i < 19; i++) armies = day(armies);
-    expect(armies[0]?.gatherDays).toBeUndefined();
-
-    const disbanded = disbandArmy({ ...recruited, eco: gathering.eco, armies: [{ ...armies[0]!, warriors: 19 }] }, 1);
+    expect(gathering.eco.musterOrders).toEqual(first.eco.musterOrders);
+    expect(gathering.armies).toEqual([]);
+    let resumedMuster = { eco: gathering.eco, armies: gathering.armies };
+    let uninterrupted = first;
+    for (let day = 0; day < 60; day++) {
+      resumedMuster = stepMusters(resumedMuster.eco, 1, { ...recruited, ...resumedMuster });
+      uninterrupted = stepMusters(uninterrupted.eco, 1, { ...recruited, ...uninterrupted });
+    }
+    expect(resumedMuster).toEqual(uninterrupted);
+    expect(resumedMuster.armies[0]?.warriors).toBe(20);
+    const disbanded = disbandArmy({ ...recruited, ...resumedMuster, armies: [{ ...resumedMuster.armies[0]!, warriors: 19 }] }, 1);
     if (typeof disbanded === 'string') throw new Error(disbanded);
     const returning = parseGame(serializeGame({ ...state, settlers: [], armies: disbanded.armies, eco: stepReturningWarriors(disbanded.eco) }))!;
     expect(validSaveNeighboursForWorld(returning, world)).toBe(true);

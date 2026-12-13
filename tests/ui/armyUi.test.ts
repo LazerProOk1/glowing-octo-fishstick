@@ -299,13 +299,14 @@ describe('province card recruitment', () => {
 
   it('builds 10/20/30 chips with people & wood cost and inline recruitError reasons', () => {
     const eco = newEconomy(world, [0]);
+    eco.provinces[0]!.pop = 160;
     eco.wood = 1500; // 15 wood: enough for 10, not 20 or 30
     const partial = recruitPanelModel(eco, [], 0);
     expect(partial.chips.map((c) => c.disabled)).toEqual([false, true, true]);
     expect(partial.reason).toBe('На 20, 30: не хватает дерева');
 
     eco.provinces[0]!.pop = 25;
-    expect(recruitPanelModel(eco, [], 0).reason).toBe('Нужно не меньше 30 жителей');
+    expect(recruitPanelModel(eco, [], 0).reason).toBe(t('army.recruitErr.noPeople'));
 
     eco.provinces[0]!.pop = 90;
     eco.wood = 5000;
@@ -314,8 +315,8 @@ describe('province card recruitment', () => {
       task: 'defend', target: null, path: [], daysLeft: 0, battle: null, occupyDays: 0,
     }));
     const full = recruitPanelModel(eco, armies, 0);
-    expect(full.reason).toBe('Войск: 3 из 3');
-    expect(full.limitText).toBe('Войск 3 из 3 — распустите отряд');
+    expect(full.reason).toBe(t('army.recruitErr.limit'));
+    expect(full.limitText).toBe(t('army.limitText').replace('{current}', '3').replace('{max}', '2'));
     expect(recruitPanelModel(eco, [], 0).limitText).toBeNull();
   });
 
@@ -323,6 +324,7 @@ describe('province card recruitment', () => {
     const { root, parent } = mount();
     const eco = newEconomy(world, [0]);
     eco.wood = 5000;
+    eco.provinces[0]!.pop = 160;
     const onRecruit = vi.fn();
     const panel = new ProvincePanel(parent, vi.fn(), vi.fn(), vi.fn(), vi.fn(), vi.fn(), undefined, onRecruit);
     panel.update(provincePanelModel(world, eco, vis, 0, null, 0, [], []));
@@ -338,11 +340,13 @@ describe('province card recruitment', () => {
 
   it('previews the 30-person recruitment using its actual resulting economy', () => {
     const eco = { ...newEconomy(world, [0]), wood: 5000 };
+    eco.provinces[0]!.pop = 160;
     const result = recruitArmy({ eco, tribes: [], armies: [], world }, 0, 30);
     if (typeof result === 'string') throw new Error(result);
     const before = foodProjection(eco, world, 0, 1)[0]!;
-    const after = foodProjection(result.eco, world, 0, 1, 30)[0]!;
-    expect(result.eco.provinces[0]?.pop).toBe(eco.provinces[0]!.pop - 30);
+    const projected = { ...result.eco, provinces: result.eco.provinces.map(p => ({ ...p, pop: p.pop - 30 })) };
+    const after = foodProjection(projected, world, 0, 1, 30)[0]!;
+    expect(result.eco.provinces[0]?.pop).toBe(eco.provinces[0]!.pop);
     const chip = recruitPanelModel(eco, [], 0, world).chips.find(({ size }) => size === 30);
     expect(chip?.forecast).toContain(signedAmount(after - before));
     expect(chip?.card.note).toContain(t('outlook.conditional'));

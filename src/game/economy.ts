@@ -2,6 +2,8 @@ import type { Way } from '../content/biomes/types';
 import { createRng } from '../sim/rng';
 import type { World } from '../sim/world/types';
 import type { ReturningWarriors } from './armies';
+import type { MusterOrder } from './recruitment';
+import { otherMilitaryPeople } from './manpower';
 import { buildingDef, expandSlots, slotCount, type BuildingId } from './buildings';
 import { dateOfTick } from './calendar';
 import type { ChoiceMonths, PendingChoice } from './choices';
@@ -10,6 +12,8 @@ import { MAX_EVENTS, type GameEvent } from './events';
 import { findAuthority, FLINT_PERCENT, hasFlint, spoilagePercent } from './finds';
 import { checkGoals, type GoalId } from './goals';
 import { applyMigration } from './migration';
+import { monthlyPop, diseaseChance } from './populationGrowth';
+export { monthlyPop, diseaseChance, growthTenths, DISEASE_CHANCE } from './populationGrowth';
 import { seasonOfMonth, type Season } from './seasons';
 import { defaultWay, WAY_SEASON_PERCENT } from './ways';
 
@@ -39,6 +43,8 @@ export interface ProvinceEco {
   /** Net people arriving through migration in the last month. */
   moved?: number;
   shortMonths?: never;
+  control?: number;
+  lastMilitiaTick?: number;
 }
 
 /** Resource changes in hundredths per month. */
@@ -81,6 +87,8 @@ export interface Economy {
   fallenTribes?: FallenTribe[];
   /** Disbanded warriors returning to their province over 20 days. */
   returningWarriors?: ReturningWarriors[];
+  musterOrders?: MusterOrder[];
+  nextMusterId?: number;
   /** `monthsRun` when the player last met a tribe or heard rumours. */
   lastContactMonth?: number;
 }
@@ -107,10 +115,7 @@ const TOWN_TIER_THRESHOLDS = [60, 150] as const;
 const START_POP = [90, 40, 30] as const;
 /** Food workers are sized to feed everyone at the base yield, before seasonal or building changes. */
 const FOOD_TARGET_PERCENT = 100;
-export const DISEASE_CHANCE = { base: 5, crowded: 60, winter: 20, cold: 20 }; // Per thousand.
 const DISEASE_DEATHS_PERCENT = 8;
-const GROWTH_PER_MILLE = 8;
-const WELL_FED_GROWTH_PER_MILLE = 14;
 
 export function currentSeason(tick: number): Season {
   return seasonOfMonth(dateOfTick(tick).month);
@@ -282,7 +287,7 @@ export function foodProjection(eco: Economy, world: World, tick: number, months 
   const { month } = dateOfTick(tick);
   const authorityChange = monthlyAuthority(eco, world) - authority;
   const authCap = authorityCap(eco);
-  const extraEat = armyWarriors * FOOD_PER_PERSON;
+  const extraEat = (armyWarriors + otherMilitaryPeople(eco)) * FOOD_PER_PERSON;
   const path: number[] = [];
   for (let elapsed = 0; elapsed < months; elapsed++) {
     const season = seasonOfMonth((month + elapsed) % 12 + 1);
@@ -303,48 +308,6 @@ export function foodForecast(eco: Economy, world: World, tick: number, armyWarri
   if (eco.food <= 0) return 0;
   const empty = foodProjection(eco, world, tick, 12, armyWarriors).findIndex((food) => food <= 0);
   return empty < 0 ? 12 : empty + 1;
-}
-
-/** One month of a province's population: starvation losses, growth, then overcrowding. */
-export function monthlyPop(
-  start: number, carry: number, cap: number, fed: boolean, wellFed = false, growthBonus = 0,
-): { pop: number; carry: number; growth: number; crowd: number } {
-  let pop = start;
-  let rest = carry;
-  let growth = 0;
-  if (fed && pop < cap) {
-    // Full growth up to half the cap, then easing linearly to 0 at the cap.
-    const total = Math.floor(growthNumerator(pop, cap, wellFed) * (100 + growthBonus) / 100) + carry;
-    const divisor = 1000 * cap;
-    growth = Math.floor(total / divisor);
-    pop += growth;
-    rest = total % divisor;
-  }
-  let crowd = 0;
-  if (pop > cap) {
-    crowd = Math.ceil(pop * 2 / 100);
-    pop -= crowd;
-  }
-  return { pop, carry: rest, growth, crowd };
-}
-
-function growthNumerator(pop: number, cap: number, wellFed: boolean): number {
-  const rate = wellFed ? WELL_FED_GROWTH_PER_MILLE : GROWTH_PER_MILLE;
-  return Math.max(pop, 25) * rate * Math.min(cap, 2 * (cap - pop));
-}
-
-/** Expected growth of a fed province this month in tenths of a person (for display only). */
-export function growthTenths(pop: number, cap: number, wellFed = false): number {
-  if (pop >= cap || cap <= 0) return 0;
-  return Math.floor(10 * growthNumerator(pop, cap, wellFed) / (1000 * cap));
-}
-
-/** Disease chance per thousand for a province this month. */
-export function diseaseChance(pop: number, cap: number, season: Season, cold = false): number {
-  return DISEASE_CHANCE.base
-    + (pop * 100 > cap * 90 ? DISEASE_CHANCE.crowded : 0)
-    + (season === 'winter' ? DISEASE_CHANCE.winter : 0)
-    + (cold ? DISEASE_CHANCE.cold : 0);
 }
 
 /** People lacking food after spoilage, and how many of them die this month. */
@@ -393,7 +356,7 @@ export function stepEconomy(
     stone += produce.stone;
   }
   const { food: foodAfterSpoilage, spoiled } = monthlyFood(
-    eco.food, reports, foodCap(eco), builtFoodCap(eco), spoilagePercent(eco, world), armyWarriors * FOOD_PER_PERSON,
+    eco.food, reports, foodCap(eco), builtFoodCap(eco), spoilagePercent(eco, world), (armyWarriors + otherMilitaryPeople(eco)) * FOOD_PER_PERSON,
   );
   const population = totalPop(eco);
   const firewood = winterFirewood(season, population);

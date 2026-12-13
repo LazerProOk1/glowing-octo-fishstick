@@ -1,4 +1,5 @@
 import type { Army, ArmyState } from './armies';
+import { mergeOrigins } from './armyOrigins';
 
 export function armyNumber(army: Pick<Army, 'id' | 'num'>): number {
   return army.num ?? army.id;
@@ -13,7 +14,7 @@ export function nextOwnerNumber(armies: readonly Army[], owner: number): number 
 export type MergeError = 'noGroup' | 'inBattle' | 'gathering';
 
 function mergeCandidates(armies: readonly Army[], province: number): Army[] {
-  return armies.filter((army) => army.owner === 1 && army.province === province);
+  return armies.filter((army) => army.owner === 1 && army.kind !== 'militia' && army.province === province);
 }
 
 /** Why the player's armies standing in `province` cannot be merged, or null when they can. */
@@ -33,6 +34,7 @@ export function mergeArmies<T extends ArmyState>(state: T, province: number): T 
   const [keep] = group as [Army, ...Army[]];
   const merged: Army = {
     ...keep,
+    recruitmentOriginCounts: mergeOrigins(group),
     warriors: group.reduce((sum, army) => sum + army.warriors, 0),
     startWarriors: group.reduce((sum, army) => sum + army.startWarriors, 0),
     task: 'defend',

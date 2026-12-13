@@ -1,5 +1,5 @@
 import {
-  MAX_PLAYER_ARMIES, MIN_RECRUIT_POP, OCCUPY_DAYS, RECRUIT_SIZES, WOOD_PER_WARRIOR,
+  MIN_RECRUIT_POP, OCCUPY_DAYS, RECRUIT_SIZES, WOOD_PER_WARRIOR,
   armyNumber, disbandError, marchError, mergeError, pathDays, recruitArmy, recruitError,
   type Army, type ArmyState, type DisbandError, type MarchError, type RecruitError, type RecruitSize,
 } from '../game/armies';
@@ -10,6 +10,9 @@ import { foodProjection, type Economy, type FallenTribe } from '../game/economy'
 import { foodOutlook } from '../game/foodOutlook';
 import type { GameEvent } from '../game/events';
 import { provinceName } from '../game/names';
+import { armyStepDays, pathTravelDays } from '../game/armyPath';
+import { projectMusters } from '../game/recruitment';
+import { manpower, localAvailable } from '../game/manpower';
 import { armyWarriorsByOwner } from '../game/strength';
 import type { Tribe } from '../game/tribes';
 import { fillText } from '../game/choices';
@@ -38,7 +41,7 @@ export function recruitErrorText(error: RecruitError): string {
     case 'notOwn': return t('army.recruitErr.notOwn');
     case 'noPeople': return t('army.recruitErr.noPeople').replace('{n}', String(MIN_RECRUIT_POP));
     case 'noWood': return t('army.recruitErr.noWood');
-    case 'limit': return t('army.recruitErr.limit').replaceAll('{n}', String(MAX_PLAYER_ARMIES));
+    case 'limit': return t('army.recruitErr.limit');
   }
 }
 
@@ -125,7 +128,7 @@ export function armyRowModel(
   const battleReason = inBattle ? t('army.err.inBattle') : null;
   const gathering = (army.gatherDays ?? 0) > 0;
   const gatheringText = gathering ? t('army.gathering').replace('{n}', String(army.gatherDays)) : null;
-  const taskReason = battleReason ?? gatheringText;
+  const taskReason = battleReason ?? gatheringText ?? (army.kind === 'militia' ? t('army.militia') : null);
   const homeReason = taskReason ?? ((inOwn && !isMarching) ? t('army.err.alreadyHome') : null);
 
   const reasons: string[] = [];
@@ -138,7 +141,7 @@ export function armyRowModel(
 
   return {
     id: army.id,
-    name: t('army.name').replace('{n}', String(armyNumber(army))),
+    name: army.kind === 'militia' ? t('army.militia') : t('army.name').replace('{n}', String(armyNumber(army))),
     warriors: warriorsText(army.warriors),
     location: t('army.location').replace('{name}', provinceName(state.world.params.seed, army.province)),
     taskText: armyTaskText(state, army),
@@ -159,10 +162,18 @@ export function armyRowModel(
   };
 }
 
-export function returningWarriorRows(eco: Economy): string[] {
-  return (eco.returningWarriors ?? []).map(({ province, warriors, daysLeft }) => fillText(t('army.returningGroup'), {
-    name: provinceName(eco.seed, province), count: warriorsText(warriors), days: String(daysLeft),
-  }));
+export function returningWarriorRows(eco: Economy, world?: World): string[] {
+  return (eco.returningWarriors ?? []).map(g => {
+    const name = provinceName(eco.seed, g.province);
+    const count = warriorsText(g.warriors);
+    if (g.displaced) return fillText(t('army.returnDisplaced'), { name, count });
+    const first = g.path?.[0];
+    if (g.current !== undefined && g.current !== g.province && first === undefined)
+      return fillText(t('army.returnPlanning'), { name, count });
+    const travel = world && first !== undefined && g.current !== undefined
+      ? (g.travelDaysLeft || armyStepDays(world, g.current, first)) + pathTravelDays(world, first, g.path!.slice(1)) : 0;
+    return fillText(t('army.returningGroup'), { name, count, days: String(g.daysLeft + travel) });
+  });
 }
 
 export type ArmyMarchResult =
@@ -197,36 +208,35 @@ export interface RecruitPanelModel {
   limitText: string | null;
 }
 
-export function recruitPanelModel(eco: Economy, armies: readonly Army[], province: number, world?: World, tick = 0): RecruitPanelModel {
+export function recruitPanelModel(eco: Economy, armies: readonly Army[], province: number, world?: World, tick = 0, tribes: readonly Tribe[] = []): RecruitPanelModel {
   const owned = eco.provinces.find((entry) => entry.id === province);
-  const pop = owned?.pop ?? 0;
   const woodWhole = Math.floor(eco.wood / 100);
-  const popShort = pop < MIN_RECRUIT_POP;
   const warriors = armyWarriorsByOwner(armies).get(1) ?? 0;
   const baseFood = world ? foodProjection(eco, world, tick, 1, warriors)[0] : undefined;
 
   const chips: RecruitChipModel[] = RECRUIT_SIZES.map((size) => {
-    const error = recruitError({ eco, armies }, province, size);
+    const error = recruitError({ eco, armies, tribes }, province, size);
     const woodNeed = (size * WOOD_PER_WARRIOR) / 100;
     const woodShort = woodWhole < woodNeed;
     const reason = error ? recruitErrorText(error) : null;
-    const recruited = error === null && world ? recruitArmy({ eco, armies, tribes: [], world }, province, size) : null;
+    const recruited = error === null && world ? recruitArmy({ eco, armies, tribes, world }, province, size) : null;
     let forecast = null;
     if (recruited && typeof recruited !== 'string' && world && baseFood !== undefined) {
-      const afterFood = foodProjection(recruited.eco, world, tick, 1, warriors + size)[0] ?? baseFood;
-      const outlook = foodOutlook(recruited.eco, world, tick, warriors + size);
+      const projected = projectMusters(recruited.eco, warriors);
+      const afterFood = foodProjection(projected.eco, world, tick, 1, projected.warriors)[0] ?? baseFood;
+      const outlook = foodOutlook(projected.eco, world, tick, projected.warriors);
       const shortage = recruited.eco.food <= 0 ? t('outlook.none') : outlook.emptyMonth === null ? t('army.recruitSafe') : outlookLine(outlook);
       forecast = fillText(t('army.recruitForecast'), { delta: signedAmount(afterFood - baseFood), forecast: shortage });
     }
     const rows = [
-      { label: t('resource.population'), amount: `${pop} / ${MIN_RECRUIT_POP}`, tone: popShort ? 'negative' as const : 'neutral' as const },
+      { label: t('resource.population'), amount: `${owned ? localAvailable(owned) : 0} / ${size}`, tone: (!owned || size > localAvailable(owned)) ? 'negative' as const : 'neutral' as const },
       { label: t('resource.wood'), amount: `${Math.max(0, woodWhole)} / ${woodNeed}`, tone: woodShort ? 'negative' as const : 'neutral' as const },
     ];
     return {
       size,
       label: t('army.recruitChip').replace('{n}', String(size)),
       cost: t('army.recruitCost').replace('{pop}', String(size)).replace('{wood}', String(woodNeed)),
-      popShort,
+      popShort: !owned || size > localAvailable(owned),
       woodShort,
       disabled: error !== null,
       reason,
@@ -240,7 +250,7 @@ export function recruitPanelModel(eco: Economy, armies: readonly Army[], provinc
     };
   });
 
-  const errors = RECRUIT_SIZES.map((size) => recruitError({ eco, armies }, province, size));
+  const errors = RECRUIT_SIZES.map((size) => recruitError({ eco, armies, tribes }, province, size));
   const firstErr = errors[0] ?? null;
   let reason: string | null = null;
   if (firstErr === 'limit' || firstErr === 'noPeople' || firstErr === 'notOwn') {
@@ -256,9 +266,13 @@ export function recruitPanelModel(eco: Economy, armies: readonly Army[], provinc
     }
   }
 
-  const currentArmies = armies.filter((a) => a.owner === 1).length;
-  const limitText = currentArmies >= MAX_PLAYER_ARMIES
-    ? t('army.limitText').replace('{current}', String(currentArmies)).replace('{max}', String(MAX_PLAYER_ARMIES))
+  const order = eco.musterOrders?.find(o => o.province === province);
+  if (order) reason = order.phase === 'training'
+    ? t('army.musterTraining').replace('{n}', String(order.trainingDaysLeft))
+    : fillText(t('army.musterProgress'), { n: String(order.gathered), total: String(order.requested) });
+  const m = manpower(eco, armies, 1);
+  const limitText = m.slots >= m.armyLimit
+    ? t('army.limitText').replace('{current}', String(m.slots)).replace('{max}', String(m.armyLimit))
     : null;
 
   return { chips, reason, limitText };

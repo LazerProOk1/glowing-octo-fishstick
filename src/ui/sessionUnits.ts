@@ -248,7 +248,7 @@ export class ArmyController {
     const order = this.host.getOrder();
     if (order?.kind === 'army' && order.id === id) { this.host.setOrder(null); return; }
     const ctx = this.host.getContext();
-    if (!ctx?.armies.some((army) => army.id === id && army.owner === 1 && army.battle === null && (army.gatherDays ?? 0) === 0)) return;
+    if (!ctx?.armies.some((army) => army.id === id && army.owner === 1 && army.kind !== 'militia' && army.battle === null && (army.gatherDays ?? 0) === 0)) return;
     this.host.armyRender.selectArmy(id);
     this.host.setOrder({ kind: 'army', id });
   };

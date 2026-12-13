@@ -1,17 +1,18 @@
 import type { World } from '../sim/world/types';
 import {
-  applyTaskRoute, buildAllyCheck, buildOwnSets, buildWarCheck, canEnterWith, GATHER_DAYS, nextArmyId,
+  applyTaskRoute, buildAllyCheck, buildOwnSets, buildWarCheck, canEnterWith,
   ownersFromState, WOOD_PER_WARRIOR, type Army,
 } from './armies';
 import { findArmyPath, landStepsWithin } from './armyPath';
-import { totalPop, type Economy } from './economy';
-import { LEVY_PERCENT } from './strength';
+import { foodProjection, type Economy } from './economy';
+import { manpower, localAvailable } from './manpower';
+import { orderMuster, cancelMuster, projectMusters } from './recruitment';
+import { combatPower, combatReady } from './militia';
+import { demobilise } from './militaryReturn';
 import type { Tribe } from './tribes';
 
-export const WAR_WARRIOR_PERCENT = LEVY_PERCENT;
-export const PEACE_WARRIOR_PERCENT = 10;
-const MAX_AI_ARMIES = 2;
-const AI_MIN_PROVINCE_POP = 15;
+export const WAR_WARRIOR_PERCENT = 20;
+export const PEACE_WARRIOR_PERCENT = 8;
 const AI_MIN_RECRUIT = 5;
 const ENEMY_ARMY_SEARCH_STEPS = 6;
 const DEFEND_RADIUS_STEPS = 3;
@@ -21,6 +22,7 @@ export interface StepArmyAiInput {
   tribes: readonly Tribe[];
   armies: readonly Army[];
   world: World;
+  tick?: number;
 }
 
 export interface StepArmyAiResult {
@@ -42,9 +44,9 @@ function localEnemyStrength(
   let friendly = 0;
   let enemy = 0;
   for (const other of armies) {
-    if (!nearby.has(other.province)) continue;
-    if (other.owner === army.owner) friendly += other.warriors;
-    else if (warCheck(army.owner, other.owner)) enemy += other.warriors;
+    if (!nearby.has(other.province) || !combatReady(other)) continue;
+    if (other.owner === army.owner) friendly += combatPower(other);
+    else if (warCheck(army.owner, other.owner)) enemy += combatPower(other);
   }
   return { friendly, enemy };
 }
@@ -126,13 +128,6 @@ function findEnemyProvinceTarget(
   return findArmyPath(world, army.province, isEnemyProv, enter);
 }
 
-function makeAiArmy(id: number, owner: number, province: number, warriors: number): Army {
-  return {
-    id, owner, province, warriors, startWarriors: warriors,
-    task: 'defend', target: null, path: [], daysLeft: 0, battle: null, occupyDays: 0, gatherDays: GATHER_DAYS,
-  };
-}
-
 /** Monthly (and immediate war-declaration) AI army recruitment, target selection, retreat and peacetime demobilisation. */
 export function stepArmyAi(input: StepArmyAiInput): StepArmyAiResult {
   const { eco, world } = input;
@@ -150,103 +145,52 @@ export function stepArmyAi(input: StepArmyAiInput): StepArmyAiResult {
   const ownSets = buildOwnSets(eco, tribes);
   const warCheck = buildWarCheck(tribes);
   const allyCheck = buildAllyCheck(tribes);
-  let nextId = nextArmyId(armies);
-
-  // Phase 1: Maintain 10% standing army at peace, 25% at war (up to 2 armies).
+  // Both owners reserve the same levy places and pay the same cost.
   for (const tribe of tribes) {
-    if (tribe.eco.provinces.length === 0) continue;
-    const pop = totalPop(tribe.eco);
     const atWar = isAtWar(tribe);
-    const desired = Math.floor(pop * (atWar ? WAR_WARRIOR_PERCENT : PEACE_WARRIOR_PERCENT) / 100);
-    const tribeArmies = armies.filter((army) => army.owner === tribe.id);
-    let curWarriors = tribeArmies.reduce((sum, army) => sum + army.warriors, 0);
-
-    if (!atWar) {
-      const ownSet = ownSets.get(tribe.id)!;
-      for (const army of tribeArmies) {
-        if (army.battle !== null) continue;
-        if (!ownSet.has(army.province)) {
-          if (army.task !== 'home' && (army.gatherDays ?? 0) === 0) {
-            const route = findArmyPath(
-              world, army.province, (id) => ownSet.has(id),
-              (id) => canEnterWith(tribe.id, id, world, owners, warCheck, allyCheck),
-            );
-            if (route) Object.assign(army, applyTaskRoute(army, route, 'home', world));
-          }
-          continue;
-        }
-        if (curWarriors <= desired) continue;
-        const excess = curWarriors - desired;
-        const prov = tribe.eco.provinces.find((p) => p.id === army.province);
-        if (!prov) continue;
-        if (army.warriors <= excess) {
-          prov.pop += army.warriors;
-          curWarriors -= army.warriors;
-          army.warriors = 0;
-        } else {
-          prov.pop += excess;
-          army.warriors -= excess;
-          curWarriors -= excess;
+    const own = ownSets.get(tribe.id)!;
+    const invaded = armies.some(a => combatReady(a) && warCheck(tribe.id, a.owner) && own.has(a.province));
+    const threatened = !atWar && tribe.attitude <= -40 && armies.some(a => a.owner === 1 && combatReady(a)
+      && (world.provinces[a.province]?.neighbors ?? []).some(id => own.has(id)));
+    if (!atWar && !threatened) {
+      for (const order of tribe.eco.musterOrders ?? []) tribe.eco = cancelMuster(tribe.eco, order.id);
+      const desired = Math.floor(manpower(tribe.eco, armies, tribe.id).population * PEACE_WARRIOR_PERCENT / 100);
+      let ready = armies.filter(a => a.owner === tribe.id && a.kind !== 'militia').reduce((n, a) => n + a.warriors, 0);
+      for (const a of armies) {
+        if (a.owner !== tribe.id || a.kind === 'militia' || a.battle !== null) continue;
+        if (!own.has(a.province)) {
+          const route = findArmyPath(world, a.province, id => own.has(id), id => canEnterWith(a.owner, id, world, owners, warCheck, allyCheck));
+          if (route) Object.assign(a, applyTaskRoute(a, route, 'home', world));
+        } else if (ready > desired) {
+          tribe.eco = demobilise(tribe.eco, a);
+          ready -= a.warriors;
+          a.warriors = 0;
         }
       }
+      continue;
     }
-
-    if (curWarriors >= desired) continue;
-    const biggest = tribe.eco.provinces.slice().sort((a, b) => b.pop - a.pop || a.id - b.id)[0];
-    if (!biggest) continue;
-    const availablePop = Math.max(0, biggest.pop - AI_MIN_PROVINCE_POP);
-    const availableWood = Math.floor(tribe.eco.wood / WOOD_PER_WARRIOR);
-    const recruit = Math.min(desired - curWarriors, availablePop, availableWood);
-    if (recruit <= 0) continue;
-
-    const existingHome = tribeArmies.find((army) => army.battle === null && army.province === biggest.id);
-    const splitCap = Math.max(1, Math.ceil(desired / MAX_AI_ARMIES));
-
-    if (tribeArmies.length < MAX_AI_ARMIES && (!existingHome || (tribeArmies.length === 1 && (existingHome.warriors >= splitCap || recruit > splitCap - existingHome.warriors)))) {
-      if (recruit < AI_MIN_RECRUIT && tribeArmies.length > 0) {
-        if (existingHome) {
-          biggest.pop -= recruit;
-          tribe.eco.wood -= recruit * WOOD_PER_WARRIOR;
-          existingHome.warriors += recruit;
-          existingHome.startWarriors = Math.max(existingHome.startWarriors, existingHome.warriors);
+    const m = manpower(tribe.eco, armies, tribe.id);
+    const targetPercent = invaded ? 25 : atWar ? WAR_WARRIOR_PERCENT : PEACE_WARRIOR_PERCENT;
+    let remaining = Math.min(m.available, Math.max(0, Math.floor(m.population * targetPercent / 100) - m.committed));
+    const field = armies.filter(a => a.owner === tribe.id).reduce((sum, a) => sum + a.warriors, 0);
+    for (const p of tribe.eco.provinces.slice().sort((a, b) => b.pop - a.pop || a.id - b.id)) {
+      let size = Math.min(remaining, localAvailable(p), Math.floor(tribe.eco.wood / WOOD_PER_WARRIOR));
+      while (size >= AI_MIN_RECRUIT) {
+        const result = orderMuster(tribe.eco, { armies, tribes }, tribe.id, p.id, size);
+        if (typeof result === 'string') break;
+        const projected = projectMusters(result, field);
+        const outlook = foodProjection(projected.eco, world, input.tick ?? 0, 12, projected.warriors);
+        if (outlook.every(stock => stock > 0)) {
+          tribe.eco = result;
+          remaining -= size;
+          break;
         }
-        continue;
+        size = Math.floor(size / 2);
       }
-      if (existingHome && tribeArmies.length === 1 && existingHome.warriors < splitCap) {
-        const topUp = Math.min(recruit, splitCap - existingHome.warriors);
-        biggest.pop -= topUp;
-        tribe.eco.wood -= topUp * WOOD_PER_WARRIOR;
-        existingHome.warriors += topUp;
-        existingHome.startWarriors = Math.max(existingHome.startWarriors, existingHome.warriors);
-        const secondWanted = recruit - topUp;
-        if (secondWanted >= AI_MIN_RECRUIT) {
-          biggest.pop -= secondWanted;
-          tribe.eco.wood -= secondWanted * WOOD_PER_WARRIOR;
-          armies.push(makeAiArmy(nextId++, tribe.id, biggest.id, secondWanted));
-        }
-        continue;
-      }
-      const take = tribeArmies.length === 0 ? Math.min(recruit, splitCap) : recruit;
-      if (take > 0) {
-        biggest.pop -= take;
-        tribe.eco.wood -= take * WOOD_PER_WARRIOR;
-        armies.push(makeAiArmy(nextId++, tribe.id, biggest.id, take));
-        const secondWanted = recruit - take;
-        if (armies.filter((a) => a.owner === tribe.id).length < MAX_AI_ARMIES && secondWanted >= AI_MIN_RECRUIT) {
-          biggest.pop -= secondWanted;
-          tribe.eco.wood -= secondWanted * WOOD_PER_WARRIOR;
-          armies.push(makeAiArmy(nextId++, tribe.id, biggest.id, secondWanted));
-        }
-      }
-    } else if (existingHome) {
-      biggest.pop -= recruit;
-      tribe.eco.wood -= recruit * WOOD_PER_WARRIOR;
-      existingHome.warriors += recruit;
-      existingHome.startWarriors = Math.max(existingHome.startWarriors, existingHome.warriors);
     }
   }
 
-  armies = armies.filter((army) => army.warriors > 0);
+  armies = armies.filter(a => a.warriors > 0);
   if (!tribes.some(isAtWar)) return { tribes, armies };
 
   // Build spatial lookup for Phase 2 targeting (3-step defended radius around armies).
@@ -265,8 +209,9 @@ export function stepArmyAi(input: StepArmyAiInput): StepArmyAiResult {
     }
   }
   for (const army of armies) {
+    if (!combatReady(army)) continue;
     const list = armyByProvince.get(army.province);
-    const entry = { owner: army.owner, warriors: army.warriors };
+    const entry = { owner: army.owner, warriors: Math.floor(combatPower(army) / 100) };
     if (list) list.push(entry);
     else armyByProvince.set(army.province, [entry]);
     if (warringOwners.has(army.owner)) {
@@ -292,7 +237,7 @@ export function stepArmyAi(input: StepArmyAiInput): StepArmyAiResult {
   const defendingAssigned = new Set<number>();
   for (let i = 0; i < armies.length; i++) {
     const army = armies[i]!;
-    if (army.owner < 2 || army.battle !== null || (army.gatherDays ?? 0) > 0) continue;
+    if (army.owner < 2 || army.kind === 'militia' || army.battle !== null || (army.gatherDays ?? 0) > 0) continue;
     const tribe = tribes.find((t) => t.id === army.owner);
     if (!tribe || !isAtWar(tribe)) continue;
 
@@ -315,6 +260,13 @@ export function stepArmyAi(input: StepArmyAiInput): StepArmyAiResult {
 
     // Defend own land first if invaded or threatened, keeping up to 1 army guarding when holding 2.
     const enemyTarget = findWeakestEnemyWithin(army, armyByProvince, world, owners, warCheck, allyCheck, ownSet);
+    const readyCount = armies.filter(a => a.owner === army.owner && a.kind !== 'militia' && a.battle === null && combatReady(a)).length;
+    if (readyCount >= 2 && ownSet.has(army.province) && !defendingAssigned.has(army.owner)
+      && (enemyTarget === null || !ownSet.has(enemyTarget))) {
+      defendingAssigned.add(army.owner);
+      armies[i] = { ...army, task: 'defend', target: null, path: [], daysLeft: 0 };
+      continue;
+    }
     if (enemyTarget !== null && (ownSet.has(enemyTarget) || !defendingAssigned.has(army.owner))) {
       if (ownSet.has(enemyTarget)) defendingAssigned.add(army.owner);
       if (enemyTarget === army.province) continue;
@@ -325,8 +277,7 @@ export function stepArmyAi(input: StepArmyAiInput): StepArmyAiResult {
       }
     }
 
-    const readyCount = armies.filter((a) => a.owner === army.owner && a.battle === null && (a.gatherDays ?? 0) === 0).length;
-    const hasOwnThreat = armies.some((other) => warCheck(army.owner, other.owner) && ownSet.has(other.province));
+    const hasOwnThreat = armies.some(other => combatReady(other) && warCheck(army.owner, other.owner) && ownSet.has(other.province));
     if (hasOwnThreat && readyCount >= 2 && !defendingAssigned.has(army.owner)) {
       defendingAssigned.add(army.owner);
       armies[i] = { ...army, task: 'defend', target: null, path: [], daysLeft: 0 };

@@ -33,14 +33,28 @@ describe('occupation warning', () => {
   it('pauses on the very first day of occupation at x30, resumes without repeated pauses, clears on capture', () => {
     const monitor = new ThreatMonitor();
     const fast = { ...newClock(), speed: SPEEDS.length - 1, paused: false };
-    const warn = (day: Parameters<typeof invasionDays>[0], tick: number) => monitor.check(day, world, tick);
+    const checked: { tick: number; occupation: number; paused: boolean }[] = [];
+    const warn = (day: Parameters<typeof invasionDays>[0], tick: number) => {
+      const paused = monitor.check(day, world, tick);
+      checked.push({ tick, occupation: day.armies[0]?.occupyDays ?? 0, paused });
+      return paused;
+    };
     let result = stepSessionClock(state, world, fast, 1_000, warn);
-    expect(result.clock).toMatchObject({ tick: 1, paused: true, carryMs: 0 });
+    // The first two days are combat with the four local militia, not occupation.
+    expect(checked).toEqual([
+      { tick: 1, occupation: 0, paused: false },
+      { tick: 2, occupation: 0, paused: false },
+      { tick: 3, occupation: 1, paused: true },
+    ]);
+    expect(result.clock).toMatchObject({ tick: 3, paused: true, carryMs: 0 });
     expect(result.day.armies[0]?.occupyDays).toBe(1);
     expect(monitor.invasionRows(state.eco.seed)[0]?.text).toContain('19 дн.');
     result = stepSessionClock(result.day, world, { ...result.clock, paused: false }, 1_000, warn);
-    expect(result.clock).toMatchObject({ tick: 9, paused: false });
+    expect(result.clock).toMatchObject({ tick: 11, paused: false });
+    expect(result.day.armies[0]?.occupyDays).toBe(9);
     for (let i = 0; i < 2; i++) result = stepSessionClock(result.day, world, result.clock, 1_000, warn);
+    expect(result.clock).toMatchObject({ tick: 27, paused: false });
+    expect(checked.filter(entry => entry.paused).map(entry => entry.tick)).toEqual([3]);
     expect(result.day.eco.provinces.map(({ id }) => id)).toEqual([0]);
     expect(monitor.invasionRows(state.eco.seed)).toEqual([]);
   });

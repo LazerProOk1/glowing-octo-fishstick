@@ -23,13 +23,15 @@ import { SETTLER_POP, settlerDays, type Settlers } from './settlers';
 import { newStats, validStats, type GameStats } from './stats';
 import { MAX_ATTITUDE_MEMORY, MEMORY_REASONS, type Tribe } from './tribes';
 import { defaultWay } from './ways';
+import { validMusterOrders } from './recruitment';
 
 // 2: `lastChoiceMonth` per-choice; 3: unrest, feast, migration; 4: `settlers` list; 5: tribes;
 // 6: unrestMonths, pendingContacts, origin, trade cooldown; 7: neighbour choices, grudge, reservations;
 // 8: war, treaties, tribute, AI relations, memory; 9: armies, battles, fallenTribes; 10: stats, outcome;
 // 11: battle reasons {ours, theirs}, per-side attrition, gathering/returning warriors, growthBonus, tributeMonths, tribeRumours.
 // 12: independent historical calendar.
-export const SAVE_VERSION = 12;
+// 13: gradual muster orders and military origin records; absent optional fields retain legacy semantics.
+export const SAVE_VERSION = 13;
 
 function relationDefaults(): Pick<Tribe, 'relation' | 'wars' | 'allies' | 'memory' | 'warEnds'> {
   return { relation: 'peace', wars: [], allies: [], memory: [], warEnds: {} };
@@ -114,6 +116,7 @@ function validProvince(v: unknown): boolean {
   return isObj(v) && isInt(v.id) && isNum(v.pop) && isNum(v.carry)
     && Array.isArray(v.slots) && v.slots.every(validSlot)
     && (v.way === null || oneOf(WAY_NAMES, v.way)) && optInt(v.retrain) && optInt(v.settling) && optInt(v.moved)
+    && (v.control === undefined || (isNonnegativeInt(v.control) && v.control <= 100)) && optMonth(v.lastMilitiaTick)
     && (v.prevWay === undefined || v.prevWay === null || oneOf(WAY_NAMES, v.prevWay));
 }
 
@@ -209,7 +212,7 @@ function validEconomy(v: unknown): v is Economy {
     && isInt(v.famineStreak) && Array.isArray(v.events) && v.events.every(validEvent)
     && isIntList(v.knownFinds) && Array.isArray(v.goalsDone) && v.goalsDone.every((g) => oneOf(GOAL_IDS, g))
     && validPending(v.pending) && Array.isArray(v.pendingContacts) && v.pendingContacts.every(validTribeId)
-    && validChoiceMonths(v.lastChoiceMonth)
+    && validChoiceMonths(v.lastChoiceMonth) && validMusterOrders(v)
     && (v.fallenTribes === undefined || (Array.isArray(v.fallenTribes) && v.fallenTribes.every(validFallenTribe)))
     && (v.returningWarriors === undefined || (Array.isArray(v.returningWarriors) && v.returningWarriors.every(validReturningWarriors)))
     && (v.lastContactMonth === undefined || isNonnegativeInt(v.lastContactMonth));
@@ -363,10 +366,19 @@ export function validSaveNeighboursForWorld(save: GameSave, world: World): boole
       return 'tribe' in event && known(event.tribe) && (!('other' in event) || (validTribeId(event.other) && known(event.other)));
     });
   };
+  const validReturns = (eco: Economy) => (eco.returningWarriors ?? []).every(r => {
+    if (!land(r.province) || !land(r.current ?? r.province)) return false;
+    let prev = r.current ?? r.province;
+    for (const id of r.path ?? []) {
+      if (!land(id) || !world.provinces[prev]?.neighbors.includes(id)) return false;
+      prev = id;
+    }
+    return !r.path?.length || prev === r.province;
+  });
   return validArmiesForWorld(save.armies, save.battles, world, byId) && fits(save.eco)
-    && (!save.eco.returningWarriors || save.eco.returningWarriors.every((r) => land(r.province)))
+    && validReturns(save.eco)
     && tribes.every(({ eco, wars, allies, warEnds }) =>
-      fits(eco) && [...(wars ?? []), ...(allies ?? []), ...Object.keys(warEnds ?? {}).map(Number)].every((id) => byId.has(id)));
+      fits(eco) && validReturns(eco) && [...(wars ?? []), ...(allies ?? []), ...Object.keys(warEnds ?? {}).map(Number)].every((id) => byId.has(id)));
 }
 
 function migrateV2(eco: unknown): unknown {

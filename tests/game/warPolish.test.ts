@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BASE_BIOMES } from '../../src/content/packs/base/biomes';
 import { mergeArmies, recruitArmy, type Army, type ArmyState } from '../../src/game/armies';
+import { stepMusters } from '../../src/game/recruitment';
 import { newEconomy } from '../../src/game/economy';
 import { demandTribute, tributeError, tributeOutlook, WAR_COST } from '../../src/game/relations';
 import { stepReturningWarriors } from '../../src/game/occupation';
@@ -98,14 +99,16 @@ describe('armies', () => {
     const eco = { ...newEconomy(world, [0]), wood: 100_000 };
     eco.provinces[0]!.pop = 100;
     const base: ArmyState = { eco, tribes: [], armies: [army(15, { owner: 3 })], world };
-    const a = recruitArmy(base, 0, 10);
-    if (typeof a === 'string') throw new Error(a);
+    const ordered = recruitArmy(base, 0, 10);
+    if (typeof ordered === 'string') throw new Error(ordered);
+    let a = ordered;
+    for (let day = 0; day < 50; day++) a = { ...a, ...stepMusters(a.eco, 1, a) };
     expect(a.armies.at(-1)!.num).toBe(1);
     const merged = mergeArmies({ ...a, armies: a.armies.map((x) => x.owner === 1 ? { ...x, gatherDays: undefined } : x).concat(army(20, { num: 2 })) }, 0);
     if (typeof merged === 'string') throw new Error(merged);
     expect(merged.armies.filter((x) => x.owner === 1)).toHaveLength(1);
     expect(merged.armies.find((x) => x.owner === 1)!.warriors).toBe(20);
-    expect(mergeArmies({ ...a, armies: [...a.armies, army(21)] }, 0)).toBe('gathering');
+    expect(mergeArmies({ ...a, armies: [...a.armies, army(21, { gatherDays: 1 })] }, 0)).toBe('gathering');
   });
 
   it('blocks march and counts down while gathering', () => {

@@ -116,7 +116,7 @@ export class ArmyPanel {
       this.hint.textContent = marchHintText ?? t('army.marchHint');
     }
     this.empty.hidden = this.rows.size > 0;
-    const returning = returningWarriorRows(state.eco);
+    const returning = returningWarriorRows(state.eco, state.world);
     this.returning.hidden = returning.length === 0;
     this.returnRows.replaceChildren(...returning.map((text) => el('li', undefined, text)));
   }

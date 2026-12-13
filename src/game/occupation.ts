@@ -1,6 +1,10 @@
 import { DISBAND_RETURN_DAYS, GATHER_DAYS, OCCUPY_DAYS, type Army, type ReturningWarriors } from './armies';
 import { BATTLE_REASONS, BATTLE_TERRAINS, type Battle } from './battles';
 import { dateOfTick } from './calendar';
+import { withWarriors } from './armyOrigins';
+import { combatReady } from './militia';
+import { cancelMuster } from './recruitment';
+export { stepMilitaryReturns as stepReturningWarriors } from './militaryReturn';
 import { pushEvents, type Economy, type FallenTribe } from './economy';
 import type { GameEvent } from './events';
 import { seasonOfMonth } from './seasons';
@@ -74,11 +78,11 @@ export function stepOccupation(input: StepOccupationInput): StepOccupationResult
     if (defOwner === 0) continue;
 
     // Must be no battle and no defender army in the province.
-    if (indices.some((idx) => armies[idx]!.warriors > 0 && (armies[idx]!.battle !== null || armies[idx]!.owner === defOwner))) continue;
+    if (indices.some((idx) => combatReady(armies[idx]!) && (armies[idx]!.battle !== null || armies[idx]!.owner === defOwner))) continue;
 
     const occupiers = indices.filter((idx) => {
       const army = armies[idx]!;
-      return army.warriors > 0 && army.path.length === 0 && (army.gatherDays ?? 0) === 0 && warCheck(army.owner, defOwner);
+      return army.kind !== 'militia' && combatReady(army) && army.path.length === 0 && warCheck(army.owner, defOwner);
     });
     if (occupiers.length === 0) continue;
 
@@ -109,18 +113,19 @@ export function stepOccupation(input: StepOccupationInput): StepOccupationResult
       movedProvince = eco.provinces.find((p) => p.id === province) ?? null;
       if (movedProvince) {
         const pending = eco.pending?.province === province ? null : eco.pending;
-        const returningWarriors = eco.returningWarriors?.filter((r) => r.province !== province);
+        for (const o of eco.musterOrders ?? []) if (o.province === province) eco = cancelMuster(eco, o.id);
         eco = {
           ...eco,
           provinces: eco.provinces.filter((p) => p.id !== province),
           pending,
-          ...(returningWarriors !== undefined ? { returningWarriors } : {}),
+
         };
       }
     } else {
       const loserIdx = tribes.findIndex((t) => t.id === defOwner);
       if (loserIdx >= 0) {
-        const loser = tribes[loserIdx]!;
+        let loser = tribes[loserIdx]!;
+        for (const o of loser.eco.musterOrders ?? []) if (o.province === province) loser = { ...loser, eco: cancelMuster(loser.eco, o.id) };
         movedProvince = loser.eco.provinces.find((p) => p.id === province) ?? null;
         if (movedProvince) {
           let updatedLoser: Tribe = {
@@ -143,7 +148,8 @@ export function stepOccupation(input: StepOccupationInput): StepOccupationResult
 
     const capturedEco = {
       ...movedProvince,
-      pop: Math.max(1, Math.floor(movedProvince.pop * 90 / 100)),
+      pop: Math.floor(movedProvince.pop * 90 / 100),
+      control: 40,
     };
     owners[province] = attackerOwner;
 
@@ -185,6 +191,10 @@ export function stepOccupation(input: StepOccupationInput): StepOccupationResult
           pending,
           ...(pendingContacts !== undefined ? { pendingContacts } : {}),
         };
+        const lost = armies.filter(a => a.owner === loser.id).reduce((sum, a) => sum + a.warriors, 0)
+          + (loser.eco.returningWarriors ?? []).reduce((sum, g) => sum + g.warriors, 0)
+          + (loser.eco.musterOrders ?? []).reduce((sum, o) => sum + o.gathered, 0);
+        if (lost > 0) events.push({ kind: 'militaryLost', tick, tribe: loser.id, warriors: lost });
         events.push({ kind: 'tribeDestroyed', tick, tribe: loser.id, by: attackerOwner });
 
         // Disband dead tribe's armies (keep indices intact during loop) and end any battles involving it.
@@ -210,31 +220,6 @@ export function stepOccupation(input: StepOccupationInput): StepOccupationResult
     .filter((army) => army.warriors > 0);
   if (events.length > 0) eco = pushEvents(eco, events);
   return { eco, tribes, armies, battles };
-}
-
-export function stepReturningWarriors(eco: Economy, tick = 0): Economy {
-  const list = eco.returningWarriors;
-  if (!list || list.length === 0) return eco;
-  const ownIds = new Set(eco.provinces.map((p) => p.id));
-  const arrived = new Map<number, number>();
-  const remaining: ReturningWarriors[] = [];
-  for (const entry of list) {
-    if (!ownIds.has(entry.province)) continue;
-    if (entry.daysLeft <= 1) {
-      arrived.set(entry.province, (arrived.get(entry.province) ?? 0) + entry.warriors);
-    } else {
-      remaining.push({ ...entry, daysLeft: entry.daysLeft - 1 });
-    }
-  }
-  const provinces = arrived.size === 0
-    ? eco.provinces
-    : eco.provinces.map((p) => {
-      const add = arrived.get(p.id);
-      return add ? { ...p, pop: p.pop + add } : p;
-    });
-  const events: GameEvent[] = [...arrived].map(([province, warriors]) => (
-    { kind: 'warriorsReturned', tick, province, warriors }));
-  return pushEvents({ ...eco, provinces, returningWarriors: remaining }, events);
 }
 
 /**
@@ -304,7 +289,7 @@ export function stepArmyAttrition(
       set.add(army.owner);
     }
     if (warriors > 0) {
-      armies.push(!suffered ? army : { ...army, warriors, attrition: true });
+      armies.push(!suffered ? army : { ...withWarriors(army, warriors), attrition: true });
     }
   }
   return { armies, attritionProvinces, attritionOwners };
@@ -330,7 +315,7 @@ const ARMY_TASKS = ['defend', 'march', 'home'];
 
 export const ARMY_EVENT_KINDS: readonly string[] = [
   'battleStarted', 'battleEnded', 'provinceCaptured', 'provinceLost', 'tribeDestroyed', 'warriorsReturned',
-  'occupationWarning',
+  'occupationWarning', 'armyReady', 'militaryLost',
 ];
 
 function validSideReport(v: unknown): boolean {
@@ -373,6 +358,9 @@ export function validArmyEvent(v: Obj): boolean {
       && isNonnegInt(v.province) && validOwnerId(v.from);
     case 'provinceLost': return onlyKeys(v, ['kind', 'tick', 'province', 'by'])
       && isNonnegInt(v.province) && validOwnerId(v.by);
+    case 'militaryLost': return onlyKeys(v, ['kind', 'tick', 'tribe', 'warriors'])
+      && validTribeId(v.tribe) && isNonnegInt(v.warriors) && v.warriors >= 1;
+    case 'armyReady':
     case 'warriorsReturned': return onlyKeys(v, ['kind', 'tick', 'province', 'warriors'])
       && isNonnegInt(v.province) && isNonnegInt(v.warriors) && v.warriors >= 1;
     case 'tribeDestroyed': return onlyKeys(v, ['kind', 'tick', 'tribe', 'by'])
@@ -384,13 +372,16 @@ export function validArmyEvent(v: Obj): boolean {
 }
 
 export function validReturningWarriors(v: unknown): v is ReturningWarriors {
-  return isObj(v) && onlyKeys(v, ['province', 'warriors', 'daysLeft'])
+  return isObj(v) && onlyKeys(v, ['province', 'warriors', 'daysLeft', 'current', 'path', 'travelDaysLeft', 'displaced'])
     && isNonnegInt(v.province) && isNonnegInt(v.warriors) && v.warriors >= 1
-    && isNonnegInt(v.daysLeft) && v.daysLeft >= 1 && v.daysLeft <= DISBAND_RETURN_DAYS;
+    && isNonnegInt(v.daysLeft) && v.daysLeft >= 1 && v.daysLeft <= DISBAND_RETURN_DAYS
+    && (v.displaced === undefined || typeof v.displaced === 'boolean')
+    && (v.current === undefined ? v.path === undefined && v.travelDaysLeft === undefined
+      : isNonnegInt(v.current) && Array.isArray(v.path) && v.path.every(isNonnegInt) && isNonnegInt(v.travelDaysLeft));
 }
 
 export function validArmyRecord(v: unknown): v is Army {
-  return isObj(v) && onlyKeys(v, ['id', 'num', 'owner', 'province', 'warriors', 'startWarriors', 'task', 'target', 'path', 'daysLeft', 'battle', 'occupyDays', 'gatherDays', 'attrition'])
+  return isObj(v) && onlyKeys(v, ['id', 'num', 'owner', 'province', 'warriors', 'startWarriors', 'task', 'target', 'path', 'daysLeft', 'battle', 'occupyDays', 'gatherDays', 'attrition', 'kind', 'recruitmentOriginCounts', 'militiaHome'])
     && isNonnegInt(v.id) && v.id >= 1 && (v.num === undefined || (isNonnegInt(v.num) && v.num >= 1))
     && validOwnerId(v.owner) && isNonnegInt(v.province)
     && isNonnegInt(v.warriors) && v.warriors >= 1 && isNonnegInt(v.startWarriors) && v.startWarriors >= 1
@@ -399,7 +390,10 @@ export function validArmyRecord(v: unknown): v is Army {
     && (v.battle === null || (isNonnegInt(v.battle) && v.battle >= 1))
     && isNonnegInt(v.occupyDays) && v.occupyDays <= OCCUPY_DAYS
     && (v.gatherDays === undefined || (isNonnegInt(v.gatherDays) && v.gatherDays <= GATHER_DAYS))
-    && (v.attrition === undefined || typeof v.attrition === 'boolean');
+    && (v.attrition === undefined || typeof v.attrition === 'boolean')
+    && (v.kind === undefined || v.kind === 'regular' || v.kind === 'militia')
+    && (v.kind === 'militia' ? isNonnegInt(v.militiaHome) && v.militiaHome === v.province && Array.isArray(v.path) && v.path.length === 0 : v.militiaHome === undefined)
+    && (v.recruitmentOriginCounts === undefined || (Array.isArray(v.recruitmentOriginCounts) && v.recruitmentOriginCounts.every((o: unknown) => isObj(o) && isNonnegInt(o.province) && isNonnegInt(o.warriors))));
 }
 
 export function validBattleRecord(v: unknown): v is Battle {
@@ -427,6 +421,7 @@ export function validArmiesForWorld(
     && armies.every((a) => {
       if (!land(a.province) || !ownerOk(a.owner)) return false;
       if (a.target !== null && !land(a.target)) return false;
+      if (a.recruitmentOriginCounts && (a.recruitmentOriginCounts.some(o => !land(o.province)) || a.recruitmentOriginCounts.reduce((n, o) => n + o.warriors, 0) !== a.warriors)) return false;
       if (a.battle !== null && !battleIds.has(a.battle)) return false;
       let prev = a.province;
       for (const step of a.path) {

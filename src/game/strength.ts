@@ -1,4 +1,7 @@
 import type { Economy } from './economy';
+import type { Army } from './armies';
+import { combatPower } from './militia';
+import { LEVY_PERCENT } from './manpower';
 
 export type DangerWord = 'muchStronger' | 'stronger' | 'equal' | 'weaker' | 'muchWeaker';
 
@@ -8,8 +11,8 @@ export function warriors(eco: Pick<Economy, 'provinces'>, armyWarriors = 0): num
   return armyWarriors + Math.floor(population * 10 / 100);
 }
 
-/** Population percentage used for the AI's wartime army target. */
-export const LEVY_PERCENT = 25;
+/** Shared national levy percentage. */
+export { LEVY_PERCENT };
 
 export function levy(eco: Pick<Economy, 'provinces'>): number {
   return Math.floor(eco.provinces.reduce((sum, { pop }) => sum + pop, 0) * LEVY_PERCENT / 100);
@@ -46,6 +49,13 @@ export function armyWarriorsByOwner(armies: readonly { owner: number; warriors: 
   for (const { owner, warriors: count } of armies) {
     counts.set(owner, (counts.get(owner) ?? 0) + count);
   }
+  return counts;
+}
+
+export function readyWarriorsByOwner(armies: readonly Army[]): Map<number, number> {
+  const counts = new Map<number, number>();
+  for (const army of armies) counts.set(army.owner, (counts.get(army.owner) ?? 0) + combatPower(army));
+  for (const [owner, power] of counts) counts.set(owner, Math.floor(power / 100));
   return counts;
 }
 
