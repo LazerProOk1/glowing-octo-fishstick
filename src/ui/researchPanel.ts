@@ -114,6 +114,9 @@ export class ResearchPanel {
           const b = button(techRu[def.id].name + ' · ' + r[status], () => { this.selected = def.id; this.render(); });
           b.classList.add('research__tech', 'research__tech--' + status);
           b.setAttribute('aria-pressed', String(this.selected === def.id));
+          if (def.prerequisites.length > 0) {
+            b.append(el('small', 'research__prerequisites', r.requirements + ': ' + def.prerequisites.map((id) => techRu[id].name).join(', ')));
+          }
           cards.append(b);
         }
         lane.append(cards);
