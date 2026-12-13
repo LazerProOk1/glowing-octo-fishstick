@@ -304,7 +304,7 @@ export class ProvincePanel {
   }
 
   private showOwned(
-    { population, fill, growth, populationCard, foodWorkers, otherWorkers, workCards, flow, cards, way }: OwnedProvince,
+    { control, population, fill, growth, populationCard, foodWorkers, otherWorkers, workCards, flow, cards, way }: OwnedProvince,
     slots: Construction['slots'], find: string | null,
   ): void {
     const crowd = el('div', 'province-panel__population');
@@ -363,7 +363,7 @@ export class ProvincePanel {
 
     this.picker.update(way);
     this.details.replaceChildren(
-      crowd,
+      crowd, el('p', 'province-panel__secondary', `${t('governance.control')}: ${control} %`),
       ...(way ? [heading(t('way.title')), this.picker.root] : []),
       heading(t('province.work'), t('province.workHint')), workers,
       heading(t('province.monthlyNet'), t('province.monthlyHint')), monthly,

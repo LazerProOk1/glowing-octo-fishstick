@@ -50,6 +50,14 @@ export const ru = {
   'history.eventDate': '{day} (хоз.) · {year}',
   'history.chronicleDate': '{season} (хоз.) · {year}',
   'history.resultsDuration': 'Хозяйственное время: {duration}',
+  'governance.control': 'Контроль',
+  'governance.overload': 'Перегруз управления: {burden}/{capacity}. Дальние земли могут потерять контроль.',
+  'governance.warning': 'Поселение «{name}» теряет контроль и может отделиться.',
+  'governance.recruitBlocked': 'Для набора войска нужен контроль не ниже 70 %.',
+  'governance.upkeep': 'Управление землями ({burden}/{capacity})',
+  'governance.production': 'Потери из-за слабого контроля',
+  'governance.pause': 'Пауза при потере контроля над землёй',
+  'governance.low': 'Под угрозой отпадения: {n}',
   'history.legacy': 'В этом сохранении прежние даты сохранены; далее история идёт по новому календарю.',
   'loading.title': 'Генерация мира',
   'loading.seed': 'Сид',
@@ -91,7 +99,6 @@ export const ru = {
   'scout.noFood': 'Не хватает еды',
   'scout.noPeople': 'В провинции должно остаться хотя бы 2 человека',
   'scout.limit': 'Достигнут предел разведчиков: {n}',
-
   'settle.send': 'Отправить переселенцев',
   'settle.hint': 'Выберите свободную землю рядом со своей · Esc — отмена',
   'settle.days': '{n} дн.',
@@ -306,7 +313,6 @@ export const ru = {
   'log.filter.nature': 'Природа',
   'log.empty': 'Записей нет.',
   'choice.modal': 'Выбор',
-
   'tip.province': 'Провинция',
   'tip.land': 'суша',
   'tip.sea': 'море',
@@ -316,7 +322,6 @@ export const ru = {
   'tip.coastal': 'прибрежная',
   'tip.unknownLand': 'Неизведанная земля',
   'tip.unknownSea': 'Неизведанное море',
-
   'resource.population': 'Население',
   'resource.food': 'Еда',
   'resource.wood': 'Дерево',
@@ -340,13 +345,11 @@ export const ru = {
   'season.spring': 'весна',
   'season.summer': 'лето',
   'season.autumn': 'осень',
-
   'bar.pause': 'Пауза',
   'bar.paused': 'Пауза',
   'bar.slower': 'Медленнее',
   'bar.faster': 'Быстрее',
   'bar.speed': 'Скорость',
-
   'debug.title': 'Отладка',
   'debug.hint': 'F3',
   'debug.seed': 'Сид',
@@ -367,7 +370,6 @@ export const ru = {
   'debug.mapMode': 'Режим карты',
   'debug.keys': 'Клавиши',
   'debug.noFog': 'Без тумана',
-
   'key.closePanel': 'Закрыть карточку провинции',
   'key.debug': 'Панель отладки',
   'key.mapMode': 'Следующий режим карты',
@@ -382,10 +384,8 @@ export const ru = {
   'key.faster': 'Быстрее',
   'key.slower': 'Медленнее',
   'key.fog': 'Туман: показать весь мир',
-
   'mapMode.terrain': 'Рельеф',
   'mapMode.provinces': 'Провинции',
-
   'unit.s': 'с',
 
   'save.resumed': 'Игра продолжена · {date}',

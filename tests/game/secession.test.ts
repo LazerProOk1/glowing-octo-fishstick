@@ -4,7 +4,7 @@ import { newEconomy, type Economy } from '../../src/game/economy';
 import { newScouts } from '../../src/game/scouts';
 import { KIN_ATTITUDE_GOOD, KIN_ATTITUDE_GRUDGE, stepSecession } from '../../src/game/secession';
 import type { Tribe } from '../../src/game/tribes';
-import { EXPLORED, VISIBLE, startVisibility } from '../../src/game/visibility';
+import { VISIBLE, startVisibility } from '../../src/game/visibility';
 import { defaultParams } from '../../src/sim/world/params';
 import type { Province, World } from '../../src/sim/world/types';
 import { stepDay } from '../../src/ui/sessionStep';
@@ -47,74 +47,55 @@ describe('secession', () => {
     expect(tribes).toEqual([]);
   });
 
-  it('splits the farthest eligible province and any provinces reachable only through it at 12 months', () => {
-    // 0 (capital) - 1 - 2 (pop 40) - 3 (pop 20, < 30 so cannot lead secession itself, goes with 2!)
+  it('splits a province after three low-control months, not national unrest alone', () => {
     const world = graphWorld([[1], [0, 2], [1, 3], [2]]);
-    let eco = withPops(world, [[0, 80], [1, 50], [2, 40], [3, 20]], { unrest: true, unrestMonths: 11 });
+    const before = withPops(world, [[0, 80], [1, 50], [2, 40], [3, 20]], { unrest: true, unrestMonths: 11 });
+    expect(stepSecession(before, [], world, 360).tribes).toEqual([]);
+    const eco = { ...before, provinces: before.provinces.map(p => p.id === 3 ? { ...p, control: 10, lowControlMonths: 3 } : p) };
     const existing: Tribe = {
       id: 2, name: 'Велгоры', colour: 0, eco: newEconomy(world, []), settlers: [],
       kin: false, parent: null, attitude: 0, met: true, lastGiftMonth: -99, lastTradeMonth: -99,
     };
     const res = stepSecession(eco, [existing], world, 360);
-    eco = res.eco;
-
-    expect(eco.unrestMonths).toBe(0);
-    expect(eco.provinces.map(({ id }) => id)).toEqual([0, 1]);
-    expect(eco.events.at(-1)).toEqual({ kind: 'seceded', tick: 360, tribe: 3, province: 2 });
-    expect(res.tribes).toHaveLength(2);
-
+    expect(res.eco.provinces.map(p => p.id)).toEqual([0, 1, 2]);
+    expect(res.eco.events.at(-1)).toEqual({ kind: 'seceded', tick: 360, tribe: 3, province: 3 });
     const kin = res.tribes[1]!;
-    expect(kin).toMatchObject({
-      id: 3,
-      name: null,
-      origin: 2,
-      colour: 1,
-      kin: true,
-      parent: 1,
-      met: true,
-      lastGiftMonth: -99,
-      lastTradeMonth: -99,
-    });
+    expect(kin).toMatchObject({ id: 3, parent: 1, kin: true, met: true, colour: 1, origin: 3 });
     expect([KIN_ATTITUDE_GOOD, KIN_ATTITUDE_GRUDGE]).toContain(kin.attitude);
-    expect(kin.eco.provinces.map(({ id }) => id)).toEqual([2, 3]);
-    expect(kin.eco.provinces.map(({ pop }) => pop)).toEqual([40, 20]);
+    expect(kin.eco.provinces).toEqual([{ ...eco.provinces[3]!, control: 75, lowControlMonths: 0 }]);
+    expect(kin.eco.capitalId).toBe(3);
+    for (const resource of ['food', 'wood', 'stone'] as const) {
+      expect(kin.eco[resource]).toBe(Math.floor(eco[resource] * 20 / 190));
+      expect(kin.eco[resource] + res.eco[resource]).toBe(eco[resource]);
+    }
   });
 
-  it('never splits the capital and always keeps at least 2 provinces for the player', () => {
+  it('never splits the capital, defers without IDs, and applies the same threshold to AI', () => {
     const world = graphWorld([[1], [0, 2], [1]]);
-    // Only 2 provinces: cannot secede even after 12 months.
-    const two = withPops(world, [[0, 80], [1, 50]], { unrest: true, unrestMonths: 11 });
-    const resTwo = stepSecession(two, [], world, 360);
-    expect(resTwo.eco.provinces.map(({ id }) => id)).toEqual([0, 1]);
-    expect(resTwo.tribes).toEqual([]);
-
-    // 3 provinces 0 - 1 (pop 50) - 2 (pop 20): splitting 1 would take 2 too, leaving only 1 (< 2)!
-    const chain = withPops(world, [[0, 80], [1, 50], [2, 20]], { unrest: true, unrestMonths: 11 });
-    const resChain = stepSecession(chain, [], world, 360);
-    expect(resChain.eco.provinces.map(({ id }) => id)).toEqual([0, 1, 2]);
-    expect(resChain.tribes).toEqual([]);
+    const base = withPops(world, [[0, 80], [1, 50]]);
+    const eco = { ...base, provinces: base.provinces.map(p => ({ ...p, control: 10, lowControlMonths: 3 })) };
+    const res = stepSecession(eco, [], world, 360);
+    expect(res.eco.provinces.map(p => p.id)).toEqual([0]);
+    const exhausted = { ...eco, fallenTribes: Array.from({ length: 254 }, (_, i) => ({ id: i + 2, name: 'old' })) };
+    expect(stepSecession(exhausted, [], world, 360).eco.provinces).toEqual(eco.provinces);
+    const ai: Tribe = { id: 2, name: 'AI', colour: 0, eco, settlers: [], kin: false, parent: null,
+      attitude: 0, met: true, lastGiftMonth: -99, lastTradeMonth: -99 };
+    const player = newEconomy(world, [2]);
+    const split = stepSecession(player, [ai], world, 360);
+    expect(split.tribes[0]?.eco.provinces.map(p => p.id)).toEqual([0]);
+    expect(split.tribes[1]).toMatchObject({ parent: 2, eco: { capitalId: 1 } });
   });
 
-  it('integrates with stepDay on unrest, keeping newborn kin attitude exact and updating fog', () => {
-    // 7 provinces keep upkeep (200) above population authority (97) so unrest persists across the step.
+  it('integrates with stepDay, updating fog after independence', () => {
     const world = graphWorld([[1], [0, 2], [1, 3], [2, 4], [3, 5], [4, 6], [5]]);
-    const eco = withPops(world, [[0, 1], [1, 1], [2, 1], [3, 1], [4, 1], [5, 40], [6, 20]], {
-      authority: 0,
-      unrest: true,
-      unrestMonths: 11,
-      goalsDone: ['firstWinter', 'pop250', 'granary', 'feastDone', 'secondVillage', 'firstFind', 'ownFind',
-        'pop400', 'fiveProvinces', 'allWays', 'eightProvinces', 'pop1000', 'twelveProvinces', 'threeFinds', 'bigVillage'],
-    });
-    const vis = startVisibility(world, [0, 1, 2, 3, 4, 5, 6]);
+    const base = withPops(world, [[0, 80], [1, 40], [2, 30], [5, 40], [6, 20]]);
+    const eco = { ...base, provinces: base.provinces.map(p => p.id === 6 ? { ...p, control: 0, lowControlMonths: 2 } : p) };
+    const vis = startVisibility(world, eco.provinces.map(p => p.id));
     const day = stepDay({ eco, vis, scouts: newScouts(), settlers: [], tribes: [] }, world, 31);
-    expect(day.eco.provinces.map(({ id }) => id)).toEqual([0, 1, 2, 3, 4]);
+    expect(day.eco.provinces.map(p => p.id)).toEqual([0, 1, 2, 5]);
     expect(day.tribes).toHaveLength(1);
-    const kin = day.tribes[0]!;
-    expect(kin.origin).toBe(5);
-    expect(kin.eco.provinces.map(({ id }) => id)).toEqual([5, 6]);
-    expect([KIN_ATTITUDE_GOOD, KIN_ATTITUDE_GRUDGE]).toContain(kin.attitude);
-    // Province 6 no longer borders player (0..4), so its visibility downgrades from VISIBLE to EXPLORED.
-    expect(day.vis[5]).toBe(VISIBLE);
-    expect(day.vis[6]).toBe(EXPLORED);
+    expect(day.tribes[0]?.origin).toBe(6);
+    expect(day.vis[6]).toBe(VISIBLE);
+    expect(day.vis[4]).toBe(VISIBLE);
   });
 });

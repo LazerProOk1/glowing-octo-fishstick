@@ -1,3 +1,4 @@
+import { governance, governanceUpkeep } from '../../src/game/governance';
 import { describe, expect, it } from 'vitest';
 import { monthBreakdown, provinceBreakdown } from '../../src/game/breakdown';
 import { MONTH_DAYS } from '../../src/game/calendar';
@@ -113,12 +114,12 @@ describe('monthBreakdown', () => {
     expect(keys(breakdown.food.lines)).toEqual(expect.arrayContaining(['way', 'eat', 'spoil', 'settling']));
     expect(breakdown.food.lines.find((line) => line.key === 'eat')).toMatchObject({ amount: -totalPop(eco) * 100 });
     expect(breakdown.authority.lines.map((line) => line.key)).toEqual(expect.arrayContaining(['people', 'finds', 'upkeep']));
-    expect(breakdown.authority.lines.find((line) => line.key === 'upkeep')?.detail).toEqual({ provinces: eco.provinces.length });
+    expect(breakdown.authority.lines.find((line) => line.key === 'upkeep')?.detail).toEqual({ burden: governance(eco, world).burden, capacity: governance(eco, world).capacity });
     // Lines with nothing to say are dropped; the disease risk is always shown.
     expect(breakdown.population.lines.at(-1)).toMatchObject({ key: 'disease', amount: 0 });
   });
 
-  it('shows distant villages separately from regular upkeep and matches the monthly change', () => {
+  it('combines disconnected land and overload into one upkeep and matches the monthly change', () => {
     const base = productiveWorld();
     const provinces = base.provinces.filter(({ isLand }) => isLand).slice(0, 6);
     const world = {
@@ -130,11 +131,11 @@ describe('monthBreakdown', () => {
     };
     const eco = newEconomy(world, [0, 1, 4, 5].map((i) => provinces[i]!.id));
     const forecast = monthBreakdown(eco, world, 0).authority;
-    expect(forecast.lines).toContainEqual({ key: 'upkeep', amount: -35, detail: { provinces: 4 } });
-    expect(forecast.lines).toContainEqual({ key: 'distantVillages', amount: -10 });
+    expect(governance(eco, world)).toMatchObject({ burden: 10, capacity: 8, overload: 2 });
+    expect(forecast.lines).toContainEqual({ key: 'upkeep', amount: -310, detail: { burden: 10, capacity: 8 } });
     expect(forecast.total).toBe(stepEconomy(eco, world, MONTH_DAYS[2], false).lastMonth.authority);
     const near = { ...eco, provinces: eco.provinces.slice(0, -1) };
-    expect(monthBreakdown(near, world, 0).authority.lines.some(({ key }) => key === 'distantVillages')).toBe(false);
+    expect(governanceUpkeep(near, world)).toBeLessThan(governanceUpkeep(eco, world));
   });
 
   it('adds a retrain penalty line after a change of way', () => {

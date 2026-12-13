@@ -11,6 +11,7 @@ import { CHOICES, FIRST_CONTACT_CHOICE, choiceDef, isNeighbourChoiceId, type Pen
 import type { Clock } from './clock';
 import type { Economy } from './economy';
 import type { GameEvent } from './events';
+import { reconcileCapital } from './governance';
 import { GOALS } from './goals';
 import {
   ARMY_EVENT_KINDS, migrateArmyEvent, validArmiesForWorld, validArmyEvent, validArmyRecord,
@@ -441,6 +442,7 @@ export function parseGame(text: string): GameSave | null {
   if (history === null) return null;
   return {
     version: SAVE_VERSION, worldKey, clock: { tick: clock.tick, speed: clock.speed },
-    eco, vis, scouts, settlers, tribes, armies, battles, stats, outcome, history,
+    eco: reconcileCapital(eco), vis, scouts, settlers,
+    tribes: tribes?.map(t => ({ ...t, eco: reconcileCapital(t.eco) })) ?? null, armies, battles, stats, outcome, history,
   };
 }
