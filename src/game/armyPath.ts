@@ -144,6 +144,33 @@ export function armyStepDays(world: World, from: number, to: number): number {
   return days + (isRiverEdge(world, from, to) ? RIVER_CROSSING_DAYS : 0);
 }
 
+interface StepTable {
+  provinces: World['provinces'];
+  biomes: World['biomes'];
+  adjacency: World['adjacency'];
+  edgesOf: World['edgesOf'];
+  /** `armyStepDays(world, id, neighbors[k])` per province, aligned with its `neighbors`. */
+  days: Float64Array[];
+}
+
+const stepTables = new WeakMap<World, StepTable>();
+
+/** Step days to every neighbour, computed once per world by `armyStepDays` itself (rebuilt if the world's arrays are replaced). */
+function stepTable(world: World): Float64Array[] {
+  const cached = stepTables.get(world);
+  if (
+    cached && cached.provinces === world.provinces && cached.biomes === world.biomes
+    && cached.adjacency === world.adjacency && cached.edgesOf === world.edgesOf
+  ) return cached.days;
+  const days = world.provinces.map((province, id) => (
+    Float64Array.from(province.neighbors, (neighbor) => armyStepDays(world, id, neighbor))
+  ));
+  stepTables.set(world, {
+    provinces: world.provinces, biomes: world.biomes, adjacency: world.adjacency, edgesOf: world.edgesOf, days,
+  });
+  return days;
+}
+
 /** Dijkstra shortest-days path over `neighbors` from `from` to the nearest province matching `goal`. */
 export function findArmyPath(
   world: World,
@@ -156,6 +183,7 @@ export function findArmyPath(
   if (typeof goal === 'number' && !world.provinces[goal]?.isLand) return null;
   if (isGoal(from)) return [];
 
+  const days = stepTable(world);
   ensureBuffers(world.provinces.length);
   const stamp = stampCounter;
   heap.size = 0;
@@ -174,9 +202,11 @@ export function findArmyPath(
     }
     const neighbors = world.provinces[id]?.neighbors;
     if (!neighbors) continue;
-    for (const neighbor of neighbors) {
+    const stepDays = days[id]!;
+    for (let k = 0; k < neighbors.length; k++) {
+      const neighbor = neighbors[k]!;
       if (!canEnter(neighbor)) continue;
-      const stepCost = armyStepDays(world, id, neighbor);
+      const stepCost = stepDays[k]!;
       if (!Number.isFinite(stepCost)) continue;
       const candidate = cost + stepCost;
       if (stampBuf[neighbor] === stamp && candidate >= distBuf[neighbor]!) continue;
@@ -187,6 +217,63 @@ export function findArmyPath(
     }
   }
   return null;
+}
+
+/**
+ * One Dijkstra for several goals in priority order (index 0 is best). Pops follow exactly the order of
+ * `findArmyPath`, so the path for each goal is the one a separate `findArmyPath` call would return; the
+ * result is the path of the best goal reachable at all. When the search runs out without reaching goal 0,
+ * `popped` (if given) holds every province reached from `from` (its whole reachable component).
+ */
+export function findArmyPathByPriority(
+  world: World,
+  from: number,
+  goals: readonly ((id: number) => boolean)[],
+  canEnter: (id: number) => boolean,
+  popped?: number[],
+): { path: number[]; goal: number } | null {
+  if (goals.length === 0 || !world.provinces[from]?.isLand) return null;
+  const days = stepTable(world);
+  ensureBuffers(world.provinces.length);
+  const stamp = stampCounter;
+  heap.size = 0;
+  stampBuf[from] = stamp;
+  distBuf[from] = 0;
+  heap.push(0, from);
+  let best: { path: number[]; goal: number } | null = null;
+  let limit = goals.length;
+
+  while (heap.size > 0) {
+    const id = heap.pop();
+    const cost = heap.lastKey;
+    if (stampBuf[id] !== stamp || cost !== distBuf[id]) continue;
+    popped?.push(id);
+    for (let g = 0; g < limit; g++) {
+      if (!goals[g]!(id)) continue;
+      const path: number[] = [];
+      for (let step = id; step !== from; step = prevBuf[step]!) path.push(step);
+      best = { path: path.reverse(), goal: g };
+      limit = g;
+      break;
+    }
+    if (limit === 0) return best;
+    const neighbors = world.provinces[id]?.neighbors;
+    if (!neighbors) continue;
+    const stepDays = days[id]!;
+    for (let k = 0; k < neighbors.length; k++) {
+      const neighbor = neighbors[k]!;
+      if (!canEnter(neighbor)) continue;
+      const stepCost = stepDays[k]!;
+      if (!Number.isFinite(stepCost)) continue;
+      const candidate = cost + stepCost;
+      if (stampBuf[neighbor] === stamp && candidate >= distBuf[neighbor]!) continue;
+      stampBuf[neighbor] = stamp;
+      distBuf[neighbor] = candidate;
+      prevBuf[neighbor] = id;
+      heap.push(candidate, neighbor);
+    }
+  }
+  return best;
 }
 
 /** Total travel days along a path starting from `from`. */
