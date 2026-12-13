@@ -264,7 +264,7 @@ export class GameSession {
       if (updated === eco) {
         const warriors = armyWarriorsByOwner(this.armies).get(1) ?? 0;
         if (warriors !== (armyWarriorsByOwner(beforeArmies).get(1) ?? 0)) {
-          this.hud.updateStocks(updated, world, stepped.tick, warriors);
+          this.hud.updateStocks(updated, world, stepped.tick, warriors, this.settlers);
           if (this.selection !== null) this.selectProvince(this.selection);
         }
         if (!synced.tribesChanged) this.tribeWindow.update(updated, this.tribes, world, this.armies);

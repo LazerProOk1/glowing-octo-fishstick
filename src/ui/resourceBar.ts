@@ -1,6 +1,8 @@
 import { monthBreakdown } from '../game/breakdown';
 import { dateOfTick } from '../game/calendar';
 import { authorityCap, foodCap, materialCap, totalPop, type Economy } from '../game/economy';
+import { relocationPeople } from '../game/manpower';
+import { SETTLER_POP, type Settlers } from '../game/settlers';
 import { governanceUpkeep } from '../game/governance';
 import { formatInt, t } from '../i18n/ru';
 import { MONTHS_NOMINATIVE } from '../i18n/ruRound2';
@@ -60,11 +62,13 @@ function authorityCell(eco: Economy, world: World | undefined, breakdown: Return
   const value = formatBarInt(wholeValue);
   const change = breakdown?.total ?? eco.lastMonth.authority;
   const atCap = eco.authority >= capVal;
+  const overCap = eco.authority > capVal;
+  const capNote = overCap ? t('authority.overCapNote') : atCap ? t('authority.capNote') : '';
   const delta = signedAuthority(change);
   const upkeep = world ? governanceUpkeep(eco, world) : undefined;
   const upkeepText = upkeep === undefined ? t('lands.upkeepUnknown') : upkeep === 0 ? '0' : `−${exactAuthorityNumber.format(upkeep / 100)}`;
   const unrest = eco.unrest ?? false;
-  const note = [atCap && t('authority.capNote'), unrest && t('unrest.note')].filter(Boolean).join('\n');
+  const note = [capNote, unrest && t('unrest.note')].filter(Boolean).join('\n');
   // The domain breakdown accounts for the discount in its research line. Move that part into
   // the displayed upkeep line without changing the total or double-counting the discount.
   const gross = -(breakdown?.lines.find(line => line.key === 'upkeep')?.amount ?? 0);
@@ -83,8 +87,8 @@ function authorityCell(eco: Economy, world: World | undefined, breakdown: Return
     label: t('resource.authority'),
     value,
     cap,
-    delta: atCap ? t('authority.atCap') : change === 0 ? '' : t('resource.authorityDelta').replace('{delta}', delta),
-    title: atCap ? `${titleBase}\n${t('authority.capNote')}` : titleBase,
+    delta: overCap ? t('authority.overCap') : atCap ? t('authority.atCap') : change === 0 ? '' : t('resource.authorityDelta').replace('{delta}', delta),
+    title: capNote ? `${titleBase}\n${capNote}` : titleBase,
     ...(unrest ? { note: t('unrest.badge'), warning: true } : {}),
     card,
   };
@@ -94,16 +98,20 @@ function authorityCell(eco: Economy, world: World | undefined, breakdown: Return
  * Stocks with their change at the next monthly update. With the world the change is the
  * projection of the hover card (the same «Итого за месяц»); without it, last month's change.
  */
-export function resourceBarModel(eco: Economy, world?: World, tick = 0, armyWarriors = 0): ResourceCell[] {
+export function resourceBarModel(eco: Economy, world?: World, tick = 0, armyWarriors = 0, settlers: readonly Settlers[] = []): ResourceCell[] {
   const label = t('resource.population');
-  const population = totalPop(eco);
+  const settled = totalPop(eco);
+  const travelling = relocationPeople(eco) + settlers.length * SETTLER_POP;
+  const population = settled + travelling;
+  const travelNote = travelling > 0 ? t('resource.populationTravel').replace('{settled}', formatInt(settled))
+    .replace('{travelling}', formatInt(travelling)) : '';
   const value = formatBarInt(population);
   const breakdown = world ? monthBreakdown(eco, world, tick, armyWarriors) : null;
   const nextMonth = dateOfTick(tick).month % 12;
   return [
     {
-      resource: 'population', label, value, cap: '', delta: '', title: `${label}: ${formatInt(population)}`,
-      card: breakdown ? sectionCard(label, formatInt(population), breakdown.population, { hundredths: false }) : null,
+      resource: 'population', label, value, cap: '', delta: '', title: [`${label}: ${formatInt(population)}`, travelNote].filter(Boolean).join('\n'),
+      card: breakdown ? sectionCard(label, formatInt(population), breakdown.population, { hundredths: false, note: travelNote }) : null,
     },
     ...resources.map((resource) => {
       const label = t(`resource.${resource}`);
@@ -157,8 +165,8 @@ export class ResourceBar {
     parent.append(this.root);
   }
 
-  update(eco: Economy, world: World, tick = 0, armyWarriors = 0): void {
-    const models = resourceBarModel(eco, world, tick, armyWarriors);
+  update(eco: Economy, world: World, tick = 0, armyWarriors = 0, settlers: readonly Settlers[] = []): void {
+    const models = resourceBarModel(eco, world, tick, armyWarriors, settlers);
     this.cells.replaceChildren(...models.map(({ resource, label, value, cap, delta, note, warning, card }) => {
       let entry = this.stocks.get(resource);
       if (!entry) {

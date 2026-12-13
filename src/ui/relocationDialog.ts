@@ -46,7 +46,7 @@ export class RelocationDialog {
     targetLabel.append(this.destination);
     const countLabel = el('label', 'lands__field', t('lands.requested'));
     this.count.type = 'number'; this.count.min = '1'; this.count.step = '1';
-    countLabel.append(this.count);
+    countLabel.append(this.count, note(t('relocation.defaultCountHint')));
     this.full.type = 'checkbox';
     const fullLabel = el('label', 'lands__confirm');
     fullLabel.append(this.full, el('span', '', t('lands.fullEvacuation')));
