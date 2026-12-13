@@ -160,6 +160,17 @@ describe('monthly relations', () => {
       .toMatchObject({ id: 'peaceOffer', peaceKind: 'tribute', tribe: 2, month: 6, tick: 180 });
   });
 
+  it('allows urgent peace offers while civilian contact decisions are deferred by the quiet period', () => {
+    const world = tiny([[1], [0]]);
+    const eco = { ...tribe(world, 1, [0], 300).eco, monthsRun: 6, pendingContacts: [2], lastChoiceMonth: { drought: 5 } };
+    const enemy = tribe(world, 2, [1], 90, { relation: 'war', warSince: 0 });
+    const result = stepRelations({ eco, tribes: [enemy], tick: 180 }, world);
+    expect(result.eco.pending).toMatchObject({ id: 'peaceOffer', peaceKind: 'tribute', tribe: 2, month: 6, tick: 180 });
+    expect(result.eco.pendingContacts).toEqual([2]);
+    // When the contact is due, the established priority and one-pending-slot rule still apply.
+    expect(stepRelations({ eco: { ...eco, lastChoiceMonth: { drought: 0 } }, tribes: [enemy], tick: 180 }, world).eco.pending).toBeNull();
+  });
+
   it('merges same-month peace offers from several tribes into one pending choice', () => {
     const world = tiny([[1, 2], [0], [0]]);
     const eco = { ...newEconomy(world, [0]), monthsRun: 12 };
