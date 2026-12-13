@@ -27,6 +27,8 @@ export interface ResearchState {
   focusOpportunities: FocusOpportunity[];
   claimedMilestones: ResearchMilestoneId[];
   intelligence: ResearchIntel[];
+  /** Optional for existing saves; continue completed player orders by default. */
+  autoContinue?: boolean;
 }
 
 export const EFFORT_PRESETS = {

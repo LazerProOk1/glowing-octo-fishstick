@@ -1,0 +1,39 @@
+import { TECHNOLOGIES, techDef, type DirectionId, type TechId } from '../../content/technologies';
+import { effectiveCost } from './speed';
+import { canResearch, selectResearch, type ResearchState } from './state';
+
+export function autoContinuationEnabled(state: ResearchState): boolean {
+  return state.autoContinue !== false;
+}
+
+/** Prefer unfinished work, then the least remaining cost; catalog order breaks ties. */
+export function nextResearchCandidate(state: ResearchState, direction: DirectionId): TechId | null {
+  let best: TechId | null = null;
+  let bestProgress = false;
+  let bestWork = Infinity;
+  for (const def of TECHNOLOGIES) {
+    if (def.direction !== direction || !canResearch(state, def.id)) continue;
+    const progress = state.progress[def.id] ?? 0;
+    const work = Math.max(0, effectiveCost(state, def.id) - progress);
+    const started = progress > 0;
+    if (best === null || (started && !bestProgress) || (started === bestProgress && work < bestWork)) {
+      best = def.id; bestProgress = started; bestWork = work;
+    }
+  }
+  return best;
+}
+
+/** Only completed orders continue: an initial empty or explicitly paused slot is not restarted.
+ * Like AI orders, these choices are made AFTER the monthly research step, without extra points.
+ */
+export function continueResearch(state: ResearchState, completed: readonly TechId[]): ResearchState {
+  if (!autoContinuationEnabled(state)) return state;
+  let next = state;
+  for (const id of completed) {
+    const direction = techDef(id).direction;
+    if (next.active[direction] !== null) continue;
+    const candidate = nextResearchCandidate(next, direction);
+    if (candidate) next = selectResearch(next, direction, candidate) ?? next;
+  }
+  return next;
+}

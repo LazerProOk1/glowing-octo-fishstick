@@ -5,12 +5,17 @@ export const FOCUS_PERCENT = 25;
 export const FOCUS_DURATION = 6;
 export const OPPORTUNITY_DURATION = 12;
 
+export function availableFocusOpportunity(state: ResearchState, direction: DirectionId, month: number) {
+  const eligible = state.focusOpportunities.filter(o => o.expires > month);
+  return eligible.find(o => MILESTONE_DIRECTION[o.source] === direction)
+    ?? eligible.find(o => MILESTONE_DIRECTION[o.source] === 'flexible');
+}
+
 /** Month is the most recently processed boundary (0 at game creation). */
 export function activateResearchFocus(state: ResearchState, direction: DirectionId, month: number): ResearchState | null {
   if ((state.focusUntil[direction] ?? 0) > month + 1) return null;
   const eligible = state.focusOpportunities.filter((o) => o.expires > month);
-  const opportunity = eligible.find((o) => MILESTONE_DIRECTION[o.source] === direction)
-    ?? eligible.find((o) => MILESTONE_DIRECTION[o.source] === 'flexible');
+  const opportunity = availableFocusOpportunity(state, direction, month);
   if (!opportunity) return null;
   return {
     ...state, focusUntil: { ...state.focusUntil, [direction]: month + 1 + FOCUS_DURATION },

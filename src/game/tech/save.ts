@@ -47,6 +47,7 @@ export function serializeResearch(state: ResearchState): ResearchState {
     if (expiry !== undefined) focusUntil[d] = expiry;
   }
   return {
+    ...(state.autoContinue === undefined ? {} : { autoContinue: state.autoContinue }),
     completed: canonicalNumbers(state.completed), progress: canonicalNumbers(state.progress),
     active: { economy: state.active.economy, society: state.active.society, warfare: state.active.warfare },
     effort: { economy: state.effort.economy, society: state.effort.society, warfare: state.effort.warfare },
@@ -166,7 +167,8 @@ export function deserializeResearch(raw: unknown, context: ResearchSaveContext):
     || !record(raw) || !exactKeys(raw, [
       'completed', 'progress', 'active', 'effort', 'diffusion', 'focusUntil',
       'focusOpportunities', 'claimedMilestones', 'intelligence',
-    ])) return null;
+      ...(Object.hasOwn(raw, 'autoContinue') ? ['autoContinue'] : []),
+    ]) || (Object.hasOwn(raw, 'autoContinue') && typeof raw.autoContinue !== 'boolean')) return null;
   const completed = techNumbers(raw.completed, () => context.tick);
   const progress = techNumbers(raw.progress, (id) => techDef(id).baseCost * 100);
   const diffusion = techNumbers(raw.diffusion, () => 40);
@@ -176,7 +178,8 @@ export function deserializeResearch(raw: unknown, context: ResearchSaveContext):
   const intelligence = parseIntelligence(raw.intelligence, context);
   if (!focus || !intelligence || !record(raw.active) || !exactKeys(raw.active, DIRECTIONS)) return null;
   const active: ResearchState['active'] = { economy: null, society: null, warfare: null };
-  const state: ResearchState = { completed, progress, diffusion, effort, active, ...focus, intelligence };
+  const state: ResearchState = { completed, progress, diffusion, effort, active, ...focus, intelligence,
+    ...(typeof raw.autoContinue === 'boolean' ? { autoContinue: raw.autoContinue } : {}) };
   for (const d of DIRECTIONS) {
     const id = raw.active[d];
     if (id === null) continue;
