@@ -1,3 +1,4 @@
+import { otherMilitaryPeople } from './manpower';
 import type { World } from '../sim/world/types';
 import { buildingDef } from './buildings';
 import { dateOfTick } from './calendar';
@@ -124,7 +125,8 @@ export function monthBreakdown(eco: Economy, world: World, tick: number, armyWar
   const spoilage = spoilagePercent(eco, world);
   const protectedFood = builtFoodCap(eco);
 
-  const armyFood = armyWarriors * FOOD_PER_PERSON;
+  const militaryPeople = armyWarriors + otherMilitaryPeople(eco);
+  const armyFood = militaryPeople * FOOD_PER_PERSON;
   const { food: stored, spoiled } = monthlyFood(eco.food, reports, foodCap(eco), protectedFood, spoilage, armyFood);
   const { shortfall, deaths } = famineOf(stored, population);
   const losses = starvationLosses(eco.provinces, deaths, population);
@@ -165,7 +167,7 @@ export function monthBreakdown(eco: Economy, world: World, tick: number, armyWar
   const foodLines: BreakdownLine[] = [
     ...foodBase,
     { key: 'eat', amount: -population * FOOD_PER_PERSON, detail: { people: population } },
-    { key: 'armyEat', amount: -armyFood, detail: { people: armyWarriors } },
+    { key: 'armyEat', amount: -armyFood, detail: { people: militaryPeople } },
     { key: 'spoil', amount: -spoiled, detail: { percent: spoilage, protected: Math.floor(protectedFood / 100) } },
     { key: 'unmet', amount: shortfall > 0 ? -Math.min(0, stored) : 0, detail: { people: shortfall } },
   ];
