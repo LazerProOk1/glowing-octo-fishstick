@@ -41,6 +41,7 @@ export function idleReminder(anyIdle: boolean, tick: number, remindAt: number | 
 /** The always-on top-left of the screen: stocks, the goals strip and the toasts. */
 export class Hud {
   private readonly resources: ResourceBar;
+  private stockTribes: readonly Tribe[] = [];
   private readonly tracker: GoalTracker;
   private readonly feed: EventFeed;
   readonly threats: ThreatAlerts;
@@ -79,6 +80,7 @@ export class Hud {
     settlers?: readonly Settlers[],
     history?: HistoryState,
   ): void {
+    this.stockTribes = tribes ?? [];
     this.updateStocks(eco, world, tick, armyWarriors, settlers);
     this.updateGoals(eco, world, owners, settlers);
     this.feed.update(eco.events, eco.seed, nearOwnLand(eco, world), tribes, history);
@@ -89,7 +91,7 @@ export class Hud {
   }
 
   updateStocks(eco: Economy, world: World, tick: number, armyWarriors: number, settlers?: readonly Settlers[]): void {
-    this.resources.update(eco, world, tick, armyWarriors, settlers);
+    this.resources.update(eco, world, tick, armyWarriors, settlers, this.stockTribes);
   }
 
   /** A toast when a scout is left without orders, repeated every ~3 months while any stays idle. */
@@ -103,6 +105,7 @@ export class Hud {
 
   reset(): void {
     this.threats.reset();
+    this.stockTribes = [];
     this.feed.update([], '');
     this.idle.clear();
     this.remindAt = null;

@@ -221,7 +221,9 @@ export function monthlyFood(
  * Food stock after each of the next `months` monthly updates, starting with the next one: future
  * seasons, spoilage, penalties and unrest; population and caps are held at today's values.
  */
-export function foodProjection(eco: Economy, world: World, tick: number, months = 12, armyWarriors = 0): number[] {
+export function foodProjection(eco: Economy, world: World, tick: number, months = 12, armyWarriors = 0,
+  outgoingPayments?: readonly number[],
+): number[] {
   let { food, authority } = eco;
   const cap = foodCap(eco);
   const protectedFood = builtFoodCap(eco);
@@ -247,6 +249,8 @@ export function foodProjection(eco: Economy, world: World, tick: number, months 
       ? report(world, province, season, elapsed, flint[i]!, unrest, research[i]!)
       : (known[i] ??= report(world, province, season, elapsed, flint[i]!, unrest, research[i]!)));
     food = monthlyFood(food, reports, cap, protectedFood, spoilage, extraEat).food;
+    // Known outgoing obligations are paid after production and storage, not before spoilage.
+    if (outgoingPayments && food > 0) food -= Math.min(food, outgoingPayments[elapsed] ?? 0);
     path.push(food);
     if (food <= 0) break;
   }

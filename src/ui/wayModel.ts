@@ -1,6 +1,7 @@
 import type { Way } from '../content/biomes/types';
 import { dateOfTick } from '../game/calendar';
 import type { Economy } from '../game/economy';
+import { otherMilitaryPeople } from '../game/manpower';
 import { foodOutlook, type FoodOutlook } from '../game/foodOutlook';
 import { seasonOfMonth, type Season } from '../game/seasons';
 import { allowedWays, WAY_SEASON_PERCENT } from '../game/ways';
@@ -88,16 +89,41 @@ export function outlookLine(outlook: Pick<FoodOutlook, 'emptyMonth' | 'lowest' |
     .replace('{n}', formatInt(Math.floor(outlook.lowest / 100)));
 }
 
+export function winterOutlookLine(outlook: FoodOutlook): string {
+  const minimum = outlook.winterMinimum;
+  return minimum ? t('outlook.winterMin').replace('{n}', formatInt(Math.floor(minimum.stock / 100)))
+    .replace('{month}', MONTHS_PREPOSITIONAL[minimum.month - 1] ?? '') : t('outlook.winterUnknown');
+}
+
+/** Advice is conditional on real costs, not a second speculative projection. */
+export function foodRecoveryHints(eco: Economy, armyWarriors: number, outgoing: boolean): string[] {
+  const military = armyWarriors + otherMilitaryPeople(eco);
+  return [t('outlook.helpFarm'), t('outlook.helpGranary'),
+    ...(military > 0 ? [t('outlook.helpArmy').replace('{n}', formatInt(military))] : []),
+    ...(outgoing ? [t('outlook.helpTribute')] : []),
+    ...(eco.unrest || eco.provinces.some(p => (p.control ?? 100) < 70) ? [t('outlook.helpControl')] : []),
+  ];
+}
+
 /** Warning note when the store runs out within three months, plus tooltip lines. */
-export function foodForecastModel(eco: Economy, world: World, tick: number, armyWarriors = 0): FoodNote {
-  const outlook = foodOutlook(eco, world, tick, armyWarriors);
+export function foodForecastModel(eco: Economy, world: World, tick: number, armyWarriors = 0,
+  outgoingPayments?: readonly number[],
+): FoodNote {
+  const outlook = foodOutlook(eco, world, tick, armyWarriors, outgoingPayments);
   const months = outlook.monthsUntilEmpty;
-  const note = months === null || months > FOOD_WARNING_MONTHS ? '' : months === 0 ? t('food.ending') : t('food.note').replace('{n}', String(months));
+  const note = months === null || months > FOOD_WARNING_MONTHS
+    ? outlook.winterMinimum?.stock === 0 ? t('outlook.winterRisk') : ''
+    : months === 0 ? t('food.ending') : t('food.note').replace('{n}', String(months));
   return {
     note,
     lines: [
       t('food.spoiled').replace('{n}', String(Math.floor(eco.lastMonth.spoiled / 100))),
       eco.food <= 0 ? t('outlook.none') : outlookLine(outlook),
+      ...(eco.provinces.length > 0 ? [winterOutlookLine(outlook),
+        ...(outgoingPayments ? [t('outlook.payments')] : []),
+        t('outlook.noPayments'),
+        ...(months !== null ? foodRecoveryHints(eco, armyWarriors, outgoingPayments !== undefined) : []),
+      ] : []),
     ],
   };
 }

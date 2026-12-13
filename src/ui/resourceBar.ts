@@ -1,7 +1,9 @@
 import { monthBreakdown } from '../game/breakdown';
 import { dateOfTick } from '../game/calendar';
 import { authorityCap, foodCap, materialCap, totalPop, type Economy } from '../game/economy';
-import { relocationPeople } from '../game/manpower';
+import { otherMilitaryPeople, relocationPeople } from '../game/manpower';
+import { playerFoodPayments } from '../game/foodOutlook';
+import type { Tribe } from '../game/tribes';
 import { SETTLER_POP, type Settlers } from '../game/settlers';
 import { governanceUpkeep } from '../game/governance';
 import { formatInt, t } from '../i18n/ru';
@@ -99,7 +101,7 @@ function authorityCell(eco: Economy, world: World | undefined, breakdown: Return
  * Stocks with their change at the next monthly update. With the world the change is the
  * projection of the hover card (the same «Итого за месяц»); without it, last month's change.
  */
-export function resourceBarModel(eco: Economy, world?: World, tick = 0, armyWarriors = 0, settlers: readonly Settlers[] = []): ResourceCell[] {
+export function resourceBarModel(eco: Economy, world?: World, tick = 0, armyWarriors = 0, settlers: readonly Settlers[] = [], tribes: readonly Tribe[] = []): ResourceCell[] {
   const label = t('resource.population');
   const settled = totalPop(eco);
   const travelling = relocationPeople(eco) + settlers.length * SETTLER_POP;
@@ -123,7 +125,7 @@ export function resourceBarModel(eco: Economy, world?: World, tick = 0, armyWarr
       const title = (food ? t('resource.foodTitle') : t('resource.monthlyTitle'))
         .replace('{label}', label)
         .replace('{delta}', delta || '0');
-      const forecast = food && world ? foodForecastModel(eco, world, tick, armyWarriors) : null;
+      const forecast = food && world ? foodForecastModel(eco, world, tick, armyWarriors, playerFoodPayments(tribes, eco.monthsRun)) : null;
       const wholeAmount = Math.floor(eco[resource] / 100);
       const stockCap = food ? foodCap(eco) : materialCap(eco);
       const wholeCap = Math.floor(stockCap / 100);
@@ -141,7 +143,7 @@ export function resourceBarModel(eco: Economy, world?: World, tick = 0, armyWarr
       if (card && food && breakdown) {
         const index = breakdown.food.lines.findIndex(({ key }) => key === 'armyEat');
         const row = card.rows[index];
-        if (row) row.label = t('bd.armyEat').replace('{people}', formatInt(armyWarriors));
+        if (row) row.label = t('bd.armyEat').replace('{people}', formatInt(armyWarriors + otherMilitaryPeople(eco)));
       }
       return {
         resource,
@@ -170,8 +172,8 @@ export class ResourceBar {
     parent.append(this.root);
   }
 
-  update(eco: Economy, world: World, tick = 0, armyWarriors = 0, settlers: readonly Settlers[] = []): void {
-    const models = resourceBarModel(eco, world, tick, armyWarriors, settlers);
+  update(eco: Economy, world: World, tick = 0, armyWarriors = 0, settlers: readonly Settlers[] = [], tribes: readonly Tribe[] = []): void {
+    const models = resourceBarModel(eco, world, tick, armyWarriors, settlers, tribes);
     this.cells.replaceChildren(...models.map(({ resource, label, value, cap, delta, note, warning, card }) => {
       let entry = this.stocks.get(resource);
       if (!entry) {

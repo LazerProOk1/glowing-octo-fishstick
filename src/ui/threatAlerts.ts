@@ -3,7 +3,8 @@ import { dateOfTick } from '../game/calendar';
 import type { Clock } from '../game/clock';
 import type { Economy } from '../game/economy';
 import { controlOf, governance } from '../game/governance';
-import { foodOutlook } from '../game/foodOutlook';
+import { foodOutlook, playerFoodPayments } from '../game/foodOutlook';
+import { otherMilitaryPeople } from '../game/manpower';
 import { provinceName } from '../game/names';
 import { armyWarriorsByOwner } from '../game/strength';
 import type { Tribe } from '../game/tribes';
@@ -11,7 +12,7 @@ import { isSeenNow } from '../game/visibility';
 import { t } from '../i18n/ru';
 import type { World } from '../sim/world/types';
 import { el } from './dom';
-import { FOOD_WARNING_MONTHS, outlookLine } from './wayModel';
+import { FOOD_WARNING_MONTHS, outlookLine, winterOutlookLine } from './wayModel';
 import './armyPanel.css';
 
 export interface ThreatState {
@@ -40,6 +41,7 @@ export function invasionDays({ armies, eco, tribes, vis }: ThreatState): Map<num
 export class ThreatMonitor {
   private invasions = new Map<number, number>();
   private food: string | null = null;
+  private imminentFoodRisk = false;
   private lastFood: { eco: Economy; month: number; warriors: number } | null = null;
   pauseInvasion = true;
   pauseFood = false;
@@ -69,10 +71,19 @@ export class ThreatMonitor {
       ].join(' · ') || null;
     }
     if (eco !== previous?.eco || month !== previous.month || warriors !== previous.warriors) {
-      const forecast = foodOutlook(eco, world, tick, warriors);
+      const payments = playerFoodPayments(state.tribes, eco.monthsRun);
+      const forecast = foodOutlook(eco, world, tick, warriors, payments);
       const risk = eco.provinces.length > 0 && forecast.monthsUntilEmpty !== null && forecast.monthsUntilEmpty <= FOOD_WARNING_MONTHS;
-      newFoodRisk = risk && this.food === null;
-      this.food = risk ? t('threat.food').replace('{forecast}', eco.food <= 0 ? t('outlook.none') : outlookLine(forecast)) : null;
+      const winterRisk = eco.provinces.length > 0 && forecast.winterMinimum?.stock === 0;
+      // An early winter warning must not consume the optional pause when a shortage becomes imminent.
+      newFoodRisk = risk && !this.imminentFoodRisk;
+      this.imminentFoodRisk = risk;
+      this.food = risk || winterRisk ? [
+        t('threat.food').replace('{forecast}', eco.food <= 0 ? t('outlook.none') : outlookLine(forecast)),
+        winterOutlookLine(forecast), t('outlook.helpShort'),
+        ...(warriors + otherMilitaryPeople(eco) > 0 ? [t('outlook.helpShortArmy')] : []),
+        ...(payments ? [t('outlook.helpShortTribute')] : []),
+      ].join(' · ') : null;
       this.lastFood = { eco, month, warriors };
     }
     const ready = tick !== this.lastReadyTick && eco.events.some(e => e.kind === 'armyReady' && e.tick === tick);
@@ -94,6 +105,7 @@ export class ThreatMonitor {
     this.lowControl.clear();
     this.governanceWarning = null;
     this.food = null;
+    this.imminentFoodRisk = false;
     this.lastFood = null;
     this.lastReadyTick = -1;
   }
