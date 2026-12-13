@@ -5,10 +5,12 @@ import type { ReturningWarriors } from './armies';
 import { buildingDef, expandSlots, slotCount, type BuildingId } from './buildings';
 import { dateOfTick } from './calendar';
 import type { ChoiceMonths, PendingChoice } from './choices';
-import { distantUpkeep } from './distantUpkeep';
+import { governanceUpkeep, productionPercent, updateControl } from './governance';
 import { MAX_EVENTS, type GameEvent } from './events';
 import { findAuthority, FLINT_PERCENT, hasFlint, spoilagePercent } from './finds';
 import { checkGoals, type GoalId } from './goals';
+import { diseaseChance, famineOf, monthlyPop, starvationLosses } from './populationMonth';
+export { diseaseChance, DISEASE_CHANCE, famineOf, growthTenths, monthlyPop, starvationLosses } from './populationMonth';
 import { applyMigration } from './migration';
 import { seasonOfMonth, type Season } from './seasons';
 import { defaultWay, WAY_SEASON_PERCENT } from './ways';
@@ -39,6 +41,9 @@ export interface ProvinceEco {
   /** Net people arriving through migration in the last month. */
   moved?: number;
   shortMonths?: never;
+  control?: number;
+  lowControlMonths?: number;
+  lastControlActionTick?: number;
 }
 
 /** Resource changes in hundredths per month. */
@@ -56,6 +61,7 @@ export interface FallenTribe {
 
 export interface Economy {
   provinces: ProvinceEco[];
+  capitalId?: number;
   food: number;
   wood: number;
   stone: number;
@@ -107,10 +113,7 @@ const TOWN_TIER_THRESHOLDS = [60, 150] as const;
 const START_POP = [90, 40, 30] as const;
 /** Food workers are sized to feed everyone at the base yield, before seasonal or building changes. */
 const FOOD_TARGET_PERCENT = 100;
-export const DISEASE_CHANCE = { base: 5, crowded: 60, winter: 20, cold: 20 }; // Per thousand.
 const DISEASE_DEATHS_PERCENT = 8;
-const GROWTH_PER_MILLE = 8;
-const WELL_FED_GROWTH_PER_MILLE = 14;
 
 export function currentSeason(tick: number): Season {
   return seasonOfMonth(dateOfTick(tick).month);
@@ -118,10 +121,11 @@ export function currentSeason(tick: number): Season {
 
 export function newEconomy(world: World, group: readonly number[]): Economy {
   return {
+    capitalId: group[0],
     provinces: group.map((id, i) => {
       const pop = START_POP[i] ?? 30;
       return {
-        id, pop, carry: 0, way: defaultWay(world, id),
+        id, pop, carry: 0, control: 100, way: defaultWay(world, id),
         slots: Array.from({ length: slotCount(world.provinces[id]!.cellCount, pop) }, () => null),
       };
     }),
@@ -149,11 +153,11 @@ export function isWellFed(eco: Economy): boolean {
 export function shrineAuthority(eco: Economy): number {
   let count = 0;
   let income = 0;
-  for (const { slots } of eco.provinces) {
-    for (const slot of slots) {
+  for (const province of eco.provinces) {
+    for (const slot of province.slots) {
       if (slot?.monthsLeft !== 0) continue;
       const base = buildingDef(slot.building).authority;
-      if (base > 0) income += Math.floor(base / ++count);
+      if (base > 0) income += Math.floor(base * productionPercent(province) / (100 * ++count));
     }
   }
   return income;
@@ -169,9 +173,13 @@ export function populationAuthority(population: number): number {
 }
 
 /** Closing authority balance before storage bounds or rewards. */
+export function localPopulationAuthority(eco: Economy): number {
+  return Math.floor(eco.provinces.reduce((n, p) => n + p.pop * productionPercent(p), 0) * 3 / 200);
+}
+
 export function monthlyAuthority(eco: Economy, world: World): number {
-  return eco.authority + populationAuthority(totalPop(eco)) + findAuthority(eco, world) + shrineAuthority(eco)
-    - authorityUpkeep(eco.provinces.length) - distantUpkeep(eco, world);
+  return eco.authority + localPopulationAuthority(eco) + findAuthority(eco, world) + shrineAuthority(eco)
+    - governanceUpkeep(eco, world);
 }
 
 /**
@@ -239,6 +247,10 @@ export function report(
     stone: Math.floor(((otherWorkers - woodWorkers) * Math.floor(stoneYield * stonePercent / 100) + stoneFlat)
       / productionDivisor),
   };
+  const control = productionPercent(provinceEco);
+  produce.food = Math.floor(produce.food * control / 100);
+  produce.wood = Math.floor(produce.wood * control / 100);
+  produce.stone = Math.floor(produce.stone * control / 100);
   if (unrest) {
     produce.food = Math.floor(produce.food * 90 / 100);
     produce.wood = Math.floor(produce.wood * 80 / 100);
@@ -306,75 +318,13 @@ export function foodForecast(eco: Economy, world: World, tick: number, armyWarri
 }
 
 /** One month of a province's population: starvation losses, growth, then overcrowding. */
-export function monthlyPop(
-  start: number, carry: number, cap: number, fed: boolean, wellFed = false, growthBonus = 0,
-): { pop: number; carry: number; growth: number; crowd: number } {
-  let pop = start;
-  let rest = carry;
-  let growth = 0;
-  if (fed && pop < cap) {
-    // Full growth up to half the cap, then easing linearly to 0 at the cap.
-    const total = Math.floor(growthNumerator(pop, cap, wellFed) * (100 + growthBonus) / 100) + carry;
-    const divisor = 1000 * cap;
-    growth = Math.floor(total / divisor);
-    pop += growth;
-    rest = total % divisor;
-  }
-  let crowd = 0;
-  if (pop > cap) {
-    crowd = Math.ceil(pop * 2 / 100);
-    pop -= crowd;
-  }
-  return { pop, carry: rest, growth, crowd };
-}
-
-function growthNumerator(pop: number, cap: number, wellFed: boolean): number {
-  const rate = wellFed ? WELL_FED_GROWTH_PER_MILLE : GROWTH_PER_MILLE;
-  return Math.max(pop, 25) * rate * Math.min(cap, 2 * (cap - pop));
-}
-
-/** Expected growth of a fed province this month in tenths of a person (for display only). */
-export function growthTenths(pop: number, cap: number, wellFed = false): number {
-  if (pop >= cap || cap <= 0) return 0;
-  return Math.floor(10 * growthNumerator(pop, cap, wellFed) / (1000 * cap));
-}
-
-/** Disease chance per thousand for a province this month. */
-export function diseaseChance(pop: number, cap: number, season: Season, cold = false): number {
-  return DISEASE_CHANCE.base
-    + (pop * 100 > cap * 90 ? DISEASE_CHANCE.crowded : 0)
-    + (season === 'winter' ? DISEASE_CHANCE.winter : 0)
-    + (cold ? DISEASE_CHANCE.cold : 0);
-}
-
-/** People lacking food after spoilage, and how many of them die this month. */
-export function famineOf(foodAfterSpoilage: number, population: number): { shortfall: number; deaths: number } {
-  const shortfall = foodAfterSpoilage < 0 ? Math.ceil(-foodAfterSpoilage / FOOD_PER_PERSON) : 0;
-  return { shortfall, deaths: Math.min(population, Math.ceil(shortfall * 20 / 100)) };
-}
-
-export function starvationLosses(provinces: readonly ProvinceEco[], deaths: number, population: number): number[] {
-  const losses = provinces.map(({ pop }) => deaths === 0 ? 0 : Math.floor(deaths * pop / population));
-  let remainder = deaths - losses.reduce((sum, loss) => sum + loss, 0);
-  if (remainder > 0) {
-    const largestFirst = provinces.map(({ pop }, index) => ({ pop, index }));
-    largestFirst.sort((a, b) => b.pop - a.pop || a.index - b.index);
-    for (const { pop, index } of largestFirst) {
-      if (losses[index]! >= pop) continue;
-      losses[index]! += 1;
-      if (--remainder === 0) break;
-    }
-  }
-  return losses;
-}
-
 function townTier(pop: number): 1 | 2 | 3 {
   return pop >= TOWN_TIER_THRESHOLDS[1] ? 3 : pop >= TOWN_TIER_THRESHOLDS[0] ? 2 : 1;
 }
 
 /** Runs on day 1 after tick 0, using the season of the month that just started. */
 export function stepEconomy(
-  eco: Economy, world: World, tick: number, player = true, armyWarriors = 0, growthBonus = 0,
+  eco: Economy, world: World, tick: number, player = true, armyWarriors = 0, growthBonus = 0, contested?: ReadonlySet<number>,
 ): Economy {
   if (tick <= 0) return eco;
   const { day, month } = dateOfTick(tick);
@@ -447,8 +397,10 @@ export function stepEconomy(
     if (month === 3) events.push({ kind: 'springStarts', tick });
   }
 
+  const controlled = updateControl(eco, world, unrest, shortfall > 0, contested);
+  const controls = new Map(controlled.provinces.map(p => [p.id, p]));
   const next: Economy = {
-    ...eco, provinces, food, wood, stone, authority, unrest, season,
+    ...eco, capitalId: controlled.capitalId, provinces: provinces.map(p => ({ ...p, control: controls.get(p.id)!.control, lowControlMonths: controls.get(p.id)!.lowControlMonths })), food, wood, stone, authority, unrest, season,
     monthsRun: eco.monthsRun + 1,
     famineStreak: shortfall > 0 ? eco.famineStreak + 1 : 0,
   };

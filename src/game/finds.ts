@@ -1,6 +1,7 @@
 import { createRng } from '../sim/rng';
 import type { Province, World } from '../sim/world/types';
 import type { Economy } from './economy';
+import { productionPercent } from './governance';
 import { MAX_EVENTS, type GameEvent } from './events';
 import { isVisible } from './visibility';
 
@@ -85,7 +86,7 @@ export function ownedFinds(eco: Economy, world: World): { province: number; find
 
 export function findAuthority(eco: Economy, world: World): number {
   return ownedFinds(eco, world)
-    .reduce((sum, { find }) => sum + FIND_AUTHORITY * (PRESTIGE.has(find) ? 2 : 1), 0);
+    .reduce((sum, { find, province }) => sum + Math.floor(FIND_AUTHORITY * (PRESTIGE.has(find) ? 2 : 1) * productionPercent(eco.provinces.find(p => p.id === province)!) / 100), 0);
 }
 
 export function spoilagePercent(eco: Economy, world: World): number {

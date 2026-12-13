@@ -1,0 +1,84 @@
+import type { World } from '../sim/world/types';
+import type { Economy, ProvinceEco } from './economy';
+
+export const controlOf = (p: ProvinceEco): number => p.control ?? 100;
+export const productionPercent = (p: ProvinceEco): number => {
+  const control = controlOf(p);
+  return control >= 70 ? 100 : control >= 40 ? 80 : control >= 20 ? 60 : 40;
+};
+export function capitalOf(eco: Pick<Economy, 'capitalId' | 'provinces'>): number | undefined {
+  if (eco.capitalId === undefined) return eco.provinces[0]?.id;
+  if (eco.provinces.some(p => p.id === eco.capitalId)) return eco.capitalId;
+  return [...eco.provinces].sort((a, b) => b.pop - a.pop || a.id - b.id)[0]?.id;
+}
+export function reconcileCapital(eco: Economy): Economy {
+  const capitalId = capitalOf(eco);
+  return capitalId === eco.capitalId ? eco : { ...eco, capitalId };
+}
+
+export interface GovernanceProvince { id: number; distance: number | null; burden: number; uncovered: number }
+export interface GovernanceReport { capacity: number; burden: number; overload: number; provinces: GovernanceProvince[] }
+export function governance(eco: Pick<Economy, 'provinces' | 'capitalId'>, world: World, bonus = 0): GovernanceReport {
+  const capital = capitalOf(eco);
+  const own = new Set(eco.provinces.map(p => p.id));
+  const distances = new Map<number, number>();
+  const queue: number[] = [];
+  if (capital !== undefined && world.provinces[capital]?.isLand) { distances.set(capital, 0); queue.push(capital); }
+  for (let i = 0; i < queue.length; i++) {
+    const id = queue[i]!;
+    for (const n of world.provinces[id]?.neighbors ?? []) {
+      if (!own.has(n) || !world.provinces[n]?.isLand || distances.has(n)) continue;
+      distances.set(n, distances.get(id)! + 1);
+      queue.push(n);
+    }
+  }
+  const loyal = eco.provinces.filter(p => controlOf(p) >= 70);
+  const pop = loyal.reduce((n, p) => n + p.pop, 0);
+  const shrines = loyal.reduce((n, p) => n + p.slots.filter(s => s?.building === 'shrine' && s.monthsLeft === 0).length, 0);
+  const capacity = 5 + Math.min(10, Math.floor(pop / 60)) + Math.min(3, shrines) + bonus;
+  const priority = [...eco.provinces].sort((a, b) =>
+    (distances.get(a.id) ?? Infinity) - (distances.get(b.id) ?? Infinity) || controlOf(b) - controlOf(a) || a.id - b.id);
+  let remaining = capacity;
+  const provinces = priority.map(p => {
+    const distance = distances.get(p.id) ?? null;
+    const burden = 1 + (distance === null ? 3 : distance >= 7 ? 2 : distance >= 4 ? 1 : 0) + Number(controlOf(p) < 70);
+    const covered = Math.min(remaining, burden);
+    remaining -= covered;
+    return { id: p.id, distance, burden, uncovered: burden - covered };
+  });
+  const burden = provinces.reduce((n, p) => n + p.burden, 0);
+  return { capacity, burden, overload: Math.max(0, burden - capacity), provinces };
+}
+export function governanceUpkeep(eco: Economy, world: World): number {
+  const { burden, overload } = governance(eco, world);
+  return 30 * Math.max(0, burden - 3) + 50 * overload;
+}
+/** All control changes use the same pre-update allocation. */
+export function updateControl(eco: Economy, world: World, unrest: boolean, famine: boolean, contested: ReadonlySet<number> = new Set()): Economy {
+  const report = governance(eco, world);
+  const byId = new Map(report.provinces.map(p => [p.id, p]));
+  const provinces = eco.provinces.map(p => {
+    const entry = byId.get(p.id)!;
+    const delta = 6 - 8 * entry.uncovered - (entry.distance === null ? 6 : 0)
+      - (unrest ? 5 : 0) - (famine ? 3 : 0) - (contested.has(p.id) ? 5 : 0);
+    const control = Math.max(0, Math.min(100, controlOf(p) + delta));
+    const lowControlMonths = control < 20 ? (p.lowControlMonths ?? 0) + 1 : 0;
+    return { ...p, control, lowControlMonths };
+  });
+  return { ...reconcileCapital(eco), provinces };
+}
+export function capturedControl(p: ProvinceEco): ProvinceEco {
+  return { ...p, control: 40, lowControlMonths: 0, lastControlActionTick: undefined };
+}
+export function independentControl(p: ProvinceEco): ProvinceEco {
+  return { ...p, control: 75, lowControlMonths: 0, lastControlActionTick: undefined,
+    slots: p.slots.map(s => s?.monthsLeft === 0 ? s : null) };
+}
+export function strengthenControl(eco: Economy, world: World, id: number, tick: number, contested: ReadonlySet<number> = new Set()): Economy | null {
+  const p = eco.provinces.find(p => p.id === id);
+  if (!p || controlOf(p) >= 100 || contested.has(id) || eco.authority < 800 || eco.food < 2000
+    || tick - (p.lastControlActionTick ?? -90) < 90 || governance(eco, world).provinces.find(p => p.id === id)?.distance == null) return null;
+  return { ...eco, authority: eco.authority - 800, food: eco.food - 2000,
+    provinces: eco.provinces.map(p => p.id === id ? { ...p, control: Math.min(100, controlOf(p) + 15),
+      lowControlMonths: controlOf(p) + 15 >= 20 ? 0 : p.lowControlMonths, lastControlActionTick: tick } : p) };
+}
