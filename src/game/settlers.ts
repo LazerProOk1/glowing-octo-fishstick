@@ -48,12 +48,14 @@ export function settleTargetError(
   return null;
 }
 
-export function canSendSettlers(eco: Economy, groups: readonly Settlers[], home: number): SettleError | null {
+export function canSendSettlers(
+  eco: Economy, groups: readonly Settlers[], home: number, costs?: ReturnType<typeof settlerCosts>,
+): SettleError | null {
   const owned = eco.provinces.find(({ id }) => id === home);
   if (!owned) return 'notOwn';
   if (eco.unrest) return 'unrest';
   if (owned.pop - SETTLER_POP < 15) return 'noPeople';
-  const costs = settlerCosts(eco);
+  costs ??= settlerCosts(eco);
   if (eco.food < costs.food) return 'noFood';
   if (eco.wood < costs.wood) return 'noWood';
   if (eco.authority < costs.authority) return 'noAuthority';

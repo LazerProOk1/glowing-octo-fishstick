@@ -68,7 +68,8 @@ export function stepDay(
   const previousTribes = tribes;
   ({ eco, tribes } = stepWorldRelocations(eco, tribes, armies, battles, world, tick));
   const month = eco.monthsRun;
-  const playerWarriors = armies.length > 0 ? (armyWarriorsByOwner(armies).get(1) ?? 0) : 0;
+  let playerWarriors = 0;
+  for (const a of armies) if (a.owner === 1) playerWarriors += a.warriors;
   // Control needs hostile armies monthly; construction needs them daily while the queue is not empty.
   const needsContested = tick > 0 && armies.length > 0 && (dateOfTick(tick).day === 1 || (eco.constructionQueue?.length ?? 0) > 0);
   const atWar = needsContested ? buildWarCheck(tribes) : null;
@@ -137,7 +138,7 @@ export function stepDay(
   }
   if (tick > 0 && (armies.length > 0 || battles.length > 0 || (eco.returningWarriors?.length ?? 0) > 0 || tribes.some(t => (t.eco.returningWarriors?.length ?? 0) > 0))) {
     const beforeProvinces = eco.provinces.length;
-    const beforeArmyEvents = new Set(eco.events);
+    const beforeArmyEvents = eco.events;
     const beforeArmyTribes = tribes;
     ({ eco, tribes, armies, battles } = stepArmyDay({ eco, tribes, armies, battles, world, tick, newMonth }));
     if (tribes.length < beforeArmyTribes.length) ({ eco, tribes } = lostRelocations(eco, beforeArmyTribes, tribes, armies, battles, world, tick));
@@ -148,9 +149,13 @@ export function stepDay(
       if (!sameVisibility(vis, seen)) eco = discoverFinds(eco, world, seen, tick);
       vis = seen;
     }
-    const destroyedByPlayer = eco.events.some(
-      (e) => !beforeArmyEvents.has(e) && e.kind === 'tribeDestroyed' && e.by === 1,
-    );
+    const playerConquest = (e: GameEvent): boolean => e.kind === 'tribeDestroyed' && e.by === 1;
+    // Build the lookup only when some player conquest is listed at all.
+    let destroyedByPlayer = eco.events.some(playerConquest);
+    if (destroyedByPlayer) {
+      const before = new Set(beforeArmyEvents);
+      destroyedByPlayer = eco.events.some((e) => !before.has(e) && playerConquest(e));
+    }
     if (destroyedByPlayer && tribes.length > 0) {
       const rumours = revealTribeRumours(eco, tribes, vis, world, tick);
       eco = rumours.eco;

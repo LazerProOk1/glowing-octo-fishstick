@@ -10,7 +10,7 @@ import { dateOfTick } from './calendar';
 import { FOOD_PER_PERSON, WATER_CAPACITY, authorityCap, stepEconomy, totalPop, type Economy } from './economy';
 import { holdFeast } from './feast';
 import { ownersArray } from './owners';
-import { canSendSettlers, sendSettlers, SETTLER_POP, stepTribeSettlers, type Settlers } from './settlers';
+import { canSendSettlers, sendSettlers, SETTLER_POP, settlerCosts, stepTribeSettlers, type Settlers } from './settlers';
 import { armyWarriorsByOwner } from './strength';
 import { landWithin, type Tribe } from './tribes';
 import { startVisibility } from './visibility';
@@ -29,9 +29,10 @@ function depart(
   const pending = settlers.map(g => g.target);
   const checked = new Map<number, ReturnType<typeof projectedSettlementLoad>>();
   let best: { home: number; target: number; score: number; burden: number } | undefined;
+  let costs: ReturnType<typeof settlerCosts> | undefined;
   for (const p of eco.provinces) {
     const { id, pop } = p;
-    if (controlOf(p) < 70 || pop < minHome || canSendSettlers(eco, settlers, id) !== null) continue;
+    if (controlOf(p) < 70 || pop < minHome || canSendSettlers(eco, settlers, id, costs ??= settlerCosts(eco)) !== null) continue;
     for (const target of world.provinces[id]!.neighbors) {
       if (owners[target] !== 0 || reserved.has(target)) continue;
       const province = world.provinces[target];
@@ -89,9 +90,27 @@ export function stepTribes(
     for (const [other, sites] of positions) if (atWar(other, owner)) for (const id of sites) blocked.add(id);
     return blocked;
   };
+  // Daily construction reads the hostile set only for the tribe's own provinces: test just those.
+  let ownersAt: Map<number, number[]> | undefined;
+  const hostileOwn = (tribe: Tribe): ReadonlySet<number> => {
+    if (!armies.length) return empty;
+    if (!ownersAt) {
+      ownersAt = new Map();
+      for (const a of armies) {
+        if (a.warriors <= 0) continue;
+        const list = ownersAt.get(a.province);
+        if (list) list.push(a.owner);
+        else ownersAt.set(a.province, [a.owner]);
+      }
+    }
+    const atWar = warCheck ??= buildWarCheck(tribes);
+    const blocked = new Set<number>();
+    for (const { id } of tribe.eco.provinces) if (ownersAt.get(id)?.some(other => atWar(other, tribe.id))) blocked.add(id);
+    return blocked;
+  };
   // Production is monthly; construction advances daily for AI as for the player.
   const daily = (tribe: Tribe): Economy => tribe.eco.constructionQueue?.length
-    ? stepConstruction(tribe.eco, tick, false, hostile(tribe.id)) : tribe.eco;
+    ? stepConstruction(tribe.eco, tick, false, hostileOwn(tribe)) : tribe.eco;
   if (!monthly && !tribes.some((tribe) => tribe.settlers.length > 0)) {
     if (!tribes.some(tribe => tribe.eco.constructionQueue?.length)) return tribes;
     let changed = false;
