@@ -138,7 +138,7 @@ export function stepDay(
     const beforeArmyEvents = new Set(eco.events);
     const beforeArmyTribes = tribes;
     ({ eco, tribes, armies, battles } = stepArmyDay({ eco, tribes, armies, battles, world, tick, newMonth }));
-    if (tribes.length < beforeArmyTribes.length) eco = lostRelocations(eco, beforeArmyTribes, tribes, tick);
+    if (tribes.length < beforeArmyTribes.length) ({ eco, tribes } = lostRelocations(eco, beforeArmyTribes, tribes, armies, battles, world, tick));
     if (eco.provinces.length !== beforeProvinces) {
       const own = new Set(eco.provinces.map(({ id }) => id));
       settlers = settlers.filter((group) => own.has(group.home));

@@ -52,9 +52,11 @@ export function previewRelocation(eco: Economy, world: World, request: Relocatio
   const route = relocationRoute(world, home, safeLand(eco, contested), id => id === target);
   if (!route?.length) return 'unreachable';
   const days = route.reduce((n, id) => n + settlerDays(world, id), 0);
+  const food = departures * (2 + Math.ceil(days / 30)) * 100;
+  if (!Number.isSafeInteger(food)) return 'noPeople';
   const incoming = (eco.relocationGroups ?? []).filter(g => g.target === target).reduce((n, g) => n + g.people, 0);
   return { requested, departures, refusals: requested - departures, willingness, route, days,
-    food: departures * (2 + Math.ceil(days / 30)) * 100, wood: Math.ceil(departures / 2) * 100,
+    food, wood: Math.ceil(departures / 2) * 100,
     authority: (5 + Math.ceil(requested / 10) + (controlOf(source) < 70 ? 5 : 0)) * 100,
     overcrowding: destination.pop + incoming + departures > report(world, destination, eco.season).cap };
 }
@@ -71,7 +73,7 @@ export function orderRelocation(eco: Economy, world: World, request: RelocationR
   if (eco.food < preview.food) return 'noFood';
   if (eco.wood < preview.wood) return 'noWood';
   if (eco.authority < preview.authority) return 'noAuthority';
-  const id = eco.nextRelocationId ?? 1;
+  const id = eco.nextRelocationId ?? (1 + Math.max(0, ...(eco.relocationGroups ?? []).map(g => g.id)));
   if (!Number.isSafeInteger(id + 1)) return 'limit';
   const group = withRoute({ id, home: request.home, province: request.home, target: request.target, path: [], next: null, daysLeft: 0,
     people: preview.departures, initialPeople: preview.departures, foodRemaining: preview.food, foodCarry: 0,

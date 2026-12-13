@@ -1,15 +1,17 @@
 import { describe, expect, it } from 'vitest';
+import { OCCUPY_DAYS, type Army } from '../../src/game/armies';
+import { stepOccupation } from '../../src/game/occupation';
 import { newEconomy, totalPop, type Economy } from '../../src/game/economy';
 import { manpower } from '../../src/game/manpower';
 import { cancelRelocation, orderRelocation, previewRelocation, relocationPeople, stepRelocations } from '../../src/game/relocation';
-import { stepWorldRelocations } from '../../src/game/relocationWorld';
+import { orderWorldRelocation, stepWorldRelocations } from '../../src/game/relocationWorld';
 import { newScouts } from '../../src/game/scouts';
 import type { Tribe } from '../../src/game/tribes';
 import { startVisibility } from '../../src/game/visibility';
 import { stepDay } from '../../src/ui/sessionStep';
 import { line } from './saveFixtures';
 
-const world = line(6);
+const world = line(7);
 world.biomes = world.biomes.map(b => b.economy ? { ...b, economy: { ...b.economy, travelDays: 5 } } : b);
 function start(): Economy {
   const eco = newEconomy(world, [0, 1, 2, 3, 4, 5]);
@@ -80,8 +82,17 @@ describe('civilian relocation', () => {
       expect(orderRelocation(poor, world, request, 0)).toBe(error);
       expect(poor).toEqual(before);
     }
-    const active = ordered(eco);
+    const exact = ordered({ ...eco, food: 13600, wood: 1700, authority: 1600 });
+    expect(exact).toMatchObject({ food: 0, wood: 0, authority: 0 });
+    let active = ordered(eco);
     expect(orderRelocation(active, world, { ...request, requested: 20 }, 0)).toBe('busy');
+    for (const home of [1, 2]) {
+      const next = orderRelocation(active, world, { home, target: 0, requested: 5, allowOvercrowding: true }, 0);
+      if (typeof next === 'string') throw Error(next);
+      active = next;
+    }
+    expect(active.relocationGroups?.map(g => g.id)).toEqual([1, 2, 3]);
+    expect(orderRelocation(active, world, { home: 3, target: 0, requested: 5 }, 0)).toBe('limit');
   });
 
   it('reroutes from the actual position after a destination is captured, preserving people and elapsed travel', () => {
@@ -89,8 +100,15 @@ describe('civilian relocation', () => {
     const moving = advance(initial, 1, 20);
     const group = moving.relocationGroups![0]!;
     expect(group).toMatchObject({ province: 3, next: 2, elapsedDays: 20, people: 34 });
-    const captured = { ...moving, provinces: moving.provinces.filter(p => p.id !== 0) };
-    const redirected = stepRelocations(captured, world, 21).eco;
+    const enemy: Tribe = { ...tribe(2, newEconomy(world, [6])), relation: 'war', warSince: 0 };
+    const army: Army = { id: 1, owner: 2, province: 0, warriors: 30, startWarriors: 30, task: 'march',
+      target: null, path: [], daysLeft: 0, battle: null, occupyDays: OCCUPY_DAYS - 1 };
+    const occupation = stepOccupation({ eco: moving, tribes: [enemy], armies: [army], battles: [],
+      owners: Int16Array.of(1, 1, 1, 1, 1, 1, 2), warCheck: (a, b) => a !== b, tick: 20 });
+    const captured = occupation.eco;
+    expect(captured.provinces.some(p => p.id === 0)).toBe(false);
+    expect(captured.relocationGroups).toEqual(moving.relocationGroups);
+    const redirected = stepWorldRelocations(captured, occupation.tribes, occupation.armies, occupation.battles, world, 21).eco;
     expect(redirected.relocationGroups?.[0]).toMatchObject({ province: 3, target: 2, next: 2, daysLeft: 9, elapsedDays: 21, people: 34 });
     expect(localPop(redirected, 2)).toBe(localPop(captured, 2));
     expect(redirected.events.at(-1)).toEqual({ kind: 'relocationRedirected', tick: 21, province: 3, target: 2, people: 34 });
@@ -99,6 +117,16 @@ describe('civilian relocation', () => {
     expect(arrived.relocationGroups).toEqual([]);
     expect(totalPop(arrived)).toBe(totalPop(captured) + 33);
     expect(arrived.events.at(-1)).toMatchObject({ kind: 'relocationArrived', province: 2, people: 33, deaths: 1 });
+  });
+
+  it('derives contested land from the actual enemy army before accepting an order', () => {
+    const eco = start();
+    const enemy = { ...tribe(2, newEconomy(world, [6])), relation: 'war' as const, warSince: 0 };
+    const army: Army = { id: 1, owner: 2, province: 3, warriors: 20, startWarriors: 20, task: 'march',
+      target: null, path: [], daysLeft: 0, battle: null, occupyDays: 0 };
+    const state = { eco, tribes: [enemy], armies: [army], battles: [] };
+    expect(orderWorldRelocation(state, world, 1, request, 0)).toBe('unreachable');
+    expect(eco.relocationGroups).toBeUndefined();
   });
 
   it('cancels by travelling back and does not refund wood or authority', () => {
