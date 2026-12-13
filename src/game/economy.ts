@@ -7,11 +7,13 @@ import { dateOfTick } from './calendar';
 import type { ChoiceMonths, PendingChoice } from './choices';
 import { distantUpkeep } from './distantUpkeep';
 import { MAX_EVENTS, type GameEvent } from './events';
-import { findAuthority, FLINT_PERCENT, hasFlint, spoilagePercent } from './finds';
+import { findAuthority, FLINT_PERCENT, hasFlint } from './finds';
 import { checkGoals, type GoalId } from './goals';
 import { applyMigration } from './migration';
 import { seasonOfMonth, type Season } from './seasons';
 import { defaultWay, WAY_SEASON_PERCENT } from './ways';
+import { economyModifiers, economySpoilage, prestigeResearchIncome, provinceModifiers } from './tech/economyEffects';
+import type { ResearchState } from './tech/state';
 
 export { canBuild, startBuilding, type BuildError } from './buildings';
 export { allowedWays, defaultWay, setWay, WAY_SEASON_PERCENT, type WayError } from './ways';
@@ -55,6 +57,7 @@ export interface FallenTribe {
 }
 
 export interface Economy {
+  research?: ResearchState;
   provinces: ProvinceEco[];
   food: number;
   wood: number;
@@ -170,8 +173,10 @@ export function populationAuthority(population: number): number {
 
 /** Closing authority balance before storage bounds or rewards. */
 export function monthlyAuthority(eco: Economy, world: World): number {
-  return eco.authority + populationAuthority(totalPop(eco)) + findAuthority(eco, world) + shrineAuthority(eco)
-    - authorityUpkeep(eco.provinces.length) - distantUpkeep(eco, world);
+  const mods = economyModifiers(eco);
+  return eco.authority + Math.floor(populationAuthority(totalPop(eco)) * (100 + mods.populationAuthority) / 100)
+    + findAuthority(eco, world) + prestigeResearchIncome(eco, world) + shrineAuthority(eco)
+    - Math.floor(authorityUpkeep(eco.provinces.length) * (100 + mods.territorialUpkeep) / 100) - distantUpkeep(eco, world);
 }
 
 /**
@@ -190,7 +195,7 @@ export function builtFoodCap(eco: Economy): number {
       if (slot?.monthsLeft === 0) cap += buildingDef(slot.building).foodCap;
     }
   }
-  return cap;
+  return Math.floor(cap * (100 + economyModifiers(eco).granaryCapacity) / 100);
 }
 
 export function foodCap(eco: Economy): number {
@@ -202,6 +207,7 @@ export const WATER_CAPACITY = 40;
 
 export function report(
   world: World, provinceEco: ProvinceEco, season: Season, elapsed = 0, flint = false, unrest = false,
+  research?: Pick<ReturnType<typeof provinceModifiers>, 'foodOutput' | 'materialOutput'>,
 ): ProvinceReport {
   const { id, pop, slots, way, settling = 0, retrain = 0 } = provinceEco;
   const province = world.provinces[id]!;
@@ -217,8 +223,8 @@ export function report(
   const otherYield = woodYield + stoneYield;
   const woodWorkers = otherYield === 0 ? 0 : Math.floor(otherWorkers * woodYield / otherYield);
   const wayPercent = way === null ? 0 : WAY_SEASON_PERCENT[way][season];
-  let foodPercent = 100;
-  let woodPercent = flint ? 100 + FLINT_PERCENT : 100;
+  let foodPercent = 100 + (research?.foodOutput ?? 0);
+  let woodPercent = 100 + (flint ? FLINT_PERCENT : 0) + (research?.materialOutput ?? 0);
   let stonePercent = woodPercent;
   let stoneFlat = 0;
   let capacityPercent = 100;
@@ -236,7 +242,7 @@ export function report(
   const produce = {
     food: Math.floor(foodWorkers * foodYield * wayPercent * foodPercent / (10_000 * foodDivisor)),
     wood: Math.floor(woodWorkers * Math.floor(woodYield * woodPercent / 100) / productionDivisor),
-    stone: Math.floor(((otherWorkers - woodWorkers) * Math.floor(stoneYield * stonePercent / 100) + stoneFlat)
+    stone: Math.floor(((otherWorkers - woodWorkers) * Math.floor(stoneYield * stonePercent / 100) + Math.floor(stoneFlat * (100 + (research?.materialOutput ?? 0)) / 100))
       / productionDivisor),
   };
   if (unrest) {
@@ -258,7 +264,7 @@ export function report(
 
 export function provinceReport(eco: Economy, world: World, id: number): ProvinceReport | null {
   const province = eco.provinces.find((p) => p.id === id);
-  return province ? report(world, province, eco.season, 0, hasFlint(eco, world, id), eco.unrest) : null;
+  return province ? report(world, province, eco.season, 0, hasFlint(eco, world, id), eco.unrest, provinceModifiers(eco, world, province)) : null;
 }
 
 export function monthlyFood(
@@ -278,7 +284,7 @@ export function foodProjection(eco: Economy, world: World, tick: number, months 
   let { food, authority } = eco;
   const cap = foodCap(eco);
   const protectedFood = builtFoodCap(eco);
-  const spoilage = spoilagePercent(eco, world);
+  const spoilage = economySpoilage(eco, world);
   const { month } = dateOfTick(tick);
   const authorityChange = monthlyAuthority(eco, world) - authority;
   const authCap = authorityCap(eco);
@@ -290,7 +296,7 @@ export function foodProjection(eco: Economy, world: World, tick: number, months 
     const unrest = authority < 0;
     authority = Math.max(0, Math.min(authCap, authority));
     const reports = eco.provinces.map((province) =>
-      report(world, province, season, elapsed, hasFlint(eco, world, province.id), unrest));
+      report(world, province, season, elapsed, hasFlint(eco, world, province.id), unrest, provinceModifiers(eco, world, province)));
     food = monthlyFood(food, reports, cap, protectedFood, spoilage, extraEat).food;
     path.push(food);
     if (food <= 0) break;
@@ -384,7 +390,7 @@ export function stepEconomy(
   const unrest = rawAuthority < 0;
   const authority = Math.max(0, Math.min(authorityCap(eco), rawAuthority));
   const reports = eco.provinces.map((province) =>
-    report(world, province, season, 0, hasFlint(eco, world, province.id), unrest));
+    report(world, province, season, 0, hasFlint(eco, world, province.id), unrest, provinceModifiers(eco, world, province)));
   const events: GameEvent[] = [];
   if (player && unrest !== (eco.unrest ?? false)) events.push({ kind: unrest ? 'unrestStarts' : 'unrestEnds', tick });
   let { wood, stone } = eco;
@@ -393,10 +399,11 @@ export function stepEconomy(
     stone += produce.stone;
   }
   const { food: foodAfterSpoilage, spoiled } = monthlyFood(
-    eco.food, reports, foodCap(eco), builtFoodCap(eco), spoilagePercent(eco, world), armyWarriors * FOOD_PER_PERSON,
+    eco.food, reports, foodCap(eco), builtFoodCap(eco), economySpoilage(eco, world), armyWarriors * FOOD_PER_PERSON,
   );
   const population = totalPop(eco);
-  const firewood = winterFirewood(season, population);
+  const modifiers = economyModifiers(eco);
+  const firewood = Math.floor(winterFirewood(season, population) * (100 + modifiers.winterFirewood) / 100);
   const cold = firewood > wood;
   wood = Math.max(0, wood - firewood);
   const wellFed = isWellFed(eco);
@@ -411,7 +418,7 @@ export function stepEconomy(
     const { cap } = reports[i]!;
     ({ pop, carry } = monthlyPop(pop - losses[i]!, carry, cap, food > 0, wellFed, growthBonus));
 
-    const chance = diseaseChance(pop, cap, season, cold);
+    const chance = Math.floor(diseaseChance(pop, cap, season, cold) * (100 + modifiers.diseaseChance) / 100);
     const draw = createRng(`${eco.seed}#d#${eco.monthsRun}#${id}`).int(0, 1000);
     if (draw < chance && pop > 0) {
       const deaths = Math.ceil(pop * DISEASE_DEATHS_PERCENT / 100);
