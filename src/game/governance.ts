@@ -60,7 +60,8 @@ export function upkeepForGovernance({ burden, overload }: Pick<GovernanceReport,
 }
 /** `researched: false` gives the upkeep before research discounts (for the breakdown). */
 export function governanceUpkeep(eco: Economy, world: World, researched = true): number {
-  return upkeepForGovernance(governance(eco, world), researched ? 100 + economyModifiers(eco).territorialUpkeep : 100);
+  const { capacity, burden } = governanceLoad(eco, world);
+  return upkeepForGovernance({ burden, overload: Math.max(0, burden - capacity) }, researched ? 100 + economyModifiers(eco).territorialUpkeep : 100);
 }
 /** All control changes use the same pre-update allocation. */
 export function updateControl(eco: Economy, world: World, unrest: boolean, famine: boolean, contested: ReadonlySet<number> = new Set()): Economy {
@@ -82,6 +83,58 @@ export function projectedSettlement(eco: Economy, world: World, targets: readonl
     .map(id => ({ id, pop: 15, carry: 0, control: 75, way: null, slots: [] }))];
   return governance({ ...eco, provinces }, world);
 }
+// Scratch BFS buffers for `governanceLoad` (distance valid where stamp matches).
+let loadStamp = 0;
+let stampOf = new Uint32Array(0);
+let distOf = new Int32Array(0);
+const queueOf: number[] = [];
+
+/** `capacity` and `burden` of `governance()` without the per-province allocation (same rules, same numbers). */
+export function governanceLoad(eco: Pick<Economy, 'provinces' | 'capitalId'>, world: World): Pick<GovernanceReport, 'capacity' | 'burden'> {
+  const size = world.provinces.length;
+  if (stampOf.length < size) { stampOf = new Uint32Array(size); distOf = new Int32Array(size); loadStamp = 0; }
+  // `own` marks members with stamp+1, BFS-reached ones with stamp+2.
+  if (loadStamp >= 0xfffffff0) { stampOf.fill(0); loadStamp = 0; }
+  const member = loadStamp + 1;
+  const reached = loadStamp + 2;
+  loadStamp += 2;
+  for (const p of eco.provinces) if (p.id >= 0 && p.id < size) stampOf[p.id] = member;
+  const capital = capitalOf(eco);
+  queueOf.length = 0;
+  if (capital !== undefined && world.provinces[capital]?.isLand) { stampOf[capital] = reached; distOf[capital] = 0; queueOf.push(capital); }
+  for (let i = 0; i < queueOf.length; i++) {
+    const id = queueOf[i]!;
+    for (const n of world.provinces[id]?.neighbors ?? []) {
+      if (stampOf[n] !== member || !world.provinces[n]?.isLand) continue;
+      stampOf[n] = reached;
+      distOf[n] = distOf[id]! + 1;
+      queueOf.push(n);
+    }
+  }
+  let pop = 0;
+  let shrines = 0;
+  let burden = 0;
+  for (const p of eco.provinces) {
+    const control = controlOf(p);
+    if (control >= 70) {
+      pop += p.pop;
+      for (const s of p.slots) if (s?.building === 'shrine' && s.monthsLeft === 0) shrines++;
+    }
+    const distance = stampOf[p.id] === reached ? distOf[p.id]! : null;
+    burden += 1 + (distance === null ? 3 : distance >= 7 ? 2 : distance >= 4 ? 1 : 0) + Number(control < 70);
+  }
+  return { capacity: 5 + Math.min(10, Math.floor(pop / 60)) + Math.min(3, shrines), burden };
+}
+
+/** `capacity` and `burden` of `projectedSettlement()` (the AI only compares these). */
+export function projectedSettlementLoad(
+  eco: Economy, world: World, targets: readonly number[], departingHome?: number,
+): Pick<GovernanceReport, 'capacity' | 'burden'> {
+  const provinces = [...eco.provinces.map(p => p.id === departingHome ? { ...p, pop: Math.max(0, p.pop - 15) } : p), ...[...new Set(targets)].filter(id => !eco.provinces.some(p => p.id === id))
+    .map(id => ({ id, pop: 15, carry: 0, control: 75, way: null, slots: [] }))];
+  return governanceLoad({ ...eco, provinces }, world);
+}
+
 function resetControl(p: ProvinceEco, control: number): ProvinceEco {
   const next = { ...p, control, lowControlMonths: 0 };
   delete next.lastControlActionTick;

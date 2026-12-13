@@ -7,7 +7,7 @@ import {
 import { stepBattles, type Battle } from '../game/battles';
 import { pushEvents, type Economy } from '../game/economy';
 import { stepOccupation } from '../game/occupation';
-import { combatReady, raiseMilitia, releaseMilitia } from '../game/militia';
+import { combatReady, militiaThreats, raiseMilitia, releaseMilitia } from '../game/militia';
 import { updateStats, type GameStats } from '../game/stats';
 import { technologyCombatPower } from '../game/tech/militaryEffects';
 import type { Tribe } from '../game/tribes';
@@ -91,9 +91,10 @@ export function stepArmyDay(input: ArmyStepInput): ArmyStepResult {
 
   const moved = stepArmies(armies, world, owners, ownSets, warCheck, allyCheck);
   armies = moved.armies;
-  ({ eco, armies } = raiseMilitia(eco, 1, armies, warCheck, tick));
+  const threats = militiaThreats(armies);
+  ({ eco, armies } = raiseMilitia(eco, 1, armies, warCheck, tick, threats));
   tribes = tribes.map(t => {
-    const raised = raiseMilitia(t.eco, t.id, armies, warCheck, tick);
+    const raised = raiseMilitia(t.eco, t.id, armies, warCheck, tick, threats);
     armies = raised.armies;
     return raised.eco === t.eco ? t : { ...t, eco: raised.eco };
   });
@@ -119,8 +120,11 @@ export function stepArmyDay(input: ArmyStepInput): ArmyStepResult {
   battles = fought.battles;
   if (fought.events.length > 0) eco = pushEvents(eco, fought.events);
 
+  // Releasing one owner's militia leaves other owners' militia untouched, so this set stays valid for the loop.
+  const idleMilitia = new Set(armies.filter(a => a.kind === 'militia' && a.battle === null).map(a => a.owner));
   ({ eco, armies } = releaseMilitia(eco, 1, armies, warCheck));
   tribes = tribes.map(t => {
+    if (!idleMilitia.has(t.id)) return t;
     const released = releaseMilitia(t.eco, t.id, armies, warCheck);
     armies = released.armies;
     return released.eco === t.eco ? t : { ...t, eco: released.eco };

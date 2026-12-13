@@ -1,7 +1,7 @@
 import type { World } from '../sim/world/types';
 import type { Army } from './armies';
 import { buildWarCheck } from './armyPath';
-import { capitalOf, controlOf, governance, projectedSettlement, strengthenControl } from './governance';
+import { capitalOf, controlOf, governance, projectedSettlementLoad, strengthenControl } from './governance';
 import { buildingDef, startBuilding, type BuildingId } from './buildings';
 import { dateOfTick } from './calendar';
 import { FOOD_PER_PERSON, WATER_CAPACITY, authorityCap, stepEconomy, totalPop, type Economy } from './economy';
@@ -47,7 +47,7 @@ function depart(
   const { eco, settlers } = tribe;
   if (eco.authority < MIN_SETTLER_AUTHORITY || eco.unrest) return tribe;
   const pending = settlers.map(g => g.target);
-  const checked = new Map<number, ReturnType<typeof governance>>();
+  const checked = new Map<number, ReturnType<typeof projectedSettlementLoad>>();
   let best: { home: number; target: number; score: number; burden: number } | undefined;
   for (const p of eco.provinces) {
     const { id, pop } = p;
@@ -61,7 +61,7 @@ function depart(
       // All eligible homes contribute equally to loyal population.
       let projected = checked.get(target);
       if (!projected) {
-        projected = projectedSettlement(eco, world, [...pending, target], id);
+        projected = projectedSettlementLoad(eco, world, [...pending, target], id);
         checked.set(target, projected);
       }
       if (projected.burden > projected.capacity + 1) continue;

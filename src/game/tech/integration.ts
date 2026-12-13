@@ -145,7 +145,8 @@ export function initializeTribeResearch(tribe: Tribe, world: World, tick: number
 
 /** Remove destroyed identities on every day, including days before a reused ID can appear. */
 export function clearLostResearchContacts(eco: Economy, tribes: Tribe[], previous: readonly Tribe[]): { eco: Economy; tribes: Tribe[] } {
-  const lost = previous.filter((old) => !tribes.some((t) => t.id === old.id)).map((t) => t.id);
+  const living = new Set(tribes.map((t) => t.id));
+  const lost = previous.filter((old) => !living.has(old.id)).map((t) => t.id);
   if (lost.length === 0) return { eco, tribes };
   const clean = (e: Economy): Economy => e.research
     ? { ...e, research: lost.reduce((state, id) => forgetResearchOwner(state, id), e.research) }

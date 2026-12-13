@@ -3,7 +3,7 @@ import {
   applyTaskRoute, buildAllyCheck, buildOwnSets, buildWarCheck, canEnterWith,
   ownersFromState, WOOD_PER_WARRIOR, type Army,
 } from './armies';
-import { findArmyPath, landStepsWithin } from './armyPath';
+import { findArmyPath, findArmyPathByPriority, landStepsWithin } from './armyPath';
 import { foodProjection, type Economy } from './economy';
 import { manpower, localAvailable } from './manpower';
 import { orderMuster, cancelMuster, projectMusters } from './recruitment';
@@ -90,42 +90,93 @@ function findWeakestEnemyWithin(
   return best ? (best as { province: number }).province : null;
 }
 
-function findEnemyProvinceTarget(
-  army: Army,
+/** Per-owner search state shared by all of one owner's armies within one `stepArmyAi` call. */
+interface OwnerTargets {
+  enter: (id: number) => boolean;
+  /** Memo of `enter` per province (0 unknown, 1 yes, 2 no). */
+  enterKnown: Uint8Array;
+  /** Goal bits per province: 1 undefended player province (owner at war with the player), 2 undefended enemy, 4 enemy. */
+  goalBits: Uint8Array;
+  /** Goals some province satisfies at all; absent ones can never be reached. */
+  exists: boolean[];
+  /** Exhausted component index per province (+1; 0 = unknown) and the goals each component lacks. */
+  component: Int32Array | null;
+  missing: boolean[][];
+  /** Result per start province: it depends only on the owner and the start within one call. */
+  routes: Map<number, number[] | null>;
+}
+
+const GOAL_MASKS = [1, 2, 4];
+
+function ownedProvinces(owners: Int16Array): number[] {
+  const owned: number[] = [];
+  for (let id = 0; id < owners.length; id++) if (owners[id] !== 0) owned.push(id);
+  return owned;
+}
+
+function ownerTargets(
+  owner: number,
+  owned: readonly number[],
   world: World,
   owners: Int16Array,
   warCheck: (a: number, b: number) => boolean,
   allyCheck: (a: number, b: number) => boolean,
   defendedByOwner: ReadonlyMap<number, ReadonlySet<number>>,
   playerArmyWithin3: ReadonlySet<number>,
-): number[] | null {
-  const enter = (id: number) => canEnterWith(army.owner, id, world, owners, warCheck, allyCheck);
-  const isEnemyProv = (id: number): boolean => {
-    const owner = owners[id] ?? 0;
-    return owner !== 0 && warCheck(army.owner, owner);
-  };
-  const isDefended = (id: number): boolean => {
-    const owner = owners[id] ?? 0;
-    return defendedByOwner.get(owner)?.has(id) === true;
-  };
-  // For AI at war with player, prefer undefended player provinces (no player army within 3 steps).
-  if (warCheck(army.owner, 1)) {
-    const undefendedPlayer = findArmyPath(
-      world,
-      army.province,
-      (id) => owners[id] === 1 && !playerArmyWithin3.has(id),
-      enter,
-    );
-    if (undefendedPlayer) return undefendedPlayer;
+): OwnerTargets {
+  // Every goal needs an owned province: bits of unowned provinces stay 0.
+  const goalBits = new Uint8Array(world.provinces.length);
+  const exists = [false, false, false];
+  // Goal 0 applies only to owners at war with the player.
+  const playerGoal = warCheck(owner, 1);
+  for (const id of owned) {
+    const provOwner = owners[id] ?? 0;
+    const enemy = provOwner !== 0 && warCheck(owner, provOwner);
+    const bits = (playerGoal && provOwner === 1 && !playerArmyWithin3.has(id) ? 1 : 0)
+      | (enemy && defendedByOwner.get(provOwner)?.has(id) !== true ? 2 : 0)
+      | (enemy ? 4 : 0);
+    goalBits[id] = bits;
+    for (let g = 0; g < GOAL_MASKS.length; g++) if ((bits & GOAL_MASKS[g]!) !== 0) exists[g] = true;
   }
-  const undefended = findArmyPath(
-    world,
-    army.province,
-    (id) => isEnemyProv(id) && !isDefended(id),
-    enter,
+  return {
+    enter: (id) => canEnterWith(owner, id, world, owners, warCheck, allyCheck),
+    enterKnown: new Uint8Array(world.provinces.length),
+    goalBits, exists, component: null, missing: [], routes: new Map(),
+  };
+}
+
+function findEnemyProvinceTarget(
+  army: Army,
+  world: World,
+  targets: OwnerTargets,
+): number[] | null {
+  const cached = targets.routes.get(army.province);
+  if (cached !== undefined) return cached && [...cached];
+  const route = searchEnemyProvince(army, world, targets);
+  targets.routes.set(army.province, route && [...route]);
+  return route;
+}
+
+function searchEnemyProvince(army: Army, world: World, targets: OwnerTargets): number[] | null {
+  // Priority: undefended player provinces (AI at war with the player), undefended enemy provinces, any enemy province.
+  const known = targets.component?.[army.province] ?? 0;
+  const ids: number[] = [];
+  for (let g = 0; g < GOAL_MASKS.length; g++) {
+    if (targets.exists[g] && !(known > 0 && targets.missing[known - 1]![g])) ids.push(g);
+  }
+  if (ids.length === 0) return null;
+  const popped: number[] = [];
+  const found = findArmyPathByPriority(
+    world, army.province, targets.goalBits, ids.map((g) => GOAL_MASKS[g]!), targets.enter, targets.enterKnown, popped,
   );
-  if (undefended) return undefended;
-  return findArmyPath(world, army.province, isEnemyProv, enter);
+  if (found === null || found.goal > 0) {
+    // The search exhausted the reachable component: goals better than the one found are absent there.
+    const missing = GOAL_MASKS.map((_, g) => !ids.includes(g) || ids.indexOf(g) < (found?.goal ?? ids.length));
+    targets.component ??= new Int32Array(world.provinces.length);
+    targets.missing.push(missing);
+    for (const id of popped) targets.component[id] = targets.missing.length;
+  }
+  return found ? found.path : null;
 }
 
 /** Monthly (and immediate war-declaration) AI army recruitment, target selection, retreat and peacetime demobilisation. */
@@ -235,6 +286,8 @@ export function stepArmyAi(input: StepArmyAiInput): StepArmyAiResult {
 
   // Phase 2: Issue movement orders to ready AI armies at war.
   const defendingAssigned = new Set<number>();
+  const targetsByOwner = new Map<number, OwnerTargets>();
+  let owned: number[] | null = null;
   for (let i = 0; i < armies.length; i++) {
     const army = armies[i]!;
     if (army.owner < 2 || army.kind === 'militia' || army.battle !== null || (army.gatherDays ?? 0) > 0) continue;
@@ -284,7 +337,13 @@ export function stepArmyAi(input: StepArmyAiInput): StepArmyAiResult {
       continue;
     }
 
-    const provRoute = findEnemyProvinceTarget(army, world, owners, warCheck, allyCheck, defendedByOwner, playerArmyWithin3);
+    let targets = targetsByOwner.get(army.owner);
+    if (!targets) {
+      owned ??= ownedProvinces(owners);
+      targets = ownerTargets(army.owner, owned, world, owners, warCheck, allyCheck, defendedByOwner, playerArmyWithin3);
+      targetsByOwner.set(army.owner, targets);
+    }
+    const provRoute = findEnemyProvinceTarget(army, world, targets);
     if (provRoute && provRoute.length > 0) {
       armies[i] = applyTaskRoute(army, provRoute, 'march', world);
     } else if (provRoute && provRoute.length === 0) {

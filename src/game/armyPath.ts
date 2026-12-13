@@ -62,13 +62,31 @@ export function areAtWar(a: number, b: number, tribes: readonly Tribe[]): boolea
   return tribeA?.wars?.includes(b) === true;
 }
 
+type ProvinceList = Economy['provinces'];
+
+// Province lists are replaced, never edited in place, so a list's id set can be shared between days.
+const idSets = new WeakMap<ProvinceList, Set<number>>();
+const sharedIdSets = new WeakSet<ReadonlySet<number>>();
+
+/** Cached id set of a province list (shared: read only). */
+export function idSetOf(provinces: ProvinceList): Set<number> {
+  let set = idSets.get(provinces);
+  if (!set) {
+    set = new Set(provinces.map(({ id }) => id));
+    idSets.set(provinces, set);
+    sharedIdSets.add(set);
+  }
+  return set;
+}
+
+/** Province id sets per owner. The sets are shared between calls for the same province list: read them only. */
 export function buildOwnSets(
   eco: Pick<Economy, 'provinces'>,
   tribes: readonly Pick<Tribe, 'id' | 'eco'>[],
 ): Map<number, Set<number>> {
   const sets = new Map<number, Set<number>>();
-  sets.set(1, new Set(eco.provinces.map(({ id }) => id)));
-  for (const tribe of tribes) sets.set(tribe.id, new Set(tribe.eco.provinces.map(({ id }) => id)));
+  sets.set(1, idSetOf(eco.provinces));
+  for (const tribe of tribes) sets.set(tribe.id, idSetOf(tribe.eco.provinces));
   return sets;
 }
 
@@ -144,6 +162,33 @@ export function armyStepDays(world: World, from: number, to: number): number {
   return days + (isRiverEdge(world, from, to) ? RIVER_CROSSING_DAYS : 0);
 }
 
+interface StepTable {
+  provinces: World['provinces'];
+  biomes: World['biomes'];
+  adjacency: World['adjacency'];
+  edgesOf: World['edgesOf'];
+  /** `armyStepDays(world, id, neighbors[k])` per province, aligned with its `neighbors`. */
+  days: Float64Array[];
+}
+
+const stepTables = new WeakMap<World, StepTable>();
+
+/** Step days to every neighbour, computed once per world by `armyStepDays` itself (rebuilt if the world's arrays are replaced). */
+function stepTable(world: World): Float64Array[] {
+  const cached = stepTables.get(world);
+  if (
+    cached && cached.provinces === world.provinces && cached.biomes === world.biomes
+    && cached.adjacency === world.adjacency && cached.edgesOf === world.edgesOf
+  ) return cached.days;
+  const days = world.provinces.map((province, id) => (
+    Float64Array.from(province.neighbors, (neighbor) => armyStepDays(world, id, neighbor))
+  ));
+  stepTables.set(world, {
+    provinces: world.provinces, biomes: world.biomes, adjacency: world.adjacency, edgesOf: world.edgesOf, days,
+  });
+  return days;
+}
+
 /** Dijkstra shortest-days path over `neighbors` from `from` to the nearest province matching `goal`. */
 export function findArmyPath(
   world: World,
@@ -156,6 +201,7 @@ export function findArmyPath(
   if (typeof goal === 'number' && !world.provinces[goal]?.isLand) return null;
   if (isGoal(from)) return [];
 
+  const days = stepTable(world);
   ensureBuffers(world.provinces.length);
   const stamp = stampCounter;
   heap.size = 0;
@@ -174,9 +220,11 @@ export function findArmyPath(
     }
     const neighbors = world.provinces[id]?.neighbors;
     if (!neighbors) continue;
-    for (const neighbor of neighbors) {
+    const stepDays = days[id]!;
+    for (let k = 0; k < neighbors.length; k++) {
+      const neighbor = neighbors[k]!;
       if (!canEnter(neighbor)) continue;
-      const stepCost = armyStepDays(world, id, neighbor);
+      const stepCost = stepDays[k]!;
       if (!Number.isFinite(stepCost)) continue;
       const candidate = cost + stepCost;
       if (stampBuf[neighbor] === stamp && candidate >= distBuf[neighbor]!) continue;
@@ -187,6 +235,76 @@ export function findArmyPath(
     }
   }
   return null;
+}
+
+/**
+ * One Dijkstra for several goals in priority order: goal `g` holds where `goalBits[id] & goalMasks[g]` is set
+ * (index 0 is best). Pops follow exactly the order of `findArmyPath`, so the path for each goal is the one a
+ * separate `findArmyPath` call would return; the result is the path of the best goal reachable at all.
+ * `enterKnown` memoises `canEnter` (0 unknown, 1 yes, 2 no) and may be shared by searches with the same `canEnter`.
+ * When the search runs out without reaching goal 0, `popped` (if given) holds every province reached from `from`.
+ */
+export function findArmyPathByPriority(
+  world: World,
+  from: number,
+  goalBits: Uint8Array,
+  goalMasks: readonly number[],
+  canEnter: (id: number) => boolean,
+  enterKnown: Uint8Array,
+  popped?: number[],
+): { path: number[]; goal: number } | null {
+  if (goalMasks.length === 0 || !world.provinces[from]?.isLand) return null;
+  const days = stepTable(world);
+  ensureBuffers(world.provinces.length);
+  const stamp = stampCounter;
+  heap.size = 0;
+  stampBuf[from] = stamp;
+  distBuf[from] = 0;
+  heap.push(0, from);
+  let best: { path: number[]; goal: number } | null = null;
+  let limit = goalMasks.length;
+
+  while (heap.size > 0) {
+    const id = heap.pop();
+    const cost = heap.lastKey;
+    if (stampBuf[id] !== stamp || cost !== distBuf[id]) continue;
+    popped?.push(id);
+    const bits = goalBits[id] ?? 0;
+    if (bits !== 0) {
+      for (let g = 0; g < limit; g++) {
+        if ((bits & goalMasks[g]!) === 0) continue;
+        const path: number[] = [];
+        for (let step = id; step !== from; step = prevBuf[step]!) path.push(step);
+        best = { path: path.reverse(), goal: g };
+        limit = g;
+        break;
+      }
+      if (limit === 0) return best;
+    }
+    const neighbors = world.provinces[id]?.neighbors;
+    if (!neighbors) continue;
+    const stepDays = days[id]!;
+    for (let k = 0; k < neighbors.length; k++) {
+      const neighbor = neighbors[k]!;
+      let enter = enterKnown[neighbor];
+      if (enter === 0) {
+        enter = canEnter(neighbor) ? 1 : 2;
+        enterKnown[neighbor] = enter;
+      } else if (enter === undefined) {
+        enter = canEnter(neighbor) ? 1 : 2;
+      }
+      if (enter !== 1) continue;
+      const stepCost = stepDays[k]!;
+      if (!Number.isFinite(stepCost)) continue;
+      const candidate = cost + stepCost;
+      if (stampBuf[neighbor] === stamp && candidate >= distBuf[neighbor]!) continue;
+      stampBuf[neighbor] = stamp;
+      distBuf[neighbor] = candidate;
+      prevBuf[neighbor] = id;
+      heap.push(candidate, neighbor);
+    }
+  }
+  return best;
 }
 
 /** Total travel days along a path starting from `from`. */
@@ -240,6 +358,25 @@ export function routeHome(
 ): number[] | null {
   if (ownSet.size === 0 || ownSet.has(province)) return [];
   const enter = (id: number) => canEnterWith(owner, id, world, owners, warCheck, allyCheck);
-  return findArmyPath(world, province, (id) => ownSet.has(id), enter)
-    ?? findArmyPath(world, province, (id) => ownSet.has(id), (id) => world.provinces[id]?.isLand === true);
+  return findArmyPath(world, province, (id) => ownSet.has(id), enter) ?? routeHomeOverLand(province, world, ownSet);
+}
+
+// Over-land routes home depend only on the world, the start and the own set; cached for the shared id sets.
+const overLandRoutes = new WeakMap<ReadonlySet<number>, { days: Float64Array[]; routes: Map<number, number[] | null> }>();
+
+function routeHomeOverLand(province: number, world: World, ownSet: ReadonlySet<number>): number[] | null {
+  const search = () => findArmyPath(world, province, (id) => ownSet.has(id), (id) => world.provinces[id]?.isLand === true);
+  if (!sharedIdSets.has(ownSet)) return search();
+  const days = stepTable(world);
+  let cache = overLandRoutes.get(ownSet);
+  if (!cache || cache.days !== days) {
+    cache = { days, routes: new Map() };
+    overLandRoutes.set(ownSet, cache);
+  }
+  let route = cache.routes.get(province);
+  if (route === undefined) {
+    route = search();
+    cache.routes.set(province, route);
+  }
+  return route && [...route];
 }
