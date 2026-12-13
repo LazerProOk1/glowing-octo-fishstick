@@ -1,4 +1,5 @@
 import { nextArmyId, type Army } from './armies';
+import { idSetOf } from './armyPath';
 import { nextOwnerNumber } from './armyMerge';
 import { demobilise } from './militaryReturn';
 import type { Economy, ProvinceEco } from './economy';
@@ -36,7 +37,11 @@ export function raiseMilitia(
 ) {
   let armies = input as Army[];
   const threatened = new Set<number>();
-  for (const [enemy, provinces] of threats) if (war(owner, enemy)) for (const id of provinces) threatened.add(id);
+  const own = idSetOf(eco.provinces);
+  for (const [enemy, provinces] of threats) {
+    if (war(owner, enemy)) for (const id of provinces) if (own.has(id)) threatened.add(id);
+  }
+  // Only own threatened provinces can raise militia.
   if (threatened.size === 0) return { eco, armies };
   const provinces = eco.provinces.map(p => {
     const size = militiaSize(p);

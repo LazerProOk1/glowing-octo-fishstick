@@ -120,8 +120,11 @@ export function stepArmyDay(input: ArmyStepInput): ArmyStepResult {
   battles = fought.battles;
   if (fought.events.length > 0) eco = pushEvents(eco, fought.events);
 
+  // Releasing one owner's militia leaves other owners' militia untouched, so this set stays valid for the loop.
+  const idleMilitia = new Set(armies.filter(a => a.kind === 'militia' && a.battle === null).map(a => a.owner));
   ({ eco, armies } = releaseMilitia(eco, 1, armies, warCheck));
   tribes = tribes.map(t => {
+    if (!idleMilitia.has(t.id)) return t;
     const released = releaseMilitia(t.eco, t.id, armies, warCheck);
     armies = released.armies;
     return released.eco === t.eco ? t : { ...t, eco: released.eco };

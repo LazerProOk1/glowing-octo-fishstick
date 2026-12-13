@@ -130,8 +130,7 @@ export function governanceLoad(eco: Pick<Economy, 'provinces' | 'capitalId'>, wo
 export function projectedSettlementLoad(
   eco: Economy, world: World, targets: readonly number[], departingHome?: number,
 ): Pick<GovernanceReport, 'capacity' | 'burden'> {
-  const owned = new Set(eco.provinces.map(p => p.id));
-  const provinces = [...eco.provinces.map(p => p.id === departingHome ? { ...p, pop: Math.max(0, p.pop - 15) } : p), ...[...new Set(targets)].filter(id => !owned.has(id))
+  const provinces = [...eco.provinces.map(p => p.id === departingHome ? { ...p, pop: Math.max(0, p.pop - 15) } : p), ...[...new Set(targets)].filter(id => !eco.provinces.some(p => p.id === id))
     .map(id => ({ id, pop: 15, carry: 0, control: 75, way: null, slots: [] }))];
   return governanceLoad({ ...eco, provinces }, world);
 }

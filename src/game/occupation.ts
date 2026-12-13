@@ -219,7 +219,11 @@ export function stepOccupation(input: StepOccupationInput): StepOccupationResult
   armies = armies.map((army, idx) => !progressing.has(idx) && army.occupyDays > 0 ? { ...army, occupyDays: 0 } : army)
     .filter((army) => army.warriors > 0);
   if (events.length > 0) eco = pushEvents(eco, events);
-  return { eco: reconcileCapital(eco), tribes: tribes.map(t => ({ ...t, eco: reconcileCapital(t.eco) })), armies, battles };
+  return {
+    eco: reconcileCapital(eco),
+    tribes: tribes.map(t => { const next = reconcileCapital(t.eco); return next === t.eco ? t : { ...t, eco: next }; }),
+    armies, battles,
+  };
 }
 
 /**
