@@ -432,7 +432,7 @@ export function parseGame(text: string): GameSave | null {
   const livingOwnerIds = [1, ...(tribes ?? []).map(({ id }) => id)];
   const validateResearch = (e: Economy, ownerId: number): boolean => {
     if (e.research === undefined) return true;
-    const research = deserializeResearch(e.research, { tick: clock.tick as number, month: e.monthsRun, ownerId, livingOwnerIds });
+    const research = deserializeResearch(e.research, { tick: clock.tick as number, month: eco.monthsRun, ownerId, livingOwnerIds });
     if (!research) return false;
     e.research = research;
     return true;
