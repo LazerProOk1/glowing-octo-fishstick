@@ -172,7 +172,7 @@ export class GameSession {
     const { worldKey, clock, eco, vis, scouts, settlers, tribes, armies, battles } = this;
     if (worldKey === null || !clock || !eco || !vis) return null;
     const clockState = { tick: clock.tick, speed: clock.speed };
-    return { worldKey, clock: clockState, eco, vis, scouts, settlers, tribes, armies, battles, ...this.outcomes.state() };
+    return { worldKey, clock: clockState, history: clock.history, eco, vis, scouts, settlers, tribes, armies, battles, ...this.outcomes.state() };
   }
 
   /** Puts a saved game in place (paused); false when it does not fit the current world. */
@@ -190,7 +190,7 @@ export class GameSession {
     this.battles = save.battles;
     this.battleAuto.markSeen(save.eco.events);
     const speed = Math.min(Math.max(save.clock.speed, 0), SPEEDS.length - 1);
-    this.clock = { ...newClock(), tick: save.clock.tick, speed, history: restoredSessionHistory(save.clock.tick, tribes) };
+    this.clock = { ...newClock(), tick: save.clock.tick, speed, history: save.tribes === null ? restoredSessionHistory(save.clock.tick, tribes) : save.history ?? restoredSessionHistory(save.clock.tick, tribes) };
     this.outcomes.begin(save.eco, save.clock.tick, save);
     this.mountWorld(ids, vis, save.eco, save.clock.tick, ids.slice(0, 1));
     this.refreshScoutPanel();

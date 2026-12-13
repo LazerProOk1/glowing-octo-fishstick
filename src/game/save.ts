@@ -1,6 +1,10 @@
 import { WAY_NAMES } from '../content/biomes/types';
 import type { World } from '../sim/world/types';
 import type { Army } from './armies';
+import { decodeBase64, encodeBase64 } from './saveBase64';
+import type { HistoryState } from './history';
+import { historyForSave, parseHistory, validHistoryTick } from './saveHistory';
+export { decodeBase64, encodeBase64 } from './saveBase64';
 import type { Battle } from './battles';
 import { BUILDINGS, slotCount } from './buildings';
 import { CHOICES, FIRST_CONTACT_CHOICE, choiceDef, isNeighbourChoiceId, type PendingChoice } from './choices';
@@ -24,7 +28,8 @@ import { defaultWay } from './ways';
 // 6: unrestMonths, pendingContacts, origin, trade cooldown; 7: neighbour choices, grudge, reservations;
 // 8: war, treaties, tribute, AI relations, memory; 9: armies, battles, fallenTribes; 10: stats, outcome;
 // 11: battle reasons {ours, theirs}, per-side attrition, gathering/returning warriors, growthBonus, tributeMonths, tribeRumours.
-export const SAVE_VERSION = 11;
+// 12: independent historical calendar.
+export const SAVE_VERSION = 12;
 
 function relationDefaults(): Pick<Tribe, 'relation' | 'wars' | 'allies' | 'memory' | 'warEnds'> {
   return { relation: 'peace', wars: [], allies: [], memory: [], warEnds: {} };
@@ -35,6 +40,7 @@ export interface GameSave {
   version: number;
   worldKey: string;
   clock: Pick<Clock, 'tick' | 'speed'>;
+  history?: HistoryState;
   eco: Economy;
   /** Base64 of the visibility Uint8Array. */
   vis: string;
@@ -52,6 +58,7 @@ export interface GameSave {
 export interface GameSnapshot {
   worldKey: string;
   clock: Pick<Clock, 'tick' | 'speed'>;
+  history?: HistoryState;
   eco: Economy;
   vis: Uint8Array;
   scouts: Scouts;
@@ -61,34 +68,6 @@ export interface GameSnapshot {
   battles?: Battle[];
   stats?: GameStats;
   outcome?: GameOutcome | null;
-}
-
-const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
-
-export function encodeBase64(bytes: Uint8Array): string {
-  let out = '';
-  for (let i = 0; i < bytes.length; i += 3) {
-    const a = bytes[i] ?? 0, b = bytes[i + 1] ?? 0, c = bytes[i + 2] ?? 0;
-    const n = (a << 16) | (b << 8) | c;
-    out += ALPHABET[(n >> 18) & 63]! + ALPHABET[(n >> 12) & 63]!;
-    out += i + 1 < bytes.length ? ALPHABET[(n >> 6) & 63]! : '=';
-    out += i + 2 < bytes.length ? ALPHABET[n & 63]! : '=';
-  }
-  return out;
-}
-
-/** Null on any malformed input. */
-export function decodeBase64(text: string): Uint8Array | null {
-  if (text.length % 4 !== 0 || !/^[A-Za-z0-9+/]*={0,2}$/.test(text)) return null;
-  const pad = text.endsWith('==') ? 2 : text.endsWith('=') ? 1 : 0;
-  const out = new Uint8Array((text.length / 4) * 3 - pad);
-  let at = 0;
-  for (let i = 0; i < text.length; i += 4) {
-    let n = 0;
-    for (let k = 0; k < 4; k++) n = (n << 6) | Math.max(0, ALPHABET.indexOf(text[i + k]!));
-    for (let k = 0; k < 3; k++) if (at < out.length) out[at++] = (n >> (16 - 8 * k)) & 255;
-  }
-  return out;
 }
 
 function economyForSave(eco: Economy): Economy {
@@ -103,7 +82,7 @@ function tribeForSave(tribe: Tribe): Tribe {
 
 export function serializeGame(state: GameSnapshot): string {
   const save: GameSave = {
-    ...state, version: SAVE_VERSION, eco: economyForSave(state.eco), vis: encodeBase64(state.vis),
+    ...state, history: historyForSave(state.history, state.clock.tick, state.tribes), version: SAVE_VERSION, eco: economyForSave(state.eco), vis: encodeBase64(state.vis),
     tribes: state.tribes.map(tribeForSave), armies: state.armies ?? [], battles: state.battles ?? [],
     stats: state.stats ?? newStats(state.eco, 0), outcome: state.outcome ?? null,
   };
@@ -421,7 +400,7 @@ export function parseGame(text: string): GameSave | null {
   const baseEco = version === 2 ? migrateV2(raw.eco) : raw.eco;
   const v6Eco = version < 6 ? migrateToV6Eco(baseEco) : baseEco;
   const eco = version < 11 ? migrateToV11Eco(v6Eco) : v6Eco;
-  if (!isObj(clock) || !isInt(clock.tick) || !isInt(clock.speed) || clock.tick < 0) return null;
+  if (!isObj(clock) || !validHistoryTick(clock.tick) || !isInt(clock.speed)) return null;
   if (!validEconomy(eco) || !validScouts(scouts) || !isStr(vis)) return null;
   let settlers: Settlers[];
   if (version >= 4) {
@@ -434,7 +413,7 @@ export function parseGame(text: string): GameSave | null {
   let tribes: Tribe[] | null = null;
   if (version >= 5) {
     if (!Array.isArray(rawTribes)) return null;
-    const migratedTribes = version === SAVE_VERSION ? rawTribes : rawTribes.map((tribe: unknown) =>
+    const migratedTribes = version >= 11 ? rawTribes : rawTribes.map((tribe: unknown) =>
       migrateToV8Tribe(version < 6 ? migrateToV6Tribe(tribe) : tribe));
     if (!migratedTribes.every(validTribe)) return null;
     if (new Set(migratedTribes.map(({ id }) => id)).size !== migratedTribes.length) return null;
@@ -454,8 +433,10 @@ export function parseGame(text: string): GameSave | null {
   const stats = version >= 10 ? (validStats(raw.stats) ? raw.stats : null) : newStats(eco, 0);
   const outcome = version >= 10 ? (validOutcome(raw.outcome) ? raw.outcome : undefined) : null;
   if (stats === null || outcome === undefined) return null;
+  const history = parseHistory(version, raw.history, clock.tick, tribes);
+  if (history === null) return null;
   return {
     version: SAVE_VERSION, worldKey, clock: { tick: clock.tick, speed: clock.speed },
-    eco, vis, scouts, settlers, tribes, armies, battles, stats, outcome,
+    eco, vis, scouts, settlers, tribes, armies, battles, stats, outcome, history,
   };
 }
