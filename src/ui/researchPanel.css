@@ -1,4 +1,4 @@
-.side-panel--research {
+.side-panel.side-panel--research {
   width: min(1120px, calc(100vw - 74px));
 }
 .research { display: grid; gap: var(--sp-3); }
