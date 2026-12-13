@@ -438,11 +438,9 @@ export class GameSession {
     this.battles = [];
     this.armyCtrl.marchHint = null;
     this.battleAuto.reset();
-    this.mapOwners = null;
-    this.orders.reset();
+    this.mapOwners = null; this.orders.reset();
     this.armyRender.clear();
   }
-
   private change(f: (c: Clock) => Clock): void {
     if (!this.clock || this.eco?.pending || this.outcomes.isOpen) return;
     this.clock = changeClock(this.clock, f);
