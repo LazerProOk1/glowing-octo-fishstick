@@ -45,11 +45,14 @@ export function calendarPresentation(clock: Clock): {
   const date = historicalDate(history.historyDayQ);
   const rate = history.boostQ / nominalPaceQ(history.historyDayQ, history.profile, history.lateCalendar);
   const season = t(`season.${seasonOfMonth(economic.month)}`);
-  const years = (Math.round(rate * 100) / 100).toString().replace('.', ',');
+  const roundedRate = Math.round(rate * 100) / 100;
+  const years = roundedRate.toString().replace('.', ',');
+  const unit = !Number.isInteger(roundedRate) || (roundedRate % 10 === 1 && roundedRate % 100 !== 11)
+    ? r.historyYear : r.historyYears;
   const tooltip = [
-    fillText(t('history.economicTooltip'), { date: formatDayMonth(economic), season, cycle: String(economicYear(clock.tick)) }),
+    fillText(r.economicDate, { date: formatDayMonth(economic), season }),
     fillText(t('history.historicalTooltip'), { date: formatDate(date) }),
-    fillText(r.economicYear, { year: String(economicYear(clock.tick)), years }),
+    fillText(r.economicYear, { year: String(economicYear(clock.tick)), years, unit }),
     t('history.explanation'),
     fillText(t('history.profile'), { profile: t(`history.profile.${history.profile}`) }),
     ...(history.boostQ > HISTORY_Q ? [t('history.accelerated')] : []),
