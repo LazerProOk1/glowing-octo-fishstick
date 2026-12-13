@@ -65,8 +65,9 @@ describe('settler guidance', () => {
     const two = newEconomy(world, [0, 1]);
     expect(settleFacts(world, two, 2).rows.find((row) => row.label === 'Содержание власти')?.amount).toBe('0/мес.');
 
-    const three = newEconomy(world, [0, 1, 2]);
-    const upkeepRow = settleCard(world, three, 3, 10).rows.find((row) => row.label === 'Содержание власти');
+    const landWorld = { ...world, provinces: world.provinces.map(p => p.id === 3 ? { ...p, isLand: true, water: null, biome: 'plains' } : p) };
+    const three = newEconomy(landWorld, [0, 1, 2]);
+    const upkeepRow = settleCard(landWorld, three, 3, 10).rows.find((row) => row.label === 'Содержание власти');
     expect(upkeepRow?.amount).toBe('−0,3/мес.');
   });
 

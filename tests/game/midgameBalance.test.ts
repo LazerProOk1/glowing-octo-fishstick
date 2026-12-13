@@ -4,6 +4,7 @@ import { startBuilding, type BuildingId } from '../../src/game/buildings';
 import { MONTH_DAYS } from '../../src/game/calendar';
 import { canAfford, choiceDef, resolveChoice } from '../../src/game/choices';
 import { newEconomy, provinceReport, totalPop, WATER_CAPACITY, type Economy } from '../../src/game/economy';
+import { projectedSettlement } from '../../src/game/governance';
 import { holdFeast } from '../../src/game/feast';
 import { discoverFinds } from '../../src/game/finds';
 import { newScouts } from '../../src/game/scouts';
@@ -36,6 +37,8 @@ function trySettle(state: DayState, world: World, tick: number): void {
       .sort((a, b) => b.pop - a.pop || a.id - b.id);
     if (ordered.length === 0) return;
     for (const { id: home } of ordered) {
+      const plan = projectedSettlement(state.eco, world, [...state.settlers.map(g => g.target), target], home);
+      if (plan.overload > 0) continue;
       const order = sendSettlers(state.eco, world, vis, state.settlers, home, target, tick);
       if (typeof order === 'string') continue;
       ({ eco: state.eco, groups: state.settlers } = order);

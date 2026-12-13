@@ -49,9 +49,11 @@ export function governance(eco: Pick<Economy, 'provinces' | 'capitalId'>, world:
   const burden = provinces.reduce((n, p) => n + p.burden, 0);
   return { capacity, burden, overload: Math.max(0, burden - capacity), provinces };
 }
-export function governanceUpkeep(eco: Economy, world: World): number {
-  const { burden, overload } = governance(eco, world);
+export function upkeepForGovernance({ burden, overload }: Pick<GovernanceReport, 'burden' | 'overload'>): number {
   return 30 * Math.max(0, burden - 3) + 50 * overload;
+}
+export function governanceUpkeep(eco: Economy, world: World): number {
+  return upkeepForGovernance(governance(eco, world));
 }
 /** All control changes use the same pre-update allocation. */
 export function updateControl(eco: Economy, world: World, unrest: boolean, famine: boolean, contested: ReadonlySet<number> = new Set()): Economy {
@@ -67,9 +69,9 @@ export function updateControl(eco: Economy, world: World, unrest: boolean, famin
   });
   return { ...reconcileCapital(eco), provinces };
 }
-/** Projection assumes the travelling settlers already left their homes. */
-export function projectedSettlement(eco: Economy, world: World, targets: readonly number[]): GovernanceReport {
-  const provinces = [...eco.provinces, ...[...new Set(targets)].filter(id => !eco.provinces.some(p => p.id === id))
+/** Travelling settlers have already left their homes; subtract new departures once. */
+export function projectedSettlement(eco: Economy, world: World, targets: readonly number[], departingHome?: number): GovernanceReport {
+  const provinces = [...eco.provinces.map(p => p.id === departingHome ? { ...p, pop: Math.max(0, p.pop - 15) } : p), ...[...new Set(targets)].filter(id => !eco.provinces.some(p => p.id === id))
     .map(id => ({ id, pop: 15, carry: 0, control: 75, way: null, slots: [] }))];
   return governance({ ...eco, provinces }, world);
 }

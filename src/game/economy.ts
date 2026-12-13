@@ -104,7 +104,7 @@ export interface ProvinceReport {
 
 export const FOOD_PER_PERSON = 100;
 export function authorityCap(eco: Pick<Economy, 'provinces'>): number { return 5000 + 1000 * eco.provinces.length; }
-/** Monthly authority upkeep in hundredths for provinces beyond the third. */
+/** @deprecated Legacy count-only estimate; use governanceUpkeep for live decisions. */
 export function authorityUpkeep(provinces: number): number {
   const extra = Math.max(0, provinces - 3);
   return 30 * extra + 5 * extra * extra;

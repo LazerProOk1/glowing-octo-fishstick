@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { newEconomy, report } from '../../src/game/economy';
-import { capitalOf, capturedControl, governance, governanceUpkeep, strengthenControl, updateControl } from '../../src/game/governance';
+import { capitalOf, capturedControl, governance, governanceUpkeep, projectedSettlement, strengthenControl, updateControl } from '../../src/game/governance';
 import { line } from './saveFixtures';
 
 describe('governance', () => {
@@ -37,6 +37,12 @@ describe('governance', () => {
     expect(low.cap).toBe(full.cap);
     expect(low.produce.food).toBeLessThan(full.produce.food);
     expect(low.produce.food).toBeLessThanOrEqual(Math.ceil(full.produce.food * 0.6));
+  });
+  it('does not count the same departing people twice in projected capacity', () => {
+    const eco = newEconomy(world, [0, 1, 2]);
+    const before = governance(eco, world);
+    expect(projectedSettlement(eco, world, [3], 0).capacity).toBe(before.capacity);
+    expect(projectedSettlement(eco, world, [3], 0).burden).toBe(4);
   });
   it('strengthens only connected land with payment and cooldown', () => {
     const base = newEconomy(world, [0, 1, 8]);

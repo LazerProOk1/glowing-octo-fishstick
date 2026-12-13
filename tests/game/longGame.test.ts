@@ -7,9 +7,10 @@ import { startBuilding, type BuildingId } from '../../src/game/buildings';
 import { MONTH_DAYS } from '../../src/game/calendar';
 import { canAfford, choiceOptions } from '../../src/game/choices';
 import {
-  authorityUpkeep, FOOD_PER_PERSON, foodForecast, monthlyAuthority, newEconomy,
+  FOOD_PER_PERSON, foodForecast, monthlyAuthority, newEconomy,
   totalPop, WATER_CAPACITY, type Economy,
 } from '../../src/game/economy';
+import { governance, projectedSettlement, upkeepForGovernance } from '../../src/game/governance';
 import { holdFeast } from '../../src/game/feast';
 import { discoverFinds } from '../../src/game/finds';
 import { newScouts, hireScout, setScoutAuto } from '../../src/game/scouts';
@@ -39,10 +40,9 @@ const LONG_BOT_BUDGET_MS = 60_000;
 function trySettle(state: SteppedDayState, world: World, tick: number): boolean {
   const { eco, vis, settlers } = state;
   if (settlers.length > 0 || eco.provinces.length === 0) return false;
-  const count = eco.provinces.length + settlers.length;
-  const addedUpkeep = authorityUpkeep(count + 1) - authorityUpkeep(count);
+  const current = governance(eco, world);
   const netRate = monthlyAuthority(eco, world) - eco.authority;
-  if (eco.authority < SETTLER_AUTHORITY || netRate - addedUpkeep < 100) return false;
+  if (eco.authority < SETTLER_AUTHORITY || netRate < 100) return false;
   const pop = totalPop(eco);
   if (eco.wood < SETTLER_WOOD || eco.food < SETTLER_FOOD + pop * FOOD_PER_PERSON * 2) return false;
   if (foodForecast(eco, world, tick) < 6) return false;
@@ -64,6 +64,8 @@ function trySettle(state: SteppedDayState, world: World, tick: number): boolean 
 
   for (const { target } of frontier) {
     for (const { id: home } of homes) {
+      const plan = projectedSettlement(eco, world, [target], home);
+      if (plan.overload > 0 || netRate - (upkeepForGovernance(plan) - upkeepForGovernance(current)) < 100) continue;
       const order = sendSettlers(eco, world, vis, settlers, home, target, tick, owners);
       if (typeof order !== 'string') {
         state.eco = order.eco;

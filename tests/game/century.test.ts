@@ -5,13 +5,14 @@ import { buildingDef, startBuilding, type BuildingId } from '../../src/game/buil
 import { MONTH_DAYS } from '../../src/game/calendar';
 import { canAfford, choiceDef, resolveChoice, rollChoice } from '../../src/game/choices';
 import {
-  FOOD_PER_PERSON, WATER_CAPACITY, authorityUpkeep, foodForecast, monthlyAuthority,
+  FOOD_PER_PERSON, WATER_CAPACITY, foodForecast, monthlyAuthority,
   newEconomy, report, stepEconomy, totalPop, type Economy,
 } from '../../src/game/economy';
 import {
   SETTLER_AUTHORITY, SETTLER_FOOD, SETTLER_POP, SETTLER_WOOD,
   canSendSettlers, sendSettlers, settleTargetError, stepSettlers, type Settlers,
 } from '../../src/game/settlers';
+import { governance, projectedSettlement, upkeepForGovernance } from '../../src/game/governance';
 import { discoverFinds } from '../../src/game/finds';
 import { ownersArray } from '../../src/game/owners';
 import { pickStartGroup } from '../../src/game/start';
@@ -28,10 +29,8 @@ const CENTURY_BUDGET_MS = 60_000;
 function sendNextSettlers(
   eco: Economy, world: World, vis: Uint8Array, groups: readonly Settlers[], tick: number, owners: Int16Array,
 ) {
-  const count = eco.provinces.length + groups.length;
-  const addedUpkeep = authorityUpkeep(count + 1) - authorityUpkeep(count);
-  // Account for both the new upkeep and the authority production lost while settlers travel.
-  const nextBalance = monthlyAuthority(eco, world) - SETTLER_AUTHORITY - SETTLER_POP - addedUpkeep;
+  const current = governance(eco, world);
+  const nextBalance = monthlyAuthority(eco, world) - SETTLER_AUTHORITY - SETTLER_POP;
   if (nextBalance < 0) return null;
 
   const homes = eco.provinces.filter(({ id }) => canSendSettlers(eco, groups, id) === null);
@@ -53,6 +52,8 @@ function sendNextSettlers(
     const ordered = [...homes.filter(({ id }) => neighbors.includes(id)),
       ...homes.filter(({ id }) => !neighbors.includes(id))];
     for (const { id: home } of ordered) {
+      const plan = projectedSettlement(eco, world, [...claimed, target], home);
+      if (plan.overload > 0 || nextBalance < upkeepForGovernance(plan) - upkeepForGovernance(current)) continue;
       const order = sendSettlers(eco, world, vis, groups, home, target, tick, owners);
       if (typeof order !== 'string') return order;
     }
@@ -151,7 +152,7 @@ function playCentury(world: World) {
     if (tick === 10 * YEAR_DAYS || tick === 20 * YEAR_DAYS || tick === 30 * YEAR_DAYS) {
       snapshots.push({
         year: tick / YEAR_DAYS, player: { population: totalPop(eco), provinces: eco.provinces.length },
-        tribes: tribes.map(({ id, eco }) => ({ id, population: totalPop(eco), provinces: eco.provinces.length })),
+        tribes: tribes.map(({ id, eco }) => ({ id, population: totalPop(eco), provinces: eco.provinces.length, capacity: governance(eco, world).capacity })),
       });
     }
     min = Math.min(min, totalPop(eco));
@@ -197,7 +198,8 @@ function expectTribesToGrow(result: ReturnType<typeof playCentury>, context: str
   for (const tribe of year30.tribes) {
     expect(tribe.population, detail).toBeGreaterThan(0);
     expect(tribe.provinces, detail).toBeGreaterThanOrEqual(3);
-    expect(tribe.provinces, detail).toBeLessThanOrEqual(15);
+    // The specification replaces the arbitrary AI-only cap with shared capacity.
+    expect(tribe.provinces, detail).toBeLessThanOrEqual(tribe.capacity + 1);
   }
 }
 

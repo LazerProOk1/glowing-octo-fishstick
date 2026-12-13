@@ -49,14 +49,14 @@ function split(
   // Existing travelling people retain their route and belong to the new owner if their home secedes.
   const childGroups = settlers.filter(g => g.home === p.id);
   const returns = eco.returningWarriors?.filter(r => r.province === p.id) ?? [];
-  const childProvince = independentControl({ ...p, pop: p.pop + returns.reduce((sum, r) => sum + r.warriors, 0) });
+  const childProvince = independentControl(p);
   const attitude = createRng(`${eco.seed}#secede#${eco.monthsRun}#${p.id}`).int(0, 2) === 0 ? KIN_ATTITUDE_GOOD : KIN_ATTITUDE_GRUDGE;
   const child: Tribe = {
     id, name: null, origin: p.id, colour, kin: true, parent, attitude, grudge: 0, met: parent === 1,
     lastGiftMonth: -99, lastTradeMonth: -99, settlers: childGroups,
     eco: { ...newEconomy(world, []), capitalId: p.id, provinces: [childProvince],
       seed: `${eco.seed}:tribe:${id}`, season: eco.season, monthsRun: eco.monthsRun,
-      food, wood, stone, authority: 1000 },
+      food, wood, stone, authority: 1000, ...(returns.length > 0 ? { returningWarriors: returns } : {}) },
   };
   return {
     child, settlers: settlers.filter(g => g.home !== p.id),
@@ -80,18 +80,23 @@ export function stepSecession(
   const tribes = [...input];
   const contested = (owner: number): Set<number> => new Set(armies.filter(a => a.warriors > 0 && atWar(owner, a.owner)).map(a => a.province));
   let settlers = playerSettlers ? [...playerSettlers] : undefined;
-  const player = split(eco, 1, tribes, world, tick, contested(1), used, settlers ?? []);
-  if (player) {
+  const playerContested = contested(1);
+  for (;;) {
+    const player = split(eco, 1, tribes, world, tick, playerContested, used, settlers ?? []);
+    if (!player) break;
     eco = pushEvents(player.eco, [{ kind: 'seceded', tick, province: player.child.origin!, tribe: player.child.id }]);
     if (settlers) settlers = player.settlers;
     tribes.push(player.child);
   }
   for (let i = 0; i < input.length; i++) {
-    const t = tribes[i]!;
-    const result = split(t.eco, t.id, tribes, world, tick, contested(t.id), used, t.settlers);
-    if (!result) continue;
-    tribes[i] = { ...t, eco: result.eco, settlers: result.settlers };
-    tribes.push(result.child);
+    const blocked = contested(tribes[i]!.id);
+    for (;;) {
+      const t = tribes[i]!;
+      const result = split(t.eco, t.id, tribes, world, tick, blocked, used, t.settlers);
+      if (!result) break;
+      tribes[i] = { ...t, eco: result.eco, settlers: result.settlers };
+      tribes.push(result.child);
+    }
   }
   return { eco, tribes, settlers };
 }

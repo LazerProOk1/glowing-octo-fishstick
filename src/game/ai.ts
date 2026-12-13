@@ -1,5 +1,7 @@
 import type { World } from '../sim/world/types';
-import { buildWarCheck, type Army } from './armies';
+import type { Army } from './armies';
+import { buildWarCheck } from './armyPath';
+import { stepReturningWarriors } from './occupation';
 import { capitalOf, controlOf, governance, projectedSettlement, strengthenControl } from './governance';
 import { startBuilding, type BuildingId } from './buildings';
 import { dateOfTick } from './calendar';
@@ -39,21 +41,23 @@ function depart(
   const plan = governance(eco, world);
   if (plan.overload > 0) return tribe;
   const pending = settlers.map(g => g.target);
-  const checked = new Map<number, boolean>();
+  const checked = new Map<string, boolean>();
   let best: { home: number; target: number; score: number } | undefined;
-  for (const { id, pop } of eco.provinces) {
-    if (pop < MIN_SETTLER_HOME_POP || canSendSettlers(eco, settlers, id) !== null) continue;
+  for (const p of eco.provinces) {
+    const { id, pop } = p;
+    if (controlOf(p) < 70 || pop < MIN_SETTLER_HOME_POP || canSendSettlers(eco, settlers, id) !== null) continue;
     for (const target of world.provinces[id]!.neighbors) {
       if (owners[target] !== 0 || reserved.has(target)) continue;
       const province = world.provinces[target];
       if (!province?.isLand) continue;
       const base = world.biomes.find(({ id }) => id === province.biome)?.economy?.capacity ?? 0;
       if (base <= 0) continue;
-      let fits = checked.get(target);
+      const key = String(target); // All eligible homes contribute equally to loyal population.
+      let fits = checked.get(key);
       if (fits === undefined) {
-        const projected = projectedSettlement(eco, world, [...pending, target]);
+        const projected = projectedSettlement(eco, world, [...pending, target], id);
         fits = projected.burden <= projected.capacity + 1;
-        checked.set(target, fits);
+        checked.set(key, fits);
       }
       if (!fits) continue;
       const capacity = base + (province.coastal || province.lakeside ? WATER_CAPACITY : 0);
@@ -78,7 +82,7 @@ export function stepTribes(
 ): Tribe[] {
   if (tick <= 0 || tribes.length === 0) return tribes;
   const monthly = dateOfTick(tick).day === 1;
-  if (!monthly && !tribes.some((tribe) => tribe.settlers.length > 0)) return tribes;
+  if (!monthly && !tribes.some((tribe) => tribe.settlers.length > 0 || (tribe.eco.returningWarriors?.length ?? 0) > 0)) return tribes;
   const warriorsByOwner = monthly && armies && armies.length > 0 ? armyWarriorsByOwner(armies) : undefined;
   const owners = ownersArray({ eco, tribes, vis });
   // Treat active reservations as player claims in this local AI map, including arrivals already underway.
@@ -91,10 +95,11 @@ export function stepTribes(
   }
   const atWar = buildWarCheck(tribes);
   const moved = tribes.map((tribe) => {
+    const returned = stepReturningWarriors(tribe.eco, tick);
     const economy = monthly
-      ? stepEconomy(tribe.eco, world, tick, false, warriorsByOwner?.get(tribe.id) ?? 0, tribe.growthBonus ?? 0, new Set((armies ?? []).filter(a => a.warriors > 0 && atWar(a.owner, tribe.id)).map(a => a.province)))
-      : tribe.eco;
-    if (tribe.settlers.length === 0) return monthly ? { ...tribe, eco: economy } : tribe;
+      ? stepEconomy(returned, world, tick, false, warriorsByOwner?.get(tribe.id) ?? 0, tribe.growthBonus ?? 0, new Set((armies ?? []).filter(a => a.warriors > 0 && atWar(a.owner, tribe.id)).map(a => a.province)))
+      : returned;
+    if (tribe.settlers.length === 0) return economy !== tribe.eco ? { ...tribe, eco: economy } : tribe;
     const known = startVisibility(world, economy.provinces.map(({ id }) => id));
     const result = stepTribeSettlers(economy, world, known, tribe.settlers, tick, owners);
     for (let i = economy.provinces.length; i < result.eco.provinces.length; i++) {
