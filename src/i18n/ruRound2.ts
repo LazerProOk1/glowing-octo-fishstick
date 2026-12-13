@@ -1,6 +1,7 @@
 /** Strings of the second playtest round: choice shortfalls, unowned land card, idle scout reminders, 1.8b UI fixes. */
 export const ruRound2 = {
   'choice.needAmount': '{what}: нужно {need}, есть {have}',
+  'choice.selectAvailable': 'Игра на паузе. Выберите доступный вариант, затем продолжите игру.',
   'province.landTitle': 'Если заселить',
 
   'province.growthNet': '{n} в мес.',
