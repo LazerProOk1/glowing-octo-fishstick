@@ -350,3 +350,18 @@
 .topbar__cycle-marks { display: none; position: absolute; inset: auto 0 0; height: 4px; pointer-events: none; }
 .topbar--history .topbar__cycle-marks { display: block; }
 .topbar__cycle-mark { position: absolute; bottom: 0; height: 4px; width: 1px; background: var(--text-faint); opacity: 0.6; }
+
+/* Day line: small date, then the era as a quiet link to the technologies window. */
+.topbar__dayline { display: flex; justify-content: center; align-items: baseline; gap: var(--sp-2); }
+.topbar__era {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: var(--fs-s);
+  color: var(--accent);
+  cursor: pointer;
+}
+.topbar__era::before { content: '·'; margin-right: var(--sp-2); color: var(--text-faint); }
+.topbar__era:hover { text-decoration: underline; }
+.topbar__era[hidden] { display: none; }

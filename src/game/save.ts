@@ -24,6 +24,8 @@ import { newStats, validStats, type GameStats } from './stats';
 import { MAX_ATTITUDE_MEMORY, MEMORY_REASONS, type Tribe } from './tribes';
 import { defaultWay } from './ways';
 import { validMusterOrders } from './recruitment';
+import { deserializeResearch, serializeResearch } from './tech/save';
+import { validResearchEvent } from './tech/saveEvents';
 
 // 2: `lastChoiceMonth` per-choice; 3: unrest, feast, migration; 4: `settlers` list; 5: tribes;
 // 6: unrestMonths, pendingContacts, origin, trade cooldown; 7: neighbour choices, grudge, reservations;
@@ -31,7 +33,8 @@ import { validMusterOrders } from './recruitment';
 // 11: battle reasons {ours, theirs}, per-side attrition, gathering/returning warriors, growthBonus, tributeMonths, tribeRumours.
 // 12: independent historical calendar.
 // 13: gradual muster orders and military origin records; absent optional fields retain legacy semantics.
-export const SAVE_VERSION = 13;
+// 14: optional research state, validated whenever present.
+export const SAVE_VERSION = 14;
 
 function relationDefaults(): Pick<Tribe, 'relation' | 'wars' | 'allies' | 'memory' | 'warEnds'> {
   return { relation: 'peace', wars: [], allies: [], memory: [], warEnds: {} };
@@ -74,7 +77,8 @@ export interface GameSnapshot {
 
 function economyForSave(eco: Economy): Economy {
   const { unrest = false, unrestMonths = 0, lastFeastMonth = -12, pendingContacts = [] } = eco;
-  return { ...eco, unrest, unrestMonths, lastFeastMonth, pendingContacts };
+  return { ...eco, unrest, unrestMonths, lastFeastMonth, pendingContacts,
+    ...(eco.research ? { research: serializeResearch(eco.research) } : {}) };
 }
 
 function tribeForSave(tribe: Tribe): Tribe {
@@ -149,6 +153,8 @@ function validRelationEvent(v: Obj): boolean {
 
 function validEvent(v: unknown): v is GameEvent {
   if (!isObj(v) || !isStr(v.kind) || !isInt(v.tick)) return false;
+  const research = validResearchEvent(v);
+  if (research !== undefined) return research;
   if (RELATION_EVENT_KINDS.includes(v.kind)) return validRelationEvent(v);
   if (ARMY_EVENT_KINDS.includes(v.kind)) return validArmyEvent(v);
   if (v.kind === 'tribeRumours') return onlyKeys(v, ['kind', 'tick', 'tribe', 'province']) && isNonnegativeInt(v.tick) && validTribeId(v.tribe) && isNonnegativeInt(v.province);
@@ -355,6 +361,7 @@ export function validSaveNeighboursForWorld(save: GameSave, world: World): boole
       if (event.kind === 'choiceMade') return event.tribe === undefined || known(event.tribe);
       if (event.kind === 'neighbourChoice') return known(event.tribe) && (event.province === undefined || land(event.province));
       if (event.kind === 'tribeRumours') return known(event.tribe) && land(event.province);
+      if (event.kind === 'knownTribeEraAdvanced') return known(event.tribe) && event.tick <= save.clock.tick;
       if (ARMY_EVENT_KINDS.includes(event.kind)) {
         if ('province' in event && !land(event.province)) return false;
         if ('enemy' in event && event.enemy !== 1 && !known(event.enemy)) return false;
@@ -431,6 +438,15 @@ export function parseGame(text: string): GameSave | null {
     if (new Set(migratedTribes.map(({ id }) => id)).size !== migratedTribes.length) return null;
     tribes = migratedTribes;
   }
+  const livingOwnerIds = [1, ...(tribes ?? []).map(({ id }) => id)];
+  const validateResearch = (e: Economy, ownerId: number): boolean => {
+    if (e.research === undefined) return true;
+    const research = deserializeResearch(e.research, { tick: clock.tick as number, month: eco.monthsRun, ownerId, livingOwnerIds });
+    if (!research) return false;
+    e.research = research;
+    return true;
+  };
+  if (!validateResearch(eco, 1) || tribes?.some((tribe) => !validateResearch(tribe.eco, tribe.id))) return null;
   let armies: Army[] = [];
   let battles: Battle[] = [];
   if (version >= 9) {

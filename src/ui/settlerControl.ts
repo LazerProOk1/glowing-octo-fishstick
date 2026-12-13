@@ -1,8 +1,9 @@
 import { allowedWays, authorityUpkeep, monthlyAuthority, report, type Economy } from '../game/economy';
 import { provinceName } from '../game/names';
+import { economyModifiers } from '../game/tech/economyEffects';
 import { findPath } from '../game/scouts';
 import {
-  canSendSettlers, settleTargetError, settlerDays, SETTLER_AUTHORITY, type SettleError, type Settlers,
+  canSendSettlers, settleTargetError, settlerDays, settlerCosts, type SettleError, type Settlers,
 } from '../game/settlers';
 import { t } from '../i18n/ru';
 import type { MapView } from '../render/MapView';
@@ -165,9 +166,10 @@ export function settleFacts(world: World, eco: Economy, to: number): { rows: Car
     return top === null || year > top.year ? { way: t(`way.${way}`), year } : top;
   }, null);
   const n = eco.provinces.length;
-  const upkeep = authorityUpkeep(n + 1) - authorityUpkeep(n);
+  const multiplier = 100 + economyModifiers(eco).territorialUpkeep;
+  const upkeep = Math.floor(authorityUpkeep(n + 1) * multiplier / 100) - Math.floor(authorityUpkeep(n) * multiplier / 100);
   const net = monthlyAuthority(eco, world) - eco.authority - upkeep;
-  const note = eco.authority - SETTLER_AUTHORITY + net < 0 ? t('settleCard.unrest')
+  const note = eco.authority - settlerCosts(eco).authority + net < 0 ? t('settleCard.unrest')
     : net < 0 ? t('settleCard.drain') : undefined;
   const stone = (economy?.stone ?? 0) > 0;
   return {

@@ -5,7 +5,7 @@ import { FEAST_FOOD, FEAST_WOOD, feastError, feastWait } from '../game/feast';
 import { PACT_COST, WAR_COST } from '../game/relations';
 import { SCOUT_FOOD, SCOUT_POP, MAX_SCOUTS, type HireError } from '../game/scouts';
 import {
-  SETTLER_AUTHORITY, SETTLER_FOOD, SETTLER_POP, SETTLER_WOOD, type SettleError,
+  SETTLER_POP, settlerCosts, type SettleError,
 } from '../game/settlers';
 import type { Tribe } from '../game/tribes';
 import { t, type RuKey } from '../i18n/ru';
@@ -52,11 +52,13 @@ export function scoutChips(eco: Economy, province: number): Chip[] {
 
 export function settleChips(eco: Economy, province: number): Chip[] {
   const pop = eco.provinces.find(({ id }) => id === province)?.pop ?? 0;
+  const costs = settlerCosts(eco);
+  const have = (stock: number, cost: number): number => cost % 100 === 0 ? whole(stock) : stock / 100;
   return [
     chip('people', SETTLER_POP, pop - SETTLERS_LEFT_BEHIND),
-    chip('food', whole(SETTLER_FOOD), whole(eco.food)),
-    chip('wood', whole(SETTLER_WOOD), whole(eco.wood)),
-    chip('authority', whole(SETTLER_AUTHORITY), whole(eco.authority)),
+    chip('food', costs.food / 100, have(eco.food, costs.food)),
+    chip('wood', costs.wood / 100, have(eco.wood, costs.wood)),
+    chip('authority', costs.authority / 100, have(eco.authority, costs.authority)),
   ];
 }
 

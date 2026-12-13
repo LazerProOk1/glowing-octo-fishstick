@@ -37,3 +37,28 @@ export const techRu: Record<TechId, TechText> = {
   I04: { name: 'Развитое алфавитное письмо', description: 'Затраты власти на отправку поселенцев −10%.', history: 'Доступная письменность облегчала связь и управление.' },
 };
 export const knowledgeHouseRu = 'Дом знаний';
+
+export const researchRu = {
+  title: 'Технологии', peoples: 'Народы', close: 'Закрыть',
+  ourPeople: 'Наш народ', unknown: 'Нет сведений', observed: 'Сведения: {n} мес. назад',
+  effort: 'Усилия', effective: 'Распределено', capacity: 'Темп исследований',
+  population: 'Население', houses: 'Группы учёных', literacy: 'Письменность',
+  crisis: 'Темп после кризисов', empty: 'Выберите исследование', noSpeed: 'Нет прогресса',
+  active: 'Изучается', paused: 'Приостановлено', completed: 'Изучено', locked: 'Недоступно',
+  available: 'Доступно', select: 'Начать исследование', pause: 'Приостановить',
+  focus: 'Ускорить +25%', focusRemaining: 'Ускорение: {n} мес.',
+  practice: 'Практика', diffusion: 'Знания соседей', cost: 'Стоимость', baseCost: 'Базовая стоимость',
+  progress: 'Ход исследования', eta: 'Осталось при текущем темпе', months: 'мес.',
+  requirements: 'Требования', gate: '{era}: изучено {n} из {total}; требуется {tech}',
+  noRequirements: 'Нет', discovered: 'Открытия',
+  balanced: 'Баланс', economic: 'Хозяйство', social: 'Общество', military: 'Война', equal: 'Поровну',
+  knownEraEvent: 'Народ {tribe} вступил в эпоху: {era}.',
+  eraEvent: 'Наступила новая эпоха: {era}. Освоено: {tech}.',
+  techEvent: 'Наш народ освоил: {tech}. {description}',
+  focusEvent: 'Доступно временное ускорение исследований: {source}.',
+  noIntel: 'Нет подтверждённых сведений о технологиях.',
+} as const;
+export const researchMilestoneRu = {
+  farms: 'два поля', shrines: 'два святилища', warriors: '20 воинов',
+  bronze: 'бронзовый век', iron: 'железный век',
+} as const;

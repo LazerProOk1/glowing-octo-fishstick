@@ -18,6 +18,7 @@ import { stepSettlers, type Settlers } from '../game/settlers';
 import { newStats, tributeReceivedFromStep, updateStats, type GameStats } from '../game/stats';
 import { armyWarriorsByOwner } from '../game/strength';
 import type { Tribe } from '../game/tribes';
+import { clearLostResearchContacts, observeNewResearchContacts, stepEconomyResearch } from '../game/tech/integration';
 import { sameVisibility, updateVisibility } from '../game/visibility';
 import type { World } from '../sim/world/types';
 import { stepArmyDay } from './armySession';
@@ -156,6 +157,9 @@ export function stepDay(
   }
   eco = reconcileMusters(eco);
   if (tribes.some(t => t.eco.musterOrders?.length)) tribes = tribes.map(t => { const reconciled = reconcileMusters(t.eco); return reconciled === t.eco ? t : { ...t, eco: reconciled }; });
+  if (tribes !== previousTribes) ({ eco, tribes } = clearLostResearchContacts(eco, tribes, previousTribes));
+  if (newMonth) ({ eco, tribes } = stepEconomyResearch(eco, tribes, world, armies, previousTribes, tick));
+  else if (tribes !== previousTribes) ({ eco, tribes } = observeNewResearchContacts(eco, tribes, world, previousTribes));
   stats = updateStats(stats, prevEvents, eco, { tributesReceived });
   if (newMonth && outcome === null) {
     const decided = gameOutcome({ eco, tribes, world });

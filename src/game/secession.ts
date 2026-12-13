@@ -2,6 +2,7 @@ import { createRng } from '../sim/rng';
 import type { World } from '../sim/world/types';
 import { FOOD_PER_PERSON, foodCap, materialCap, newEconomy, pushEvents, totalPop, type Economy } from './economy';
 import type { Tribe } from './tribes';
+import { inheritResearch } from './tech/state';
 
 export const UNREST_WARNING_MONTHS = 6;
 export const SECESSION_MONTHS = 12;
@@ -145,6 +146,13 @@ export function stepSecession(
   tribeEco.wood = Math.min(matCap, Math.max(2000, woodShare));
   tribeEco.stone = Math.min(matCap, stoneShare);
   tribeEco.authority = 1000;
+  if (eco.research) {
+    const completed = tribeProvinces.flatMap((p) => p.slots.filter((slot) => slot?.monthsLeft === 0));
+    tribeEco.research = inheritResearch(eco.research, {
+      farms: completed.filter((s) => s?.building === 'farm').length,
+      shrines: completed.filter((s) => s?.building === 'shrine').length, readyWarriors: 0,
+    });
+  }
 
   const rng = createRng(`${eco.seed}#secede#${eco.monthsRun}#${pick.origin}`);
   const attitude = rng.int(0, 2) === 0 ? KIN_ATTITUDE_GOOD : KIN_ATTITUDE_GRUDGE;

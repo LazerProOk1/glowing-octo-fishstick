@@ -4,6 +4,8 @@ import { SPEEDS, type Clock } from '../game/clock';
 import { currentSeason } from '../game/economy';
 import type { Season } from '../game/seasons';
 import type { Tribe } from '../game/tribes';
+import type { EraId } from '../content/technologies';
+import { techEraRu } from '../i18n/techRu';
 import { formatDayMonth, formatInt, formatYear, t } from '../i18n/ru';
 import { el } from './dom';
 import { icon } from './icons';
@@ -36,6 +38,7 @@ export interface TopBarActions {
   togglePause(): void;
   openTribe?(tribeId: number): void;
   openNeighbours?(): void;
+  openResearch?(): void;
 }
 
 export interface WarPill {
@@ -73,6 +76,8 @@ export class TopBar {
   private readonly dayMonth = el('div', 'topbar__daymonth');
   private readonly year = el('div', 'topbar__year');
   private readonly date = el('div', 'topbar__date');
+  private readonly dayLine = el('div', 'topbar__dayline');
+  private readonly era = el('button', 'topbar__era');
   private readonly progress = el('div', 'topbar__progress');
   private readonly mult = el('span', 'topbar__mult');
   private readonly wars = el('div', 'topbar__wars');
@@ -96,7 +101,11 @@ export class TopBar {
     this.pauseLabel.setAttribute('aria-hidden', 'true'); // The button exposes the same state via aria-pressed.
     pauseCell.append(this.pauseBtn, this.pauseLabel);
 
-    this.date.append(this.dayMonth, this.year);
+    this.era.type = 'button';
+    this.era.hidden = true;
+    this.era.addEventListener('click', () => this.actions.openResearch?.());
+    this.dayLine.append(this.dayMonth, this.era);
+    this.date.append(this.dayLine, this.year);
     this.progress.setAttribute('role', 'progressbar');
     this.progress.setAttribute('aria-label', t('history.cycle'));
     this.progress.setAttribute('aria-valuemin', '0');
@@ -142,6 +151,11 @@ export class TopBar {
       this.wars.replaceChildren();
       this.previewSpeed(-1);
     }
+  }
+
+  updateEra(era: EraId): void {
+    this.era.hidden = false;
+    this.era.textContent = techEraRu[era];
   }
 
   updateWars(tribes: readonly Tribe[], month: number, seed: string): void {

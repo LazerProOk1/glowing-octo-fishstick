@@ -87,11 +87,15 @@ describe('logEntries', () => {
       tribeWar: { ...base, kind: 'tribeWar', tribe: 2, other: 3, atWar: true },
       armyReady: { ...base, kind: 'armyReady', province: 0, warriors: 10 },
       militaryLost: { ...base, kind: 'militaryLost', tribe: 2, warriors: 5 },
+      technologyCompleted: { ...base, kind: 'technologyCompleted', technology: 'S01' },
+      eraAdvanced: { ...base, kind: 'eraAdvanced', era: 'bronze', technology: 'S01' },
+      knownTribeEraAdvanced: { ...base, kind: 'knownTribeEraAdvanced', tribe: 2, era: 'bronze' },
+      researchFocusAvailable: { ...base, kind: 'researchFocusAvailable', source: 'farms' },
     } satisfies Record<GameEvent['kind'], GameEvent>;
     const keyKinds: ReadonlySet<GameEvent['kind']> = new Set<GameEvent['kind']>([
       'famine', 'disease', 'found', 'settled', 'settleFailed', 'goalDone', 'townGrew', 'mapExplored',
       'metTribe', 'tribeRumours', 'seceded', 'raid', 'battleEnded', 'provinceCaptured', 'provinceLost',
-      'tribeDestroyed', 'victory', 'defeat',
+      'tribeDestroyed', 'victory', 'defeat', 'technologyCompleted', 'eraAdvanced', 'knownTribeEraAdvanced',
     ]);
     for (const [kind, event] of Object.entries(fixtures)) {
       expect(event.kind).toBe(kind);

@@ -1,6 +1,7 @@
 import type { Army } from '../game/armies';
 import type { Clock } from '../game/clock';
 import type { Economy } from '../game/economy';
+import { eraOf } from '../game/tech/state';
 import { ownersArray } from '../game/owners';
 import type { Settlers } from '../game/settlers';
 import { armyWarriorsByOwner } from '../game/strength';
@@ -95,6 +96,7 @@ export function syncEconomyViews(
   const territory = targets.alertVisibility ?? new Uint8Array(world.provinces.length);
   const owners = ownersArray({ eco, tribes, vis: territory });
   targets.hud.update(eco, world, tick, tribes, armyWarriors, owners, settlers, clock?.history);
+  targets.bar.updateEra(eraOf(eco.research?.completed ?? {}));
   targets.bar.updateWars(tribes, eco.monthsRun, world.params.seed);
   targets.side.updateEconomy(eco, world, settlers, tribes, owners, clock?.history);
   targets.tribeWindow.update(eco, tribes, world, armies);
