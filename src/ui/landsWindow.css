@@ -1,0 +1,37 @@
+.side-panel.side-panel--lands {
+  width: min(760px, calc(100vw - 74px));
+  max-width: calc(100vw - 74px);
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.side-panel--lands > .side-panel__title { display: none; }
+.lands { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: var(--sp-3); align-items: start; }
+.lands__header, .lands__summary { grid-column: 1 / -1; }
+.lands__header { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--line-soft); padding-bottom: var(--sp-2); }
+.lands__header h2, .lands h3, .lands h4, .lands p { margin: 0; }
+.lands h3 { font-size: var(--fs-m); }
+.lands h4 { font-size: var(--fs-s); }
+.lands__summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-1) var(--sp-3); }
+.lands__summary > p { grid-column: 1 / -1; }
+.lands__line { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--sp-1); border-bottom: 1px solid var(--line-soft); padding-block: 2px; }
+.lands__column, .lands__details, .lands__fields, .lands__field, .lands__list, .lands__journey { min-width: 0; display: grid; gap: var(--sp-1); align-content: start; }
+.lands__column { gap: var(--sp-2); }
+.lands__column + .lands__column { border-left: 1px solid var(--line-soft); padding-left: var(--sp-3); }
+.lands__input { box-sizing: border-box; max-width: 100%; width: 100%; background: var(--panel-solid); color: inherit; border: 1px solid var(--line); font: inherit; padding: var(--sp-1); }
+.lands__land { display: grid; text-align: left; gap: 2px; border-left: 3px solid var(--accent); }
+.lands__land[data-control="medium"] { border-left-color: #a18b55; }
+.lands__land[data-control="low"] { border-left-color: var(--warning); }
+.lands__land[aria-pressed="true"] { border-color: var(--accent); background: var(--hover); }
+.lands__note { font-size: var(--fs-s); color: var(--text-dim); }
+.lands__warning { color: var(--warning); font-size: var(--fs-s); }
+.lands__dialog, .lands__journey { border: 1px solid var(--line); padding: var(--sp-2); }
+.lands__dialog { display: grid; gap: var(--sp-2); }
+.lands [hidden] { display: none; }
+.lands__actions { display: flex; flex-wrap: wrap; gap: var(--sp-1); }
+.lands__confirm { display: flex; align-items: start; gap: var(--sp-1); }
+.lands__confirm input { flex: 0 0 auto; accent-color: var(--accent); }
+@media (max-width: 700px) {
+  .lands { grid-template-columns: minmax(0, 1fr); }
+  .lands__column + .lands__column { border-left: 0; padding-left: 0; border-top: 1px solid var(--line-soft); padding-top: var(--sp-2); }
+}

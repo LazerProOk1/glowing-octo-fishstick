@@ -58,7 +58,7 @@ export function landsModel(state: LandsState) {
     if (famine) reasons.push({ kind: 'famine', delta: -3 });
     if (blocked.has(p.id)) reasons.push({ kind: 'contested', delta: -5 });
     const output = report(world, p, eco.season, 0, false, eco.unrest ?? false, provinceModifiers(eco, world, p));
-    const lastCapture = eco.events.findLast(e => e.kind === 'provinceCaptured' && e.province === p.id);
+    const lastCapture = [...eco.events].reverse().find(e => e.kind === 'provinceCaptured' && e.province === p.id);
     return { ...entry, name: provinceName(eco.seed, p.id), capital: p.id === capital, population: p.pop, cap: output.cap,
       control, change: controlOf(nextById.get(p.id)!) - control, reasons, production: productionPercent(p),
       distancePenalty: entry.distance === null ? 3 : entry.distance >= 7 ? 2 : entry.distance >= 4 ? 1 : 0,
