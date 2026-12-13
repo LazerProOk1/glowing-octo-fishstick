@@ -11,14 +11,16 @@ import { stepConstruction, type BuildOrder } from './construction';
 import type { ChoiceMonths, PendingChoice } from './choices';
 import { governanceUpkeep, productionPercent, updateControl } from './governance';
 import { MAX_EVENTS, type GameEvent } from './events';
-import { findAuthority, FLINT_PERCENT, hasFlint } from './finds';
+import { findAuthority, hasFlint } from './finds';
 import { checkGoals, type GoalId } from './goals';
 import { applyMigration } from './migration';
 import { diseaseChance, famineOf, monthlyPop, starvationLosses } from './populationGrowth';
 export { diseaseChance, DISEASE_CHANCE, famineOf, growthTenths, monthlyPop, starvationLosses } from './populationGrowth';
 import { seasonOfMonth, type Season } from './seasons';
-import { defaultWay, WAY_SEASON_PERCENT } from './ways';
+import { defaultWay } from './ways';
 import { economyModifiers, economySpoilage, prestigeResearchIncome, provinceModifiers } from './tech/economyEffects';
+import { FOOD_PER_PERSON, report, type ProvinceReport } from './provinceReport';
+export { FOOD_PER_PERSON, WATER_CAPACITY, report, provinceReport, type ProvinceReport } from './provinceReport';
 import type { ResearchState } from './tech/state';
 
 export { canBuild, startBuilding, type BuildError } from './buildings';
@@ -104,18 +106,6 @@ export interface Economy {
   lastContactMonth?: number;
 }
 
-export interface ProvinceReport {
-  id: number;
-  pop: number;
-  cap: number;
-  foodWorkers: number;
-  otherWorkers: number;
-  produce: Flow;
-  eat: number;
-  season: Season;
-}
-
-export const FOOD_PER_PERSON = 100;
 export function authorityCap(eco: Pick<Economy, 'provinces'>): number { return 5000 + 1000 * eco.provinces.length; }
 /** @deprecated Legacy count-only estimate; use governanceUpkeep for live decisions. */
 export function authorityUpkeep(provinces: number): number {
@@ -124,8 +114,6 @@ export function authorityUpkeep(provinces: number): number {
 }
 const TOWN_TIER_THRESHOLDS = [60, 150] as const;
 const START_POP = [90, 40, 30] as const;
-/** Food workers are sized to feed everyone at the base yield, before seasonal or building changes. */
-const FOOD_TARGET_PERCENT = 100;
 const DISEASE_DEATHS_PERCENT = 8;
 
 export function currentSeason(tick: number): Season {
@@ -218,75 +206,6 @@ export function builtFoodCap(eco: Economy): number {
 
 export function foodCap(eco: Economy): number {
   return 50000 + 600 * totalPop(eco) + builtFoodCap(eco);
-}
-
-/** Extra capacity of a province on a coast or lake. */
-export const WATER_CAPACITY = 40;
-
-export function report(
-  world: World, provinceEco: ProvinceEco, season: Season, elapsed = 0, flint = false, unrest = false,
-  research?: Pick<ReturnType<typeof provinceModifiers>, 'foodOutput' | 'materialOutput'>,
-): ProvinceReport {
-  const { id, pop, slots, way, settling = 0, retrain = 0 } = provinceEco;
-  const province = world.provinces[id]!;
-  const economy = world.biomes.find((biome) => biome.id === province.biome)?.economy;
-  const waterside = province.coastal || province.lakeside;
-  const baseCap = (economy?.capacity ?? 0) + (waterside ? WATER_CAPACITY : 0);
-  const foodYield = (economy?.food ?? 0) + (waterside ? 20 : 0);
-  const foodWorkers = way === null ? 0 : foodYield === 0
-    ? pop : Math.min(pop, Math.ceil(pop * FOOD_TARGET_PERCENT / foodYield));
-  const otherWorkers = pop - foodWorkers;
-  const woodYield = economy?.wood ?? 0;
-  const stoneYield = economy?.stone ?? 0;
-  const otherYield = woodYield + stoneYield;
-  const woodWorkers = otherYield === 0 ? 0 : Math.floor(otherWorkers * woodYield / otherYield);
-  const wayPercent = way === null ? 0 : WAY_SEASON_PERCENT[way][season];
-  let foodPercent = 100 + (research?.foodOutput ?? 0);
-  let woodPercent = 100 + (flint ? FLINT_PERCENT : 0) + (research?.materialOutput ?? 0);
-  let stonePercent = woodPercent;
-  let stoneFlat = 0;
-  let capacityPercent = 100;
-  for (const slot of slots) {
-    if (slot?.monthsLeft !== 0) continue;
-    const def = buildingDef(slot.building);
-    foodPercent += def.foodPercent;
-    woodPercent += def.woodPercent;
-    stonePercent += def.stonePercent;
-    if (stoneYield > 0) stoneFlat += def.stoneFlat;
-    capacityPercent += def.capacityPercent;
-  }
-  const productionDivisor = settling > elapsed ? 2 : 1;
-  const foodDivisor = settling > elapsed || retrain > elapsed ? 2 : 1;
-  const produce = {
-    food: Math.floor(foodWorkers * foodYield * wayPercent * foodPercent / (10_000 * foodDivisor)),
-    wood: Math.floor(woodWorkers * Math.floor(woodYield * woodPercent / 100) / productionDivisor),
-    stone: Math.floor(((otherWorkers - woodWorkers) * Math.floor(stoneYield * stonePercent / 100) + Math.floor(stoneFlat * (100 + (research?.materialOutput ?? 0)) / 100))
-      / productionDivisor),
-  };
-  const control = productionPercent(provinceEco);
-  produce.food = Math.floor(produce.food * control / 100);
-  produce.wood = Math.floor(produce.wood * control / 100);
-  produce.stone = Math.floor(produce.stone * control / 100);
-  if (unrest) {
-    produce.food = Math.floor(produce.food * 90 / 100);
-    produce.wood = Math.floor(produce.wood * 80 / 100);
-    produce.stone = Math.floor(produce.stone * 80 / 100);
-  }
-  return {
-    id,
-    pop,
-    cap: Math.floor(baseCap * capacityPercent / 100),
-    foodWorkers,
-    otherWorkers,
-    produce,
-    eat: pop * FOOD_PER_PERSON,
-    season,
-  };
-}
-
-export function provinceReport(eco: Economy, world: World, id: number): ProvinceReport | null {
-  const province = eco.provinces.find((p) => p.id === id);
-  return province ? report(world, province, eco.season, 0, hasFlint(eco, world, id), eco.unrest, provinceModifiers(eco, world, province)) : null;
 }
 
 export function monthlyFood(
