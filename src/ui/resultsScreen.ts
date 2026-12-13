@@ -50,7 +50,7 @@ export class ResultsScreen {
     const actions = el('div', 'results__actions');
     const fresh = el('button', `ui-button${model.victory ? '' : ' ui-button--primary'}`, t('results.newGame'));
     fresh.type = 'button';
-    fresh.addEventListener('click', () => { this.close(); this.handlers.onNewGame(); });
+    fresh.addEventListener('click', () => this.handlers.onNewGame());
     actions.append(fresh);
     if (model.victory) {
       const go = el('button', 'ui-button ui-button--primary', t('results.continue'));
