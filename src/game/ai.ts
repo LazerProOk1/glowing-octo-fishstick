@@ -104,30 +104,38 @@ export function stepTribes(
     return changed ? advanced : tribes;
   }
   const warriorsByOwner = monthly && armies && armies.length > 0 ? armyWarriorsByOwner(armies) : undefined;
-  const owners = ownersArray({ eco, tribes, vis });
-  // Treat active reservations as player claims in this local AI map, including arrivals already underway.
-  for (const { reservations } of tribes) {
-    if (!reservations) continue;
-    for (const [key, expiry] of Object.entries(reservations)) {
-      const id = Number(key);
-      if (expiry > eco.monthsRun && owners[id] === 0) owners[id] = 1;
+  // Allocate the world-sized ownership snapshot only on an actual arrival or monthly decision.
+  let ownerMap: Int16Array | undefined;
+  const getOwners = (): Int16Array => {
+    if (ownerMap) return ownerMap;
+    const owners = ownersArray({ eco, tribes, vis });
+    // Active reservations are treated as player claims in this local map.
+    for (const { reservations } of tribes) {
+      if (!reservations) continue;
+      for (const [key, expiry] of Object.entries(reservations)) {
+        const id = Number(key);
+        if (expiry > eco.monthsRun && owners[id] === 0) owners[id] = 1;
+      }
     }
-  }
+    ownerMap = owners;
+    return owners;
+  };
   const moved = tribes.map((tribe) => {
     // Returning warriors are stepped daily by armySession for every owner.
     const economy = monthly
       ? stepEconomy(tribe.eco, world, tick, false, warriorsByOwner?.get(tribe.id) ?? 0, tribe.growthBonus ?? 0, hostile(tribe.id))
       : daily(tribe);
     if (tribe.settlers.length === 0) return economy !== tribe.eco ? { ...tribe, eco: economy } : tribe;
-    const known = startVisibility(world, economy.provinces.map(({ id }) => id));
-    const result = stepTribeSettlers(economy, world, known, tribe.settlers, tick, owners);
+    const known = () => startVisibility(world, economy.provinces.map(({ id }) => id));
+    const result = stepTribeSettlers(economy, world, known, tribe.settlers, tick, getOwners);
     for (let i = economy.provinces.length; i < result.eco.provinces.length; i++) {
-      owners[result.eco.provinces[i]!.id] = tribe.id;
+      getOwners()[result.eco.provinces[i]!.id] = tribe.id;
     }
     return { ...tribe, eco: result.eco, settlers: result.groups };
   });
   if (!monthly) return moved;
 
+  const owners = getOwners();
   const reserved = new Set(settlers.map(({ target }) => target));
   for (const tribe of moved) for (const { target } of tribe.settlers) reserved.add(target);
   const nearCapital = new Set<number>();

@@ -9,6 +9,7 @@ import { newEconomy, type Economy } from '../../src/game/economy';
 import { governance, strengthenControl } from '../../src/game/governance';
 import { orderWorldRelocation } from '../../src/game/relocationWorld';
 import { newScouts } from '../../src/game/scouts';
+import { settlerDays, stepTribeSettlers, type Settlers } from '../../src/game/settlers';
 import { stepDay, type DayState } from '../../src/ui/sessionStep';
 import { newResearch } from '../../src/game/tech/state';
 import type { Tribe } from '../../src/game/tribes';
@@ -113,6 +114,27 @@ describe('AI recovery and shared commands', () => {
     const base = newEconomy(world, [0]);
     const eco = { ...base, wood: 10_000, provinces: base.provinces.map(p => ({ ...p, pop: 9 })) };
     expect(planConstruction(eco, world, governance(eco, world), new Set(), 31, 0)).toBe(eco);
+  });
+
+  it('does not allocate arrival snapshots while an AI settler is still travelling', () => {
+    const world = line(4);
+    const eco = newEconomy(world, [0]);
+    const group = { home: 0, province: 0, next: 1, progress: 0, path: [], target: 1 };
+    let reads = 0;
+    const vis = () => { reads++; return startVisibility(world, [0]); };
+    const owners = () => { reads++; return Int16Array.of(2, 0, 0, 0); };
+    const days = settlerDays(world, 1);
+    let groups: Settlers[] = [group];
+    for (let tick = 1; tick < days; tick++) {
+      const result = stepTribeSettlers(eco, world, vis, groups, tick, owners);
+      expect(result.eco).toBe(eco);
+      expect(reads).toBe(0);
+      groups = result.groups;
+    }
+    const arrived = stepTribeSettlers(eco, world, vis, groups, days, owners);
+    expect(reads).toBe(2);
+    expect(arrived.groups).toEqual([]);
+    expect(arrived.eco.provinces.map(p => p.id)).toEqual([0, 1]);
   });
 
   it('orders a safe evacuation no more often than every third month and pays exactly the shared costs', () => {

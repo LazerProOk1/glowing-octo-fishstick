@@ -111,7 +111,7 @@ export function stepConstruction(
   eco: ConstructionEconomy, tick: number, player = true, contested: ReadonlySet<number> = new Set(),
 ): ConstructionEconomy {
   if (tick <= 0 || !eco.constructionQueue?.length) return eco;
-  const crews = constructionCrews(eco, contested);
+  const crews = eco.constructionQueue.length === 1 ? 1 : constructionCrews(eco, contested);
   const busy = new Set<number>();
   const queue: BuildOrder[] = [];
   const events: GameEvent[] = [];
