@@ -79,12 +79,12 @@ export function layoutArmies(
     if (group.some((view) => view.battle !== null)) battles.push(from);
     group.forEach((view, i) => {
       const next = view.path[0];
-      const t = view.battle === null && next !== undefined ? Math.max(0, Math.min(1, view.progress)) : 0;
+      const step = view.battle === null && next !== undefined ? Math.max(0, Math.min(1, view.progress)) : 0;
       const to = next !== undefined ? centre(world, next) : from;
       figures.push({
         id: view.id,
-        x: from.x + (to.x - from.x) * t,
-        y: from.y + (to.y - from.y) * t,
+        x: from.x + (to.x - from.x) * step,
+        y: from.y + (to.y - from.y) * step,
         ink: colours(view.owner),
         warriors: view.warriors,
         badge: t('army.mapWarriors').replace('{n}', String(view.warriors)),
