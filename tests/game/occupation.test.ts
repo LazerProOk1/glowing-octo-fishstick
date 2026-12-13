@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { BASE_BIOMES } from '../../src/content/packs/base/biomes';
 import { OCCUPY_DAYS, armyViews, type Army } from '../../src/game/armies';
 import type { Battle } from '../../src/game/battles';
+import { queueBuilding } from '../../src/game/construction';
 import { newEconomy } from '../../src/game/economy';
 import { stepOccupation } from '../../src/game/occupation';
 import { ownersArray } from '../../src/game/owners';
@@ -72,6 +73,40 @@ describe('occupation, capture, tribe destruction and save v9', () => {
     expect(fighting.armies[0]?.occupyDays).toBe(0);
     const restarted = stepOccupation({ ...input, armies: [{ ...fighting.armies[0]!, battle: null }] });
     expect(restarted.armies[0]?.occupyDays).toBe(1);
+  });
+
+  it('a captured province drops its queued construction without refund and arrives with captured control', () => {
+    const world = lineWorld();
+    const queued = queueBuilding({ ...newEconomy(world, [0, 1]), wood: 10_000 }, world, 1, 0, 'farm');
+    if (typeof queued === 'string') throw Error(queued);
+    const army: Army = {
+      id: 1, owner: 2, province: 1, warriors: 30, startWarriors: 30,
+      task: 'march', target: null, path: [], daysLeft: 0, battle: null, occupyDays: 19,
+    };
+    const res = stepOccupation({ eco: queued, tribes: [makeTribe(world, 2, [2, 3])], armies: [army], battles: [],
+      owners: Int16Array.of(1, 1, 2, 2), warCheck: () => true, tick: 20 });
+    expect(res.eco.constructionQueue).toEqual([]);
+    expect(res.eco.wood).toBe(queued.wood);
+    const captured = res.tribes[0]!.eco.provinces.find(p => p.id === 1)!;
+    expect(captured.slots[0]).toBeNull();
+    expect(captured).toMatchObject({ control: 40, lowControlMonths: 0 });
+  });
+
+  it('pauses the player’s construction daily in a province where an enemy army stands', () => {
+    const world = lineWorld();
+    let eco = { ...newEconomy(world, [0, 1]), wood: 10_000 };
+    for (const province of [1, 0]) {
+      const next = queueBuilding(eco, world, province, 0, 'farm');
+      if (typeof next === 'string') throw Error(next);
+      eco = next;
+    }
+    const enemy: Army = { id: 1, owner: 2, province: 1, warriors: 30, startWarriors: 30,
+      task: 'defend', target: null, path: [], daysLeft: 0, battle: null, occupyDays: 0 };
+    const state = { eco, vis: startVisibility(world, [0, 1]), scouts: newScouts(), settlers: [], tribes: [makeTribe(world, 2, [2, 3])] };
+    const contested = stepDay({ ...state, armies: [enemy] }, world, 2);
+    expect(contested.eco.constructionQueue?.map(o => [o.province, o.doneDays])).toEqual([[1, 0], [0, 1]]);
+    const peaceful = stepDay({ ...state, armies: [] }, world, 2);
+    expect(peaceful.eco.constructionQueue?.map(o => [o.province, o.doneDays])).toEqual([[1, 1], [0, 0]]);
   });
 
   it('captures an enemy province after 20 days, cuts pop by 10%, keeps slots/way, updates memory, and destroys empty tribes', () => {

@@ -4,6 +4,7 @@ import { isNeighbourChoiceId, type PendingChoice } from './choices';
 import type { Economy } from './economy';
 import { ARMY_EVENT_KINDS, validArmiesForWorld } from './occupation';
 import { relocationEventFits, validRelocationsForWorld } from './relocationSave';
+import { validConstructionForWorld, validMilitaryReturnsForWorld } from './saveConstruction';
 import type { RelationChoiceId, RelationEvent } from './relations';
 import type { GameSave } from './save';
 import { SETTLER_POP, settlerDays, type Settlers } from './settlers';
@@ -108,17 +109,8 @@ export function validSaveNeighboursForWorld(save: GameSave, world: World): boole
       return 'tribe' in event && known(event.tribe) && (!('other' in event) || (validTribeId(event.other) && known(event.other)));
     });
   };
-  const validReturns = (eco: Economy) => (eco.returningWarriors ?? []).every(r => {
-    if (!land(r.province) || !land(r.current ?? r.province)) return false;
-    let prev = r.current ?? r.province;
-    for (const id of r.path ?? []) {
-      if (!land(id) || !world.provinces[prev]?.neighbors.includes(id)) return false;
-      prev = id;
-    }
-    return !r.path?.length || prev === r.province;
-  });
   return validArmiesForWorld(save.armies, save.battles, world, byId) && fits(save.eco)
-    && validReturns(save.eco) && validRelocationsForWorld(save.eco, world, save.clock.tick)
+    && validMilitaryReturnsForWorld(save.eco, world) && validConstructionForWorld(save.eco, world) && validRelocationsForWorld(save.eco, world, save.clock.tick)
     && tribes.every(({ eco, wars, allies, warEnds }) =>
-      fits(eco) && validReturns(eco) && validRelocationsForWorld(eco, world, save.clock.tick) && [...(wars ?? []), ...(allies ?? []), ...Object.keys(warEnds ?? {}).map(Number)].every((id) => byId.has(id)));
+      fits(eco) && validMilitaryReturnsForWorld(eco, world) && validConstructionForWorld(eco, world) && validRelocationsForWorld(eco, world, save.clock.tick) && [...(wars ?? []), ...(allies ?? []), ...Object.keys(warEnds ?? {}).map(Number)].every((id) => byId.has(id)));
 }

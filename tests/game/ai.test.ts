@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BASE_BIOMES } from '../../src/content/packs/base/biomes';
 import { stepTribes } from '../../src/game/ai';
+import type { Army } from '../../src/game/armies';
 import { newEconomy, stepEconomy, totalPop } from '../../src/game/economy';
 import { settlerDays, type Settlers } from '../../src/game/settlers';
 import type { Tribe } from '../../src/game/tribes';
@@ -42,6 +43,24 @@ describe('neighbour AI', () => {
     expect(tribes[0]!.eco.monthsRun).toBe(1);
     expect(tribes[0]!.eco.events).toEqual([]);
     expect(vis).toEqual(new Uint8Array(world.provinces.length));
+  });
+
+  it('advances queued AI construction every day, pausing where a hostile army stands', () => {
+    const world = tiny([[[1, 2, 3]], [[0], 'forest'], [[0]], [[0]]]);
+    const player = newEconomy(world, [2]);
+    const vis = new Uint8Array(world.provinces.length);
+    let tribes = stepTribes([tribe(world, 2, 0)], world, player, vis, [], 31);
+    expect(tribes[0]!.eco.constructionQueue).toMatchObject([{ province: 0, slot: 0, building: 'granary', totalDays: 90, doneDays: 0 }]);
+    const army: Army = { id: 1, owner: 1, province: 0, warriors: 10, startWarriors: 10, task: 'defend',
+      target: null, path: [], daysLeft: 0, battle: null, occupyDays: 0 };
+    const atWar = [{ ...tribes[0]!, relation: 'war' as const }];
+    expect(stepTribes(atWar, world, player, vis, [], 32, [army])[0]!.eco.constructionQueue?.[0]?.doneDays).toBe(0);
+    for (let t = 32; t <= 60; t++) tribes = stepTribes(tribes, world, player, vis, [], t);
+    expect(tribes[0]!.eco.constructionQueue?.[0]?.doneDays).toBe(29);
+    expect(tribes[0]!.eco.provinces[0]!.slots[0]).toEqual({ building: 'granary', monthsLeft: 3 });
+    tribes = stepTribes(tribes, world, player, vis, [], 61);
+    expect(tribes[0]!.eco.constructionQueue?.[0]?.doneDays).toBe(30);
+    expect(tribes[0]!.eco.provinces[0]!.slots[0]).toEqual({ building: 'granary', monthsLeft: 2 });
   });
 
   it('prioritizes a shrine when a loyal compact nation approaches its capacity', () => {

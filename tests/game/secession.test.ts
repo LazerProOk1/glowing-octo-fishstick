@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BASE_BIOMES } from '../../src/content/packs/base/biomes';
+import { queueBuilding } from '../../src/game/construction';
 import { newEconomy, type Economy } from '../../src/game/economy';
 import { newScouts } from '../../src/game/scouts';
 import { newResearch, type ResearchState } from '../../src/game/tech/state';
@@ -69,6 +70,19 @@ describe('secession', () => {
       expect(kin.eco[resource]).toBe(Math.floor(eco[resource] * 20 / 190));
       expect(kin.eco[resource] + res.eco[resource]).toBe(eco[resource]);
     }
+  });
+
+  it('drops the seceding province’s queued construction without refund; the kin keeps only finished work', () => {
+    const world = graphWorld([[1], [0, 2], [1]]);
+    const base = withPops(world, [[0, 80], [1, 50], [2, 40]], { wood: 10_000 });
+    const queued = queueBuilding(base, world, 2, 0, 'farm');
+    if (typeof queued === 'string') throw Error(queued);
+    const eco = { ...queued, provinces: queued.provinces.map(p => p.id === 2 ? { ...p, control: 10, lowControlMonths: 3 } : p) };
+    const res = stepSecession(eco, [], world, 360);
+    expect(res.eco.constructionQueue).toEqual([]);
+    const kin = res.tribes[0]!.eco;
+    expect(kin.provinces[0]!.slots[0]).toBeNull();
+    expect(res.eco.wood + kin.wood).toBe(eco.wood);
   });
 
   it('never splits the capital, defers without IDs, and applies the same threshold to AI', () => {

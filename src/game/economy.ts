@@ -7,6 +7,7 @@ import type { MusterOrder } from './recruitment';
 import { otherMilitaryPeople } from './manpower';
 import { buildingDef, expandSlots, slotCount, type BuildingId } from './buildings';
 import { dateOfTick } from './calendar';
+import { stepConstruction, type BuildOrder } from './construction';
 import type { ChoiceMonths, PendingChoice } from './choices';
 import { governanceUpkeep, productionPercent, updateControl } from './governance';
 import { MAX_EVENTS, type GameEvent } from './events';
@@ -67,6 +68,7 @@ export interface FallenTribe {
 
 export interface Economy {
   research?: ResearchState;
+  constructionQueue?: BuildOrder[];
   provinces: ProvinceEco[];
   capitalId?: number;
   food: number;
@@ -338,13 +340,13 @@ function townTier(pop: number): 1 | 2 | 3 {
   return pop >= TOWN_TIER_THRESHOLDS[1] ? 3 : pop >= TOWN_TIER_THRESHOLDS[0] ? 2 : 1;
 }
 
-/** Runs on day 1 after tick 0, using the season of the month that just started. */
+/** Daily construction; production runs only on day 1 after tick 0. */
 export function stepEconomy(
   eco: Economy, world: World, tick: number, player = true, armyWarriors = 0, growthBonus = 0, contested?: ReadonlySet<number>,
 ): Economy {
   if (tick <= 0) return eco;
   const { day, month } = dateOfTick(tick);
-  if (day !== 1) return eco;
+  if (day !== 1) return stepConstruction(eco, tick, player, contested);
   const season = seasonOfMonth(month);
   const rawAuthority = monthlyAuthority(eco, world);
   const unrest = rawAuthority < 0;
@@ -396,8 +398,8 @@ export function stepEconomy(
   for (const province of provinces) {
     province.slots = expandSlots(province.slots, world.provinces[province.id]!.cellCount, province.pop);
     if (!province.slots.some((slot) => slot && slot.monthsLeft > 0)) continue;
-    province.slots = province.slots.map((slot) => {
-      if (!slot || slot.monthsLeft === 0) return slot;
+    province.slots = province.slots.map((slot, index) => {
+      if (!slot || slot.monthsLeft === 0 || eco.constructionQueue?.some(o => o.province === province.id && o.slot === index)) return slot;
       const monthsLeft = slot.monthsLeft - 1;
       if (player && monthsLeft === 0) events.push({ kind: 'built', tick, province: province.id, building: slot.building });
       return { ...slot, monthsLeft };
@@ -433,11 +435,11 @@ export function stepEconomy(
     food: next.food - eco.food, wood: next.wood - eco.wood, stone: next.stone - eco.stone,
     authority: next.authority - eco.authority, spoiled,
   };
-  if (!player) return next;
+  if (!player) return stepConstruction(next, tick, false, contested);
   for (const p of next.provinces) {
     const before = eco.provinces.find(q => q.id === p.id)!;
     if ((before.control ?? 100) >= 20 && (p.control ?? 100) < 20) events.push({ kind: 'controlWarning', tick, province: p.id });
   }
   const goals = checkGoals(next, world, tick);
-  return pushEvents(goals.eco, [...events, ...goals.events]);
+  return stepConstruction(pushEvents(goals.eco, [...events, ...goals.events]), tick, true, contested);
 }

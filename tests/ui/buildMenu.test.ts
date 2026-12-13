@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { BUILDINGS } from '../../src/game/buildings';
 import { newEconomy, startBuilding, type Slot } from '../../src/game/economy';
+import { newResearch } from '../../src/game/tech/state';
 import { t } from '../../src/i18n/ru';
 import { defaultParams } from '../../src/sim/world/params';
 import type { World } from '../../src/sim/world/types';
 import { buildingSlotModel, buildMenuModel, granaryGuide } from '../../src/ui/buildMenu';
 
 const world = {
-  params: defaultParams('construction'), provinces: [{ id: 0, cellCount: 300 }], biomes: [],
+  params: defaultParams('construction'), provinces: [{ id: 0, cellCount: 300, isLand: true }], biomes: [],
 } as unknown as World;
 
 describe('buildMenuModel', () => {
@@ -43,6 +44,30 @@ describe('buildMenuModel', () => {
     expect(buildMenuModel(economy, world, 0, 1)?.map(({ reason }) => reason)).toEqual(
       BUILDINGS.map(() => t('build.busy')),
     );
+  });
+
+  it('shows the actual research-adjusted price and exact shortage', () => {
+    const economy = { ...newEconomy(world, [0]), wood: 3799,
+      research: { ...newResearch(), completed: { B02: 1 } } };
+    const menu = buildMenuModel(economy, world, 0, 0);
+    expect(menu?.find(c => c.id === 'farm')).toMatchObject({
+      cost: t('build.wood').replace('{n}', '38'),
+      reason: t('build.needWood').replace('{n}', '0,01'),
+    });
+    expect(menu?.find(c => c.id === 'granary')?.cost).toBe(t('build.wood').replace('{n}', '47,5'));
+    const funded = { ...economy, wood: 3800 };
+    expect(buildMenuModel(funded, world, 0, 0)?.find(c => c.id === 'farm')?.reason).toBeNull();
+    const result = startBuilding(funded, world, 0, 0, 'farm');
+    if (typeof result === 'string') throw new Error(result);
+    expect(result.wood).toBe(0);
+  });
+
+  it('does not offer construction in a water province even if its id appears in economy state', () => {
+    const economy = newEconomy(world, [0]);
+    const water = { ...world, provinces: [{ ...world.provinces[0]!, isLand: false }] };
+    expect(buildMenuModel(economy, water, 0, 0)).toBeNull();
+    expect(granaryGuide(economy, water)).toBeNull();
+    expect(startBuilding(economy, water, 0, 0, 'farm')).toBe('notOwn');
   });
 
   it('does not show a menu for occupied slots, invalid slots, or provinces the player does not own', () => {

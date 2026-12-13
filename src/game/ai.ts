@@ -2,7 +2,8 @@ import type { World } from '../sim/world/types';
 import type { Army } from './armies';
 import { buildWarCheck } from './armyPath';
 import { capitalOf, controlOf, governance, projectedSettlementLoad, strengthenControl } from './governance';
-import { buildingDef, startBuilding, type BuildingId } from './buildings';
+import { buildingDef, type BuildingId } from './buildings';
+import { queueBuilding, stepConstruction } from './construction';
 import { dateOfTick } from './calendar';
 import { FOOD_PER_PERSON, WATER_CAPACITY, authorityCap, stepEconomy, totalPop, type Economy } from './economy';
 import { holdFeast } from './feast';
@@ -34,7 +35,7 @@ function build(eco: Economy, world: World): Economy {
       if (slots.some((slot) => slot?.building === building)) continue;
       const slot = slots.indexOf(null);
       if (slot === -1) continue;
-      const result = startBuilding(eco, world, id, slot, building);
+      const result = queueBuilding(eco, world, id, slot, building);
       if (typeof result !== 'string') return result;
     }
   }
@@ -89,7 +90,22 @@ export function stepTribes(
 ): Tribe[] {
   if (tick <= 0 || tribes.length === 0) return tribes;
   const monthly = dateOfTick(tick).day === 1;
-  if (!monthly && !tribes.some((tribe) => tribe.settlers.length > 0)) return tribes;
+  let warCheck: ((a: number, b: number) => boolean) | undefined;
+  const hostile = (owner: number): Set<number> => {
+    if (!armies?.length) return new Set();
+    const atWar = warCheck ??= buildWarCheck(tribes);
+    return new Set(armies.filter(a => a.warriors > 0 && atWar(a.owner, owner)).map(a => a.province));
+  };
+  // Production is monthly; construction advances daily for AI as for the player.
+  const daily = (tribe: Tribe): Economy => tribe.eco.constructionQueue?.length
+    ? stepConstruction(tribe.eco, tick, false, hostile(tribe.id)) : tribe.eco;
+  if (!monthly && !tribes.some((tribe) => tribe.settlers.length > 0)) {
+    if (!tribes.some(tribe => tribe.eco.constructionQueue?.length)) return tribes;
+    return tribes.map(tribe => {
+      const next = daily(tribe);
+      return next === tribe.eco ? tribe : { ...tribe, eco: next };
+    });
+  }
   const warriorsByOwner = monthly && armies && armies.length > 0 ? armyWarriorsByOwner(armies) : undefined;
   const owners = ownersArray({ eco, tribes, vis });
   // Treat active reservations as player claims in this local AI map, including arrivals already underway.
@@ -100,12 +116,11 @@ export function stepTribes(
       if (expiry > eco.monthsRun && owners[id] === 0) owners[id] = 1;
     }
   }
-  const atWar = buildWarCheck(tribes);
   const moved = tribes.map((tribe) => {
     // Returning warriors are stepped daily by armySession for every owner.
     const economy = monthly
-      ? stepEconomy(tribe.eco, world, tick, false, warriorsByOwner?.get(tribe.id) ?? 0, tribe.growthBonus ?? 0, new Set((armies ?? []).filter(a => a.warriors > 0 && atWar(a.owner, tribe.id)).map(a => a.province)))
-      : tribe.eco;
+      ? stepEconomy(tribe.eco, world, tick, false, warriorsByOwner?.get(tribe.id) ?? 0, tribe.growthBonus ?? 0, hostile(tribe.id))
+      : daily(tribe);
     if (tribe.settlers.length === 0) return economy !== tribe.eco ? { ...tribe, eco: economy } : tribe;
     const known = startVisibility(world, economy.provinces.map(({ id }) => id));
     const result = stepTribeSettlers(economy, world, known, tribe.settlers, tick, owners);
@@ -123,7 +138,7 @@ export function stepTribes(
   if (capital !== undefined) landWithin(world, [capital], CAPITAL_PRESSURE_RADIUS, (id) => nearCapital.add(id));
   return moved.map((tribe) => {
     let economy = build(tribe.eco, world);
-    const contested = new Set((armies ?? []).filter(a => a.warriors > 0 && atWar(a.owner, tribe.id)).map(a => a.province));
+    const contested = hostile(tribe.id);
     const troubled = [...economy.provinces].sort((a, b) => controlOf(a) - controlOf(b) || a.id - b.id);
     for (const p of troubled) {
       if (controlOf(p) >= 70 || economy.authority < MIN_SETTLER_AUTHORITY) break;

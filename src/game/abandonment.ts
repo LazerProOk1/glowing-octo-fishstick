@@ -3,6 +3,7 @@ import type { Army } from './armies';
 import { buildWarCheck } from './armyPath';
 import type { Battle } from './battles';
 import { pushEvents, type Economy } from './economy';
+import { cancelConstruction } from './construction';
 import { capitalOf } from './governance';
 import { cancelMuster } from './recruitment';
 import type { Settlers } from './settlers';
@@ -39,6 +40,8 @@ export function abandonProvince(state: AbandonState, world: World, owner: number
     : { eco: state.eco, tribes: [...tribes.map(t => t.id === owner ? { ...t, eco: updated, settlers: groups } : t), ...children], settlers: [...state.settlers] };
   let paid: Economy = { ...eco, authority: eco.authority - ABANDON_AUTHORITY };
   for (const order of eco.musterOrders ?? []) if (order.province === province) paid = cancelMuster(paid, order.id);
+  // Voluntary loss is a cancel: unfinished work stops and its unused share is refunded before the land goes.
+  for (const order of eco.constructionQueue ?? []) if (order.province === province) paid = cancelConstruction(paid, order.id);
   if (p.pop > 0 || paid.returningWarriors?.some(r => r.province === province)) {
     const split = releaseProvince(paid, owner, province, tribes, world, usedTerritoryIds(state.eco, tribes), settlers, 0, true);
     if (!split) return 'noTribeId';

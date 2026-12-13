@@ -1,6 +1,7 @@
 import type { World } from '../sim/world/types';
 import { newEconomy, totalPop, type Economy } from './economy';
 import { independentControl } from './governance';
+import { dropConstructionIn } from './construction';
 import { cancelMuster } from './recruitment';
 import { inheritResearch } from './tech/state';
 import type { Settlers } from './settlers';
@@ -61,7 +62,8 @@ export function releaseProvince(eco: Economy, parent: number, province: number, 
   };
   return {
     child, settlers: settlers.filter(g => g.home !== p.id),
-    eco: { ...eco, provinces: eco.provinces.filter(q => q.id !== p.id),
+    // Lost land drops its queued work without refund; the child keeps only finished buildings.
+    eco: { ...dropConstructionIn(eco, new Set([p.id])), provinces: eco.provinces.filter(q => q.id !== p.id),
       food: eco.food - food, wood: eco.wood - wood, stone: eco.stone - stone,
       pending: eco.pending?.province === p.id ? null : eco.pending,
       ...(eco.returningWarriors ? { returningWarriors: eco.returningWarriors.filter(r => r.province !== p.id) } : {}) },
