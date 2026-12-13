@@ -53,11 +53,12 @@ export function scoutChips(eco: Economy, province: number): Chip[] {
 export function settleChips(eco: Economy, province: number): Chip[] {
   const pop = eco.provinces.find(({ id }) => id === province)?.pop ?? 0;
   const costs = settlerCosts(eco);
+  const have = (stock: number, cost: number): number => cost % 100 === 0 ? whole(stock) : stock / 100;
   return [
     chip('people', SETTLER_POP, pop - SETTLERS_LEFT_BEHIND),
-    chip('food', costs.food / 100, eco.food / 100),
-    chip('wood', costs.wood / 100, eco.wood / 100),
-    chip('authority', costs.authority / 100, eco.authority / 100),
+    chip('food', costs.food / 100, have(eco.food, costs.food)),
+    chip('wood', costs.wood / 100, have(eco.wood, costs.wood)),
+    chip('authority', costs.authority / 100, have(eco.authority, costs.authority)),
   ];
 }
 
