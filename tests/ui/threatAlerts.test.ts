@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { BASE_BIOMES } from '../../src/content/packs/base/biomes';
 import type { Army } from '../../src/game/armies';
 import { newClock, SPEEDS } from '../../src/game/clock';
-import { newEconomy } from '../../src/game/economy';
+import { foodProjection, newEconomy } from '../../src/game/economy';
 import { newScouts } from '../../src/game/scouts';
 import type { Tribe } from '../../src/game/tribes';
 import { EXPLORED, startVisibility } from '../../src/game/visibility';
@@ -94,11 +94,13 @@ it('can pause for newly imminent shortages even at x30, without pausing again du
 it('warns about a future winter shortage without consuming the optional imminent-risk pause', () => {
   const monitor = new ThreatMonitor();
   monitor.pauseFood = true;
-  const eco = { ...state.eco, food: 30_000, provinces: state.eco.provinces.map(p => ({ ...p, way: 'fields' as const })) };
-  // November: food is sufficient without payments but a known outgoing payment empties it.
-  const tribute = { ...tribe, relation: 'peace' as const, tribute: { payer: 'player' as const, food: 30_000, until: 12 } };
-  expect(monitor.check({ ...state, eco, armies: [], tribes: [tribute] }, world, 245)).toBe(true);
-  expect(monitor.foodWarning).toContain('Зимний минимум: 0 в декабре');
+  const eco = { ...state.eco, monthsRun: 5, food: 100_000, provinces: state.eco.provinces.map(p => ({ ...p, way: null })) };
+  const tribute = { ...tribe, relation: 'peace' as const, tribute: { payer: 'player' as const, food: 3_000, until: 12 } };
+  // August: the first shortage is still more than three months away.
+  expect(monitor.check({ ...state, eco, armies: [], tribes: [tribute] }, world, 153)).toBe(false);
+  expect(monitor.foodWarning).toContain('Зимний минимум: 0 в феврале');
   expect(monitor.foodWarning).toContain('дани');
-  expect(monitor.check({ ...state, eco, armies: [], tribes: [tribute] }, world, 246)).toBe(false);
+  const november = { ...eco, monthsRun: 8, food: foodProjection(eco, world, 153, 3, 0, [3000, 3000, 3000])[2]! };
+  expect(monitor.check({ ...state, eco: november, armies: [], tribes: [tribute] }, world, 245)).toBe(true);
+  expect(monitor.check({ ...state, eco: november, armies: [], tribes: [tribute] }, world, 246)).toBe(false);
 });

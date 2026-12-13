@@ -54,6 +54,7 @@ export function lineLabel(line: BreakdownLine): string {
     case 'crowd': return countText('bd.crowd', line);
     case 'eat': return countText('bd.eat', line);
     case 'spoil': return countText('bd.spoil', line);
+    case 'tributeFood': return t('bd.tributeFood');
     case 'unmet': return countText('bd.unmet', line);
     case 'flint': return t('bd.flint');
     case 'unrest': return countText('bd.unrest', line);

@@ -109,7 +109,14 @@ export function resourceBarModel(eco: Economy, world?: World, tick = 0, armyWarr
   const travelNote = travelling > 0 ? t('resource.populationTravel').replace('{settled}', formatInt(settled))
     .replace('{travelling}', formatInt(travelling)) : '';
   const value = formatBarInt(population);
-  const breakdown = world ? monthBreakdown(eco, world, tick, armyWarriors) : null;
+  const payments = world ? playerFoodPayments(tribes, eco.monthsRun) : undefined;
+  const production = world ? monthBreakdown(eco, world, tick, armyWarriors) : null;
+  // Tribute is collected after production, spoilage and the storage limit.
+  const paid = production ? Math.min(Math.max(0, eco.food + production.food.total), payments?.[0] ?? 0) : 0;
+  const breakdown = production && paid > 0 ? {
+    ...production,
+    food: { total: production.food.total - paid, lines: [...production.food.lines, { key: 'tributeFood', amount: -paid }] },
+  } : production;
   const nextMonth = dateOfTick(tick).month % 12;
   return [
     {
@@ -125,7 +132,7 @@ export function resourceBarModel(eco: Economy, world?: World, tick = 0, armyWarr
       const title = (food ? t('resource.foodTitle') : t('resource.monthlyTitle'))
         .replace('{label}', label)
         .replace('{delta}', delta || '0');
-      const forecast = food && world ? foodForecastModel(eco, world, tick, armyWarriors, playerFoodPayments(tribes, eco.monthsRun)) : null;
+      const forecast = food && world ? foodForecastModel(eco, world, tick, armyWarriors, payments) : null;
       const wholeAmount = Math.floor(eco[resource] / 100);
       const stockCap = food ? foodCap(eco) : materialCap(eco);
       const wholeCap = Math.floor(stockCap / 100);

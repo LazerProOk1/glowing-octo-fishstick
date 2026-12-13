@@ -125,7 +125,7 @@ describe('food and growth parity', () => {
     const base = line(6);
     const world = { ...base, adjacency: [], edgesOf: base.provinces.map(() => []),
       provinces: base.provinces.map(p => ({ ...p, biome: p.id < 3 ? 'taiga' : 'plains',
-        coastal: true, neighbors: p.neighbors.filter(id => (id < 3) === (p.id < 3)) })) };
+        coastal: false, neighbors: p.neighbors.filter(id => (id < 3) === (p.id < 3)) })) };
     expect(hasSafeStartingFood(newEconomy(world, [0, 1, 2]), world)).toBe(false);
     expect(hasSafeStartingFood(newEconomy(world, [3, 4, 5]), world)).toBe(true);
     for (let i = 0; i < 12; i++) {

@@ -242,3 +242,15 @@ describe('resourceBarModel hover cards', () => {
     expect(wood.card!.total?.amount).toBe('−16');
   });
 });
+
+
+it('includes the outgoing food tribute in the next-month breakdown and forecast', () => {
+  const eco = { ...start, food: 100_000 };
+  const tribe = {
+    id: 2, name: 'test', colour: 0, eco: start, settlers: [], kin: false, parent: null,
+    attitude: 0, met: true, lastGiftMonth: -99, tribute: { payer: 'player' as const, food: 3000, until: 2 },
+  };
+  const food = resourceBarModel(eco, world, 0, 0, [], [tribe]).find(c => c.resource === 'food')!;
+  expect(food.card?.rows).toContainEqual({ label: 'Дань по действующим договорам', amount: '−30', tone: 'negative' });
+  expect(food.card?.note).toContain('Учтена исходящая дань');
+});
