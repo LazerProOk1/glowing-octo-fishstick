@@ -6,7 +6,14 @@ import type { GoalId } from './goals';
 import type { DefeatReason, VictoryReason } from './outcome';
 import type { RelationChoiceId, RelationEvent } from './relations';
 
+import type { EraId, TechId } from '../content/technologies';
+import type { ResearchMilestoneId } from './tech/state';
+
 export type GameEvent =
+  | { kind: 'technologyCompleted'; tick: number; technology: TechId }
+  | { kind: 'eraAdvanced'; tick: number; era: EraId; technology: TechId }
+  | { kind: 'knownTribeEraAdvanced'; tick: number; tribe: number; era: EraId }
+  | { kind: 'researchFocusAvailable'; tick: number; source: ResearchMilestoneId }
   | { kind: 'winterStarts' | 'springStarts'; tick: number }
   | { kind: 'unrestStarts' | 'unrestEnds'; tick: number }
   | { kind: 'famine'; tick: number; deaths: number }
