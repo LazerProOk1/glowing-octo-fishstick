@@ -1,5 +1,6 @@
 import { stepTribes } from '../game/ai';
 import { buildWarCheck, type Army } from '../game/armies';
+import { dateOfTick } from '../game/calendar';
 import { stepArmyAi } from '../game/armyAi';
 import type { Battle } from '../game/battles';
 import { rollChoice } from '../game/choices';
@@ -55,8 +56,8 @@ export function stepDay(
   const previousTribes = tribes;
   const month = eco.monthsRun;
   const playerWarriors = armies.length > 0 ? (armyWarriorsByOwner(armies).get(1) ?? 0) : 0;
-  const atWar = buildWarCheck(tribes);
-  const contested = new Set(armies.filter(a => a.warriors > 0 && atWar(a.owner, 1)).map(a => a.province));
+  const atWar = tick > 0 && dateOfTick(tick).day === 1 && armies.length > 0 ? buildWarCheck(tribes) : null;
+  const contested = atWar ? new Set(armies.filter(a => a.warriors > 0 && atWar(a.owner, 1)).map(a => a.province)) : undefined;
   eco = stepEconomy(eco, world, tick, true, playerWarriors, 0, contested);
   const newMonth = eco.monthsRun !== month;
   if (newMonth) eco = nextQueuedContact(eco, tick);

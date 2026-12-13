@@ -67,7 +67,7 @@ describe('settler guidance', () => {
 
     const three = newEconomy(world, [0, 1, 2]);
     const upkeepRow = settleCard(world, three, 3, 10).rows.find((row) => row.label === 'Содержание власти');
-    expect(upkeepRow?.amount).toBe('−0,4/мес.');
+    expect(upkeepRow?.amount).toBe('−0,3/мес.');
   });
 
   it('dims tribe-occupied provinces in settleMarks and shows custom rejectText temporarily', () => {

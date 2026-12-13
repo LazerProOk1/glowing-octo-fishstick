@@ -354,6 +354,7 @@ export function validSaveNeighboursForWorld(save: GameSave, world: World): boole
       if (pending.id === 'borderDispute' && !validSavedDispute(pending, save, world, tribe)) return false;
     }
     return events.every((event) => {
+      if (event.kind === 'controlWarning') return land(event.province);
       if (event.kind === 'choiceMade') return event.tribe === undefined || known(event.tribe);
       if (event.kind === 'neighbourChoice') return known(event.tribe) && (event.province === undefined || land(event.province));
       if (event.kind === 'tribeRumours') return known(event.tribe) && land(event.province);

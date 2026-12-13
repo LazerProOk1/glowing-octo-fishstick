@@ -1,6 +1,6 @@
 import type { World } from '../sim/world/types';
 import { buildWarCheck, type Army } from './armies';
-import { capitalOf, controlOf, governance, strengthenControl } from './governance';
+import { capitalOf, controlOf, governance, projectedSettlement, strengthenControl } from './governance';
 import { startBuilding, type BuildingId } from './buildings';
 import { dateOfTick } from './calendar';
 import { WATER_CAPACITY, authorityCap, stepEconomy, type Economy } from './economy';
@@ -38,7 +38,8 @@ function depart(
   if (eco.authority < MIN_SETTLER_AUTHORITY || eco.unrest) return tribe;
   const plan = governance(eco, world);
   if (plan.overload > 0) return tribe;
-  const pending = settlers.map(g => ({ id: g.target, pop: 15, carry: 0, control: 75, way: null, slots: [] }));
+  const pending = settlers.map(g => g.target);
+  const checked = new Map<number, boolean>();
   let best: { home: number; target: number; score: number } | undefined;
   for (const { id, pop } of eco.provinces) {
     if (pop < MIN_SETTLER_HOME_POP || canSendSettlers(eco, settlers, id) !== null) continue;
@@ -48,8 +49,13 @@ function depart(
       if (!province?.isLand) continue;
       const base = world.biomes.find(({ id }) => id === province.biome)?.economy?.capacity ?? 0;
       if (base <= 0) continue;
-      const projected = governance({ ...eco, provinces: [...eco.provinces, ...pending, { id: target, pop: 15, carry: 0, control: 75, way: null, slots: [] }] }, world);
-      if (projected.burden > projected.capacity + 1) continue;
+      let fits = checked.get(target);
+      if (fits === undefined) {
+        const projected = projectedSettlement(eco, world, [...pending, target]);
+        fits = projected.burden <= projected.capacity + 1;
+        checked.set(target, fits);
+      }
+      if (!fits) continue;
       const capacity = base + (province.coastal || province.lakeside ? WATER_CAPACITY : 0);
       const score = capacity + (nearCapital.has(target) ? CAPITAL_PRESSURE_BONUS : 0);
       if (!best || score > best.score || (score === best.score && target < best.target)) {

@@ -1,6 +1,7 @@
 import { createRng } from '../sim/rng';
 import type { World } from '../sim/world/types';
-import { buildWarCheck, type Army } from './armies';
+import type { Army } from './armies';
+import { buildWarCheck } from './armyPath';
 import { newEconomy, pushEvents, totalPop, type Economy } from './economy';
 import { capitalOf, controlOf, independentControl } from './governance';
 import type { Settlers } from './settlers';
@@ -17,7 +18,7 @@ function usedIds(eco: Economy, tribes: readonly Tribe[]): Set<number> {
     for (const f of e.fallenTribes ?? []) used.add(f.id);
     for (const event of e.events) {
       for (const key of ['tribe', 'other', 'enemy', 'from', 'by'] as const) {
-        const value = (event as unknown as Record<string, unknown>)[key];
+        const value = key in event ? (event as unknown as Record<string, unknown>)[key] : undefined;
         if (typeof value === 'number') used.add(value);
       }
     }

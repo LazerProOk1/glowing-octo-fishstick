@@ -12,17 +12,18 @@ function tiny(neighbors: number[][], water?: number): World {
   return { params: defaultParams('1'), biomes: BASE_BIOMES, provinces } as World;
 }
 
-describe('distant village upkeep', () => {
-  it('charges 10 hundredths per village beyond four land edges from the first province', () => {
+describe('governance upkeep', () => {
+  it('charges disconnected land and overload without crossing neutral or water provinces', () => {
     // Water province 8 cannot be used as a shortcut to province 5.
     const world = tiny([[1, 8], [0, 2], [1, 3], [2, 4], [3, 5], [4, 6, 8], [5], [], [0, 5]], 8);
     const eco = newEconomy(world, [0, 4, 5, 6, 7]);
-    // 330 income − 80 regular upkeep − 30 distant upkeep (5, 6, and unreachable 7).
-    expect(monthlyAuthority(eco, world)).toBe(1_220);
-    expect(stepEconomy(eco, world, 31, false).lastMonth.authority).toBe(220);
-    // Changing the capital makes every owned province except the isolated one near.
-    const movedCapital = { ...eco, provinces: [eco.provinces[1]!, eco.provinces[0]!, ...eco.provinces.slice(2)] };
-    expect(monthlyAuthority(movedCapital, world)).toBe(1_240);
+    // Burden 17, capacity 8; authority income 330, upkeep 870.
+    expect(monthlyAuthority(eco, world)).toBe(460);
+    expect(stepEconomy(eco, world, 31, false).lastMonth.authority).toBe(-540);
+    const reordered = { ...eco, provinces: [eco.provinces[1]!, eco.provinces[0]!, ...eco.provinces.slice(2)] };
+    expect(monthlyAuthority(reordered, world)).toBe(460);
+    // Explicit capital 4 connects 4, 5 and 6; 0 and 7 remain disconnected.
+    expect(monthlyAuthority({ ...eco, capitalId: 4 }, world)).toBe(940);
     expect(monthlyAuthority(newEconomy(world, []), world)).toBe(1_000);
   });
 
@@ -30,7 +31,7 @@ describe('distant village upkeep', () => {
     const world = tiny([[], []]);
     const start = newEconomy(world, [0, 1]);
     const eco = { ...start, authority: 0, provinces: start.provinces.map((p) => ({ ...p, pop: 3, way: 'herds' as const })) };
-    expect(monthlyAuthority(eco, world)).toBe(-1);
+    expect(monthlyAuthority(eco, world)).toBe(-51);
     const next = stepEconomy(eco, world, 31, false);
     expect(next.unrest).toBe(true);
     expect(foodProjection(eco, world, 0, 1)).toEqual([next.food]);

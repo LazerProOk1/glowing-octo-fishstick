@@ -37,7 +37,7 @@ export function governance(eco: Pick<Economy, 'provinces' | 'capitalId'>, world:
   const shrines = loyal.reduce((n, p) => n + p.slots.filter(s => s?.building === 'shrine' && s.monthsLeft === 0).length, 0);
   const capacity = 5 + Math.min(10, Math.floor(pop / 60)) + Math.min(3, shrines) + bonus;
   const priority = [...eco.provinces].sort((a, b) =>
-    (distances.get(a.id) ?? Infinity) - (distances.get(b.id) ?? Infinity) || controlOf(b) - controlOf(a) || a.id - b.id);
+    (distances.get(a.id) ?? Number.MAX_SAFE_INTEGER) - (distances.get(b.id) ?? Number.MAX_SAFE_INTEGER) || controlOf(b) - controlOf(a) || a.id - b.id);
   let remaining = capacity;
   const provinces = priority.map(p => {
     const distance = distances.get(p.id) ?? null;
@@ -62,10 +62,16 @@ export function updateControl(eco: Economy, world: World, unrest: boolean, famin
     const delta = 6 - 8 * entry.uncovered - (entry.distance === null ? 6 : 0)
       - (unrest ? 5 : 0) - (famine ? 3 : 0) - (contested.has(p.id) ? 5 : 0);
     const control = Math.max(0, Math.min(100, controlOf(p) + delta));
-    const lowControlMonths = control < 20 ? (p.lowControlMonths ?? 0) + 1 : 0;
+    const lowControlMonths = control < 20 ? (p.lowControlMonths ?? 0) + 1 : p.lowControlMonths === undefined ? undefined : 0;
     return { ...p, control, lowControlMonths };
   });
   return { ...reconcileCapital(eco), provinces };
+}
+/** Projection assumes the travelling settlers already left their homes. */
+export function projectedSettlement(eco: Economy, world: World, targets: readonly number[]): GovernanceReport {
+  const provinces = [...eco.provinces, ...[...new Set(targets)].filter(id => !eco.provinces.some(p => p.id === id))
+    .map(id => ({ id, pop: 15, carry: 0, control: 75, way: null, slots: [] }))];
+  return governance({ ...eco, provinces }, world);
 }
 export function capturedControl(p: ProvinceEco): ProvinceEco {
   return { ...p, control: 40, lowControlMonths: 0, lastControlActionTick: undefined };

@@ -156,7 +156,7 @@ describe('settler journey', () => {
 
     expect(state.groups).toEqual([]);
     expect(state.eco.provinces[2]).toEqual({
-      id: 2, pop: 15, carry: 0, slots: [null, null, null], settling: 6, way: 'forage',
+      id: 2, pop: 15, carry: 0, control: 75, slots: [null, null, null], settling: 6, way: 'forage',
     });
     expect(state.eco.events).toEqual([{ kind: 'settled', province: 2, tick: 16 }]);
     expect(stepSettlers(state.eco, world, vis, [], 17).eco).toBe(state.eco);
