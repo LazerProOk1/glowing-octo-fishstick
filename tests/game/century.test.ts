@@ -117,14 +117,19 @@ function playCentury(world: World) {
     let reservedWood = 0;
     const management = governance(eco, world);
     for (const province of eco.provinces) {
+      const slot = province.slots.indexOf(null);
+      if (slot < 0 || province.slots.some(s => (s?.monthsLeft ?? 0) > 0)) {
+        // Preserve the initial food-building reserve even while the capital is busy.
+        if (province.id === start[0] && tick < YEAR_DAYS && slot >= 0) {
+          const pending = BUILD_ORDER.find(id => !province.slots.some(s => s?.building === id));
+          if (pending) reservedWood = buildingDef(pending).wood * 100;
+        }
+        continue;
+      }
       const local = report(world, province, eco.season);
       const order: readonly BuildingId[] = management.burden + 2 >= management.capacity
         ? [...BUILD_ORDER, 'shrine', ...(province.pop * 100 >= local.cap * 85 ? ['housing' as const] : [])]
         : [...BUILD_ORDER, ...(province.pop * 100 >= local.cap * 85 ? ['housing' as const] : [])];
-      const building = order.find((id) => !province.slots.some((slot) => slot?.building === id));
-      if (!building) continue;
-      const slot = province.slots.indexOf(null);
-      if (slot < 0) continue;
       for (const candidate of order.filter(id => !province.slots.some(s => s?.building === id))) {
         const result = startBuilding(eco, world, province.id, slot, candidate);
         if (typeof result !== 'string') { eco = result; break; }
@@ -135,14 +140,14 @@ function playCentury(world: World) {
     if (eco !== lastAttemptEco) {
       lastAttemptEco = eco;
       if (
-      tick < 100 * YEAR_DAYS
-      && eco.wood >= SETTLER_WOOD + reservedWood
-      // Leave three months of food behind so a new village does not interrupt bonus growth.
-      && eco.food >= SETTLER_FOOD + population * FOOD_PER_PERSON * 3
-      && foodForecast(eco, world, tick) >= 9
-    ) {
-      const order = sendNextSettlers(eco, world, vis, groups, tick, ownersArray({ eco, tribes, vis }));
-      if (order) ({ eco, groups } = order);
+        tick < 100 * YEAR_DAYS
+        && eco.wood >= SETTLER_WOOD + reservedWood
+        // Leave three months of food behind so a new village does not interrupt bonus growth.
+        && eco.food >= SETTLER_FOOD + population * FOOD_PER_PERSON * 3
+        && foodForecast(eco, world, tick) >= 9
+      ) {
+        const order = sendNextSettlers(eco, world, vis, groups, tick, ownersArray({ eco, tribes, vis }));
+        if (order) ({ eco, groups } = order);
       }
     }
     tribes = stepTribes(tribes, world, eco, vis, groups, tick);

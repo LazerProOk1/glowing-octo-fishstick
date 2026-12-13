@@ -79,12 +79,16 @@ export function projectedSettlement(eco: Economy, world: World, targets: readonl
     .map(id => ({ id, pop: 15, carry: 0, control: 75, way: null, slots: [] }))];
   return governance({ ...eco, provinces }, world);
 }
+function resetControl(p: ProvinceEco, control: number): ProvinceEco {
+  const next = { ...p, control, lowControlMonths: 0 };
+  delete next.lastControlActionTick;
+  return next;
+}
 export function capturedControl(p: ProvinceEco): ProvinceEco {
-  return { ...p, control: 40, lowControlMonths: 0, lastControlActionTick: undefined };
+  return resetControl(p, 40);
 }
 export function independentControl(p: ProvinceEco): ProvinceEco {
-  return { ...p, control: 75, lowControlMonths: 0, lastControlActionTick: undefined,
-    slots: p.slots.map(s => s?.monthsLeft === 0 ? s : null) };
+  return { ...resetControl(p, 75), slots: p.slots.map(s => s?.monthsLeft === 0 ? s : null) };
 }
 export function strengthenControl(eco: Economy, world: World, id: number, tick: number, contested: ReadonlySet<number> = new Set()): Economy | null {
   const p = eco.provinces.find(p => p.id === id);
@@ -92,5 +96,5 @@ export function strengthenControl(eco: Economy, world: World, id: number, tick: 
     || tick - (p.lastControlActionTick ?? -90) < 90 || governance(eco, world).provinces.find(p => p.id === id)?.distance == null) return null;
   return { ...eco, authority: eco.authority - 800, food: eco.food - 2000,
     provinces: eco.provinces.map(p => p.id === id ? { ...p, control: Math.min(100, controlOf(p) + 15),
-      lowControlMonths: controlOf(p) + 15 >= 20 ? 0 : p.lowControlMonths, lastControlActionTick: tick } : p) };
+      ...(controlOf(p) + 15 >= 20 ? { lowControlMonths: 0 } : {}), lastControlActionTick: tick } : p) };
 }

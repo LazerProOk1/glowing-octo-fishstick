@@ -3,8 +3,10 @@ import {
   areAtWar, armyStepDays, buildAllyCheck, buildOwnSets, buildWarCheck, canArmyEnter, canEnterWith, findArmyPath,
   landStepsWithin, ownersFromState, pathTravelDays, routeHome,
 } from './armyPath';
-export { MAX_PLAYER_ARMIES, MIN_RECRUIT_POP, WOOD_PER_WARRIOR, GATHER_DAYS, RECRUIT_SIZES,
-  nextArmyId, recruitError, recruitArmy, type RecruitSize, type RecruitError } from './recruitment';
+import { nextOwnerNumber } from './armyMerge';
+import { nextArmyId, recruitError, WOOD_PER_WARRIOR, type RecruitError, type RecruitSize } from './armyRecruitRules';
+export { MAX_PLAYER_ARMIES, MIN_RECRUIT_POP, WOOD_PER_WARRIOR, RECRUIT_SIZES,
+  nextArmyId, recruitError, type RecruitSize, type RecruitError } from './armyRecruitRules';
 import type { Battle } from './battles';
 import type { Economy } from './economy';
 import type { Tribe } from './tribes';
@@ -14,6 +16,7 @@ export { armyNumber, mergeArmies, mergeError, type MergeError } from './armyMerg
 export { stepArmyAttrition, stepReturningWarriors } from './occupation';
 
 export const OCCUPY_DAYS = 20;
+export const GATHER_DAYS = 20;
 export const DISBAND_RETURN_DAYS = 20;
 
 export type ArmyTask = 'defend' | 'march' | 'home';
@@ -73,6 +76,37 @@ export interface ArmyView {
 
 export type DisbandError = 'notFound' | 'inBattle' | 'notOwn';
 export type MarchError = 'notFound' | 'inBattle' | 'gathering' | 'notLand' | 'notAllowed' | 'unreachable' | 'blocked';
+
+export function recruitArmy<T extends ArmyState>(
+  state: T,
+  province: number,
+  size: RecruitSize,
+): T | RecruitError {
+  const error = recruitError(state, province, size);
+  if (error !== null) return error;
+  const nextEco: Economy = {
+    ...state.eco,
+    wood: state.eco.wood - size * WOOD_PER_WARRIOR,
+    provinces: state.eco.provinces.map((entry) =>
+      entry.id === province ? { ...entry, pop: entry.pop - size } : entry),
+  };
+  const army: Army = {
+    id: nextArmyId(state.armies),
+    num: nextOwnerNumber(state.armies, 1),
+    owner: 1,
+    province,
+    warriors: size,
+    startWarriors: size,
+    task: 'defend',
+    target: null,
+    path: [],
+    daysLeft: 0,
+    battle: null,
+    occupyDays: 0,
+    gatherDays: GATHER_DAYS,
+  };
+  return { ...state, eco: nextEco, armies: [...state.armies, army] };
+}
 
 export function disbandError(state: Pick<ArmyState, 'eco' | 'armies'>, armyId: number): DisbandError | null {
   const army = state.armies.find((entry) => entry.id === armyId && entry.owner === 1);
