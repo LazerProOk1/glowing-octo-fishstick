@@ -6,12 +6,11 @@ import { winterness } from '../game/calendar';
 import { faster, setSpeed, slower, togglePause, type Clock } from '../game/clock';
 import { setWay, startBuilding, type Economy } from '../game/economy';
 import { holdFeast } from '../game/feast';
-import { newScouts, scoutEyes, setScoutAuto } from '../game/scouts';
+import { newScouts, setScoutAuto } from '../game/scouts';
 import { canSendSettlers, type Settlers } from '../game/settlers';
 import type { GameSave, GameSnapshot } from '../game/save';
 import { armyWarriorsByOwner } from '../game/strength';
 import type { Tribe } from '../game/tribes';
-import { updateVisibility } from '../game/visibility';
 import type { MapView } from '../render/MapView';
 import type { World } from '../sim/world/types';
 import type { BattleEndedEvent } from './armyControl';
@@ -37,15 +36,15 @@ import { ArmyController, type OrderClickOutcome } from './sessionUnits';
 import { applyLandsCommand, type LandsHost } from './sessionLands';
 import { bindBuildHost } from './sessionBuild';
 import { SessionOrders } from './sessionOrders';
-import { resetSessionViews, setSessionVisible, syncEconomyViews, syncWorldOverlays } from './sessionView';
+import { mountSessionMap, resetSessionViews, setSessionVisible, syncDiplomacyMap, syncEconomyViews, syncWorldOverlays } from './sessionView';
 import { SettlePreview } from './settlerControl';
 import { SidePanels } from './sidePanels';
 import { TopBar } from './topBar';
 import type { ProvinceTooltip } from './tooltip';
-import { sameProvinceIds, syncTribeView, warOwnerIds } from './tribeRender';
+import { warOwnerIds } from './tribeRender';
 import { performChoice, tribeDiplomacyHandlers } from './tribeSession';
 import { TribeWindow } from './tribeWindow';
-const FLIGHT_MS = 0, PROVINCE_FLIGHT_MS = 600;
+const PROVINCE_FLIGHT_MS = 600;
 export interface FlyTarget { flyToProvinces?(ids: readonly number[]): void; }
 /** Per-world game state on the main thread; reset drops it before a new world. */
 export class GameSession {
@@ -213,13 +212,9 @@ export class GameSession {
   }
   private mountWorld(ids: readonly number[], vis: Uint8Array, eco: Economy, tick: number, focus: readonly number[]): void {
     this.vis = vis;
-    this.view.setOwnProvinces(ids); this.view.setVisibility(vis);
-    this.setFogOff(false);
-    const to = this.view.startView(focus);
-    if (to) this.view.flyTo(to.cell, to.zoom, FLIGHT_MS);
-    this.view.setWinter(winterness(tick));
-    if (this.clock) this.bar.update(this.clock);
-    if (this.world) this.mapOwners = syncTribeView(this.view, eco, this.tribes, vis, this.world.params.seed, true, this.tooltip);
+    this.mapOwners = mountSessionMap(this.view, this.tooltip, this.bar, {
+      ids, vis, eco, tick, focus, clock: this.clock, world: this.world, tribes: this.tribes, owners: this.mapOwners,
+    }, () => this.setFogOff(false));
     this.refreshEconomy(eco);
   }
   private autosave = (): void => { const s = this.snapshot(); if (s) persistSnapshot(s); };
@@ -306,10 +301,9 @@ export class GameSession {
   }
   private commitDiplomacy(result: { eco: Economy; tribes: Tribe[] }): void {
     const before = this.tribes; this.tribes = result.tribes;
-    if (this.eco && this.world && this.vis) {
-      const vis = sameProvinceIds(this.eco.provinces, result.eco.provinces) ? this.vis : updateVisibility(this.world, this.vis, result.eco.provinces.map(p => p.id), scoutEyes(this.scouts));
-      this.mapOwners = syncWorldOverlays(this.view, this.tooltip, this.world, this.eco, result.eco, this.tribes, before, this.vis, vis, this.fogOff, this.mapOwners).owners; this.vis = vis;
-    }
+    ({ owners: this.mapOwners, vis: this.vis } = syncDiplomacyMap(this.view, this.tooltip, {
+      eco: this.eco, world: this.world, vis: this.vis, scouts: this.scouts, tribes: this.tribes, before, fogOff: this.fogOff, owners: this.mapOwners,
+    }, result.eco));
     this.tooltip.setTribes(this.tribes); this.view.setWarOwners(warOwnerIds(this.tribes));
     this.refreshEconomy(result.eco);
     this.autosave();
@@ -444,11 +438,9 @@ export class GameSession {
     this.battles = [];
     this.armyCtrl.marchHint = null;
     this.battleAuto.reset();
-    this.mapOwners = null;
-    this.orders.reset();
+    this.mapOwners = null; this.orders.reset();
     this.armyRender.clear();
   }
-
   private change(f: (c: Clock) => Clock): void {
     if (!this.clock || this.eco?.pending || this.outcomes.isOpen) return;
     this.clock = changeClock(this.clock, f);

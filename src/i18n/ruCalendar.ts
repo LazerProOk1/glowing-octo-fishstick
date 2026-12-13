@@ -18,3 +18,18 @@ export const campaignRu: Record<CampaignProfile, { name: string; normal: string;
   standard: { name: 'Стандартная', normal: '11', fast: '1,8', lateNormal: '8,9', lateFast: '1,5' },
   epic: { name: 'Эпическая', normal: '22', fast: '3,7', lateNormal: '15,8', lateFast: '2,6' },
 };
+
+export const historicalRu = {
+  centuryBC: '{n}-й век до н. э.',
+  centuryAD: '{n}-й век н. э.',
+  halfCenturyBC: '{first}–{last} гг. до н. э.',
+  halfCenturyAD: '{first}–{last} гг. н. э.',
+  economicDate: 'Хозяйственный календарь: {date} · {season}',
+  economicYear: 'Идёт {year}-й хозяйственный год; сейчас за один год проходит около {years} {unit} истории.',
+  historyYears: 'лет',
+  historyYear: 'года',
+  eventEconomic: '{year}-й год, {month}',
+  approximateBC: 'ок. {year} до н. э.',
+  approximateAD: 'ок. {year} н. э.',
+  eventDate: '{economic} · {historical}',
+} as const;

@@ -20,6 +20,11 @@
   border: 1px solid var(--line-btn);
   padding: var(--sp-2);
 }
+.campaign-setup__select:focus {
+  outline: 1px solid var(--accent);
+  outline-offset: -1px;
+  border-color: var(--accent);
+}
 .campaign-setup__check { display: flex; align-items: center; gap: var(--sp-2); }
 .campaign-setup__check input { accent-color: var(--accent); }
 .campaign-setup__hint { color: var(--text-dim); font-size: var(--fs-s); }

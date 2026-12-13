@@ -1,15 +1,31 @@
-import { dateOfTick, type GameDate } from '../game/calendar';
+import { dateOfTick, YEAR_DAYS, type GameDate } from '../game/calendar';
 import { fillText } from '../game/choices';
 import type { Clock } from '../game/clock';
 import { eventHistoryDayQ, historicalDate, type HistoryState } from '../game/history';
 import { HISTORY_Q, nominalPaceQ } from '../game/historyPacing';
 import { seasonOfMonth } from '../game/seasons';
 import { formatDate, formatDayMonth, formatYear, t } from '../i18n/ru';
+import { historicalRu as r } from '../i18n/ruCalendar';
 
 export function historicalLabel(date: GameDate, rate: number): string {
   if (date.year >= 2000) {
     const month = t('history.monthNames').split(',')[date.month - 1] ?? '';
     return fillText(t('history.month'), { month, year: formatYear(date) });
+  }
+  // Prefer a label that lasts a substantial part of an economic year.
+  // At more than 120 years/cycle a decade lasts less than an average month.
+  if (rate > 50) {
+    return fillText(date.year < 0 ? r.centuryBC : r.centuryAD, {
+      n: String(Math.ceil(Math.abs(date.year) / 100)),
+    });
+  }
+  if (rate > 20) {
+    // BC counts backwards, AD forwards; neither half-century includes year zero.
+    const last = Math.ceil(Math.abs(date.year) / 50) * 50;
+    const first = last - 49;
+    return fillText(date.year < 0 ? r.halfCenturyBC : r.halfCenturyAD, {
+      first: String(date.year < 0 ? last : first), last: String(date.year < 0 ? first : last),
+    });
   }
   if (rate > 10 && Math.abs(date.year) >= 10) {
     return fillText(t(date.year < 0 ? 'history.decadeBC' : 'history.decadeAD'), {
@@ -29,13 +45,15 @@ export function calendarPresentation(clock: Clock): {
   const date = historicalDate(history.historyDayQ);
   const rate = history.boostQ / nominalPaceQ(history.historyDayQ, history.profile, history.lateCalendar);
   const season = t(`season.${seasonOfMonth(economic.month)}`);
-  const years = (Math.round(rate * 100) / 100).toString().replace('.', ',');
+  const roundedRate = Math.round(rate * 100) / 100;
+  const years = roundedRate.toString().replace('.', ',');
+  const unit = !Number.isInteger(roundedRate) || (roundedRate % 10 === 1 && roundedRate % 100 !== 11)
+    ? r.historyYear : r.historyYears;
   const tooltip = [
-    fillText(t('history.economicTooltip'), { date: formatDayMonth(economic), season, cycle: String(Math.floor(clock.tick / 365) + 1) }),
+    fillText(r.economicDate, { date: formatDayMonth(economic), season }),
     fillText(t('history.historicalTooltip'), { date: formatDate(date) }),
-    fillText(t('history.compression'), { years }),
+    fillText(r.economicYear, { year: String(economicYear(clock.tick)), years, unit }),
     t('history.explanation'),
-    t('history.stone'),
     fillText(t('history.profile'), { profile: t(`history.profile.${history.profile}`) }),
     ...(history.boostQ > HISTORY_Q ? [t('history.accelerated')] : []),
     ...(history.legacyThroughTick === clock.tick ? [t('history.legacy')] : []),
@@ -43,13 +61,23 @@ export function calendarPresentation(clock: Clock): {
   return { economicLabel, historicalLabel: fillText(t('history.date'), { date: historicalLabel(date, rate) }), tooltip };
 }
 
-/** Event dates keep economic day/month and the historical year explicitly distinct. */
+/** Economic years start on 1 March, the start of the seasonal progress bar. */
+export function economicYear(tick: number): number {
+  return Math.floor(tick / YEAR_DAYS) + 1;
+}
+
+/** Event dates keep the economic month separate from the historical year. */
 export function eventDate(tick: number, history?: HistoryState): string {
   const economic = dateOfTick(tick);
-  if (!history || tick <= (history.legacyThroughTick ?? -1)) return formatDate(economic);
+  if (!history) return formatDate(economic);
   const stamp = eventHistoryDayQ(history, tick);
-  const year = stamp === undefined ? t('history.unknownDate') : formatYear(historicalDate(stamp));
-  return fillText(t('history.eventDate'), { day: formatDayMonth(economic), year });
+  const date = stamp === undefined ? undefined : historicalDate(stamp);
+  const historical = date === undefined ? t('history.unknownDate')
+    : fillText(date.year < 0 ? r.approximateBC : r.approximateAD, { year: String(Math.abs(date.year)) });
+  const month = (t('history.monthNames').split(',')[economic.month - 1] ?? '').toLowerCase();
+  return fillText(r.eventDate, {
+    economic: fillText(r.eventEconomic, { year: String(economicYear(tick)), month }), historical,
+  });
 }
 
 export function centuryText(dayQ: number): string {
