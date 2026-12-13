@@ -36,6 +36,8 @@ export type GameEvent =
   | { kind: 'provinceCaptured'; tick: number; province: number; from: number }
   | { kind: 'provinceLost'; tick: number; province: number; by: number }
   | { kind: 'occupationWarning'; tick: number; province: number; by: number }
+  | { kind: 'armyReady'; tick: number; province: number; warriors: number }
+  | { kind: 'militaryLost'; tick: number; tribe: number; warriors: number }
   | { kind: 'warriorsReturned'; tick: number; province: number; warriors: number }
   | { kind: 'tribeDestroyed'; tick: number; tribe: number; by: number }
   | { kind: 'victory'; tick: number; reason: VictoryReason }

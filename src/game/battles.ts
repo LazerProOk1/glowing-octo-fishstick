@@ -355,7 +355,6 @@ export function stepBattles(input: StepBattlesInput): StepBattlesResult {
       defWarriors = defIndices.reduce((sum, idx) => sum + armies[idx]!.warriors, 0);
       battle.days += 1;
     }
-
     const attBroke = attWarriors === 0 || attWarriors * 10 < battle.attacker.startWarriors * 4;
     const defBroke = defWarriors === 0 || defWarriors * 10 < battle.defender.startWarriors * 4;
 
@@ -398,7 +397,6 @@ export function stepBattles(input: StepBattlesInput): StepBattlesResult {
     for (const idx of winnerIndices) {
       armies[idx] = { ...armies[idx]!, battle: null };
     }
-
     const loserOwn = ownSets.get(loserOwner) ?? new Set<number>();
     const retreatTarget = nearestOwnProvince(world, battle.province, loserOwner, loserOwn, owners, warCheck);
     for (const idx of loserIndices) {
@@ -424,7 +422,6 @@ export function stepBattles(input: StepBattlesInput): StepBattlesResult {
         armies[idx] = retreated;
       }
     }
-
     const attEnd = attIndices.reduce((sum, idx) => sum + armies[idx]!.warriors, 0);
     const defEnd = defIndices.reduce((sum, idx) => sum + armies[idx]!.warriors, 0);
 

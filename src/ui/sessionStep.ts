@@ -21,7 +21,7 @@ import type { Tribe } from '../game/tribes';
 import { sameVisibility, updateVisibility } from '../game/visibility';
 import type { World } from '../sim/world/types';
 import { stepArmyDay } from './armySession';
-import { stepMusters } from '../game/recruitment';
+import { reconcileMusters, stepMusters } from '../game/recruitment';
 
 export interface DayState {
   eco: Economy;
@@ -53,10 +53,10 @@ export function stepDay(
   let outcome: GameOutcome | null = state.outcome ?? null;
   const prevEvents = eco.events;
   if (tick > 0) {
-    ({ eco, armies } = stepMusters(eco, 1, { armies, tribes }));
+    ({ eco, armies } = stepMusters(eco, 1, { armies, tribes }, tick));
     tribes = tribes.map(tribe => {
       if (!tribe.eco.musterOrders?.length) return tribe;
-      const next = stepMusters(tribe.eco, tribe.id, { armies, tribes });
+      const next = stepMusters(tribe.eco, tribe.id, { armies, tribes }, tick);
       armies = next.armies;
       return { ...tribe, eco: next.eco };
     });
@@ -91,7 +91,7 @@ export function stepDay(
   if (newMonth && state.tribes !== undefined) {
     const beforeProvinces = eco.provinces.length;
     const seceded = stepSecession(eco, tribes, world, tick);
-    eco = seceded.eco;
+    eco = reconcileMusters(seceded.eco);
     tribes = seceded.tribes;
     if (eco.provinces.length !== beforeProvinces) {
       const own = new Set(eco.provinces.map(({ id }) => id));
@@ -153,6 +153,8 @@ export function stepDay(
   if ((newMonth || warDeclaredNow) && tribes.length > 0) {
     ({ tribes, armies } = stepArmyAi({ eco, tribes, armies, world }));
   }
+  eco = reconcileMusters(eco);
+  tribes = tribes.map(t => { const reconciled = reconcileMusters(t.eco); return reconciled === t.eco ? t : { ...t, eco: reconciled }; });
   stats = updateStats(stats, prevEvents, eco, { tributesReceived });
   if (newMonth && outcome === null) {
     const decided = gameOutcome({ eco, tribes, world });

@@ -192,6 +192,10 @@ export function stepOccupation(input: StepOccupationInput): StepOccupationResult
           ...(pendingContacts !== undefined ? { pendingContacts } : {}),
         };
         events.push({ kind: 'tribeDestroyed', tick, tribe: loser.id, by: attackerOwner });
+        const lost = armies.filter(a => a.owner === loser.id).reduce((sum, a) => sum + a.warriors, 0)
+          + (loser.eco.returningWarriors ?? []).reduce((sum, g) => sum + g.warriors, 0)
+          + (loser.eco.musterOrders ?? []).reduce((sum, o) => sum + o.gathered, 0);
+        if (lost > 0) events.push({ kind: 'militaryLost', tick, tribe: loser.id, warriors: lost });
 
         // Disband dead tribe's armies (keep indices intact during loop) and end any battles involving it.
         const cancelled = new Set<number>();
@@ -311,7 +315,7 @@ const ARMY_TASKS = ['defend', 'march', 'home'];
 
 export const ARMY_EVENT_KINDS: readonly string[] = [
   'battleStarted', 'battleEnded', 'provinceCaptured', 'provinceLost', 'tribeDestroyed', 'warriorsReturned',
-  'occupationWarning',
+  'occupationWarning', 'armyReady', 'militaryLost',
 ];
 
 function validSideReport(v: unknown): boolean {
@@ -354,6 +358,9 @@ export function validArmyEvent(v: Obj): boolean {
       && isNonnegInt(v.province) && validOwnerId(v.from);
     case 'provinceLost': return onlyKeys(v, ['kind', 'tick', 'province', 'by'])
       && isNonnegInt(v.province) && validOwnerId(v.by);
+    case 'militaryLost': return onlyKeys(v, ['kind', 'tick', 'tribe', 'warriors'])
+      && validTribeId(v.tribe) && isNonnegInt(v.warriors) && v.warriors >= 1;
+    case 'armyReady':
     case 'warriorsReturned': return onlyKeys(v, ['kind', 'tick', 'province', 'warriors'])
       && isNonnegInt(v.province) && isNonnegInt(v.warriors) && v.warriors >= 1;
     case 'tribeDestroyed': return onlyKeys(v, ['kind', 'tick', 'tribe', 'by'])

@@ -2,7 +2,7 @@ import type { Army, ArmyState, RecruitError } from './armies';
 import { nextArmyId, GATHER_DAYS, WOOD_PER_WARRIOR, DISBAND_RETURN_DAYS } from './armies';
 import { nextOwnerNumber } from './armyMerge';
 import { buildWarCheck } from './armyPath';
-import { materialCap, type Economy } from './economy';
+import { materialCap, pushEvents, type Economy } from './economy';
 import { localAvailable, manpower, MIN_RESIDENTS } from './manpower';
 
 export interface MusterOrder {
@@ -51,9 +51,9 @@ export function cancelMuster(eco: Economy, id: number): Economy {
 }
 
 /** Daily gathering and training for either owner; never mutates its input. */
-export function stepMusters(eco: Economy, owner: number, state: Pick<ArmyState, 'armies' | 'tribes'>): { eco: Economy; armies: Army[] } {
+export function stepMusters(eco: Economy, owner: number, state: Pick<ArmyState, 'armies' | 'tribes'>, tick = 0): { eco: Economy; armies: Army[] } {
   const armies = [...state.armies];
-  if (!eco.musterOrders?.length) return { eco, armies };
+  if (!eco.musterOrders?.length) return { eco, armies: state.armies as Army[] };
   const provinces = eco.provinces.map(p => ({ ...p }));
   const orders: MusterOrder[] = [];
   let nextEco = eco;
@@ -78,6 +78,7 @@ export function stepMusters(eco: Economy, owner: number, state: Pick<ArmyState, 
         armies.push({ id: nextArmyId(armies), num: nextOwnerNumber(armies, owner), owner, province: p.id,
           warriors: o.gathered, startWarriors: o.gathered, task: 'defend', target: null, path: [], daysLeft: 0,
           battle: null, occupyDays: 0, kind: 'regular', recruitmentOriginCounts: [{ province: p.id, warriors: o.gathered }] });
+        nextEco = pushEvents(nextEco, [{ kind: 'armyReady', tick, province: p.id, warriors: o.gathered }]);
         continue;
       }
     }
@@ -106,4 +107,10 @@ export function validMusterOrders(eco: Record<string, unknown>): boolean {
     ids.add(o.id); sites.add(o.province);
     return Array.isArray(eco.provinces) && eco.provinces.some((p: unknown) => typeof p === 'object' && p !== null && 'id' in p && p.id === o.province);
   });
+}
+
+/** Ownership changes invalidate orders without progressing their timers. */
+export function reconcileMusters(eco: Economy): Economy {
+  for (const o of eco.musterOrders ?? []) if (!eco.provinces.some(p => p.id === o.province)) eco = cancelMuster(eco, o.id);
+  return eco;
 }
