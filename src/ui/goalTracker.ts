@@ -43,11 +43,15 @@ export class GoalTracker {
   update(eco: Economy, world: World, owners?: Int16Array, settlers?: readonly Settlers[]): void {
     const goals = goalViews(eco, world, owners, settlers);
     this.guide = this.onGranary ? granaryGuide(eco, world) : null;
-    const key = `${goals.map(({ id, progress }) => `${id}:${progress}`).join('|')}:${this.guide?.kind ?? ''}`;
+    const key = `${goals.map(({ id, progress }) => `${id}:${progress}`).join('|')}:${this.guide?.kind ?? ''}:${this.guide?.province ?? ''}:${this.guide?.slot ?? ''}`;
     if (key === this.last) return;
     this.last = key;
     const guideFocused = document.activeElement === this.guideButton;
-    if (this.guide) this.guideButton.textContent = t(this.guide.kind === 'choose' ? 'build.firstGranary' : 'build.showGranary');
+    if (this.guide) {
+      this.guideButton.textContent = t(this.guide.kind === 'choose' ? 'build.firstGranary' : 'build.showGranary');
+      this.guideButton.classList.toggle('ui-button--primary', this.guide.kind === 'choose');
+      this.guideButton.title = t('goalText.granary');
+    }
     const items = goals.map((goal) => {
       const item = el('span', 'goal-tracker__goal');
       item.title = `${goal.title} — ${goal.text}`;

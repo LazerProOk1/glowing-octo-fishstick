@@ -15,6 +15,7 @@ export const ruMidgame = {
 
   'tracker.label': 'Цели племени',
   'tracker.hint': 'Открыть летопись',
+  'goal.granaryQueued': 'В очереди',
 
   'feast.title': 'Пир',
   'feast.button': 'Устроить пир',

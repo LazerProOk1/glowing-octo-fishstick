@@ -1,5 +1,5 @@
 import type { World } from '../sim/world/types';
-import { canBuild } from './buildings';
+import { canQueueBuilding } from './construction';
 import { authorityCap, totalPop, type Economy } from './economy';
 import type { GameEvent } from './events';
 import { feastError } from './feast';
@@ -96,7 +96,7 @@ export function activeGoals(
     }
   }
   const canBuildGranary = eco.provinces.some(({ id, slots }) => slots.some((slot, index) =>
-    slot?.building === 'granary' || (slot === null && canBuild(eco, world, id, index, 'granary') === null)));
+    slot?.building === 'granary' || (slot === null && canQueueBuilding(eco, world, id, index, 'granary') === null)));
   const hasUnownedFind = eco.knownFinds.some((id) => !owned.has(id));
   const priority = ({ id, category }: GoalDef): number => {
     if (category === 'construction') return canBuildGranary ? 0 : 2;
@@ -133,6 +133,17 @@ export function checkGoals(eco: Economy, world: World, tick: number): { eco: Eco
     const { value, target } = progress(eco, world);
     return value >= target;
   });
+  return grantGoals(eco, reached, tick);
+}
+
+/** Construction has only one goal. Award it when daily work completes, not at the next month. */
+export function checkGranaryGoal(eco: Economy, tick: number): { eco: Economy; events: GameEvent[] } {
+  const goal = goalDef('granary');
+  if (eco.goalsDone.includes(goal.id) || !eco.provinces.some(p => p.slots.some(s => s?.building === 'granary' && s.monthsLeft === 0))) return { eco, events: [] };
+  return grantGoals(eco, [goal], tick);
+}
+
+function grantGoals(eco: Economy, reached: readonly GoalDef[], tick: number): { eco: Economy; events: GameEvent[] } {
   if (reached.length === 0) return { eco, events: [] };
   const reward = reached.reduce((sum, goal) => sum + goal.reward * 100, 0);
   return {
