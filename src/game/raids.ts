@@ -1,6 +1,7 @@
 import { createRng, type Rng } from '../sim/rng';
 import type { World } from '../sim/world/types';
 import type { Army } from './armies';
+import { civilianChoiceReady } from './choices';
 import { canStartExpansionWar } from './aiRecovery';
 import type { DiplomacyState } from './diplomacy';
 import { foodCap, pushEvents, type Economy } from './economy';
@@ -254,7 +255,7 @@ function safeFromWar(tribe: Tribe, month: number): boolean {
 function offerChoice(
   eco: Economy, tribes: Map<number, Tribe>, powers: ReadonlyMap<number, number>, tick: number,
 ): Economy {
-  if (eco.pending !== null || (eco.pendingContacts?.length ?? 0) > 0) return eco;
+  if (eco.pending !== null || ((eco.pendingContacts?.length ?? 0) > 0 && civilianChoiceReady(eco))) return eco;
   const month = eco.monthsRun;
   const player = powers.get(PLAYER)!;
   const peace: { tribe: number; peaceKind: PeaceKind }[] = [];
