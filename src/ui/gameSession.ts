@@ -35,6 +35,7 @@ import { initialSessionHistory, restoredSessionHistory } from './sessionHistory'
 import { stepSessionClock } from './sessionStep';
 import { ArmyController, type OrderClickOutcome } from './sessionUnits';
 import { applyLandsCommand, type LandsHost } from './sessionLands';
+import { applyBuildCommand } from './sessionBuild';
 import { SessionOrders } from './sessionOrders';
 import { resetSessionViews, setSessionVisible, syncEconomyViews, syncWorldOverlays } from './sessionView';
 import { SettlePreview } from './settlerControl';
@@ -88,8 +89,8 @@ export class GameSession {
     this.settleHint.setAttribute('role', 'status');
     this.bar.element.append(this.settleHint);
     this.hud = new Hud(parent, () => this.side.show('chronicle'), this.openBattle, this.flyToProvince, (guide) => {
-      this.flyToProvince(guide.province);
-      this.panel.showGranary(guide);
+      this.side.showGranary(guide.province);
+      if (this.world) this.view.reveal(provinceCenter(this.world, guide.province), PROVINCE_FLIGHT_MS, this.side.coverRight());
     });
     this.choiceModal = new ChoiceModal(parent, this.pick);
     this.battleModal = new BattleModal(parent);
@@ -106,7 +107,12 @@ export class GameSession {
     });
     this.side = new SidePanels(parent, this.hud.bars, {
       onProvince: this.flyToProvince, onLead: this.lead, onAuto: this.toggleScoutAuto,
-      lands: this.landsHandlers(),
+      lands: this.landsHandlers(), construction: {
+        state: () => this.eco && this.world ? { eco: this.eco, world: this.world, armies: this.armies, tribes: this.tribes } : null,
+        command: action => { if (!this.eco || !this.world) return null; const result = applyBuildCommand({ eco: this.eco, world: this.world, armies: this.armies, tribes: this.tribes }, action); if (typeof result === 'string') return result; this.refreshEconomy(result); this.autosave(); return null; },
+        marks: marks => { this.orders.setLandsMarks(marks); if (this.orders.order === null) this.view.setOrdering(marks !== null, marks !== null); if (!marks) this.tooltip.setOrderInfo(null, null); },
+        hover: id => this.view.setHoveredProvince(id), locate: id => { if (this.world) this.view.reveal(provinceCenter(this.world, id), PROVINCE_FLIGHT_MS, this.side.coverRight()); },
+      },
       onArmyDefend: (id) => this.armyCtrl.setTask(id, 'defend'), onArmyMarch: (id) => this.armyCtrl.march(id),
       onArmyHome: (id) => this.armyCtrl.setTask(id, 'home'), onArmyDisband: (id) => this.armyCtrl.disband(id),
       onArmyMerge: (province) => this.armyCtrl.merge(province), armySettings: this.hud.threats.settings,
@@ -146,7 +152,7 @@ export class GameSession {
     this.view.onProvinceClick(this.onProvinceClick);
     this.view.onScoutClick(this.lead);
     this.view.onArmyClick(this.armyCtrl.select);
-    this.view.onHover((id) => { this.orders.hovered = id; if (this.orders.order !== null) this.orders.draw(); });
+    this.view.onHover((id) => { this.orders.hovered = id; if (this.orders.order !== null) this.orders.draw(); else if (this.side.open === 'construction') this.tooltip.setOrderInfo(id, this.side.buildMapInfo(id)); });
     this.tooltip.setResolver((x, y) => this.view.provinceAtClient(x, y));
     parent.addEventListener('contextmenu', (e) => { if (this.orders.order !== null) { e.preventDefault(); this.orders.set(null); } });
   }
@@ -311,7 +317,7 @@ export class GameSession {
     if (this.orders.order !== null) this.orders.set(null);
     else if (this.battleModal.close()) return;
     else if (this.tribeWindow.close()) return;
-    else if (this.side.closeLandsDialog()) return;
+    else if (this.side.closeLandsDialog() || this.side.closeBuildConfirm()) return;
     else if (!this.side.close()) this.selectProvince(null);
   };
   toggleMenu = (id: MenuId): void => this.side.toggle(id);
@@ -356,9 +362,7 @@ export class GameSession {
     const home = model?.owned ? this.selection : null;
     this.panel.setSettlerAction(home, home !== null && eco ? canSendSettlers(eco, this.settlers, home) : null);
   }
-
   selectArmy = (id: number): void => this.armyCtrl.select(id);
-
   private readonly flyToProvince = (id: number): void => {
     if (!this.world?.provinces[id]) return;
     this.quietMap();
@@ -373,7 +377,6 @@ export class GameSession {
     if (ids.length > 0) { this.quietMap(); (this.view as FlyTarget).flyToProvinces?.(ids); }
   };
   private quietMap(): void { this.orders.set(null); this.tooltip.hide(); hideRichTooltip(); }
-
   private readonly hire = (province: number): void => {
     const result = this.clock && this.eco ? hireAutoScout(this.eco, this.scouts, province, this.clock.tick) : null;
     if (!result) return;
@@ -382,16 +385,13 @@ export class GameSession {
     this.refreshScoutPanel();
     this.orders.draw();
   };
-
   private readonly lead = (id: number): void => {
     if (!this.scouts.list.some((scout) => scout.id === id)) return;
-    this.orders.lead(id);
+    if (this.side.open === 'construction') this.side.close(); this.orders.lead(id);
   };
-
   private readonly beginSettling = (home: number): void => {
     if (this.eco && canSendSettlers(this.eco, this.settlers, home) === null) this.orders.set({ kind: 'settlers', home });
   };
-
   private readonly toggleScoutAuto = (id: number): void => {
     const scout = this.scouts.list.find((entry) => entry.id === id);
     if (!scout) return;
@@ -400,6 +400,7 @@ export class GameSession {
     else { this.refreshScoutPanel(); this.orders.draw(); }
   };
   private readonly onProvinceClick = (id: number | null): void => {
+    if (this.side.open === 'construction' && this.orders.order === null) { if (id !== null) this.side.selectBuildProvince(id); return; }
     if (this.orders.order === null) this.selectProvince(id);
     else if (id !== null) this.orders.issue(this.orders.order, id);
   };
@@ -410,7 +411,6 @@ export class GameSession {
     this.orders.set(null);
     if (outcome.eco) this.refreshEconomy(outcome.eco);
   };
-
   private readonly setArmies = (armies: Army[], eco?: Economy): void => {
     this.armies = armies;
     if (eco) this.refreshEconomy(eco);
@@ -420,7 +420,6 @@ export class GameSession {
       if (clock !== this.clock) { this.clock = clock; this.bar.update(clock); }
     }
   };
-
   private refreshScoutPanel(): void {
     if (!this.world) return;
     this.side.updateScouts(this.world, this.scouts, this.orders.order?.kind === 'scout' ? this.orders.order.id : null);

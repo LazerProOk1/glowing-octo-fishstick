@@ -10,7 +10,8 @@ import { ruOutcome } from './ruOutcome';
 import { ruWarUi } from './ruWarUi';
 import { ruBreakdown } from './ruBreakdown';
 import { ruMuster } from './ruMuster';
-import { ruLands } from './ruLands'; import { ruBuild } from './ruBuild';
+import { ruLands } from './ruLands';
+import { ruBuild } from './ruBuild';
 /** All UI strings. No Cyrillic in literals in src/ui/*.ts — only t(key). */
 export const ru = {
   ...ruProvince,
@@ -25,7 +26,8 @@ export const ru = {
   ...ruWarUi,
   ...ruBreakdown,
   ...ruMuster,
-  ...ruLands, ...ruBuild,
+  ...ruLands,
+  ...ruBuild,
   'app.title': 'Стратегия поселения',
   'history.economicDay': '{date}',
   'history.date': '{date}',
@@ -386,7 +388,6 @@ export const ru = {
   'mapMode.terrain': 'Рельеф',
   'mapMode.provinces': 'Провинции',
   'unit.s': 'с',
-
   'save.resumed': 'Игра продолжена · {date}',
   'save.restart': 'Начать заново',
   'error.title': 'Ошибка',
@@ -406,7 +407,6 @@ export const ru = {
   'error.no_start_province': 'В мире нет суши, чтобы начать игру. Попробуйте другой сид.',
   'error.invalid_pack': 'Ошибка в паке контента: {reason}',
   'error.retry': 'Перезагрузить',
-
   'seed.words': 'Альфа,Бета,Гамма,Дельта,Эпсилон,Дзета,Эта,Тета,Йота,Каппа,Лямбда,Сигма,Омега',
 
 } as const satisfies Record<string, string>;

@@ -16,8 +16,8 @@ export type BuildSort = 'benefit' | 'slots' | 'population' | 'eta' | 'name';
 export type WorkBlock = 'population' | 'control' | 'contested';
 export type BuildStatus = 'ready' | 'waiting' | 'blocked';
 export const BUILD_CATEGORIES = [
+  { id: 'settlement', buildings: ['granary', 'housing'] },
   { id: 'economy', buildings: ['farm', 'sawmill', 'quarry'] },
-  { id: 'settlement', buildings: ['housing', 'granary'] },
   { id: 'society', buildings: ['shrine'] },
 ] as const satisfies readonly { id: string; buildings: readonly BuildingId[] }[];
 

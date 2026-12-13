@@ -5,6 +5,7 @@ import { newResearch } from '../../src/game/tech/state';
 import { MARK_BUILD_READY, MARK_BUILD_WAIT, MARK_BUILD_BLOCKED } from '../../src/render/provinceState';
 import { BUILD_CATEGORIES, constructionMarks, constructionModel, sortBuildCandidates, type BuildState } from '../../src/ui/constructionModel';
 import { line } from '../game/saveFixtures';
+import { applyBuildCommand } from '../../src/ui/sessionBuild';
 
 function setup(): BuildState {
   const world = line(4);
@@ -48,6 +49,27 @@ describe('construction window model', () => {
     expect(after.queue[1]?.timing?.finish).toBe(149);
     const next = stepConstruction(state.eco, 2);
     expect(next.constructionQueue?.map(o => o.doneDays)).toEqual([1, 1, 2]);
+  });
+
+  it('applies live commands without a clock and rejects a stale reserved slot', () => {
+    let state = setup();
+    const order = applyBuildCommand(state, { kind: 'place', province: 0, slot: 0, building: 'granary' });
+    if (typeof order === 'string') throw new Error(order);
+    state = { ...state, eco: order };
+    expect(applyBuildCommand(state, { kind: 'place', province: 0, slot: 0, building: 'farm' })).toBeTypeOf('string');
+    state = place(state, 1, 0, 'farm');
+    const paused = applyBuildCommand(state, { kind: 'move', id: 2, index: 0 });
+    if (typeof paused === 'string') throw new Error(paused);
+    expect(paused.constructionQueue?.map(o => [o.id, o.doneDays])).toEqual([[2, 0], [1, 0]]);
+    const running = stepConstruction(paused, 1);
+    const reordered = applyBuildCommand({ ...state, eco: running }, { kind: 'move', id: 1, index: 0 });
+    if (typeof reordered === 'string') throw new Error(reordered);
+    expect(reordered.constructionQueue?.map(o => [o.id, o.doneDays])).toEqual([[1, 1], [2, 1]]);
+    const cancelled = applyBuildCommand({ ...state, eco: reordered }, { kind: 'cancel', id: 2 });
+    if (typeof cancelled === 'string') throw new Error(cancelled);
+    expect(cancelled.provinces[1]?.slots[0]).toBeNull();
+    expect(cancelled.wood - reordered.wood).toBe(3920);
+    expect(applyBuildCommand({ ...state, eco: cancelled }, { kind: 'cancel', id: 2 })).toBeTypeOf('string');
   });
 
   it('uses research prices and shows temporary control and population blockers', () => {

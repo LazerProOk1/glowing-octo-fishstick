@@ -12,6 +12,8 @@ import type { BattleEndedEvent } from './armyControl';
 import type { ArmyPanelHandlers } from './armyPanel';
 import { LandsWindow, type LandsHandlers } from './landsWindow';
 import { MilitaryWindow } from './militaryWindow';
+import { ConstructionWindow } from './constructionWindow';
+import type { BuildHost } from './sessionBuild';
 import { ChroniclePanel } from './chroniclePanel';
 import { goalsSummary } from './chronicleModel';
 import { el } from './dom';
@@ -30,6 +32,7 @@ import './sidePanels.css';
 export interface SidePanelHandlers {
   onProvince(id: number): void;
   lands?: Omit<LandsHandlers, 'close' | 'showMap'>;
+  construction?: BuildHost;
   onLead(id: number): void;
   onAuto(id: number): void;
   /** Extra block shown at the bottom of the armies panel (threat pause preferences). */
@@ -72,6 +75,7 @@ export class SidePanels {
   private readonly journal: JournalPanel;
   private readonly research: ResearchPanel;
   private readonly lands: LandsWindow;
+  private readonly construction: ConstructionWindow;
   private opened: MenuId | null = null;
   private data: {
     eco: Economy;
@@ -108,6 +112,10 @@ export class SidePanels {
     this.lands = new LandsWindow(this.section('lands'), { state: () => handlers.lands?.state() ?? null,
       command: action => handlers.lands?.command(action) ?? null, route: ids => handlers.lands?.route(ids),
       close: () => this.close(), showMap: handlers.onProvince, marks: marks => handlers.lands?.marks(marks), pause: () => handlers.lands?.pause?.() });
+    this.construction = new ConstructionWindow(this.section('construction'), {
+      state: () => handlers.construction?.state() ?? null, command: action => handlers.construction?.command(action) ?? null,
+      marks: marks => handlers.construction?.marks(marks), hover: id => handlers.construction?.hover(id), locate: id => handlers.construction?.locate(id),
+    }, () => this.close());
     this.list = new ProvinceListPanel((id) => this.handlers.onProvince(id));
     this.scouts = new ScoutPanel(this.section('scouts'), handlers.onLead, handlers.onAuto);
     const armyHandlers: ArmyPanelHandlers = {
@@ -157,11 +165,13 @@ export class SidePanels {
     if (!this.data) return;
     if (this.opened === 'armies') this.handlers.onMusterMap?.(false);
     if (this.opened === 'lands') this.lands.hide();
+    if (this.opened === 'construction') this.construction.hide();
     this.handlers.onOpen();
     this.opened = id;
     this.root.classList.toggle('side-panel--research', id === 'technologies');
     this.root.classList.toggle('side-panel--military', id === 'armies');
     this.root.classList.toggle('side-panel--lands', id === 'lands');
+    this.root.classList.toggle('side-panel--construction', id === 'construction');
     const item = MENU_ITEMS.find((entry) => entry.id === id)!;
     this.title.textContent = t(item.name);
     for (const [key, section] of this.sections) section.hidden = key !== id;
@@ -176,6 +186,7 @@ export class SidePanels {
     if (this.opened === null) return false;
     const military = this.opened === 'armies';
     if (this.opened === 'lands') this.lands.hide();
+    if (this.opened === 'construction') this.construction.hide();
     this.opened = null;
     if (military) this.handlers.onMusterMap?.(false);
     this.root.hidden = true;
@@ -247,13 +258,19 @@ export class SidePanels {
         this.selectedArmyId,
         this.armyMarchHint,
       );
-    } else if (this.data && this.opened === 'neighbours') {
+    } else if (this.opened === 'construction') this.construction.update();
+    else if (this.data && this.opened === 'neighbours') {
       this.neighbours.update(this.data.eco, this.tribes, this.data.world, this.armyList);
     }
   }
 
+  coverRight(): number { return this.root.getBoundingClientRect().right; }
+  selectBuildProvince(id: number): boolean { return this.opened === 'construction' && this.construction.selectProvince(id); }
+  showGranary(id: number): void { this.show('construction'); this.construction.selectBuilding('granary'); this.selectBuildProvince(id); }
+  buildMapInfo(id: number | null): string | null { return this.opened === 'construction' ? this.construction.mapInfo(id) : null; }
+  closeBuildConfirm(): boolean { return this.opened === 'construction' && this.construction.closeConfirm(); }
   closeLandsDialog(): boolean { return this.opened === 'lands' && this.lands.closeDialog(); }
-  updateLands(): void { if (this.opened === 'lands') this.lands.update(); }
+  updateLands(): void { if (this.opened === 'lands') this.lands.update(); else if (this.opened === 'construction') this.construction.update(); }
 
   selectMusterProvince(id: number): boolean { return this.opened === 'armies' && this.armiesPanel.selectProvince(id); }
 
@@ -275,6 +292,7 @@ export class SidePanels {
     this.neighbours.clear();
     this.research.clear();
     this.lands.clear();
+    this.construction.clear();
   }
 
   setVisible(on: boolean): void {
@@ -305,6 +323,7 @@ export class SidePanels {
     else if (opened === 'neighbours') this.neighbours.update(eco, this.tribes, world, this.armyList);
     else if (opened === 'chronicle') this.chronicle.update(eco, world, this.tribes, owners, settlers, this.history);
     else if (opened === 'lands') this.lands.update();
+    else if (opened === 'construction') this.construction.update();
     else if (opened === 'technologies') this.research.update(eco, world, this.tribes, this.armyList);
     else if (opened === 'journal') this.journal.update(eco.events, eco.seed, this.tribes, this.history);
   }
