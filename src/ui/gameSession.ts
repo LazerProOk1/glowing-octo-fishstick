@@ -84,7 +84,7 @@ export class GameSession {
   ) {
     this.bar = new TopBar(parent, {
       setSpeed: (i) => this.setSpeed(i), togglePause: () => this.togglePause(),
-      openTribe: this.openTribe, openNeighbours: () => this.side.show('neighbours'),
+      openTribe: this.openTribe, openNeighbours: () => this.side.show('neighbours'), openResearch: () => this.side.show('technologies'),
     });
     this.settleHint.hidden = true;
     this.settleHint.setAttribute('role', 'status');
