@@ -9,6 +9,7 @@ import type { GameEvent } from '../game/events';
 import { provinceName } from '../game/names';
 import type { Tribe } from '../game/tribes';
 import { formatInt, t, type RuKey } from '../i18n/ru';
+import { researchRu, researchMilestoneRu, techEraRu, techRu } from '../i18n/techRu';
 import type { BattleEndedEvent } from './armyControl';
 import { el } from './dom';
 import { icon, type IconName } from './icons';
@@ -55,6 +56,10 @@ function eventMessage(
 ): Pick<EventRow, 'text' | 'tone' | 'icon'> {
   const name = (id: number) => tribeNameById(tribes, id, seed, fallen);
   switch (event.kind) {
+    case 'technologyCompleted': return { text: fillText(researchRu.techEvent, { tech: techRu[event.technology].name, description: techRu[event.technology].description }), tone: 'neutral', icon: 'goals' };
+    case 'eraAdvanced': return { text: fillText(researchRu.eraEvent, { era: techEraRu[event.era], tech: techRu[event.technology].name }), tone: 'neutral', icon: 'goals' };
+    case 'knownTribeEraAdvanced': return { text: fillText(researchRu.knownEraEvent, { tribe: name(event.tribe), era: techEraRu[event.era] }), tone: 'neutral', icon: 'goals' };
+    case 'researchFocusAvailable': return { text: fillText(researchRu.focusEvent, { source: researchMilestoneRu[event.source] }), tone: 'neutral', icon: 'goals' };
     case 'winterStarts':
       return { text: t('event.winterStarts'), tone: 'neutral', icon: 'winter' };
     case 'springStarts':
@@ -282,7 +287,7 @@ export function eventLines(
 const TOAST_KINDS: ReadonlySet<GameEvent['kind']> = new Set<GameEvent['kind']>([
   'famine', 'disease', 'found', 'settled', 'settleFailed', 'goalDone', 'townGrew', 'mapExplored',
   'metTribe', 'tribeRumours', 'seceded', 'raid', 'battleEnded', 'provinceCaptured', 'provinceLost', 'tribeDestroyed',
-  'victory', 'defeat',
+  'victory', 'defeat', 'technologyCompleted', 'eraAdvanced', 'knownTribeEraAdvanced',
 ]);
 
 export function isKeyEventKind(kind: GameEvent['kind']): boolean {
