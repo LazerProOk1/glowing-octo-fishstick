@@ -21,6 +21,9 @@ describe('historical top bar', () => {
     const clock = { ...newClock(), tick: 306, history };
     expect(topBarState(clock).season).toBe('winter');
     expect(topBarState(clock).year).toBe('Март 2026 г. н. э.');
+    expect(calendarPresentation(clock).tooltip.split('\n')).toContain('Идёт 1-й хозяйственный год; сейчас за один год проходит около 0,5 года истории.');
+    expect(calendarPresentation({ ...clock, history: { ...history, lateCalendar: 'oneToOne' } }).tooltip.split('\n'))
+      .toContain('Идёт 1-й хозяйственный год; сейчас за один год проходит около 1 года истории.');
     expect(historicalLabel({ year: -1, month: 12, day: 31 }, 5)).toBe('1 г. до н. э.');
   });
 });
