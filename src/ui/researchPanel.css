@@ -1,0 +1,27 @@
+.side-panel--research {
+  width: min(1120px, calc(100vw - 74px));
+}
+.research { display: grid; gap: var(--sp-3); }
+.research__tabs, .research__effort {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2);
+}
+.research__era { margin-inline-start: auto; }
+.research__summary { color: var(--text-dim); }
+.research__slots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-2); }
+.research__slot, .research__details { padding: var(--sp-2); border: 1px solid var(--line-soft); }
+.research__slot { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-1); }
+.research__progress { width: 100%; accent-color: var(--accent); }
+.research__scroll { overflow-x: auto; overscroll-behavior: contain; }
+.research__grid { display: grid; grid-template-columns: repeat(3, minmax(260px, 1fr)); gap: var(--sp-2); min-width: 800px; }
+.research__column { border: 1px solid var(--line-soft); padding: var(--sp-2); }
+.research__column h3, .research__column h4, .research__details h3 { margin: 0 0 var(--sp-1); }
+.research__lane { border-top: 1px solid var(--line-soft); padding-block: var(--sp-2); }
+.research__cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-1); }
+.research__tech { white-space: normal; text-align: left; min-height: 48px; }
+.research__tech--locked { opacity: .65; border-style: dashed; }
+.research__tech--active, .research__tech--completed, .research__button[aria-pressed='true'] { border-color: var(--accent); }
+.research__details p { margin: var(--sp-1) 0; }
+.research__peoples { display: grid; gap: var(--sp-2); }
+@media (max-width: 650px) {
+  .research__slots { grid-template-columns: 1fr; }
+}
