@@ -8,6 +8,7 @@ import { stepBattles, type Battle } from '../game/battles';
 import { pushEvents, type Economy } from '../game/economy';
 import { stepOccupation } from '../game/occupation';
 import { updateStats, type GameStats } from '../game/stats';
+import { technologyCombatPower } from '../game/tech/militaryEffects';
 import type { Tribe } from '../game/tribes';
 import type { World } from '../sim/world/types';
 
@@ -102,6 +103,7 @@ export function stepArmyDay(input: ArmyStepInput): ArmyStepResult {
     tick,
     attritionProvinces: attr.attritionProvinces,
     attritionOwners: attr.attritionOwners,
+    technologyPower: (owner, province, attacking) => technologyCombatPower(owner === 1 ? eco : tribes.find((t) => t.id === owner)?.eco, world, province, attacking),
   });
   armies = fought.armies;
   battles = fought.battles;
