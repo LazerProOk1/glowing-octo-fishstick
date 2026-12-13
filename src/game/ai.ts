@@ -144,7 +144,7 @@ export function stepTribes(
       if (typeof feast !== 'string') economy = feast;
     }
     const next = { ...tribe, eco: economy };
-    planned[i] = recovered || recoveryNeeded(economy, load) || contested.size > 0
+    planned[i] = recovered || recoveryNeeded(economy, load) || economy.provinces.some(p => contested.has(p.id))
       ? next : depart(next, world, owners, reserved, nearCapital, tick);
   }
   return planned;

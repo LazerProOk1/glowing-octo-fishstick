@@ -106,12 +106,14 @@ export function recoverTerritory(state: RecoveryState, tribe: Tribe, world: Worl
     return Number(y.distance === null) - Number(x.distance === null)
       || y.uncovered - x.uncovered || a.pop - b.pop || a.id - b.id;
   });
+  let consideredRelocation = false;
   for (const p of candidates.slice(0, 3)) {
     const entry = byId.get(p.id)!;
     // Do not cut the road to other holdings or give away more administration capacity than we save.
     const after = governanceLoad({ ...eco, provinces: eco.provinces.filter(q => q.id !== p.id) }, world);
     if (after.burden >= plan.burden || after.burden - after.capacity > plan.burden - plan.capacity) continue;
-    if (entry.distance !== null && p.pop >= 30 && controlOf(p) >= 20) {
+    if (!consideredRelocation && entry.distance !== null && p.pop >= 30 && controlOf(p) >= 20) {
+      consideredRelocation = true;
       const relocated = evacuate(state, tribe, world, p.id, plan, tick);
       if (relocated) return relocated;
     }

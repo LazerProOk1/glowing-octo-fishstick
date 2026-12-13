@@ -14,7 +14,7 @@ export function planConstruction(eco: Economy, world: World, plan: GovernanceRep
   const queued = eco.constructionQueue?.length ?? 0;
   const crews = constructionCrews(eco, contested);
   if (queued >= crews + 2) return eco;
-  const eligible = eco.provinces.filter(p => p.pop >= MIN_BUILD_POP && controlOf(p) >= 70 && !contested.has(p.id)
+  const eligible = eco.provinces.filter(p => p.pop > 0 && controlOf(p) >= 70 && !contested.has(p.id)
     && p.slots.includes(null) && !p.slots.some(s => (s?.monthsLeft ?? 0) > 0));
   if (!eligible.length) return eco;
   // The cheap reserve test skips the full forecast for healthy stockpiles and fully occupied crews.
@@ -40,14 +40,14 @@ export function planConstruction(eco: Economy, world: World, plan: GovernanceRep
     const local = report(world, p, eco.season);
     const count = (id: BuildingId) => p.slots.filter(s => s?.building === id).length;
     const add = (building: BuildingId, score: number) => {
-      if (count(building) < buildingDef(building).maxPerProvince) candidates.push({ province: p.id, slot, building, score });
+      if (count(building) < buildingDef(building).maxPerProvince) candidates.push({ province: p.id, slot, building, score: score - (p.pop < MIN_BUILD_POP ? 15 : 0) });
     };
     if (shortage && p.way !== null) add('farm', 100);
     if (constrained && eco.food >= population * FOOD_PER_PERSON * 2) add('shrine', 90);
     if (needsStone) add('quarry', 95);
     if (local.cap > 0 && p.pop * 100 >= local.cap * 85) add('housing', 80);
     if (queued >= crews) continue; // Only urgent recovery projects can fill the two waiting places.
-    if (!count('granary')) add('granary', storagePressure ? 75 : 55);
+    if (!count('granary')) add('granary', storagePressure ? 75 : 65);
     if (!count('farm') && p.way !== null) add('farm', 60);
     if (!count('shrine')) add('shrine', 40);
     if (!count('sawmill') && eco.wood < 5000 && local.produce.wood > 0) add('sawmill', 30);
