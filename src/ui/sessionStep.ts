@@ -54,7 +54,7 @@ export function stepDay(
   const prevEvents = eco.events;
   if (tick > 0) {
     ({ eco, armies } = stepMusters(eco, 1, { armies, tribes }, tick));
-    tribes = tribes.map(tribe => {
+    if (tribes.some(t => t.eco.musterOrders?.length)) tribes = tribes.map(tribe => {
       if (!tribe.eco.musterOrders?.length) return tribe;
       const next = stepMusters(tribe.eco, tribe.id, { armies, tribes }, tick);
       armies = next.armies;
@@ -154,7 +154,7 @@ export function stepDay(
     ({ tribes, armies } = stepArmyAi({ eco, tribes, armies, world, tick }));
   }
   eco = reconcileMusters(eco);
-  tribes = tribes.map(t => { const reconciled = reconcileMusters(t.eco); return reconciled === t.eco ? t : { ...t, eco: reconciled }; });
+  if (tribes.some(t => t.eco.musterOrders?.length)) tribes = tribes.map(t => { const reconciled = reconcileMusters(t.eco); return reconciled === t.eco ? t : { ...t, eco: reconciled }; });
   stats = updateStats(stats, prevEvents, eco, { tributesReceived });
   if (newMonth && outcome === null) {
     const decided = gameOutcome({ eco, tribes, world });

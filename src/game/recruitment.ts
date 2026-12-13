@@ -2,7 +2,7 @@ import type { Army, ArmyState, RecruitError } from './armies';
 import { nextArmyId, GATHER_DAYS, WOOD_PER_WARRIOR, DISBAND_RETURN_DAYS } from './armies';
 import { nextOwnerNumber } from './armyMerge';
 import { buildWarCheck } from './armyPath';
-import { materialCap, pushEvents, type Economy } from './economy';
+import { pushEvents, type Economy } from './economy';
 import { localAvailable, manpower, MIN_RESIDENTS } from './manpower';
 
 export interface MusterOrder {
@@ -46,14 +46,14 @@ export function cancelMuster(eco: Economy, id: number): Economy {
   if (!order) return eco;
   const returningWarriors = [...(eco.returningWarriors ?? [])];
   if (order.gathered > 0) returningWarriors.push({ province: order.province, warriors: order.gathered, daysLeft: DISBAND_RETURN_DAYS });
-  return { ...eco, returningWarriors, wood: Math.max(eco.wood, Math.min(materialCap(eco), eco.wood + (order.requested - order.gathered) * WOOD_PER_WARRIOR)),
+  return { ...eco, returningWarriors, wood: eco.wood + (order.requested - order.gathered) * WOOD_PER_WARRIOR,
     musterOrders: eco.musterOrders!.filter(o => o.id !== id) };
 }
 
 /** Daily gathering and training for either owner; never mutates its input. */
 export function stepMusters(eco: Economy, owner: number, state: Pick<ArmyState, 'armies' | 'tribes'>, tick = 0): { eco: Economy; armies: Army[] } {
-  const armies = [...state.armies];
   if (!eco.musterOrders?.length) return { eco, armies: state.armies as Army[] };
+  const armies = [...state.armies];
   const provinces = eco.provinces.map(p => ({ ...p }));
   const orders: MusterOrder[] = [];
   let nextEco = eco;

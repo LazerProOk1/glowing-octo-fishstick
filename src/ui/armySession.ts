@@ -77,7 +77,7 @@ export function stepArmyDay(input: ArmyStepInput): ArmyStepResult {
   const war = buildWarCheck(tribes);
   const unsafe = (owner: number, id: number) => armies.some(a => a.province === id && combatReady(a) && war(owner, a.owner));
   eco = stepReturningWarriors(eco, tick, world, id => unsafe(1, id));
-  tribes = tribes.map(t => t.eco.returningWarriors?.length ? { ...t, eco: stepReturningWarriors(t.eco, tick, world, id => unsafe(t.id, id)) } : t);
+  if (tribes.some(t => t.eco.returningWarriors?.length)) tribes = tribes.map(t => t.eco.returningWarriors?.length ? { ...t, eco: stepReturningWarriors(t.eco, tick, world, id => unsafe(t.id, id)) } : t);
   if (armies.length === 0 && battles.length === 0) {
     return input.stats ? { eco, tribes, armies, battles, stats: input.stats } : { eco, tribes, armies, battles };
   }
@@ -94,7 +94,7 @@ export function stepArmyDay(input: ArmyStepInput): ArmyStepResult {
   tribes = tribes.map(t => {
     const raised = raiseMilitia(t.eco, t.id, armies, warCheck, tick);
     armies = raised.armies;
-    return { ...t, eco: raised.eco };
+    return raised.eco === t.eco ? t : { ...t, eco: raised.eco };
   });
 
   const attr = stepArmyAttrition(armies, owners, eco, tribes, tick, newMonth);
@@ -121,7 +121,7 @@ export function stepArmyDay(input: ArmyStepInput): ArmyStepResult {
   tribes = tribes.map(t => {
     const released = releaseMilitia(t.eco, t.id, armies, warCheck);
     armies = released.armies;
-    return { ...t, eco: released.eco };
+    return released.eco === t.eco ? t : { ...t, eco: released.eco };
   });
   const occupied = stepOccupation({ eco, tribes, armies, battles, owners, warCheck, tick });
   return input.stats

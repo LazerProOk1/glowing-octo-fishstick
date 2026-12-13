@@ -1,6 +1,7 @@
 import type { Economy } from './economy';
 import type { Army } from './armies';
 import { combatPower } from './militia';
+import { LEVY_PERCENT } from './manpower';
 
 export type DangerWord = 'muchStronger' | 'stronger' | 'equal' | 'weaker' | 'muchWeaker';
 
@@ -10,8 +11,7 @@ export function warriors(eco: Pick<Economy, 'provinces'>, armyWarriors = 0): num
   return armyWarriors + Math.floor(population * 10 / 100);
 }
 
-/** Population percentage used for the AI's wartime army target. */
-import { LEVY_PERCENT } from './manpower';
+/** Shared national levy percentage. */
 export { LEVY_PERCENT };
 
 export function levy(eco: Pick<Economy, 'provinces'>): number {

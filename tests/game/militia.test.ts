@@ -3,6 +3,7 @@ import { BASE_BIOMES } from '../../src/content/packs/base/biomes';
 import { defaultParams } from '../../src/sim/world/params';
 import type { World } from '../../src/sim/world/types';
 import { newEconomy, totalPop } from '../../src/game/economy';
+import { stepBattles } from '../../src/game/battles';
 import { combatPower, raiseMilitia, releaseMilitia } from '../../src/game/militia';
 import { restoreArmyOrigins, disbandArmy, marchError, stepReturningWarriors, type Army } from '../../src/game/armies';
 
@@ -63,4 +64,17 @@ it('accounts for stranded returning people without teleportation', () => {
   for (let d = 2; d <= 25; d++) next = stepReturningWarriors(next, d, world);
   expect(totalPop(next)).toBe(97);
   expect(next.returningWarriors).toEqual([]);
+});
+
+it('fights with militia in the normal battle engine, not legacy trainees', () => {
+  const militia: Army = { ...enemy, id: 2, owner: 1, warriors: 9, startWarriors: 9, task: 'defend',
+    kind: 'militia', militiaHome: 0, recruitmentOriginCounts: [{ province: 0, warriors: 9 }] };
+  const trainee: Army = { ...militia, id: 3, kind: 'regular', militiaHome: undefined, warriors: 100,
+    startWarriors: 100, gatherDays: 11, recruitmentOriginCounts: [{ province: 0, warriors: 100 }] };
+  const fought = stepBattles({ armies: [enemy, militia, trainee], battles: [], world,
+    owners: Int16Array.of(1, 2), tribes: [], ownSets: new Map([[1, new Set([0])], [2, new Set([1])]]),
+    warCheck: war, arrivedFrom: new Map(), tick: 1, attritionProvinces: new Set() });
+  expect(fought.battles[0]?.defender.startWarriors).toBe(9);
+  expect(fought.armies.find(a => a.id === 3)).toMatchObject({ warriors: 100, battle: null, gatherDays: 11 });
+  expect(fought.armies.find(a => a.id === 2)?.recruitmentOriginCounts).toEqual([{ province: 0, warriors: 8 }]);
 });

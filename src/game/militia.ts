@@ -19,22 +19,24 @@ export function combatPower(army: Army): number {
 }
 
 export function raiseMilitia(eco: Economy, owner: number, input: readonly Army[], war: (a: number, b: number) => boolean, tick: number) {
-  const armies = [...input];
+  let armies = input as Army[];
   const threatened = new Set(input.filter(a => combatReady(a) && a.kind !== 'militia' && war(owner, a.owner)).map(a => a.province));
   if (threatened.size === 0) return { eco, armies };
   const provinces = eco.provinces.map(p => {
     const size = militiaSize(p);
     if (!threatened.has(p.id) || size === 0 || tick - (p.lastMilitiaTick ?? -MILITIA_COOLDOWN) < MILITIA_COOLDOWN
       || armies.some(a => a.owner === owner && a.kind === 'militia' && a.militiaHome === p.id)) return p;
+    if (armies === input) armies = [...input];
     armies.push({ id: nextArmyId(armies), num: nextOwnerNumber(armies, owner), owner, province: p.id,
       warriors: size, startWarriors: size, task: 'defend', target: null, path: [], daysLeft: 0,
       battle: null, occupyDays: 0, kind: 'militia', militiaHome: p.id, recruitmentOriginCounts: [{ province: p.id, warriors: size }] });
     return { ...p, pop: p.pop - size, lastMilitiaTick: tick };
   });
-  return { eco: { ...eco, provinces }, armies };
+  return { eco: armies === input ? eco : { ...eco, provinces }, armies };
 }
 
 export function releaseMilitia(eco: Economy, owner: number, input: readonly Army[], war: (a: number, b: number) => boolean) {
+  if (!input.some(a => a.owner === owner && a.kind === 'militia' && a.battle === null)) return { eco, armies: input as Army[] };
   const armies: Army[] = [];
   for (const a of input) {
     if (a.owner !== owner || a.kind !== 'militia' || a.battle !== null) { armies.push(a); continue; }

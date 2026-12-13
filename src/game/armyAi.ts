@@ -260,6 +260,13 @@ export function stepArmyAi(input: StepArmyAiInput): StepArmyAiResult {
 
     // Defend own land first if invaded or threatened, keeping up to 1 army guarding when holding 2.
     const enemyTarget = findWeakestEnemyWithin(army, armyByProvince, world, owners, warCheck, allyCheck, ownSet);
+    const readyCount = armies.filter(a => a.owner === army.owner && a.kind !== 'militia' && a.battle === null && combatReady(a)).length;
+    if (readyCount >= 2 && ownSet.has(army.province) && !defendingAssigned.has(army.owner)
+      && (enemyTarget === null || !ownSet.has(enemyTarget))) {
+      defendingAssigned.add(army.owner);
+      armies[i] = { ...army, task: 'defend', target: null, path: [], daysLeft: 0 };
+      continue;
+    }
     if (enemyTarget !== null && (ownSet.has(enemyTarget) || !defendingAssigned.has(army.owner))) {
       if (ownSet.has(enemyTarget)) defendingAssigned.add(army.owner);
       if (enemyTarget === army.province) continue;
@@ -270,8 +277,7 @@ export function stepArmyAi(input: StepArmyAiInput): StepArmyAiResult {
       }
     }
 
-    const readyCount = armies.filter((a) => a.owner === army.owner && a.battle === null && (a.gatherDays ?? 0) === 0).length;
-    const hasOwnThreat = armies.some((other) => warCheck(army.owner, other.owner) && ownSet.has(other.province));
+    const hasOwnThreat = armies.some(other => combatReady(other) && warCheck(army.owner, other.owner) && ownSet.has(other.province));
     if (hasOwnThreat && readyCount >= 2 && !defendingAssigned.has(army.owner)) {
       defendingAssigned.add(army.owner);
       armies[i] = { ...army, task: 'defend', target: null, path: [], daysLeft: 0 };

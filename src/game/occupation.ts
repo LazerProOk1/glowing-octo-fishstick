@@ -191,11 +191,11 @@ export function stepOccupation(input: StepOccupationInput): StepOccupationResult
           pending,
           ...(pendingContacts !== undefined ? { pendingContacts } : {}),
         };
-        events.push({ kind: 'tribeDestroyed', tick, tribe: loser.id, by: attackerOwner });
         const lost = armies.filter(a => a.owner === loser.id).reduce((sum, a) => sum + a.warriors, 0)
           + (loser.eco.returningWarriors ?? []).reduce((sum, g) => sum + g.warriors, 0)
           + (loser.eco.musterOrders ?? []).reduce((sum, o) => sum + o.gathered, 0);
         if (lost > 0) events.push({ kind: 'militaryLost', tick, tribe: loser.id, warriors: lost });
+        events.push({ kind: 'tribeDestroyed', tick, tribe: loser.id, by: attackerOwner });
 
         // Disband dead tribe's armies (keep indices intact during loop) and end any battles involving it.
         const cancelled = new Set<number>();
