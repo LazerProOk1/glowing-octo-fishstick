@@ -83,6 +83,10 @@ export class ThreatAlerts {
   private readonly rows = el('div', 'threat-alerts__rows');
   private readonly food = el('p', 'threat-alerts__food');
   private readonly buttons = new Map<number, HTMLButtonElement>();
+  /** Pause preferences; mounted by the owner (the army panel), not in the floating strip. */
+  readonly settings = el('details', 'threat-alerts__settings');
+  /** HUD is on; the strip itself shows only while there is an alert. */
+  private shown = false;
   private resizeObserver: ResizeObserver | undefined;
   private resizeListener: (() => void) | undefined;
 
@@ -90,7 +94,7 @@ export class ThreatAlerts {
     this.element.hidden = true;
     this.food.hidden = true;
     this.food.setAttribute('role', 'status');
-    const settings = el('details');
+    const settings = this.settings;
     settings.append(el('summary', undefined, t('threat.preferences')));
     for (const [key, label] of [['pauseInvasion', 'threat.pauseInvasion'], ['pauseFood', 'threat.pauseFood']] as const) {
       const field = el('input');
@@ -101,7 +105,7 @@ export class ThreatAlerts {
       row.append(field, t(label));
       settings.append(row);
     }
-    this.element.append(this.rows, this.food, settings);
+    this.element.append(this.rows, this.food);
     parent.append(this.element);
 
     const align = (): void => {
@@ -137,6 +141,12 @@ export class ThreatAlerts {
     if (this.food.textContent !== (warning ?? '')) this.food.textContent = warning ?? '';
     this.food.hidden = warning === null;
     this.food.title = warning === null ? '' : t('outlook.conditional');
+    this.element.hidden = !this.shown || (this.buttons.size === 0 && warning === null);
+  }
+
+  setVisible(on: boolean): void {
+    this.shown = on;
+    this.element.hidden = !on || (this.buttons.size === 0 && this.monitor.foodWarning === null);
   }
 
   sync(state: ThreatState, world: World, clock: Clock): Clock {

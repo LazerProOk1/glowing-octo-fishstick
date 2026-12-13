@@ -109,7 +109,7 @@ export class GameSession {
       onProvince: this.flyToProvince, onLead: this.lead, onAuto: this.toggleScoutAuto,
       onArmyDefend: (id) => this.armyCtrl.setTask(id, 'defend'), onArmyMarch: (id) => this.armyCtrl.march(id),
       onArmyHome: (id) => this.armyCtrl.setTask(id, 'home'), onArmyDisband: (id) => this.armyCtrl.disband(id),
-      onArmyMerge: (province) => this.armyCtrl.merge(province),
+      onArmyMerge: (province) => this.armyCtrl.merge(province), armySettings: this.hud.threats.settings,
       onArmyShow: this.flyToArmy,
       onBattle: this.openBattle, onFeast: this.feast, ...diplomacy,
       onShowTribe: this.flyToTribe, onOpen: () => this.selectProvince(null),

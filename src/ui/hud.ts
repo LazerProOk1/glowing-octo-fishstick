@@ -65,7 +65,7 @@ export class Hud {
   setVisible(on: boolean): void {
     this.resources.setVisible(on);
     this.tracker.setVisible(on);
-    this.threats.element.hidden = !on;
+    this.threats.setVisible(on);
   }
 
   update(

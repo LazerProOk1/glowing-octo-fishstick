@@ -26,6 +26,8 @@ export interface SidePanelHandlers {
   onProvince(id: number): void;
   onLead(id: number): void;
   onAuto(id: number): void;
+  /** Extra block shown at the bottom of the armies panel (threat pause preferences). */
+  armySettings?: HTMLElement;
   onArmyDefend?(id: number): void;
   onArmyMarch?(id: number): void;
   onArmyHome?(id: number): void;
@@ -98,6 +100,7 @@ export class SidePanels {
       onShow: (id) => handlers.onArmyShow?.(id),
     };
     this.armiesPanel = new ArmyPanel(this.section('armies'), armyHandlers);
+    if (handlers.armySettings) this.section('armies').append(handlers.armySettings);
     this.neighbours = new NeighboursPanel({
       onGift: handlers.onGift,
       onTrade: handlers.onTrade,

@@ -36,6 +36,7 @@ Append commands to `node tools/playtest/act.mjs`. Separate commands with a stand
 | `type TEXT` | `type 'New settlement'` | Inserts text into the currently focused field. |
 | `wait MS` | `wait 500` | Waits the specified number of milliseconds. |
 | `eval JS` | `eval '({width: innerWidth, height: innerHeight})'` | Runs JavaScript in the page, awaits promises, and prints the JSON result (up to 4,000 characters). |
+| `PT_W` / `PT_H` env | `PT_W=900 node tools/playtest/act.mjs shot` | Viewport size for this call (default 1600×900). |
 | `reload` | `reload -- wait 10000 -- text` | Reloads the page and waits for the load event. Game initialization may continue afterward. |
 
 ```sh

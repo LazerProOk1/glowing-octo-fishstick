@@ -127,7 +127,8 @@ async function play(socket, commands) {
   const mouse = (type, x, y, extra = {}) => send('Input.dispatchMouseEvent', { type, x, y, ...extra });
 
   // Headless window dimensions can include browser chrome; pin CSS and screenshot pixels 1:1.
-  await send('Emulation.setDeviceMetricsOverride', { width: 1600, height: 900, deviceScaleFactor: 1, mobile: false });
+  const width = Number(process.env.PT_W ?? 1600), height = Number(process.env.PT_H ?? 900);
+  await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
 
   for (const [command, x, y, x2, y2] of commands) {
     switch (command) {

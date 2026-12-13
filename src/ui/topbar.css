@@ -96,6 +96,8 @@
 .topbar__pause-cell {
   display: grid;
   place-items: center;
+  align-content: center;
+  gap: 2px;
   width: 50px;
 }
 
@@ -130,6 +132,8 @@
 }
 
 .topbar--paused .topbar__pause {
+  width: 26px;
+  height: 26px;
   color: var(--accent-text);
   background: var(--accent);
   border-color: var(--accent);
