@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { BASE_BIOMES } from '../../src/content/packs/base/biomes';
 import { foodCap, materialCap, newEconomy, provinceReport, stepEconomy } from '../../src/game/economy';
-import { initializeTribeResearch, researchInputs, stepEconomyResearch } from '../../src/game/tech/integration';
+import { initializeTribeResearch, researchContacts, researchInputs, researchOf, stepEconomyResearch } from '../../src/game/tech/integration';
 import { eraOf, newResearch, selectResearch } from '../../src/game/tech/state';
 import { defaultParams } from '../../src/sim/world/params';
 import { dateOfTick } from '../../src/game/calendar';
+import { parseGame, serializeGame } from '../../src/game/save';
+import { played } from './saveFixtures';
 import type { Tribe } from '../../src/game/tribes';
 import type { World } from '../../src/sim/world/types';
 
@@ -70,7 +72,7 @@ describe('century research pacing with a real settled economy', () => {
       if (dateOfTick(tick).day !== 1) continue;
       const previous = tribe;
       eco = { ...eco, monthsRun: eco.monthsRun + 1 };
-      tribe = { ...tribe, eco: stepEconomy(tribe.eco, land, tick) };
+      tribe = { ...tribe, eco: stepEconomy(tribe.eco, land, tick, false) };
       const next = stepEconomyResearch(eco, [tribe], land, [], [previous], tick);
       eco = next.eco;
       tribe = next.tribes[0]!;
@@ -90,5 +92,48 @@ describe('century research pacing with a real settled economy', () => {
     expect(all).toBeGreaterThanOrEqual(300);
     expect(all).toBeLessThanOrEqual(720);
     expect(tribe.eco.research?.completed.I04).toBeDefined();
+  });
+});
+
+describe('research persistence and actual diplomatic contacts', () => {
+  it('round-trips an active order and rejects malformed research in a v13 save', () => {
+    const snapshot = played();
+    const research = selectResearch(newResearch(), 'economy', 'S04')!;
+    research.progress.S04 = 123;
+    const serialized = serializeGame({ ...snapshot, eco: { ...snapshot.eco, research } });
+    expect(parseGame(serialized)?.eco.research).toEqual(research);
+    const broken = JSON.parse(serialized);
+    broken.eco.research.effort.economy = 101;
+    expect(parseGame(JSON.stringify(broken))).toBeNull();
+    const legacy = JSON.parse(serializeGame(snapshot));
+    legacy.version = 12;
+    delete legacy.eco.research;
+    const loaded = parseGame(JSON.stringify(legacy));
+    expect(loaded).not.toBeNull();
+    expect(researchOf(loaded!.eco)).toEqual(newResearch());
+  });
+
+  it('allows knowledge exchange only with met peoples and rejects sea straits as land borders', () => {
+    const eco = newEconomy(world, [0]);
+    const tribe: Tribe = {
+      id: 2, name: 'Test', colour: 0, eco: newEconomy(world, [1]),
+      settlers: [], kin: false, parent: null, attitude: 40, met: false, lastGiftMonth: -12,
+    };
+    expect(researchContacts(eco, [tribe], world, [])).toEqual([]);
+    const met = { ...tribe, met: true };
+    expect(researchContacts(eco, [met], world, [tribe])[0]).toMatchObject({
+      met: true, landBorder: true, friendly: true, firstContact: true,
+    });
+    const strait = { ...world, adjacency: world.adjacency.map((edge) => ({ ...edge, strait: true })) };
+    expect(researchContacts(eco, [met], strait, [met])[0]).toMatchObject({
+      landBorder: false, firstContact: false,
+    });
+    const informed = { ...met, eco: { ...met.eco, research: { ...newResearch(), completed: { S04: 0 } } } };
+    const next = stepEconomyResearch({ ...eco, monthsRun: 1 }, [informed], world, [], [informed], 31);
+    expect(next.eco.research?.diffusion.S04).toBe(2);
+    expect(next.eco.research?.intelligence[0]?.completed).toContain('S04');
+    const wartime: Tribe = { ...informed, relation: 'war' };
+    const war = stepEconomyResearch({ ...eco, monthsRun: 1 }, [wartime], world, [], [wartime], 31);
+    expect(war.eco.research?.diffusion.S04).toBeUndefined();
   });
 });
