@@ -55,10 +55,10 @@ export function updateDevelopment(
 export function advanceHistory(state: HistoryState): HistoryState {
   const boostQ = nextBoostQ(state.boostQ, targetBoostQ(state.historyDayQ, state.consensusEra));
   const paceQ = nominalPaceQ(state.historyDayQ, state.profile, state.lateCalendar);
-  return {
-    ...state, boostQ, historyDayQ: state.historyDayQ + Math.floor(Q * boostQ / paceQ),
-    lastProcessedTick: state.lastProcessedTick + 1,
-  };
+  const historyDayQ = state.historyDayQ + Math.floor(Q * boostQ / paceQ);
+  const lastProcessedTick = state.lastProcessedTick + 1;
+  if (!Number.isSafeInteger(historyDayQ) || !Number.isSafeInteger(lastProcessedTick)) throw new RangeError('Historical clock overflow');
+  return { ...state, boostQ, historyDayQ, lastProcessedTick };
 }
 
 export function historicalDate(dayQ: number): GameDate {

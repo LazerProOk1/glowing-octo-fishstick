@@ -31,7 +31,7 @@ export function stepSessionHistory(history: HistoryState, day: SteppedDayState):
   let advanced = advanceHistory(history);
   if (dateOfTick(advanced.lastProcessedTick).day === 1) {
     // Research will replace this fixed Stone Age input in milestone 3.1.
-    const levels = new Map<number, EraRank>(history.founderRecords.map(({ founderKey }) => [founderKey, 0]));
+    const levels = new Map<number, EraRank>(history.founderRecords.map(({ founderKey }): [number, EraRank] => [founderKey, 0]));
     advanced = updateDevelopment(advanced, levels, true);
   }
   return retainEventDates(history, advanced, eventTicks(day.eco, day.tribes));

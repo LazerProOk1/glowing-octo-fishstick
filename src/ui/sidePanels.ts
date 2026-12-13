@@ -180,7 +180,7 @@ export class SidePanels {
   updateHistory(history: HistoryState | undefined): void {
     const previous = this.history;
     this.history = history;
-    if (!history || this.opened !== 'chronicle') return;
+    if (!history || history === previous || this.opened !== 'chronicle') return;
     const oldMarker = previous ? centuryMarkers(previous).at(-1) : undefined;
     if (centuryMarkers(history).at(-1) !== oldMarker) this.render();
   }

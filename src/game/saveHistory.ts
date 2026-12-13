@@ -22,9 +22,10 @@ export function validHistory(v: unknown, tick: number): v is HistoryState {
     || (v.profile !== 'short' && v.profile !== 'standard' && v.profile !== 'epic')
     || (v.lateCalendar !== 'profile' && v.lateCalendar !== 'oneToOne')
     || !int(v.historyDayQ) || v.historyDayQ > MAX_DAY_Q
+    || v.historyDayQ < tick * (Q / 4) || v.historyDayQ / (150 * Q) > tick
     || !int(v.boostQ) || v.boostQ < Q || v.boostQ > 3 * Q
     || !rank(v.consensusEra) || v.lastProcessedTick !== tick
-    || !Array.isArray(v.founderRecords) || v.founderRecords.length === 0 || !obj(v.eventDates)
+    || !Array.isArray(v.founderRecords) || v.founderRecords.length === 0 || v.founderRecords.length > 255 || !obj(v.eventDates)
     || (v.legacyThroughTick !== undefined && (!int(v.legacyThroughTick) || v.legacyThroughTick > tick
       || v.legacyThroughTick * Q > v.historyDayQ))) return false;
   const keys = new Set<number>();
@@ -38,11 +39,18 @@ export function validHistory(v: unknown, tick: number): v is HistoryState {
   // Monthly consensus can legitimately lag newly attained levels.
   if (!keys.has(1) || v.consensusEra > consensusEra(levels)) return false;
   const current = v.historyDayQ;
-  return Object.entries(v.eventDates).every(([key, stamp]) => {
+  const legacyTick = v.legacyThroughTick ?? -1;
+  let previousTick = legacyTick;
+  let previousStamp = legacyTick * Q;
+  for (const [key, stamp] of Object.entries(v.eventDates).sort(([a], [b]) => Number(a) - Number(b))) {
     const eventTick = Number(key);
-    return int(eventTick) && String(eventTick) === key && eventTick <= tick
-      && int(stamp) && stamp <= current && (eventTick !== tick || stamp === current);
-  });
+    if (!int(eventTick) || String(eventTick) !== key || eventTick > tick || eventTick <= previousTick
+      || !int(stamp) || stamp <= previousStamp || stamp > current
+      || (eventTick === 0 && stamp !== 0) || (eventTick === tick ? stamp !== current : stamp >= current)) return false;
+    previousTick = eventTick;
+    previousStamp = stamp;
+  }
+  return true;
 }
 
 export function parseHistory(version: number, raw: unknown, tick: number, tribes: readonly Tribe[] | null): HistoryState | null {

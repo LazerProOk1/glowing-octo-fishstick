@@ -30,9 +30,7 @@ describe('historical clock integration', () => {
     const before = state();
     const fast = running();
     const batched = stepSessionClock(before, world, fast, 1000, () => false);
-    let single = { day: batched.day, clock: fast };
-    // First call starts from the same unadvanced economic state.
-    single = stepSessionClock(before, world, fast, 34, () => false);
+    let single = stepSessionClock(before, world, fast, 34, () => false);
     for (let i = 1; i < batched.clock.tick; i++) single = stepSessionClock(single.day, world, single.clock, 34, () => false);
     const plain = stepSessionClock(before, world, { ...fast, history: undefined }, 1000, () => false);
     expect(single.clock.history).toEqual(batched.clock.history);

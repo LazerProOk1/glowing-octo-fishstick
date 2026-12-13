@@ -26,7 +26,7 @@ describe('historical save', () => {
     const raw = JSON.parse(serializeGame(state)) as Record<string, unknown>;
     const history = raw.history as Record<string, unknown>;
     for (const patch of [{ historyDayQ: -1 }, { boostQ: 30001 }, { profile: 'bad' },
-      { lastProcessedTick: 0 }, { founderRecords: [] }, { eventDates: { 999: 1 } }]) {
+      { lastProcessedTick: 0 }, { founderRecords: [] }, { eventDates: { 999: 1 } }, { historyDayQ: 0 }]) {
       expect(parseGame(JSON.stringify({ ...raw, history: { ...history, ...patch } }))).toBeNull();
     }
     delete raw.history;
