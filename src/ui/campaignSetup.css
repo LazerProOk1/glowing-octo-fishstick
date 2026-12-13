@@ -1,0 +1,28 @@
+.campaign-setup.ui-panel {
+  width: min(440px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  box-sizing: border-box;
+  padding: var(--sp-5);
+  color: var(--text);
+  background: var(--panel-solid);
+  overflow: auto;
+}
+.campaign-setup::backdrop { background: rgba(15, 13, 10, .68); }
+.campaign-setup__form, .campaign-setup__field {
+  display: grid;
+  gap: var(--sp-3);
+}
+.campaign-setup__form h2, .campaign-setup__form p { margin: 0; }
+.campaign-setup__select {
+  font: inherit;
+  color: var(--text);
+  background: var(--panel-solid);
+  border: 1px solid var(--line-btn);
+  padding: var(--sp-2);
+}
+.campaign-setup__check { display: flex; align-items: center; gap: var(--sp-2); }
+.campaign-setup__check input { accent-color: var(--accent); }
+.campaign-setup__hint { color: var(--text-dim); font-size: var(--fs-s); }
+.campaign-setup__duration { border-top: 1px solid var(--line); padding-top: var(--sp-3); }
+.campaign-setup__warning { color: var(--warning); }
+.campaign-setup__actions { display: flex; justify-content: flex-end; gap: var(--sp-2); }

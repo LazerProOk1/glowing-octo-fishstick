@@ -1,6 +1,6 @@
 import { dateOfTick } from '../game/calendar';
 import type { Economy } from '../game/economy';
-import type { EraRank } from '../game/historyPacing';
+import { DEFAULT_PROFILE, type CampaignProfile, type EraRank, type LateCalendar } from '../game/historyPacing';
 import { eraOf } from '../game/tech/state';
 import { advanceHistory, legacyHistory, newHistory, retainEventDates, updateDevelopment } from '../game/history';
 import type { HistoryState } from '../game/history';
@@ -10,7 +10,9 @@ import type { SteppedDayState } from './sessionStep';
 /** Only the fixed founding cohort contributes; seceded kin cannot add or reuse votes. */
 const founderKeys = (tribes: readonly Tribe[]): number[] => [1, ...tribes.map(({ id }) => id)];
 
-export const initialSessionHistory = (tribes: readonly Tribe[]): HistoryState => newHistory(founderKeys(tribes));
+export const initialSessionHistory = (
+  tribes: readonly Tribe[], profile: CampaignProfile = DEFAULT_PROFILE, late: LateCalendar = 'profile',
+): HistoryState => newHistory(founderKeys(tribes), profile, late);
 export const restoredSessionHistory = (tick: number, tribes: readonly Tribe[]): HistoryState =>
   legacyHistory(tick, founderKeys(tribes));
 
