@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { advanceHistory, legacyHistory, newHistory } from '../../src/game/history';
 import { parseGame, serializeGame } from '../../src/game/save';
-import { played } from './saveFixtures';
+import { line, played } from './saveFixtures';
+import { initialSessionHistory } from '../../src/ui/sessionHistory';
+import { restoreSessionState } from '../../src/ui/sessionRestore';
 
 describe('historical save', () => {
   it('migrates v11 without changing the displayed date or economic clock', () => {
@@ -31,5 +33,24 @@ describe('historical save', () => {
     }
     delete raw.history;
     expect(parseGame(JSON.stringify(raw))).toBeNull();
+  });
+});
+
+describe('campaign settings', () => {
+  it.each([
+    ['short', 'profile'], ['standard', 'profile'], ['epic', 'profile'],
+    ['short', 'oneToOne'], ['standard', 'oneToOne'], ['epic', 'oneToOne'],
+  ] as const)('preserves %s / %s on session restore', (profile, late) => {
+    const state = played();
+    let history = initialSessionHistory(state.tribes, profile, late);
+    for (let i = 0; i < state.clock.tick; i++) history = advanceHistory(history);
+    const saved = parseGame(serializeGame({ ...state, history }));
+    expect(saved).not.toBeNull();
+    expect(saved?.history).toEqual(history);
+    const restored = restoreSessionState(saved!, line(8));
+    expect(restored?.clock.history).toEqual(history);
+  });
+  it('defaults to Standard without a late-calendar override', () => {
+    expect(initialSessionHistory([])).toMatchObject({ profile: 'standard', lateCalendar: 'profile' });
   });
 });
