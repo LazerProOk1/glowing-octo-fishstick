@@ -1,9 +1,10 @@
-import { dateOfTick } from '../game/calendar';
+import type { HistoryState } from '../game/history';
+import { eventDate } from './historyModel';
 import type { Economy } from '../game/economy';
 import { scoutNeedsOrder, type Scouts } from '../game/scouts';
 import type { Settlers } from '../game/settlers';
 import type { Tribe } from '../game/tribes';
-import { formatDate, t } from '../i18n/ru';
+import { t } from '../i18n/ru';
 import type { World } from '../sim/world/types';
 import type { BattleEndedEvent } from './armyControl';
 import type { GranaryGuide } from './buildMenu';
@@ -76,10 +77,11 @@ export class Hud {
     armyWarriors = 0,
     owners?: Int16Array,
     settlers?: readonly Settlers[],
+    history?: HistoryState,
   ): void {
     this.updateStocks(eco, world, tick, armyWarriors);
     this.updateGoals(eco, world, owners, settlers);
-    this.feed.update(eco.events, eco.seed, nearOwnLand(eco, world), tribes);
+    this.feed.update(eco.events, eco.seed, nearOwnLand(eco, world), tribes, history);
   }
 
   updateGoals(eco: Economy, world: World, owners?: Int16Array, settlers?: readonly Settlers[]): void {
@@ -91,12 +93,12 @@ export class Hud {
   }
 
   /** A toast when a scout is left without orders, repeated every ~3 months while any stays idle. */
-  watchScouts(scouts: Scouts, tick: number): void {
+  watchScouts(scouts: Scouts, tick: number, history?: HistoryState): void {
     newIdleScouts(scouts, this.idle);
     const { show, remindAt } = idleReminder(this.idle.size > 0, tick, this.remindAt);
     this.remindAt = remindAt;
     if (!show) return;
-    this.feed.notify({ date: formatDate(dateOfTick(tick)), text: t('scout.idle'), tone: 'neutral', icon: 'explore' });
+    this.feed.notify({ date: eventDate(tick, history), text: t('scout.idle'), tone: 'neutral', icon: 'explore' });
   }
 
   reset(): void {

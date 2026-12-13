@@ -9,7 +9,6 @@ import { ruArmies } from './ruArmies';
 import { ruOutcome } from './ruOutcome';
 import { ruWarUi } from './ruWarUi';
 import { ruBreakdown } from './ruBreakdown';
-
 /** All UI strings. No Cyrillic in literals in src/ui/*.ts — only t(key). */
 export const ru = {
   ...ruProvince,
@@ -47,11 +46,12 @@ export const ru = {
   'history.millenniumBC': 'Начало {n}-го тысячелетия до н. э.',
   'history.millenniumAD': 'Начало {n}-го тысячелетия н. э.',
   'history.unknownDate': 'Историческая дата неизвестна',
+  'history.eventDate': '{day} (хоз.) · {year}',
+  'history.chronicleDate': '{season} (хоз.) · {year}',
+  'history.resultsDuration': 'Хозяйственное время: {duration}',
   'history.legacy': 'В этом сохранении прежние даты сохранены; далее история идёт по новому календарю.',
-
   'loading.title': 'Генерация мира',
   'loading.seed': 'Сид',
-
   'stage.height': 'Рельеф…',
   'stage.climate': 'Климат…',
   'stage.biomes': 'Биомы…',
@@ -59,7 +59,6 @@ export const ru = {
   'stage.rivers': 'Реки…',
   'stage.provinces': 'Провинции…',
   'stage.bake': 'Текстуры карты…',
-
   'stageShort.height': 'Рельеф',
   'stageShort.climate': 'Климат',
   'stageShort.biomes': 'Биомы',
@@ -67,7 +66,6 @@ export const ru = {
   'stageShort.rivers': 'Реки',
   'stageShort.provinces': 'Провинции',
   'stageShort.bake': 'Текстуры карты',
-
   'province.neutral': 'Ничейная земля',
   'province.size': 'Размер: {n} клеток',
   'province.population': '{pop} из {cap}',

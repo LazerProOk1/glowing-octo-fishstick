@@ -4,7 +4,8 @@ import {
   type Army, type ArmyState, type DisbandError, type MarchError, type RecruitError, type RecruitSize,
 } from '../game/armies';
 import { battleReasonLines } from './battleReasons';
-import { dateOfTick } from '../game/calendar';
+import type { HistoryState } from '../game/history';
+import { eventDate } from './historyModel';
 import { foodProjection, type Economy, type FallenTribe } from '../game/economy';
 import { foodOutlook } from '../game/foodOutlook';
 import type { GameEvent } from '../game/events';
@@ -12,7 +13,7 @@ import { provinceName } from '../game/names';
 import { armyWarriorsByOwner } from '../game/strength';
 import type { Tribe } from '../game/tribes';
 import { fillText } from '../game/choices';
-import { formatDate, formatInt, t } from '../i18n/ru';
+import { formatInt, t } from '../i18n/ru';
 import type { World } from '../sim/world/types';
 import { signedAmount } from './breakdownModel';
 import type { TooltipCard } from './richTooltip';
@@ -296,10 +297,11 @@ export function battleReportModel(
   seed: string,
   tribes?: readonly Tribe[],
   fallen?: readonly FallenTribe[],
+  history?: HistoryState,
 ): BattleModalModel {
   const { report } = event;
   const provName = provinceName(seed, event.province);
-  const date = formatDate(dateOfTick(event.tick));
+  const date = eventDate(event.tick, history);
   const won = report.winner === 1;
   const isDefender = report.defender.owner === 1;
 

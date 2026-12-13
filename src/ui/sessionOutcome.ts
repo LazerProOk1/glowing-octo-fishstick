@@ -1,4 +1,5 @@
 import type { Economy } from '../game/economy';
+import type { HistoryState } from '../game/history';
 import { victoryProgress, type GameOutcome } from '../game/outcome';
 import { newStats, type GameStats } from '../game/stats';
 import type { Tribe } from '../game/tribes';
@@ -11,6 +12,7 @@ export interface OutcomeContext {
   tribes: readonly Tribe[];
   world: World;
   tick: number;
+  history?: HistoryState;
 }
 
 export interface OutcomeHandlers {
@@ -73,9 +75,9 @@ export class SessionOutcome {
   private show(outcome: GameOutcome): boolean {
     const ctx = this.handlers.context();
     if (!ctx || !this.stats) return false;
-    const { eco, tribes, world, tick } = ctx;
+    const { eco, tribes, world, tick, history } = ctx;
     const progress = victoryProgress({ eco, tribes, world });
-    this.screen.open(resultsModel(outcome, { eco, tribes, stats: this.stats, progress, tick }));
+    this.screen.open(resultsModel(outcome, { eco, tribes, stats: this.stats, progress, tick, history }));
     this.handlers.pause();
     return true;
   }

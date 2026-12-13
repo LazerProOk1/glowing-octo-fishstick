@@ -1,4 +1,5 @@
 import type { GameEvent } from '../game/events';
+import type { HistoryState } from '../game/history';
 import type { Tribe } from '../game/tribes';
 import { t, type RuKey } from '../i18n/ru';
 import type { BattleEndedEvent } from './armyControl';
@@ -32,10 +33,10 @@ export function journalEntries(
 }
 
 function journalEntryItems(
-  events: readonly GameEvent[], seed: string, filter: JournalFilter, tribes?: readonly Tribe[],
+  events: readonly GameEvent[], seed: string, filter: JournalFilter, tribes?: readonly Tribe[], history?: HistoryState,
 ): LogEntryItem[] {
-  if (filter !== 'neighbours') return logEntryItems(events, seed, filter, tribes);
-  return logEntryItems(events.filter(isNeighbourEvent), seed, 'all', tribes);
+  if (filter !== 'neighbours') return logEntryItems(events, seed, filter, tribes, undefined, history);
+  return logEntryItems(events.filter(isNeighbourEvent), seed, 'all', tribes, undefined, history);
 }
 
 /** «Журнал»: every event, newest first, with filter chips. */
@@ -44,7 +45,7 @@ export class JournalPanel {
   private readonly chips = new Map<JournalFilter, HTMLButtonElement>();
   private readonly list = el('ol', 'journal__list');
   private filter: JournalFilter = 'all';
-  private last: { events: readonly GameEvent[]; seed: string; tribes?: readonly Tribe[] } = { events: [], seed: '' };
+  private last: { events: readonly GameEvent[]; seed: string; tribes?: readonly Tribe[]; history?: HistoryState } = { events: [], seed: '' };
 
   constructor(private readonly onBattle?: (event: BattleEndedEvent) => void) {
     const bar = el('div', 'journal__filters');
@@ -55,7 +56,7 @@ export class JournalPanel {
       chip.type = 'button';
       chip.addEventListener('click', () => {
         this.filter = id;
-        this.update(this.last.events, this.last.seed, this.last.tribes);
+        this.update(this.last.events, this.last.seed, this.last.tribes, this.last.history);
       });
       this.chips.set(id, chip);
       bar.append(chip);
@@ -63,10 +64,10 @@ export class JournalPanel {
     this.element.append(bar, this.list);
   }
 
-  update(events: readonly GameEvent[], seed: string, tribes?: readonly Tribe[]): void {
-    this.last = { events, seed, tribes };
+  update(events: readonly GameEvent[], seed: string, tribes?: readonly Tribe[], history?: HistoryState): void {
+    this.last = { events, seed, tribes, history };
     for (const [id, chip] of this.chips) chip.setAttribute('aria-pressed', String(id === this.filter));
-    const rows = journalEntryItems(events, seed, this.filter, tribes).map(({ row: { date, text, tone, icon: name }, battle }) => {
+    const rows = journalEntryItems(events, seed, this.filter, tribes, history).map(({ row: { date, text, tone, icon: name }, battle }) => {
       const row = el('li', `journal__row journal__row--${tone}`);
       const body = el('div', 'journal__body');
       body.append(el('div', 'journal__date', date), el('div', 'journal__text', text));

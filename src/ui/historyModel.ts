@@ -1,7 +1,7 @@
 import { dateOfTick, type GameDate } from '../game/calendar';
 import { fillText } from '../game/choices';
 import type { Clock } from '../game/clock';
-import { historicalDate } from '../game/history';
+import { eventHistoryDayQ, historicalDate, type HistoryState } from '../game/history';
 import { HISTORY_Q, nominalPaceQ } from '../game/historyPacing';
 import { seasonOfMonth } from '../game/seasons';
 import { formatDate, formatDayMonth, formatYear, t } from '../i18n/ru';
@@ -41,4 +41,24 @@ export function calendarPresentation(clock: Clock): {
     ...(history.legacyThroughTick === clock.tick ? [t('history.legacy')] : []),
   ].join('\n');
   return { economicLabel, historicalLabel: fillText(t('history.date'), { date: historicalLabel(date, rate) }), tooltip };
+}
+
+/** Event dates keep economic day/month and the historical year explicitly distinct. */
+export function eventDate(tick: number, history?: HistoryState): string {
+  const economic = dateOfTick(tick);
+  if (!history || tick <= (history.legacyThroughTick ?? -1)) return formatDate(economic);
+  const stamp = eventHistoryDayQ(history, tick);
+  const year = stamp === undefined ? t('history.unknownDate') : formatYear(historicalDate(stamp));
+  return fillText(t('history.eventDate'), { day: formatDayMonth(economic), year });
+}
+
+export function centuryText(dayQ: number): string {
+  const { year } = historicalDate(dayQ);
+  if (year === 1) return t('history.newEra');
+  const bc = year < 0;
+  const n = Math.ceil(Math.abs(year) / 100);
+  if (bc ? year % 1000 === 0 : (year - 1) % 1000 === 0) {
+    return fillText(t(bc ? 'history.millenniumBC' : 'history.millenniumAD'), { n: String(Math.ceil(n / 10)) });
+  }
+  return fillText(t(bc ? 'history.centuryBC' : 'history.centuryAD'), { n: String(n) });
 }

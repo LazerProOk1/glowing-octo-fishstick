@@ -92,9 +92,9 @@ export function syncEconomyViews(
   targets.view.setTowns(eco.provinces.map(({ id, pop }) => ({ province: id, pop })));
   const territory = targets.alertVisibility ?? new Uint8Array(world.provinces.length);
   const owners = ownersArray({ eco, tribes, vis: territory });
-  targets.hud.update(eco, world, tick, tribes, armyWarriors, owners, settlers);
+  targets.hud.update(eco, world, tick, tribes, armyWarriors, owners, settlers, clock?.history);
   targets.bar.updateWars(tribes, eco.monthsRun, world.params.seed);
-  targets.side.updateEconomy(eco, world, settlers, tribes, owners);
+  targets.side.updateEconomy(eco, world, settlers, tribes, owners, clock?.history);
   targets.tribeWindow.update(eco, tribes, world, armies);
   let nextShown = shownFinds;
   if (eco.knownFinds !== shownFinds) {

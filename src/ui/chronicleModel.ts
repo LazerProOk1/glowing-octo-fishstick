@@ -1,6 +1,8 @@
 import { dateOfTick } from '../game/calendar';
 import type { Economy, FallenTribe } from '../game/economy';
 import type { GameEvent } from '../game/events';
+import { centuryMarkers, eventHistoryDayQ, historicalDate, type HistoryState } from '../game/history';
+import { centuryText } from './historyModel';
 import { feastAuthorityGain } from '../game/feast';
 import { activeGoals, goalProgress, goalReward, GOALS, type GoalId } from '../game/goals';
 import { provinceName } from '../game/names';
@@ -27,6 +29,7 @@ export interface ChronicleLine {
   text: string;
   /** «date — text» */
   line: string;
+  marker?: true;
 }
 
 export function feastPreview(eco: Economy): string | null {
@@ -58,10 +61,16 @@ export function goalsSummary(eco: Economy): { done: number; total: number } {
 }
 
 /** «Весна 2999 г. до н. э.» */
-export function chronicleDate(tick: number): string {
+export function chronicleDate(tick: number, history?: HistoryState): string {
   const { month, year } = dateOfTick(tick);
   const season = t(`season.${seasonOfMonth(month)}`);
-  return t('chronicle.date').replace('{season}', season.charAt(0).toUpperCase() + season.slice(1)).replace('{year}', formatYear({ year }));
+  const label = season.charAt(0).toUpperCase() + season.slice(1);
+  if (!history || tick <= (history.legacyThroughTick ?? -1)) {
+    return t('chronicle.date').replace('{season}', label).replace('{year}', formatYear({ year }));
+  }
+  const stamp = eventHistoryDayQ(history, tick);
+  const date = stamp === undefined ? t('history.unknownDate') : formatYear(historicalDate(stamp));
+  return t('history.chronicleDate').replace('{season}', label).replace('{year}', date);
 }
 
 function chronicleText(
@@ -93,16 +102,25 @@ function chronicleText(
  * Several finds of one month make one line.
  */
 export function chronicleLines(
-  events: readonly GameEvent[], seed: string, tribes?: readonly Tribe[], fallen?: readonly FallenTribe[],
+  events: readonly GameEvent[], seed: string, tribes?: readonly Tribe[], fallen?: readonly FallenTribe[], history?: HistoryState,
 ): ChronicleLine[] {
-  const lines: ChronicleLine[] = [];
+  const lines: { stamp: number; view: ChronicleLine }[] = [];
   const items = digestFinds(events);
   for (let i = items.length - 1; i >= 0; i--) {
     const event = items[i]!;
     const text = event.kind === 'findDigest' ? `${digestText(event)}.` : chronicleText(event, seed, tribes, fallen);
     if (text === null) continue;
-    const date = chronicleDate(event.tick);
-    lines.push({ date, text, line: t('chronicle.line').replace('{date}', date).replace('{text}', text) });
+    const date = chronicleDate(event.tick, history);
+    const view = { date, text, line: t('chronicle.line').replace('{date}', date).replace('{text}', text) };
+    lines.push({ stamp: history ? eventHistoryDayQ(history, event.tick) ?? -1 : event.tick, view });
   }
-  return lines;
+  if (history) {
+    for (const stamp of centuryMarkers(history)) {
+      const date = formatYear(historicalDate(stamp));
+      const text = centuryText(stamp);
+      lines.push({ stamp, view: { date, text, line: text, marker: true } });
+    }
+    lines.sort((a, b) => b.stamp - a.stamp);
+  }
+  return lines.map(({ view }) => view);
 }
