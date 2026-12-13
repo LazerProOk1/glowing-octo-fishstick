@@ -1,5 +1,6 @@
 import type { BreakdownLine, BreakdownSection } from '../game/breakdown';
 import { t, type RuKey } from '../i18n/ru';
+import { researchRu } from '../i18n/techRu';
 import type { CardRow, Tone, TooltipCard } from './richTooltip';
 
 const number = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 1 });
@@ -49,6 +50,7 @@ export function lineLabel(line: BreakdownLine): string {
     case 'retrain': return countText('bd.retrain', line);
     case 'work': return countText('bd.work', line);
     case 'quarry': return t('building.quarry');
+    case 'research': return researchRu.title;
     case 'crowd': return countText('bd.crowd', line);
     case 'eat': return countText('bd.eat', line);
     case 'spoil': return countText('bd.spoil', line);
