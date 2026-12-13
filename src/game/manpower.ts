@@ -4,6 +4,8 @@ import type { Economy, ProvinceEco } from './economy';
 export const LEVY_PERCENT = 25;
 export const MIN_RESIDENTS = 25;
 
+export const relocationPeople = (eco: Economy): number => (eco.relocationGroups ?? []).reduce((n, g) => n + g.people, 0);
+
 export function otherMilitaryPeople(eco: Economy): number {
   return (eco.musterOrders ?? []).reduce((n, o) => n + o.gathered, 0)
     + (eco.returningWarriors ?? []).reduce((n, o) => n + o.warriors, 0);
@@ -14,7 +16,7 @@ export function manpower(eco: Economy, armies: readonly Army[], owner: number) {
   const orders = eco.musterOrders ?? [];
   const civilians = eco.provinces.reduce((n, p) => n + p.pop, 0);
   const detached = field.reduce((n, a) => n + a.warriors, 0) + otherMilitaryPeople(eco);
-  const population = civilians + detached;
+  const population = civilians + detached + relocationPeople(eco);
   const committed = detached + orders.reduce((n, o) => n + o.requested - o.gathered, 0);
   const limit = Math.floor(population * LEVY_PERCENT / 100);
   const armyLimit = Math.min(6, Math.max(2, 2 + Math.floor(population / 200)));

@@ -7,6 +7,7 @@ import { beginWar, PEACE_MIN_MONTHS, relationOf, type PeaceKind, type RelationEv
 import { combatReady } from './militia';
 import { readyWarriorsByOwner, strength } from './strength';
 import type { Tribe } from './tribes';
+import { hasReleasePact } from './territoryRelease';
 
 const PLAYER = 1;
 const MAX_RAIDS = 3;
@@ -126,7 +127,7 @@ function declareTribeWars(
     const second = tribes.get(b)!;
     const key = `${a}:${b}`;
     if (before.get(a)?.wars?.includes(b) || before.get(b)?.wars?.includes(a)) continue;
-    if (first.allies?.includes(b) || second.allies?.includes(a)) continue;
+    if (first.allies?.includes(b) || second.allies?.includes(a) || hasReleasePact(first, second, month)) continue;
     const strengthA = powers.get(a)!;
     const strengthB = powers.get(b)!;
     const stronger = Math.max(strengthA, strengthB);

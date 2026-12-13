@@ -42,6 +42,8 @@ export interface Tribe {
   warSince?: number;
   truceUntil?: number;
   pactUntil?: number;
+  /** Peaceful release by another AI owner: non-aggression with parent until this economic month. */
+  releasePactUntil?: number;
   tribute?: Tribute;
   wars?: number[];
   allies?: number[];

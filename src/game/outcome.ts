@@ -2,6 +2,7 @@ import { capitalOf } from './governance';
 import type { World } from '../sim/world/types';
 import type { Economy } from './economy';
 import { totalPop } from './economy';
+import { relocationPeople } from './manpower';
 import { SUBDUE_TRIBUTE_MONTHS } from './relations';
 import { pickStartGroup } from './start';
 import { spawnTribes, type Tribe } from './tribes';
@@ -135,7 +136,7 @@ export function victoryProgress(state: OutcomeState): VictoryProgress {
 export function gameOutcome(state: OutcomeState): GameOutcome | null {
   const { eco } = state;
   if (eco.provinces.length === 0) return { kind: 'defeat', reason: 'noLand' };
-  if (totalPop(eco) < DEFEAT_MIN_POP) return { kind: 'defeat', reason: 'scattered' };
+  if (totalPop(eco) + relocationPeople(eco) < DEFEAT_MIN_POP) return { kind: 'defeat', reason: 'scattered' };
   const progress = victoryProgress(state);
   if (progress.ownLand >= MIN_OWN_LAND && progress.landShare >= progress.landTarget) return { kind: 'victory', reason: 'land' };
   if (progress.rivalsOnLandmass >= VICTORY_MIN_RIVALS && progress.rivalsSubdued === progress.rivalsOnLandmass) {

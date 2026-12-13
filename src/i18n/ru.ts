@@ -10,6 +10,7 @@ import { ruOutcome } from './ruOutcome';
 import { ruWarUi } from './ruWarUi';
 import { ruBreakdown } from './ruBreakdown';
 import { ruMuster } from './ruMuster';
+import { ruLands } from './ruLands';
 /** All UI strings. No Cyrillic in literals in src/ui/*.ts — only t(key). */
 export const ru = {
   ...ruProvince,
@@ -24,6 +25,7 @@ export const ru = {
   ...ruWarUi,
   ...ruBreakdown,
   ...ruMuster,
+  ...ruLands,
   'app.title': 'Стратегия поселения',
   'history.economicDay': '{date}',
   'history.date': '{date}',
@@ -52,14 +54,6 @@ export const ru = {
   'history.eventDate': '{day} (хоз.) · {year}',
   'history.chronicleDate': '{season} (хоз.) · {year}',
   'history.resultsDuration': 'Хозяйственное время: {duration}',
-  'governance.control': 'Контроль',
-  'governance.overload': 'Перегруз управления: {burden}/{capacity}. Дальние земли могут потерять контроль.',
-  'governance.warning': 'Поселение «{name}» теряет контроль и может отделиться.',
-  'governance.recruitBlocked': 'Для набора войска нужен контроль не ниже 70 %.',
-  'governance.upkeep': 'Управление землями ({burden}/{capacity})',
-  'governance.production': 'Потери из-за слабого контроля',
-  'governance.pause': 'Пауза при потере контроля над землёй',
-  'governance.low': 'Под угрозой отпадения: {n}',
   'history.legacy': 'В этом сохранении прежние даты сохранены; далее история идёт по новому календарю.',
   'loading.title': 'Генерация мира',
   'loading.seed': 'Сид',
@@ -333,7 +327,6 @@ export const ru = {
   'resource.wood': 'Дерево',
   'resource.stone': 'Камень',
   'resource.authority': 'Власть вождя',
-  'resource.authorityTitle': 'Власть вождя: за месяц {delta}. От людей: +1,5 за каждые 100 жителей · {upkeep} за провинции.',
   'resource.authorityDelta': '{delta}/мес.',
   'resource.monthlyTitle': '{label}: прирост за месяц {delta}.',
   'resource.foodTitle': 'Еда: прирост за месяц {delta}. Люди едят по 1 в месяц.',

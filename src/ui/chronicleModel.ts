@@ -1,3 +1,4 @@
+import { relocationEventText } from './relocationEventModel';
 import { dateOfTick } from '../game/calendar';
 import type { Economy, FallenTribe } from '../game/economy';
 import type { GameEvent } from '../game/events';
@@ -101,7 +102,7 @@ function chronicleText(
     case 'tribeDestroyed':
       return t('chronicle.tribeDestroyed').replace('{tribe}', tribeNameById(tribes, event.tribe, seed, fallen));
     default:
-      return null;
+      return relocationEventText(event, seed);
   }
 }
 

@@ -2,6 +2,7 @@ import type { Way } from '../content/biomes/types';
 import { createRng } from '../sim/rng';
 import type { World } from '../sim/world/types';
 import type { ReturningWarriors } from './armies';
+import type { RelocationGroup } from './relocation';
 import type { MusterOrder } from './recruitment';
 import { otherMilitaryPeople } from './manpower';
 import { buildingDef, expandSlots, slotCount, type BuildingId } from './buildings';
@@ -95,6 +96,8 @@ export interface Economy {
   returningWarriors?: ReturningWarriors[];
   musterOrders?: MusterOrder[];
   nextMusterId?: number;
+  relocationGroups?: RelocationGroup[];
+  nextRelocationId?: number;
   /** `monthsRun` when the player last met a tribe or heard rumours. */
   lastContactMonth?: number;
 }

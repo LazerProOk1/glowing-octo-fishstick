@@ -1,6 +1,7 @@
 import { monthBreakdown } from '../game/breakdown';
 import { dateOfTick } from '../game/calendar';
-import { authorityCap, authorityUpkeep, foodCap, materialCap, totalPop, type Economy } from '../game/economy';
+import { authorityCap, foodCap, materialCap, totalPop, type Economy } from '../game/economy';
+import { governanceUpkeep } from '../game/governance';
 import { formatInt, t } from '../i18n/ru';
 import { MONTHS_NOMINATIVE } from '../i18n/ruRound2';
 import type { World } from '../sim/world/types';
@@ -44,13 +45,14 @@ function signedInt(n: number): string {
 }
 
 const authorityNumber = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 1 });
+const exactAuthorityNumber = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 });
 
 function signedAuthority(hundredths: number): string {
   const sign = hundredths > 0 ? '+' : hundredths < 0 ? '−' : '';
   return `${sign}${authorityNumber.format(Math.abs(hundredths) / 100)}`;
 }
 
-function authorityCell(eco: Economy, population: number, breakdown: ReturnType<typeof monthBreakdown>['authority'] | null): ResourceCell {
+function authorityCell(eco: Economy, world: World | undefined, breakdown: ReturnType<typeof monthBreakdown>['authority'] | null): ResourceCell {
   const capVal = authorityCap(eco);
   const wholeValue = Math.round(eco.authority / 100);
   const wholeCap = Math.round(capVal / 100);
@@ -59,13 +61,23 @@ function authorityCell(eco: Economy, population: number, breakdown: ReturnType<t
   const change = breakdown?.total ?? eco.lastMonth.authority;
   const atCap = eco.authority >= capVal;
   const delta = signedAuthority(change);
-  const upkeep = authorityUpkeep(eco.provinces.length);
+  const upkeep = world ? governanceUpkeep(eco, world) : undefined;
+  const upkeepText = upkeep === undefined ? t('lands.upkeepUnknown') : upkeep === 0 ? '0' : `−${exactAuthorityNumber.format(upkeep / 100)}`;
   const unrest = eco.unrest ?? false;
   const note = [atCap && t('authority.capNote'), unrest && t('unrest.note')].filter(Boolean).join('\n');
+  // The domain breakdown accounts for the discount in its research line. Move that part into
+  // the displayed upkeep line without changing the total or double-counting the discount.
+  const gross = -(breakdown?.lines.find(line => line.key === 'upkeep')?.amount ?? 0);
+  const discount = upkeep === undefined ? 0 : gross - upkeep;
+  const shown = breakdown && upkeep !== undefined ? { ...breakdown, lines: breakdown.lines.map(line =>
+    line.key === 'upkeep' ? { ...line, amount: -upkeep } : line.key === 'research' ? { ...line, amount: line.amount - discount } : line)
+    .filter(line => line.key !== 'research' || line.amount !== 0) } : breakdown;
+  const card = shown ? sectionCard(t('resource.authority'), `${formatInt(wholeValue)} / ${formatInt(wholeCap)}`, shown, note ? { note } : {}) : null;
+  const upkeepIndex = shown?.lines.findIndex(line => line.key === 'upkeep') ?? -1;
+  if (upkeepIndex >= 0 && card?.rows[upkeepIndex]) card.rows[upkeepIndex]!.amount = upkeepText;
   const titleBase = t('resource.authorityTitle')
     .replace('{delta}', delta)
-    .replace('{income}', signedAuthority(population))
-    .replace('{upkeep}', signedAuthority(-upkeep));
+    .replace('{upkeep}', upkeepText);
   return {
     resource: 'authority',
     label: t('resource.authority'),
@@ -74,9 +86,7 @@ function authorityCell(eco: Economy, population: number, breakdown: ReturnType<t
     delta: atCap ? t('authority.atCap') : change === 0 ? '' : t('resource.authorityDelta').replace('{delta}', delta),
     title: atCap ? `${titleBase}\n${t('authority.capNote')}` : titleBase,
     ...(unrest ? { note: t('unrest.badge'), warning: true } : {}),
-    card: breakdown
-      ? sectionCard(t('resource.authority'), `${formatInt(wholeValue)} / ${formatInt(wholeCap)}`, breakdown, note ? { note } : {})
-      : null,
+    card,
   };
 }
 
@@ -132,7 +142,7 @@ export function resourceBarModel(eco: Economy, world?: World, tick = 0, armyWarr
         card,
       };
     }),
-    authorityCell(eco, population, breakdown?.authority ?? null),
+    authorityCell(eco, world, breakdown?.authority ?? null),
   ];
 }
 

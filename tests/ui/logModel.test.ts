@@ -60,6 +60,13 @@ describe('logEntries', () => {
       metTribe: { ...base, kind: 'metTribe', tribe: 2 },
       tribeRumours: { ...base, kind: 'tribeRumours', tribe: 2, province: 1 },
       unrestWarning: { ...base, kind: 'unrestWarning' },
+      relocationStarted: { ...base, kind: 'relocationStarted', province: 1, target: 2, people: 10 },
+      relocationRedirected: { ...base, kind: 'relocationRedirected', province: 1, target: 3, people: 9 },
+      relocationArrived: { ...base, kind: 'relocationArrived', province: 2, people: 9, deaths: 1 },
+      relocationLost: { ...base, kind: 'relocationLost', province: 1, deaths: 10 },
+      relocationRefuge: { ...base, kind: 'relocationRefuge', province: 1, tribe: 2, people: 9, deaths: 1 },
+      provinceAbandoned: { ...base, kind: 'provinceAbandoned', province: 1 },
+      provinceReleased: { ...base, kind: 'provinceReleased', province: 1, tribe: 2 },
       controlWarning: { ...base, kind: 'controlWarning', province: 1 },
       seceded: { ...base, kind: 'seceded', tribe: 2, province: 1 },
       giftGiven: { ...base, kind: 'giftGiven', tribe: 2, resource: 'food' },
@@ -97,6 +104,7 @@ describe('logEntries', () => {
       'famine', 'disease', 'found', 'settled', 'settleFailed', 'goalDone', 'townGrew', 'mapExplored',
       'metTribe', 'tribeRumours', 'seceded', 'raid', 'battleEnded', 'provinceCaptured', 'provinceLost',
       'tribeDestroyed', 'victory', 'defeat', 'technologyCompleted', 'eraAdvanced', 'knownTribeEraAdvanced', 'controlWarning',
+      'relocationStarted', 'relocationRedirected', 'relocationArrived', 'relocationLost', 'relocationRefuge', 'provinceAbandoned', 'provinceReleased',
     ]);
     for (const [kind, event] of Object.entries(fixtures)) {
       expect(event.kind).toBe(kind);
