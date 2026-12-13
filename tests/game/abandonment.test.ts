@@ -46,6 +46,21 @@ describe('explicit abandonment', () => {
     expect(eco).toEqual(before);
   });
 
+  it('cancels a local muster, returning the gathered people with the released settlement', () => {
+    const base = newEconomy(world, [0, 1]);
+    const eco: Economy = { ...base, provinces: base.provinces.map(p => p.id === 1 ? { ...p, pop: 36 } : p),
+      musterOrders: [{ id: 1, province: 1, requested: 10, gathered: 4, gatherCarry: 0, trainingDaysLeft: 0,
+        phase: 'gathering', paidWood: 1000 }], nextMusterId: 2 };
+    const result = abandonProvince(state(eco), world, 1, 1, 1);
+    if (typeof result === 'string') throw Error(result);
+    const child = result.tribes[0]!.eco;
+    expect(result.eco.musterOrders).toEqual([]);
+    expect(result.eco.returningWarriors).toEqual([]);
+    expect(child.returningWarriors).toEqual([{ province: 1, warriors: 4, daysLeft: 20 }]);
+    expect(totalPop(result.eco) + totalPop(child) + 4).toBe(totalPop(eco) + 4);
+    expect(result.eco.wood + child.wood).toBe(eco.wood + 600);
+  });
+
   it('protects the capital, last province, active journeys and insufficient authority', () => {
     const eco = newEconomy(world, [0, 1]);
     expect(abandonProvince(state(eco), world, 1, 0, 1)).toBe('capital');

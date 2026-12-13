@@ -26,6 +26,17 @@ describe('relocation persistence', () => {
     expect(validSaveNeighboursForWorld(parseGame(serializeGame(captured))!, world)).toBe(true);
   });
 
+  it('round-trips an AI group through the same optional fields', () => {
+    const state = snapshot();
+    const nation = { id: 2, name: 'AI', colour: 0, eco: state.eco, settlers: [], kin: false, parent: null,
+      met: false, attitude: 0, lastGiftMonth: -99 };
+    const player = newEconomy(world, [3]);
+    const saved = parseGame(serializeGame({ ...state, eco: player, tribes: [nation] }))!;
+    expect(saved.tribes?.[0]?.eco.relocationGroups).toEqual(nation.eco.relocationGroups);
+    expect(validSaveNeighboursForWorld(saved, world)).toBe(true);
+    expect(saved.eco.relocationGroups).toBeUndefined();
+  });
+
   it('does not materialize optional fields when loading a legacy empty state', () => {
     const state = snapshot();
     const raw = JSON.parse(serializeGame(state)) as { eco: Record<string, unknown> };

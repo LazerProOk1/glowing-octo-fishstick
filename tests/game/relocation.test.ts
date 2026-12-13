@@ -4,7 +4,7 @@ import { stepOccupation } from '../../src/game/occupation';
 import { newEconomy, totalPop, type Economy } from '../../src/game/economy';
 import { manpower } from '../../src/game/manpower';
 import { cancelRelocation, orderRelocation, previewRelocation, relocationPeople, stepRelocations } from '../../src/game/relocation';
-import { orderWorldRelocation, stepWorldRelocations } from '../../src/game/relocationWorld';
+import { lostRelocations, orderWorldRelocation, stepWorldRelocations } from '../../src/game/relocationWorld';
 import { newScouts } from '../../src/game/scouts';
 import type { Tribe } from '../../src/game/tribes';
 import { startVisibility } from '../../src/game/visibility';
@@ -164,6 +164,19 @@ describe('civilian relocation', () => {
     const blocked = stepWorldRelocations(state.eco, [enemy], [], [], world, 40);
     expect(blocked.tribes).toEqual([enemy]);
     expect(blocked.eco.events.at(-1)).toEqual({ kind: 'relocationLost', tick: 40, province: 4, deaths: 34 });
+  });
+
+  it('does not silently delete travelling civilians when their former owner is destroyed', () => {
+    const moving = advance(ordered(), 1, 10);
+    const former = tribe(2, moving);
+    const player = { ...newEconomy(world, [6]), fallenTribes: [{ id: 2, name: 'Former' }] };
+    const result = lostRelocations(player, [former], [], [], [], world, 11);
+    expect(result.tribes[0]).toMatchObject({ id: 3, parent: 2, origin: 4, eco: { provinces: [{ id: 4, pop: 34 }] } });
+    expect(result.eco.events.at(-1)).toMatchObject({ kind: 'relocationRefuge', people: 34, deaths: 0 });
+    const occupied = { ...newEconomy(world, [4, 6]), fallenTribes: player.fallenTribes };
+    const lost = lostRelocations(occupied, [former], [], [], [], world, 11);
+    expect(lost.tribes).toEqual([]);
+    expect(lost.eco.events.at(-1)).toMatchObject({ kind: 'relocationLost', deaths: 34 });
   });
 
   it('advances one actual session day and applies the same daily rules to AI owners', () => {

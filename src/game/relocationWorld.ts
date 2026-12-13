@@ -2,6 +2,7 @@ import type { World } from '../sim/world/types';
 import type { Army } from './armies';
 import { buildWarCheck } from './armyPath';
 import type { Battle } from './battles';
+import { slotCount } from './buildings';
 import { newEconomy, pushEvents, type Economy } from './economy';
 import type { GameEvent } from './events';
 import { cancelRelocation, orderRelocation, previewRelocation, stepRelocations, type RelocationError, type RelocationPreview, type RelocationRequest, type RelocationGroup } from './relocation';
@@ -56,6 +57,7 @@ function refugeResolver(player: Economy, tribes: readonly Tribe[], armies: reado
   const colours = new Set(tribes.map(t => t.colour));
   const children: Tribe[] = [];
   return { children, settle: (e, owner, g) => {
+    used.add(owner);
     let id = 2;
     while (used.has(id)) id++;
     const site = world.provinces[g.province];
@@ -72,7 +74,8 @@ function refugeResolver(player: Economy, tribes: readonly Tribe[], armies: reado
     children.push({ id, name: null, origin: g.province, colour, kin: true, parent: owner, attitude: 0, met: owner === 1,
       lastGiftMonth: -99, lastTradeMonth: -99, settlers: [],
       ...(owner === 1 ? { relation: 'peace', pactUntil: e.monthsRun + 24 } : { releasePactUntil: e.monthsRun + 24 }),
-      eco: { ...base, provinces: [{ ...base.provinces[0]!, pop: g.people, control: 75 }],
+      eco: { ...base, provinces: [{ ...base.provinces[0]!, pop: g.people, control: 75,
+        slots: Array.from({ length: slotCount(site.cellCount, g.people) }, () => null) }],
         seed: `${e.seed}:tribe:${id}`, food: g.foodRemaining, wood: 0, stone: 0, authority: 0,
         monthsRun: e.monthsRun, season: e.season, ...(research ? { research } : {}) } });
     return { kind: 'relocationRefuge', tick, province: g.province, tribe: id, people: g.people, deaths: g.initialPeople - g.people };
