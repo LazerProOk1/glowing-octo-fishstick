@@ -63,8 +63,16 @@ function authorityCell(eco: Economy, world: World | undefined, breakdown: Return
   const upkeep = world ? governanceUpkeep(eco, world) : undefined;
   const upkeepText = upkeep === undefined ? t('lands.upkeepUnknown') : upkeep === 0 ? '0' : `−${new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 }).format(upkeep / 100)}`;
   const unrest = eco.unrest ?? false;
-  const note = [atCap && t('authority.capNote'), unrest && t('unrest.note'),
-    upkeep !== undefined && t('lands.actualUpkeep').replace('{amount}', upkeepText)].filter(Boolean).join('\n');
+  const note = [atCap && t('authority.capNote'), unrest && t('unrest.note')].filter(Boolean).join('\n');
+  // The domain breakdown accounts for the discount in its research line. Move that part into
+  // the displayed upkeep line without changing the total or double-counting the discount.
+  const discount = upkeep === undefined || !world ? 0 : governanceUpkeep(eco, world, false) - upkeep;
+  const shown = breakdown && upkeep !== undefined ? { ...breakdown, lines: breakdown.lines.map(line =>
+    line.key === 'upkeep' ? { ...line, amount: -upkeep } : line.key === 'research' ? { ...line, amount: line.amount - discount } : line)
+    .filter(line => line.key !== 'research' || line.amount !== 0) } : breakdown;
+  const card = shown ? sectionCard(t('resource.authority'), `${formatInt(wholeValue)} / ${formatInt(wholeCap)}`, shown, note ? { note } : {}) : null;
+  const upkeepIndex = shown?.lines.findIndex(line => line.key === 'upkeep') ?? -1;
+  if (upkeepIndex >= 0 && card?.rows[upkeepIndex]) card.rows[upkeepIndex]!.amount = upkeepText;
   const titleBase = t('resource.authorityTitle')
     .replace('{delta}', delta)
     .replace('{upkeep}', upkeepText);
@@ -76,9 +84,7 @@ function authorityCell(eco: Economy, world: World | undefined, breakdown: Return
     delta: atCap ? t('authority.atCap') : change === 0 ? '' : t('resource.authorityDelta').replace('{delta}', delta),
     title: atCap ? `${titleBase}\n${t('authority.capNote')}` : titleBase,
     ...(unrest ? { note: t('unrest.badge'), warning: true } : {}),
-    card: breakdown
-      ? sectionCard(t('resource.authority'), `${formatInt(wholeValue)} / ${formatInt(wholeCap)}`, breakdown, note ? { note } : {})
-      : null,
+    card,
   };
 }
 

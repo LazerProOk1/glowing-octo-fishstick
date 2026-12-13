@@ -261,7 +261,7 @@ function validRelations(v: Obj): boolean {
   const tribute = v.tribute;
   const memory = v.memory;
   return oneOf(['peace', 'war', 'truce'], v.relation)
-    && optMonth(v.warSince) && optMonth(v.truceUntil) && optMonth(v.pactUntil) && optMonth(v.lastOfferMonth)
+    && optMonth(v.warSince) && optMonth(v.truceUntil) && optMonth(v.pactUntil) && optMonth(v.lastOfferMonth) && optMonth(v.releasePactUntil)
     && (v.relation !== 'war' || v.warSince !== undefined) && (v.relation !== 'truce' || v.truceUntil !== undefined)
     && (tribute === undefined || (isObj(tribute) && onlyKeys(tribute, ['payer', 'food', 'until'])
       && oneOf(SIDES, tribute.payer) && isNonnegativeInt(tribute.food) && isNonnegativeInt(tribute.until)))

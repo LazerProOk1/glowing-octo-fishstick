@@ -52,7 +52,8 @@ export function releaseProvince(eco: Economy, parent: number, province: number, 
   const child: Tribe = {
     id, name: null, origin: p.id, colour, kin: true, parent, attitude, grudge: 0, met: parent === 1,
     lastGiftMonth: -99, lastTradeMonth: -99, settlers: childGroups,
-    ...(peaceful && parent === 1 ? { relation: 'peace' as const, pactUntil: eco.monthsRun + 24 } : {}),
+    ...(peaceful ? parent === 1 ? { relation: 'peace' as const, pactUntil: eco.monthsRun + 24 }
+      : { releasePactUntil: eco.monthsRun + 24 } : {}),
     eco: { ...newEconomy(world, []), capitalId: p.id, provinces: [childProvince],
       seed: `${eco.seed}:tribe:${id}`, season: eco.season, monthsRun: eco.monthsRun,
       food, wood, stone, authority: 1000, ...(research ? { research } : {}),
@@ -65,4 +66,10 @@ export function releaseProvince(eco: Economy, parent: number, province: number, 
       pending: eco.pending?.province === p.id ? null : eco.pending,
       ...(eco.returningWarriors ? { returningWarriors: eco.returningWarriors.filter(r => r.province !== p.id) } : {}) },
   };
+}
+
+/** The bilateral AI-parent truce is distinct from the existing player-only pact. */
+export function hasReleasePact(a: Tribe, b: Tribe, month: number): boolean {
+  return (a.parent === b.id && (a.releasePactUntil ?? 0) > month)
+    || (b.parent === a.id && (b.releasePactUntil ?? 0) > month);
 }

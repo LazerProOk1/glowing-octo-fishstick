@@ -1,9 +1,10 @@
 import type { Army } from './armies';
-import { relocationPeople } from './relocation';
 import type { Economy, ProvinceEco } from './economy';
 
 export const LEVY_PERCENT = 25;
 export const MIN_RESIDENTS = 25;
+
+export const relocationPeople = (eco: Economy): number => (eco.relocationGroups ?? []).reduce((n, g) => n + g.people, 0);
 
 export function otherMilitaryPeople(eco: Economy): number {
   return (eco.musterOrders ?? []).reduce((n, o) => n + o.gathered, 0)

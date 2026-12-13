@@ -44,7 +44,7 @@ export function stepWorldRelocations(eco: Economy, input: Tribe[], armies: reado
       const research = e.research && inheritResearch(e.research, { farms: 0, shrines: 0, readyWarriors: 0 });
       children.push({ id, name: null, origin: g.province, colour, kin: true, parent: owner, attitude: 0, met: owner === 1,
         lastGiftMonth: -99, lastTradeMonth: -99, settlers: [],
-        ...(owner === 1 ? { relation: 'peace', pactUntil: e.monthsRun + 24 } : {}),
+        ...(owner === 1 ? { relation: 'peace', pactUntil: e.monthsRun + 24 } : { releasePactUntil: e.monthsRun + 24 }),
         eco: { ...base, provinces: [{ ...base.provinces[0]!, pop: g.people, control: 75 }],
           seed: `${e.seed}:tribe:${id}`, food: g.foodRemaining, wood: 0, stone: 0, authority: 0,
           monthsRun: e.monthsRun, season: e.season, ...(research ? { research } : {}) } });
@@ -57,7 +57,7 @@ export function stepWorldRelocations(eco: Economy, input: Tribe[], armies: reado
     const next = move(tribe.eco, tribe.id);
     tribes.push(next === tribe.eco ? tribe : { ...tribe, eco: next });
   }
-  return { eco, tribes: [...tribes, ...children] };
+  return { eco, tribes: children.length === 0 && tribes.every((t, i) => t === input[i]) ? input : [...tribes, ...children] };
 }
 
 /** A destroyed owner cannot keep a travelling container. Account for all remaining people explicitly. */

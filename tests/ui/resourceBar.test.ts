@@ -107,7 +107,7 @@ it('shows actual discounted governance upkeep, exactly as charged by the monthly
   expect(eco.authority + localPopulationAuthority(eco) - next.authority).toBe(495);
   const authority = resourceBarModel(eco, world, 0).at(-1)!;
   expect(authority.title).toContain('Содержание земель: −4,95.');
-  expect(authority.card?.note).toContain('Фактическое содержание земель: −4,95');
+  expect(authority.card?.rows).toContainEqual({ label: 'Управление землями (13/8)', amount: '−4,95', tone: 'negative' });
 });
 
 it('explains army food separately from civilian food and includes it in the balance', () => {

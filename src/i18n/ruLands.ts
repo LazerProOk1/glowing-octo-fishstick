@@ -1,7 +1,6 @@
 export const ruLands = {
   'resource.authorityTitle': 'Власть вождя: за месяц {delta}. Содержание земель: {upkeep}.',
   'lands.upkeepUnknown': 'неизвестно без карты',
-  'lands.actualUpkeep': 'Фактическое содержание земель: {amount}',
   'governance.control': 'Контроль',
   'governance.overload': 'Перегруз управления: {burden}/{capacity}. Дальние земли могут потерять контроль.',
   'governance.warning': 'Поселение «{name}» теряет контроль и может отделиться.',

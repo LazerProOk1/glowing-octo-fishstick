@@ -31,7 +31,7 @@ export interface RelocationPreview {
   requested: number; departures: number; refusals: number; willingness: number;
   route: number[]; days: number; food: number; wood: number; authority: number; overcrowding: boolean;
 }
-export const relocationPeople = (eco: Economy): number => (eco.relocationGroups ?? []).reduce((n, g) => n + g.people, 0);
+export { relocationPeople } from './manpower';
 function safeLand(eco: Economy, contested: ReadonlySet<number>): Set<number> {
   return new Set(eco.provinces.filter(p => !contested.has(p.id)).map(p => p.id));
 }
@@ -40,10 +40,10 @@ export function previewRelocation(eco: Economy, world: World, request: Relocatio
   const { home, target, requested } = request;
   const source = eco.provinces.find(p => p.id === home);
   const destination = eco.provinces.find(p => p.id === target);
-  if (!source || !destination) return 'notOwn';
+  if (!source || !destination || !world.provinces[home]?.isLand || !world.provinces[target]?.isLand) return 'notOwn';
   if (home === target) return 'sameProvince';
   if (contested.has(home) || contested.has(target)) return 'contested';
-  if (!Number.isSafeInteger(requested) || requested <= 0 || requested > source.pop - (request.fullEvacuation ? 0 : 15)) return 'noPeople';
+  if (!Number.isSafeInteger(requested) || requested > Math.floor(Number.MAX_SAFE_INTEGER / 1000) || requested <= 0 || requested > source.pop - (request.fullEvacuation ? 0 : 15)) return 'noPeople';
   if (eco.relocationGroups?.some(g => g.home === home)) return 'busy';
   if ((eco.relocationGroups?.length ?? 0) >= MAX_RELOCATIONS) return 'limit';
   const willingness = Math.max(35, Math.min(100, 30 + Math.floor(controlOf(source) * 70 / 100)));
@@ -72,6 +72,7 @@ export function orderRelocation(eco: Economy, world: World, request: RelocationR
   if (eco.wood < preview.wood) return 'noWood';
   if (eco.authority < preview.authority) return 'noAuthority';
   const id = eco.nextRelocationId ?? 1;
+  if (!Number.isSafeInteger(id + 1)) return 'limit';
   const group = withRoute({ id, home: request.home, province: request.home, target: request.target, path: [], next: null, daysLeft: 0,
     people: preview.departures, initialPeople: preview.departures, foodRemaining: preview.food, foodCarry: 0,
     attritionCarry: 0, elapsedDays: 0, displacedDays: 0 }, world, preview.route, request.target);
