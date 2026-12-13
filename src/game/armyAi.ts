@@ -4,6 +4,7 @@ import {
   ownersFromState, WOOD_PER_WARRIOR, type Army,
 } from './armies';
 import { findArmyPath, landStepsWithin } from './armyPath';
+import { controlOf } from './governance';
 import { totalPop, type Economy } from './economy';
 import { LEVY_PERCENT } from './strength';
 import type { Tribe } from './tribes';
@@ -192,7 +193,7 @@ export function stepArmyAi(input: StepArmyAiInput): StepArmyAiResult {
     }
 
     if (curWarriors >= desired) continue;
-    const biggest = tribe.eco.provinces.slice().sort((a, b) => b.pop - a.pop || a.id - b.id)[0];
+    const biggest = tribe.eco.provinces.filter(p => controlOf(p) >= 70).sort((a, b) => b.pop - a.pop || a.id - b.id)[0];
     if (!biggest) continue;
     const availablePop = Math.max(0, biggest.pop - AI_MIN_PROVINCE_POP);
     const availableWood = Math.floor(tribe.eco.wood / WOOD_PER_WARRIOR);

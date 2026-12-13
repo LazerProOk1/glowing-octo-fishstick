@@ -28,6 +28,7 @@ export type GameEvent =
   | { kind: 'metTribe'; tick: number; tribe: number }
   | { kind: 'tribeRumours'; tick: number; tribe: number; province: number }
   | { kind: 'unrestWarning'; tick: number }
+  | { kind: 'controlWarning'; tick: number; province: number }
   | { kind: 'seceded'; tick: number; tribe: number; province: number }
   | { kind: 'giftGiven'; tick: number; tribe: number; resource: 'food' | 'wood' }
   | { kind: 'tradeDone'; tick: number; tribe: number; give: 'food'; get: 'stone' | 'wood' }

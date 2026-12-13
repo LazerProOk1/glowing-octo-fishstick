@@ -414,6 +414,10 @@ export function stepEconomy(
     authority: next.authority - eco.authority, spoiled,
   };
   if (!player) return next;
+  for (const p of next.provinces) {
+    const before = eco.provinces.find(q => q.id === p.id)!;
+    if ((before.control ?? 100) >= 20 && (p.control ?? 100) < 20) events.push({ kind: 'controlWarning', tick, province: p.id });
+  }
   const goals = checkGoals(next, world, tick);
   return pushEvents(goals.eco, [...events, ...goals.events]);
 }

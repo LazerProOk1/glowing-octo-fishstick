@@ -1,5 +1,6 @@
 import type { World } from '../sim/world/types';
-import type { Army } from './armies';
+import { buildWarCheck, type Army } from './armies';
+import { capitalOf, controlOf, governance, strengthenControl } from './governance';
 import { startBuilding, type BuildingId } from './buildings';
 import { dateOfTick } from './calendar';
 import { WATER_CAPACITY, authorityCap, stepEconomy, type Economy } from './economy';
@@ -13,7 +14,6 @@ import { startVisibility } from './visibility';
 const BUILD_ORDER: readonly BuildingId[] = ['granary', 'farm', 'shrine'];
 const MIN_SETTLER_HOME_POP = 40;
 const MIN_SETTLER_AUTHORITY = 1500;
-const MAX_TRIBE_PROVINCES = 15;
 const CAPITAL_PRESSURE_RADIUS = 8;
 const CAPITAL_PRESSURE_BONUS = 30;
 
@@ -36,7 +36,9 @@ function depart(
 ): Tribe {
   const { eco, settlers } = tribe;
   if (eco.authority < MIN_SETTLER_AUTHORITY || eco.unrest) return tribe;
-  if (eco.provinces.length + settlers.length >= MAX_TRIBE_PROVINCES) return tribe;
+  const plan = governance(eco, world);
+  if (plan.overload > 0) return tribe;
+  const pending = settlers.map(g => ({ id: g.target, pop: 15, carry: 0, control: 75, way: null, slots: [] }));
   let best: { home: number; target: number; score: number } | undefined;
   for (const { id, pop } of eco.provinces) {
     if (pop < MIN_SETTLER_HOME_POP || canSendSettlers(eco, settlers, id) !== null) continue;
@@ -46,6 +48,8 @@ function depart(
       if (!province?.isLand) continue;
       const base = world.biomes.find(({ id }) => id === province.biome)?.economy?.capacity ?? 0;
       if (base <= 0) continue;
+      const projected = governance({ ...eco, provinces: [...eco.provinces, ...pending, { id: target, pop: 15, carry: 0, control: 75, way: null, slots: [] }] }, world);
+      if (projected.burden > projected.capacity + 1) continue;
       const capacity = base + (province.coastal || province.lakeside ? WATER_CAPACITY : 0);
       const score = capacity + (nearCapital.has(target) ? CAPITAL_PRESSURE_BONUS : 0);
       if (!best || score > best.score || (score === best.score && target < best.target)) {
@@ -79,9 +83,10 @@ export function stepTribes(
       if (expiry > eco.monthsRun && owners[id] === 0) owners[id] = 1;
     }
   }
+  const atWar = buildWarCheck(tribes);
   const moved = tribes.map((tribe) => {
     const economy = monthly
-      ? stepEconomy(tribe.eco, world, tick, false, warriorsByOwner?.get(tribe.id) ?? 0, tribe.growthBonus ?? 0)
+      ? stepEconomy(tribe.eco, world, tick, false, warriorsByOwner?.get(tribe.id) ?? 0, tribe.growthBonus ?? 0, new Set((armies ?? []).filter(a => a.warriors > 0 && atWar(a.owner, tribe.id)).map(a => a.province)))
       : tribe.eco;
     if (tribe.settlers.length === 0) return monthly ? { ...tribe, eco: economy } : tribe;
     const known = startVisibility(world, economy.provinces.map(({ id }) => id));
@@ -96,10 +101,17 @@ export function stepTribes(
   const reserved = new Set(settlers.map(({ target }) => target));
   for (const tribe of moved) for (const { target } of tribe.settlers) reserved.add(target);
   const nearCapital = new Set<number>();
-  const capital = eco.provinces[0]?.id;
+  const capital = capitalOf(eco);
   if (capital !== undefined) landWithin(world, [capital], CAPITAL_PRESSURE_RADIUS, (id) => nearCapital.add(id));
   return moved.map((tribe) => {
     let economy = build(tribe.eco, world);
+    const contested = new Set((armies ?? []).filter(a => a.warriors > 0 && atWar(a.owner, tribe.id)).map(a => a.province));
+    const troubled = [...economy.provinces].sort((a, b) => controlOf(a) - controlOf(b) || a.id - b.id);
+    for (const p of troubled) {
+      if (controlOf(p) >= 70 || economy.authority < MIN_SETTLER_AUTHORITY) break;
+      const improved = strengthenControl(economy, world, p.id, tick, contested);
+      if (improved) { economy = improved; break; }
+    }
     if (economy.authority * 5 < authorityCap(economy) * 2) {
       const feast = holdFeast(economy);
       if (typeof feast !== 'string') economy = feast;

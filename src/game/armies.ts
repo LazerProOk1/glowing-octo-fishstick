@@ -76,7 +76,7 @@ export interface ArmyView {
   gatherDays?: number;
 }
 
-export type RecruitError = 'notOwn' | 'noPeople' | 'noWood' | 'limit';
+export type RecruitError = 'notOwn' | 'noPeople' | 'noWood' | 'limit' | 'control';
 export type DisbandError = 'notFound' | 'inBattle' | 'notOwn';
 export type MarchError = 'notFound' | 'inBattle' | 'gathering' | 'notLand' | 'notAllowed' | 'unreachable' | 'blocked';
 
@@ -89,6 +89,7 @@ export function nextArmyId(armies: readonly Pick<Army, 'id'>[]): number {
 export function recruitError(state: Pick<ArmyState, 'eco' | 'armies'>, province: number, size: RecruitSize): RecruitError | null {
   const owned = state.eco.provinces.find((entry) => entry.id === province);
   if (!owned) return 'notOwn';
+  if ((owned.control ?? 100) < 70) return 'control';
   if (owned.pop < MIN_RECRUIT_POP || owned.pop < size) return 'noPeople';
   if (state.eco.wood < size * WOOD_PER_WARRIOR) return 'noWood';
   if (state.armies.filter((army) => army.owner === 1).length >= MAX_PLAYER_ARMIES) return 'limit';

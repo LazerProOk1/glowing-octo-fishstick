@@ -112,6 +112,8 @@ function validSlot(v: unknown): boolean {
 
 function validProvince(v: unknown): boolean {
   return isObj(v) && isInt(v.id) && isNum(v.pop) && isNum(v.carry)
+    && (v.control === undefined || (isNonnegativeInt(v.control) && v.control <= 100))
+    && optMonth(v.lowControlMonths) && optMonth(v.lastControlActionTick)
     && Array.isArray(v.slots) && v.slots.every(validSlot)
     && (v.way === null || oneOf(WAY_NAMES, v.way)) && optInt(v.retrain) && optInt(v.settling) && optInt(v.moved)
     && (v.prevWay === undefined || v.prevWay === null || oneOf(WAY_NAMES, v.prevWay));
@@ -148,6 +150,7 @@ function validEvent(v: unknown): v is GameEvent {
   if (!isObj(v) || !isStr(v.kind) || !isInt(v.tick)) return false;
   if (RELATION_EVENT_KINDS.includes(v.kind)) return validRelationEvent(v);
   if (ARMY_EVENT_KINDS.includes(v.kind)) return validArmyEvent(v);
+  if (v.kind === 'controlWarning') return onlyKeys(v, ['kind', 'tick', 'province']) && isNonnegativeInt(v.tick) && isNonnegativeInt(v.province);
   if (v.kind === 'tribeRumours') return onlyKeys(v, ['kind', 'tick', 'tribe', 'province']) && isNonnegativeInt(v.tick) && validTribeId(v.tribe) && isNonnegativeInt(v.province);
   if (v.kind === 'victory' || v.kind === 'defeat') return validOutcomeEvent(v);
   if (v.kind === 'choiceMade') {
@@ -203,6 +206,7 @@ const validChoiceMonths = (v: unknown): boolean => isObj(v) && Object.entries(v)
 function validEconomy(v: unknown): v is Economy {
   return isObj(v)
     && Array.isArray(v.provinces) && v.provinces.every(validProvince)
+    && (v.capitalId === undefined || (isNonnegativeInt(v.capitalId) && v.provinces.some(p => isObj(p) && p.id === v.capitalId)))
     && ['food', 'wood', 'stone', 'authority'].every((k) => isNum(v[k]))
     && typeof v.unrest === 'boolean' && isInt(v.unrestMonths) && v.unrestMonths >= 0 && isInt(v.lastFeastMonth)
     && validFlow(v.lastMonth) && isInt(v.monthsRun) && isStr(v.seed) && oneOf(SEASONS, v.season)

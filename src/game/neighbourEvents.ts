@@ -135,7 +135,7 @@ export function applyNeighbourChoice(tribes: readonly Tribe[], pending: PendingC
     }
     if (province !== null && effect.cede && settleWay !== undefined && settleSlots !== undefined) {
       next.eco = { ...eco, provinces: [...eco.provinces, {
-        id: province, pop: SETTLER_POP, carry: 0, settling: 6, way: settleWay,
+        id: province, pop: SETTLER_POP, carry: 0, control: 75, settling: 6, way: settleWay,
         slots: Array.from({ length: settleSlots }, () => null),
       }] };
     }

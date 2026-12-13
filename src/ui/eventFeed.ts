@@ -140,6 +140,8 @@ function eventMessage(
         tone: 'neutral',
         icon: 'explore',
       };
+    case 'controlWarning':
+      return { text: t('governance.warning').replace('{name}', provinceName(seed, event.province)), tone: 'warning', icon: 'authority' };
     case 'unrestWarning':
       return { text: t('event.unrestWarning'), tone: 'warning', icon: 'authority' };
     case 'seceded':
@@ -282,7 +284,7 @@ export function eventLines(
 const TOAST_KINDS: ReadonlySet<GameEvent['kind']> = new Set<GameEvent['kind']>([
   'famine', 'disease', 'found', 'settled', 'settleFailed', 'goalDone', 'townGrew', 'mapExplored',
   'metTribe', 'tribeRumours', 'seceded', 'raid', 'battleEnded', 'provinceCaptured', 'provinceLost', 'tribeDestroyed',
-  'victory', 'defeat',
+  'victory', 'defeat', 'controlWarning',
 ]);
 
 export function isKeyEventKind(kind: GameEvent['kind']): boolean {

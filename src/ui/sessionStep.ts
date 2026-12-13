@@ -1,5 +1,5 @@
 import { stepTribes } from '../game/ai';
-import type { Army } from '../game/armies';
+import { buildWarCheck, type Army } from '../game/armies';
 import { stepArmyAi } from '../game/armyAi';
 import type { Battle } from '../game/battles';
 import { rollChoice } from '../game/choices';
@@ -55,7 +55,9 @@ export function stepDay(
   const previousTribes = tribes;
   const month = eco.monthsRun;
   const playerWarriors = armies.length > 0 ? (armyWarriorsByOwner(armies).get(1) ?? 0) : 0;
-  eco = stepEconomy(eco, world, tick, true, playerWarriors);
+  const atWar = buildWarCheck(tribes);
+  const contested = new Set(armies.filter(a => a.warriors > 0 && atWar(a.owner, 1)).map(a => a.province));
+  eco = stepEconomy(eco, world, tick, true, playerWarriors, 0, contested);
   const newMonth = eco.monthsRun !== month;
   if (newMonth) eco = nextQueuedContact(eco, tick);
   const count = eco.provinces.length;
@@ -81,7 +83,8 @@ export function stepDay(
   }
   if (newMonth && state.tribes !== undefined) {
     const beforeProvinces = eco.provinces.length;
-    const seceded = stepSecession(eco, tribes, world, tick);
+    const seceded = stepSecession(eco, tribes, world, tick, armies, settlers);
+    settlers = seceded.settlers ?? settlers;
     eco = seceded.eco;
     tribes = seceded.tribes;
     if (eco.provinces.length !== beforeProvinces) {

@@ -36,6 +36,7 @@ export function warriorsText(n: number): string {
 export function recruitErrorText(error: RecruitError): string {
   switch (error) {
     case 'notOwn': return t('army.recruitErr.notOwn');
+    case 'control': return t('governance.recruitBlocked');
     case 'noPeople': return t('army.recruitErr.noPeople').replace('{n}', String(MIN_RECRUIT_POP));
     case 'noWood': return t('army.recruitErr.noWood');
     case 'limit': return t('army.recruitErr.limit').replaceAll('{n}', String(MAX_PLAYER_ARMIES));
@@ -243,7 +244,7 @@ export function recruitPanelModel(eco: Economy, armies: readonly Army[], provinc
   const errors = RECRUIT_SIZES.map((size) => recruitError({ eco, armies }, province, size));
   const firstErr = errors[0] ?? null;
   let reason: string | null = null;
-  if (firstErr === 'limit' || firstErr === 'noPeople' || firstErr === 'notOwn') {
+  if (firstErr === 'control' || firstErr === 'limit' || firstErr === 'noPeople' || firstErr === 'notOwn') {
     reason = recruitErrorText(firstErr);
   } else {
     const woodBlocked = RECRUIT_SIZES.filter((_, i) => errors[i] === 'noWood');

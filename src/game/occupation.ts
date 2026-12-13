@@ -3,6 +3,7 @@ import { BATTLE_REASONS, BATTLE_TERRAINS, type Battle } from './battles';
 import { dateOfTick } from './calendar';
 import { pushEvents, type Economy, type FallenTribe } from './economy';
 import type { GameEvent } from './events';
+import { capturedControl, reconcileCapital } from './governance';
 import { seasonOfMonth } from './seasons';
 import { changeAttitude, type Tribe } from './tribes';
 import type { World } from '../sim/world/types';
@@ -142,7 +143,7 @@ export function stepOccupation(input: StepOccupationInput): StepOccupationResult
     if (!movedProvince) continue;
 
     const capturedEco = {
-      ...movedProvince,
+      ...capturedControl(movedProvince),
       pop: Math.max(1, Math.floor(movedProvince.pop * 90 / 100)),
     };
     owners[province] = attackerOwner;
@@ -209,7 +210,7 @@ export function stepOccupation(input: StepOccupationInput): StepOccupationResult
   armies = armies.map((army, idx) => !progressing.has(idx) && army.occupyDays > 0 ? { ...army, occupyDays: 0 } : army)
     .filter((army) => army.warriors > 0);
   if (events.length > 0) eco = pushEvents(eco, events);
-  return { eco, tribes, armies, battles };
+  return { eco: reconcileCapital(eco), tribes: tribes.map(t => ({ ...t, eco: reconcileCapital(t.eco) })), armies, battles };
 }
 
 export function stepReturningWarriors(eco: Economy, tick = 0): Economy {
