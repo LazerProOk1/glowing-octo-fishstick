@@ -1,11 +1,14 @@
 import { GATHER_DAYS, WOOD_PER_WARRIOR, recruitArmy, recruitError, type ArmyState } from '../game/armies';
 import { monthBreakdown } from '../game/breakdown';
+import { dateOfTick } from '../game/calendar';
+import { fillText } from '../game/choices';
 import { foodProjection } from '../game/economy';
 import { localAvailable, manpower, MIN_RESIDENTS } from '../game/manpower';
 import { contested, projectMusters, type MusterOrder } from '../game/recruitment';
 import { combatReady } from '../game/militia';
-import { armyWarriorsByOwner, readinessStrength } from '../game/strength';
-import { t } from '../i18n/ru';
+import { armyWarriorsByOwner, readinessStrength, readyWarriorsByOwner, warriors } from '../game/strength';
+import { formatInt, t } from '../i18n/ru';
+import { MONTHS_PREPOSITIONAL } from '../i18n/ruMidgame';
 import { MARK_DIM, MARK_VALID } from '../render/provinceState';
 import { recruitErrorText } from './armyControl';
 
@@ -24,6 +27,17 @@ export function militarySummary(state: ArmyState) {
     gatheringRequested: gathering.reduce((n, o) => n + o.requested, 0),
     returning: (state.eco.returningWarriors ?? []).reduce((n, o) => n + o.warriors, 0),
     strength: readinessStrength(state.eco, state.armies, 1) };
+}
+
+/** Explain the same readiness estimate used by the diplomacy cards. */
+export function militaryStrengthHint(state: ArmyState): string {
+  const { ready, militia } = militarySummary(state);
+  return fillText(t('military.strengthHint'), {
+    ready: formatInt(ready), militia: formatInt(militia),
+    effective: formatInt(readyWarriorsByOwner(state.armies).get(1) ?? 0),
+    reserve: formatInt(warriors(state.eco)),
+    bonus: formatInt(5 * Math.min(state.eco.provinces.length, 10)),
+  });
 }
 
 export function recruitSite(state: ArmyState, province: number): { max: number; blocker: string | null } {
@@ -69,6 +83,25 @@ export function militaryFoodForecast(state: ArmyState, tick: number) {
   const empty = stock.findIndex(n => n === 0);
   return { stock, firstShortage: state.eco.food <= 0 ? 0 : empty < 0 ? null : empty + 1,
     minimum: state.eco.food <= 0 ? 0 : Math.min(...path.map(n => Math.max(0, n))) };
+}
+
+/** Stock is in hundredths. Use the same whole-unit display as the resource bar.
+ * The forecast stops at depletion, so never invent an end-of-year stock after a shortage.
+ */
+export function militaryForecastLine(forecast: ReturnType<typeof militaryFoodForecast>, tick: number): string {
+  const month = (elapsed: number): string =>
+    MONTHS_PREPOSITIONAL[(dateOfTick(tick).month + elapsed - 1) % 12] ?? '';
+  if (forecast.firstShortage === 0) return t('military.forecastEmpty');
+  if (forecast.firstShortage !== null) return fillText(t('military.forecastShortage'), {
+    month: month(forecast.firstShortage), n: formatInt(forecast.firstShortage),
+  });
+  const end = forecast.stock[11];
+  const minimumAt = forecast.stock.indexOf(forecast.minimum);
+  if (end === undefined || end === null || minimumAt < 0) return t('military.afterShortage');
+  return fillText(t('military.forecastYear'), {
+    end: formatInt(Math.floor(end / 100)), min: formatInt(Math.floor(forecast.minimum / 100)),
+    month: month(minimumAt + 1),
+  });
 }
 
 export function recruitmentPreview(state: ArmyState, province: number, size: number, tick: number) {

@@ -3,7 +3,7 @@ export const ruArmies = {
 
   'menu.armies': 'Войско',
   'menu.armies.key': 'В',
-  'menu.armies.hint': 'Ваши отряды: защита, походы и роспуск.',
+  'menu.armies.hint': 'Сбор отрядов, защита, походы и роспуск.',
   'key.menuArmies': 'Войско',
 
   'army.panel': 'Войско',
@@ -37,7 +37,7 @@ export const ruArmies = {
   'army.err.notFound': 'Отряд не найден',
   'army.err.alreadyHome': 'Уже на своей земле',
   'army.empty': 'Войска пока нет.',
-  'army.howToRecruit': 'Собрать войско можно в карточке своей провинции.',
+  'army.howToRecruit': 'Соберите новый отряд в этом окне: выберите поселение и численность.',
   'army.marchHint': 'Куда вести войско? Щёлкните провинцию · Esc — отмена',
   'army.marchDays': '{n} дн. пути',
   'army.marchHere': 'Отряд уже здесь',
