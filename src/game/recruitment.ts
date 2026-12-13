@@ -17,8 +17,10 @@ export interface MusterOrder {
   paidWood: number;
 }
 
-export function contested(state: Pick<ArmyState, 'armies' | 'tribes'>, owner: number, province: number): boolean {
-  const atWar = buildWarCheck(state.tribes);
+export function contested(
+  state: Pick<ArmyState, 'armies' | 'tribes'>, owner: number, province: number,
+  atWar: (a: number, b: number) => boolean = buildWarCheck(state.tribes),
+): boolean {
   return state.armies.some(a => a.province === province && a.warriors > 0
     && (a.gatherDays ?? 0) === 0 && atWar(owner, a.owner));
 }
@@ -55,28 +57,35 @@ export function cancelMuster(eco: Economy, id: number): Economy {
 /** Daily gathering and training for either owner; never mutates its input. */
 export function stepMusters(eco: Economy, owner: number, state: Pick<ArmyState, 'armies' | 'tribes'>, tick = 0): { eco: Economy; armies: Army[] } {
   if (!eco.musterOrders?.length) return { eco, armies: state.armies as Army[] };
-  const armies = [...state.armies];
-  const provinces = eco.provinces.map(p => ({ ...p }));
+  // Copy-on-write: untouched provinces and lists keep their identity (shared id sets and ownership stay valid).
+  let armies = state.armies as Army[];
+  let provinces = eco.provinces;
   const orders: MusterOrder[] = [];
   let nextEco = eco;
+  let atWar: ((a: number, b: number) => boolean) | undefined;
   for (const raw of eco.musterOrders) {
-    const p = provinces.find(p => p.id === raw.province);
+    const index = provinces.findIndex(p => p.id === raw.province);
+    const p = provinces[index];
     if (!p) {
       nextEco = cancelMuster(nextEco, raw.id);
       continue;
     }
     const o = { ...raw };
-    if ((p.control ?? 100) < 70 || contested(state, owner, p.id)) { orders.push(o); continue; }
+    if ((p.control ?? 100) < 70 || contested(state, owner, p.id, atWar ??= buildWarCheck(state.tribes))) { orders.push(o); continue; }
     if (o.phase === 'gathering') {
       o.gatherCarry += Math.max(5, Math.floor(p.pop / 5));
       const take = Math.max(0, Math.min(Math.floor(o.gatherCarry / 10), o.requested - o.gathered, p.pop - MIN_RESIDENTS));
       o.gatherCarry %= 10;
-      p.pop -= take;
+      if (take !== 0) {
+        if (provinces === eco.provinces) provinces = provinces.slice();
+        provinces[index] = { ...p, pop: p.pop - take };
+      }
       o.gathered += take;
       if (o.gathered === o.requested) o.phase = 'training';
     } else {
       o.trainingDaysLeft -= 1;
       if (o.trainingDaysLeft === 0) {
+        if (armies === state.armies) armies = [...armies];
         armies.push({ id: nextArmyId(armies), num: nextOwnerNumber(armies, owner), owner, province: p.id,
           warriors: o.gathered, startWarriors: o.gathered, task: 'defend', target: null, path: [], daysLeft: 0,
           battle: null, occupyDays: 0, kind: 'regular', recruitmentOriginCounts: [{ province: p.id, warriors: o.gathered }] });

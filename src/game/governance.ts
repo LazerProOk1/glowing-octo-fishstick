@@ -1,13 +1,14 @@
 import type { World } from '../sim/world/types';
 import type { Economy, ProvinceEco } from './economy';
+import { idSetOf } from './armyPath';
 import { economyModifiers } from './tech/economyEffects';
 
-export const controlOf = (p: ProvinceEco): number => p.control ?? 100;
+export const controlOf = (p: Pick<ProvinceEco, 'control'>): number => p.control ?? 100;
 export const productionPercent = (p: ProvinceEco): number => {
   const control = controlOf(p);
   return control >= 70 ? 100 : control >= 40 ? 80 : control >= 20 ? 60 : 40;
 };
-export function capitalOf(eco: Pick<Economy, 'capitalId' | 'provinces'>): number | undefined {
+export function capitalOf(eco: { capitalId?: number | undefined; provinces: readonly Pick<ProvinceEco, 'id' | 'pop'>[] }): number | undefined {
   if (eco.capitalId === undefined) return eco.provinces[0]?.id;
   if (eco.provinces.some(p => p.id === eco.capitalId)) return eco.capitalId;
   return [...eco.provinces].sort((a, b) => b.pop - a.pop || a.id - b.id)[0]?.id;
@@ -21,32 +22,28 @@ export function reconcileCapital(eco: Economy): Economy {
   return next;
 }
 
+/** Shared burden of one settlement, including newly conquered land at control 40. */
+export function provinceBurden(distance: number | null, control: number): number {
+  return 1 + (distance === null ? 3 : distance >= 7 ? 2 : distance >= 4 ? 1 : 0) + Number(control < 70);
+}
+
 export interface GovernanceProvince { id: number; distance: number | null; burden: number; uncovered: number }
 export interface GovernanceReport { capacity: number; burden: number; overload: number; provinces: GovernanceProvince[] }
 export function governance(eco: Pick<Economy, 'provinces' | 'capitalId'>, world: World, bonus = 0): GovernanceReport {
-  const capital = capitalOf(eco);
-  const own = new Set(eco.provinces.map(p => p.id));
-  const distances = new Map<number, number>();
-  const queue: number[] = [];
-  if (capital !== undefined && world.provinces[capital]?.isLand) { distances.set(capital, 0); queue.push(capital); }
-  for (let i = 0; i < queue.length; i++) {
-    const id = queue[i]!;
-    for (const n of world.provinces[id]?.neighbors ?? []) {
-      if (!own.has(n) || !world.provinces[n]?.isLand || distances.has(n)) continue;
-      distances.set(n, distances.get(id)! + 1);
-      queue.push(n);
-    }
-  }
+  const reached = capitalSteps(eco, world);
+  const distanceOf = (id: number): number | undefined => stampOf[id] === reached ? distOf[id]! : undefined;
   const loyal = eco.provinces.filter(p => controlOf(p) >= 70);
   const pop = loyal.reduce((n, p) => n + p.pop, 0);
   const shrines = loyal.reduce((n, p) => n + p.slots.filter(s => s?.building === 'shrine' && s.monthsLeft === 0).length, 0);
   const capacity = 5 + Math.min(10, Math.floor(pop / 60)) + Math.min(3, shrines) + bonus;
-  const priority = [...eco.provinces].sort((a, b) =>
-    (distances.get(a.id) ?? Number.MAX_SAFE_INTEGER) - (distances.get(b.id) ?? Number.MAX_SAFE_INTEGER) || controlOf(b) - controlOf(a) || a.id - b.id);
+  // Ids are unique, so this is a strict total order: any sort yields the same priority.
+  const priority = eco.provinces.map(p => ({ id: p.id, control: controlOf(p), distance: distanceOf(p.id) ?? null }))
+    .sort((a, b) => (a.distance ?? Number.MAX_SAFE_INTEGER) - (b.distance ?? Number.MAX_SAFE_INTEGER)
+      || b.control - a.control || a.id - b.id);
   let remaining = capacity;
   const provinces = priority.map(p => {
-    const distance = distances.get(p.id) ?? null;
-    const burden = 1 + (distance === null ? 3 : distance >= 7 ? 2 : distance >= 4 ? 1 : 0) + Number(controlOf(p) < 70);
+    const distance = p.distance;
+    const burden = provinceBurden(distance, p.control);
     const covered = Math.min(remaining, burden);
     remaining -= covered;
     return { id: p.id, distance, burden, uncovered: burden - covered };
@@ -83,14 +80,15 @@ export function projectedSettlement(eco: Economy, world: World, targets: readonl
     .map(id => ({ id, pop: 15, carry: 0, control: 75, way: null, slots: [] }))];
   return governance({ ...eco, provinces }, world);
 }
+type LoadInput = { capitalId?: number | undefined; provinces: readonly Pick<ProvinceEco, 'id' | 'pop' | 'control' | 'slots'>[] };
 // Scratch BFS buffers for `governanceLoad` (distance valid where stamp matches).
 let loadStamp = 0;
 let stampOf = new Uint32Array(0);
 let distOf = new Int32Array(0);
 const queueOf: number[] = [];
 
-/** `capacity` and `burden` of `governance()` without the per-province allocation (same rules, same numbers). */
-export function governanceLoad(eco: Pick<Economy, 'provinces' | 'capitalId'>, world: World): Pick<GovernanceReport, 'capacity' | 'burden'> {
+/** BFS over own land from the capital into the scratch buffers; `distOf[id]` is valid where `stampOf[id]` equals the result. */
+function capitalSteps(eco: LoadInput, world: World): number {
   const size = world.provinces.length;
   if (stampOf.length < size) { stampOf = new Uint32Array(size); distOf = new Int32Array(size); loadStamp = 0; }
   // `own` marks members with stamp+1, BFS-reached ones with stamp+2.
@@ -111,6 +109,19 @@ export function governanceLoad(eco: Pick<Economy, 'provinces' | 'capitalId'>, wo
       queueOf.push(n);
     }
   }
+  return reached;
+}
+
+/** `capacity` and `burden` of `governance()` without the per-province allocation (same rules, same numbers). */
+export function governanceLoad(eco: LoadInput, world: World,
+  distances?: Map<number, number>,
+): Pick<GovernanceReport, 'capacity' | 'burden'> {
+  const reached = capitalSteps(eco, world);
+  // Optional caller-owned snapshot; never expose the reusable stamped buffers.
+  if (distances) {
+    distances.clear();
+    for (const id of queueOf) distances.set(id, distOf[id]!);
+  }
   let pop = 0;
   let shrines = 0;
   let burden = 0;
@@ -121,7 +132,7 @@ export function governanceLoad(eco: Pick<Economy, 'provinces' | 'capitalId'>, wo
       for (const s of p.slots) if (s?.building === 'shrine' && s.monthsLeft === 0) shrines++;
     }
     const distance = stampOf[p.id] === reached ? distOf[p.id]! : null;
-    burden += 1 + (distance === null ? 3 : distance >= 7 ? 2 : distance >= 4 ? 1 : 0) + Number(control < 70);
+    burden += provinceBurden(distance, control);
   }
   return { capacity: 5 + Math.min(10, Math.floor(pop / 60)) + Math.min(3, shrines), burden };
 }
@@ -130,9 +141,11 @@ export function governanceLoad(eco: Pick<Economy, 'provinces' | 'capitalId'>, wo
 export function projectedSettlementLoad(
   eco: Economy, world: World, targets: readonly number[], departingHome?: number,
 ): Pick<GovernanceReport, 'capacity' | 'burden'> {
-  const provinces = [...eco.provinces.map(p => p.id === departingHome ? { ...p, pop: Math.max(0, p.pop - 15) } : p), ...[...new Set(targets)].filter(id => !eco.provinces.some(p => p.id === id))
-    .map(id => ({ id, pop: 15, carry: 0, control: 75, way: null, slots: [] }))];
-  return governanceLoad({ ...eco, provinces }, world);
+  // `governanceLoad` reads only these fields: skip copying the whole economy for every candidate target.
+  const own = idSetOf(eco.provinces);
+  const provinces: Pick<ProvinceEco, 'id' | 'pop' | 'control' | 'slots'>[] = eco.provinces.map(p => p.id === departingHome ? { ...p, pop: Math.max(0, p.pop - 15) } : p);
+  for (const id of new Set(targets)) if (!own.has(id)) provinces.push({ id, pop: 15, control: 75, slots: [] });
+  return governanceLoad({ provinces, capitalId: eco.capitalId }, world);
 }
 
 function resetControl(p: ProvinceEco, control: number): ProvinceEco {

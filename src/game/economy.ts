@@ -1,5 +1,5 @@
 import type { Way } from '../content/biomes/types';
-import { createRng } from '../sim/rng';
+import { intWithPrefix } from '../sim/rng';
 import type { World } from '../sim/world/types';
 import type { ReturningWarriors } from './armies';
 import type { RelocationGroup } from './relocation';
@@ -315,13 +315,18 @@ export function foodProjection(eco: Economy, world: World, tick: number, months 
   // Flint and research modifiers do not depend on the month: evaluate them once per province.
   const flint = eco.provinces.map((province) => hasFlint(eco, world, province.id));
   const research = eco.provinces.map((province) => provinceModifiers(eco, world, province));
+  // Without a running settle/retrain timer a report depends only on season and unrest: reuse it.
+  const steady = new Map<string, ProvinceReport[]>();
   for (let elapsed = 0; elapsed < months; elapsed++) {
     const season = seasonOfMonth((month + elapsed) % 12 + 1);
     authority += authorityChange;
     const unrest = authority < 0;
     authority = Math.max(0, Math.min(authCap, authority));
-    const reports = eco.provinces.map((province, i) =>
-      report(world, province, season, elapsed, flint[i]!, unrest, research[i]!));
+    const known = steady.get(`${season}${unrest}`) ?? [];
+    steady.set(`${season}${unrest}`, known);
+    const reports = eco.provinces.map((province, i) => (province.settling ?? 0) > elapsed || (province.retrain ?? 0) > elapsed
+      ? report(world, province, season, elapsed, flint[i]!, unrest, research[i]!)
+      : (known[i] ??= report(world, province, season, elapsed, flint[i]!, unrest, research[i]!)));
     food = monthlyFood(food, reports, cap, protectedFood, spoilage, extraEat).food;
     path.push(food);
     if (food <= 0) break;
@@ -374,6 +379,7 @@ export function stepEconomy(
   if (player && deaths > 0 && eco.famineStreak === 0) events.push({ kind: 'famine', tick, deaths });
   const food = Math.max(0, foodAfterSpoilage);
 
+  const diseaseDraw = intWithPrefix(`${eco.seed}#d#${eco.monthsRun}#`);
   const provinces = eco.provinces.map((province, i) => {
     const { id, settling = 0, retrain = 0 } = province;
     let { pop, carry } = province;
@@ -381,7 +387,7 @@ export function stepEconomy(
     ({ pop, carry } = monthlyPop(pop - losses[i]!, carry, cap, food > 0, wellFed, growthBonus));
 
     const chance = Math.floor(diseaseChance(pop, cap, season, cold) * (100 + modifiers.diseaseChance) / 100);
-    const draw = createRng(`${eco.seed}#d#${eco.monthsRun}#${id}`).int(0, 1000);
+    const draw = diseaseDraw(`${id}`, 0, 1000);
     if (draw < chance && pop > 0) {
       const deaths = Math.ceil(pop * DISEASE_DEATHS_PERCENT / 100);
       pop -= deaths;

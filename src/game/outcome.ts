@@ -40,7 +40,18 @@ export interface OutcomeState {
   world: World;
 }
 
-function landmassOf(world: World, startId: number): Set<number> {
+// A landmass depends only on the world's land graph: memoised per world and start (read only).
+const landmasses = new WeakMap<World, { provinces: World['provinces']; byStart: Map<number, ReadonlySet<number>> }>();
+
+function landmassOf(world: World, startId: number): ReadonlySet<number> {
+  let memo = landmasses.get(world);
+  if (!memo || memo.provinces !== world.provinces) landmasses.set(world, memo = { provinces: world.provinces, byStart: new Map() });
+  let known = memo.byStart.get(startId);
+  if (!known) memo.byStart.set(startId, known = floodLand(world, startId));
+  return known;
+}
+
+function floodLand(world: World, startId: number): Set<number> {
   const seen = new Set<number>();
   if (!world.provinces[startId]?.isLand) return seen;
   seen.add(startId);

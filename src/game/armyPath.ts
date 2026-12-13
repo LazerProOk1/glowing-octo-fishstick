@@ -1,4 +1,6 @@
 import { MinHeap } from '../sim/world/minHeap';
+import { BucketQueue } from './bucketQueue';
+import { provinceOwnership } from './owners';
 import type { World } from '../sim/world/types';
 import type { Economy } from './economy';
 import type { Tribe } from './tribes';
@@ -11,13 +13,27 @@ let stampCounter = 1;
 let stampBuf = new Uint32Array(0);
 let distBuf = new Float64Array(0);
 let prevBuf = new Int32Array(0);
+/** Popped provinces of the current priority search (each settled once), copied out only when it runs out. */
+let poppedBuf = new Int32Array(0);
 const heap = new MinHeap(64);
+const buckets = new BucketQueue();
+
+/** The pop order of both queues is (days, id); buckets are faster when every step is a whole number of days. */
+function startQueue(world: World): MinHeap | BucketQueue {
+  if (stepTables.get(world)?.integral === true) {
+    buckets.clear();
+    return buckets;
+  }
+  heap.size = 0;
+  return heap;
+}
 
 function ensureBuffers(size: number): void {
   if (stampBuf.length < size) {
     stampBuf = new Uint32Array(size);
     distBuf = new Float64Array(size);
     prevBuf = new Int32Array(size);
+    poppedBuf = new Int32Array(size);
     stampCounter = 1;
     return;
   }
@@ -95,12 +111,7 @@ export function ownersFromState(
   tribes: readonly Pick<Tribe, 'id' | 'eco'>[],
   provinceCount: number,
 ): Int16Array {
-  const owners = new Int16Array(provinceCount);
-  for (const tribe of tribes) {
-    for (const { id } of tribe.eco.provinces) owners[id] = tribe.id;
-  }
-  for (const { id } of eco.provinces) owners[id] = 1;
-  return owners;
+  return provinceOwnership(eco, tribes, provinceCount).owners.slice();
 }
 
 export function canEnterWith(
@@ -169,6 +180,8 @@ interface StepTable {
   edgesOf: World['edgesOf'];
   /** `armyStepDays(world, id, neighbors[k])` per province, aligned with its `neighbors`. */
   days: Float64Array[];
+  /** Every finite step is a whole number of days, at least 1. */
+  integral: boolean;
 }
 
 const stepTables = new WeakMap<World, StepTable>();
@@ -183,8 +196,9 @@ function stepTable(world: World): Float64Array[] {
   const days = world.provinces.map((province, id) => (
     Float64Array.from(province.neighbors, (neighbor) => armyStepDays(world, id, neighbor))
   ));
+  const integral = days.every(row => row.every(d => !Number.isFinite(d) || (Number.isInteger(d) && d >= 1)));
   stepTables.set(world, {
-    provinces: world.provinces, biomes: world.biomes, adjacency: world.adjacency, edgesOf: world.edgesOf, days,
+    provinces: world.provinces, biomes: world.biomes, adjacency: world.adjacency, edgesOf: world.edgesOf, days, integral,
   });
   return days;
 }
@@ -204,14 +218,14 @@ export function findArmyPath(
   const days = stepTable(world);
   ensureBuffers(world.provinces.length);
   const stamp = stampCounter;
-  heap.size = 0;
+  const queue = startQueue(world);
   stampBuf[from] = stamp;
   distBuf[from] = 0;
-  heap.push(0, from);
+  queue.push(0, from);
 
-  while (heap.size > 0) {
-    const id = heap.pop();
-    const cost = heap.lastKey;
+  while (queue.size > 0) {
+    const id = queue.pop();
+    const cost = queue.lastKey;
     if (stampBuf[id] !== stamp || cost !== distBuf[id]) continue;
     if (isGoal(id)) {
       const path: number[] = [];
@@ -231,7 +245,7 @@ export function findArmyPath(
       stampBuf[neighbor] = stamp;
       distBuf[neighbor] = candidate;
       prevBuf[neighbor] = id;
-      heap.push(candidate, neighbor);
+      queue.push(candidate, neighbor);
     }
   }
   return null;
@@ -257,18 +271,19 @@ export function findArmyPathByPriority(
   const days = stepTable(world);
   ensureBuffers(world.provinces.length);
   const stamp = stampCounter;
-  heap.size = 0;
+  const queue = startQueue(world);
   stampBuf[from] = stamp;
   distBuf[from] = 0;
-  heap.push(0, from);
+  queue.push(0, from);
   let best: { path: number[]; goal: number } | null = null;
   let limit = goalMasks.length;
+  let poppedCount = 0;
 
-  while (heap.size > 0) {
-    const id = heap.pop();
-    const cost = heap.lastKey;
+  while (queue.size > 0) {
+    const id = queue.pop();
+    const cost = queue.lastKey;
     if (stampBuf[id] !== stamp || cost !== distBuf[id]) continue;
-    popped?.push(id);
+    poppedBuf[poppedCount++] = id;
     const bits = goalBits[id] ?? 0;
     if (bits !== 0) {
       for (let g = 0; g < limit; g++) {
@@ -301,9 +316,10 @@ export function findArmyPathByPriority(
       stampBuf[neighbor] = stamp;
       distBuf[neighbor] = candidate;
       prevBuf[neighbor] = id;
-      heap.push(candidate, neighbor);
+      queue.push(candidate, neighbor);
     }
   }
+  if (popped) for (let i = 0; i < poppedCount; i++) popped.push(poppedBuf[i]!);
   return best;
 }
 
@@ -320,6 +336,11 @@ export function pathTravelDays(world: World, from: number, path: readonly number
   return total;
 }
 
+// Reusable visit marks for `landStepsWithin`.
+let bfsSeen = new Uint32Array(0);
+let bfsStamp = 0;
+let bfsBusy = false;
+
 /** Bounded BFS over land neighbors (steps `0..maxSteps`). */
 export function landStepsWithin(
   world: World,
@@ -329,21 +350,41 @@ export function landStepsWithin(
   visit: (id: number, steps: number) => boolean | void,
 ): void {
   if (!world.provinces[from]?.isLand) return;
-  const seen = new Set<number>([from]);
-  const queue: number[] = [from];
-  if (visit(from, 0) === false) return;
-  let head = 0;
-  for (let depth = 1; depth <= maxSteps && head < queue.length; depth++) {
-    const tail = queue.length;
-    for (; head < tail; head++) {
-      const id = queue[head]!;
-      for (const neighbor of world.provinces[id]?.neighbors ?? []) {
-        if (seen.has(neighbor) || !world.provinces[neighbor]?.isLand || !canEnter(neighbor)) continue;
-        seen.add(neighbor);
-        queue.push(neighbor);
-        if (visit(neighbor, depth) === false) return;
+  // Stamped scratch marks; a nested call (from `canEnter`/`visit`) takes fresh ones.
+  const nested = bfsBusy;
+  bfsBusy = true;
+  try {
+    let seen: Uint32Array;
+    let mark: number;
+    if (nested) {
+      seen = new Uint32Array(world.provinces.length);
+      mark = 1;
+    } else {
+      if (bfsSeen.length < world.provinces.length || bfsStamp >= 0xfffffffe) {
+        bfsSeen = new Uint32Array(Math.max(bfsSeen.length, world.provinces.length));
+        bfsStamp = 0;
+      }
+      seen = bfsSeen;
+      mark = ++bfsStamp;
+    }
+    seen[from] = mark;
+    const queue: number[] = [from];
+    if (visit(from, 0) === false) return;
+    let head = 0;
+    for (let depth = 1; depth <= maxSteps && head < queue.length; depth++) {
+      const tail = queue.length;
+      for (; head < tail; head++) {
+        const id = queue[head]!;
+        for (const neighbor of world.provinces[id]?.neighbors ?? []) {
+          if (seen[neighbor] === mark || !world.provinces[neighbor]?.isLand || !canEnter(neighbor)) continue;
+          seen[neighbor] = mark;
+          queue.push(neighbor);
+          if (visit(neighbor, depth) === false) return;
+        }
       }
     }
+  } finally {
+    bfsBusy = nested;
   }
 }
 

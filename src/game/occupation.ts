@@ -61,7 +61,8 @@ export function stepOccupation(input: StepOccupationInput): StepOccupationResult
 
   let eco = input.eco;
   let tribes = input.tribes.slice();
-  let armies = input.armies.map((army) => ({ ...army }));
+  // Every write below replaces the slot with a new object, so shallow sharing is safe.
+  let armies = input.armies.slice();
   let battles = input.battles.slice();
   const { owners, warCheck, tick } = input;
   const events: GameEvent[] = [];

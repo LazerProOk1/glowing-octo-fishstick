@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createRng } from '../../src/sim/rng';
+import { createRng, intWithPrefix } from '../../src/sim/rng';
 
 describe('rng', () => {
   it('same seed same sequence', () => {
@@ -60,5 +60,16 @@ describe('rng', () => {
     expect(() => r.int(3, 3)).toThrow(RangeError);
     expect(() => r.int(5, 2)).toThrow(RangeError);
     expect(() => r.int(0, Number.NaN)).toThrow(RangeError);
+  });
+
+  it('intWithPrefix draws exactly the first int of createRng(prefix + suffix)', () => {
+    for (const prefix of ['', 'war-perf#d#17#', 'Бета-7#']) {
+      const draw = intWithPrefix(prefix);
+      for (let id = 0; id < 300; id++) {
+        expect(draw(`${id}`, 0, 1000)).toBe(createRng(`${prefix}${id}`).int(0, 1000));
+        expect(draw(`x${id}`, -7, 13)).toBe(createRng(`${prefix}x${id}`).int(-7, 13));
+      }
+    }
+    expect(() => intWithPrefix('p')('s', 3, 3)).toThrow(RangeError);
   });
 });

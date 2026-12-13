@@ -48,12 +48,14 @@ export function settleTargetError(
   return null;
 }
 
-export function canSendSettlers(eco: Economy, groups: readonly Settlers[], home: number): SettleError | null {
+export function canSendSettlers(
+  eco: Economy, groups: readonly Settlers[], home: number, costs?: ReturnType<typeof settlerCosts>,
+): SettleError | null {
   const owned = eco.provinces.find(({ id }) => id === home);
   if (!owned) return 'notOwn';
   if (eco.unrest) return 'unrest';
   if (owned.pop - SETTLER_POP < 15) return 'noPeople';
-  const costs = settlerCosts(eco);
+  costs ??= settlerCosts(eco);
   if (eco.food < costs.food) return 'noFood';
   if (eco.wood < costs.wood) return 'noWood';
   if (eco.authority < costs.authority) return 'noAuthority';
@@ -102,18 +104,21 @@ export function stepSettlers(
 }
 
 export function stepTribeSettlers(
-  eco: Economy, world: World, vis: Uint8Array, groups: readonly Settlers[], tick: number, owners: Int16Array,
+  eco: Economy, world: World, vis: Uint8Array | (() => Uint8Array), groups: readonly Settlers[], tick: number,
+  owners: Int16Array | (() => Int16Array),
 ): { eco: Economy; groups: Settlers[] } {
   return moveSettlers(eco, world, vis, groups, tick, false, owners);
 }
 
 function moveSettlers(
-  eco: Economy, world: World, vis: Uint8Array, groups: readonly Settlers[], tick: number, player: boolean,
-  owners?: Int16Array,
+  eco: Economy, world: World, vis: Uint8Array | (() => Uint8Array), groups: readonly Settlers[], tick: number, player: boolean,
+  owners?: Int16Array | (() => Int16Array),
 ): { eco: Economy; groups: Settlers[] } {
   if (groups.length === 0) return { eco, groups: groups as Settlers[] };
   let nextEco = eco;
   const nextGroups: Settlers[] = [];
+  let visible: Uint8Array | undefined;
+  let ownership: Int16Array | undefined;
   for (const group of groups) {
     if (group.next === null) {
       nextGroups.push(group);
@@ -129,7 +134,10 @@ function moveSettlers(
       nextGroups.push({ ...group, province: next, next: path[0] ?? null, progress: 0, path: path.slice(1) });
       continue;
     }
-    if (settleTargetError(nextEco, world, vis, target, owners) !== null) {
+    // Intermediate travel needs neither the world-sized visibility nor ownership arrays.
+    visible ??= typeof vis === 'function' ? vis() : vis;
+    ownership ??= typeof owners === 'function' ? owners() : owners;
+    if (settleTargetError(nextEco, world, visible, target, ownership) !== null) {
       const provinces = nextEco.provinces.map((province) => province.id === home
         ? { ...province, pop: province.pop + SETTLER_POP } : province);
       nextEco = { ...nextEco, provinces };
