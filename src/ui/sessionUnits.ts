@@ -5,7 +5,7 @@ import { cancelMuster } from '../game/recruitment';
 import { recruitmentPreview } from './recruitmentModel';
 import { ownersArray } from '../game/owners';
 import { orderScout, type Scouts } from '../game/scouts';
-import { sendSettlers, type SettleTargetError, type Settlers } from '../game/settlers';
+import { sendSettlers, settlerDays, type SettleTargetError, type Settlers } from '../game/settlers';
 import type { Tribe } from '../game/tribes';
 import { isVisible } from '../game/visibility';
 import { t } from '../i18n/ru';
@@ -189,7 +189,10 @@ export function drawSessionUnits({
         progress: muster.phase === 'training' ? 1 - muster.trainingDaysLeft / GATHER_DAYS : muster.gathered / muster.requested });
     }
     for (const group of eco.relocationGroups ?? []) {
-      if (group.next !== null) paths.push({ points: [group.province, group.next, ...group.path].map(id => provinceCenter(world, id)), preview: false });
+      const progress = group.next === null ? 0 : settlerDays(world, group.next) - group.daysLeft;
+      const { token, path } = settlerMarker(world, eco, { ...group, progress }, fraction);
+      tokens.push({ ...token, id: -1 - 2 * world.provinces.length - group.home, lift: (token.lift ?? 0) + 0.8 });
+      if (path) paths.push(path);
     }
     for (const group of settlers) {
       const { token, path } = settlerMarker(world, eco, group, fraction);

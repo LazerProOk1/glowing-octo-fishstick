@@ -7,13 +7,13 @@ import { faster, newClock, setSpeed, slower, SPEEDS, togglePause, type Clock } f
 import { newEconomy, setWay, startBuilding, type Economy } from '../game/economy';
 import { holdFeast } from '../game/feast';
 import { discoverFinds } from '../game/finds';
-import { newScouts, setScoutAuto } from '../game/scouts';
+import { newScouts, scoutEyes, setScoutAuto } from '../game/scouts';
 import { canSendSettlers, type Settlers } from '../game/settlers';
 import type { GameSave, GameSnapshot } from '../game/save';
 import { pickStartGroup } from '../game/start';
 import { armyWarriorsByOwner } from '../game/strength';
 import { spawnTribes, type Tribe } from '../game/tribes';
-import { startVisibility } from '../game/visibility';
+import { startVisibility, updateVisibility } from '../game/visibility';
 import { initializeTribeResearch, researchOf } from '../game/tech/integration';
 import type { MapView } from '../render/MapView';
 import type { World } from '../sim/world/types';
@@ -41,7 +41,7 @@ import { SettlePreview } from './settlerControl';
 import { SidePanels } from './sidePanels';
 import { TopBar } from './topBar';
 import type { ProvinceTooltip } from './tooltip';
-import { syncTribeView, warOwnerIds } from './tribeRender';
+import { sameProvinceIds, syncTribeView, warOwnerIds } from './tribeRender';
 import { performChoice, restoreTribes, tribeDiplomacyHandlers } from './tribeSession';
 import { TribeWindow } from './tribeWindow';
 const FLIGHT_MS = 0, PROVINCE_FLIGHT_MS = 600;
@@ -256,7 +256,7 @@ export class GameSession {
     const scoutsChanged = this.scouts.list.some((scout, index) => scout !== before.list[index]);
     const armiesChanged = this.armies !== beforeArmies;
     const moving = stepped.carryMs !== clock.carryMs
-      && (this.settlers.length > 0 || this.scouts.list.some((scout) => scout.next !== null));
+      && (this.settlers.length > 0 || this.scouts.list.some((scout) => scout.next !== null) || eco.relocationGroups?.some(group => group.next !== null));
     if (scoutsChanged) this.refreshScoutPanel();
     if (armiesChanged) {
       this.armyCtrl.refresh();
@@ -292,7 +292,10 @@ export class GameSession {
   }
   private commitDiplomacy(result: { eco: Economy; tribes: Tribe[] }): void {
     const before = this.tribes; this.tribes = result.tribes;
-    if (this.eco && this.world && this.vis) this.mapOwners = syncWorldOverlays(this.view, this.tooltip, this.world, this.eco, result.eco, this.tribes, before, this.vis, this.vis, this.fogOff, this.mapOwners).owners;
+    if (this.eco && this.world && this.vis) {
+      const vis = sameProvinceIds(this.eco.provinces, result.eco.provinces) ? this.vis : updateVisibility(this.world, this.vis, result.eco.provinces.map(p => p.id), scoutEyes(this.scouts));
+      this.mapOwners = syncWorldOverlays(this.view, this.tooltip, this.world, this.eco, result.eco, this.tribes, before, this.vis, vis, this.fogOff, this.mapOwners).owners; this.vis = vis;
+    }
     this.tooltip.setTribes(this.tribes); this.view.setWarOwners(warOwnerIds(this.tribes));
     this.refreshEconomy(result.eco);
     this.autosave();
@@ -316,14 +319,12 @@ export class GameSession {
   setSpeed = (i: number): void => this.change((c) => ({ ...setSpeed(c, i), paused: false }));
   faster = (): void => this.change((c) => ({ ...faster(c), paused: false }));
   slower = (): void => this.change((c) => ({ ...slower(c), paused: false }));
-
   setFogOff(off: boolean): void {
     this.fogOff = off; this.view.setFogEnabled(!off);
     this.tooltip.setVisibility(off ? null : this.vis);
     this.onFogOff(off);
   }
   toggleFog(): void { this.setFogOff(!this.fogOff); }
-
   private refreshEconomy(eco: Economy): void {
     if (!this.world) return;
     const musterChanged = this.eco?.musterOrders !== eco.musterOrders;
@@ -343,7 +344,6 @@ export class GameSession {
     const result = performChoice(this.eco, this.tribes, this.world, this.clock.tick, index, undefined, this.armies);
     if (result) this.commitDiplomacy(result);
   };
-
   private selectProvince(id: number | null): void {
     if (id !== null) this.side.close();
     const { world, eco, vis } = this;

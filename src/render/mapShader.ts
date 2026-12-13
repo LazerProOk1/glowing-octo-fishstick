@@ -375,8 +375,10 @@ void main() {
     float dim = mix(step(0.25, ms) - step(0.75, ms), step(0.25, mb) - step(0.75, mb), w);
     col = mix(col, PLAYER, 0.22 * valid * landMask);
     col *= 1.0 - 0.3 * dim * landMask;
-    vec4 admin = mix(landAdminPaint(ms, vUV * uView), landAdminPaint(mb, vUV * uView), w);
-    col = col * (1.0 - admin.a * landMask) + admin.rgb * landMask;
+    if ((mb > 0.0 && mb < 0.25) || (ms > 0.0 && ms < 0.25)) {
+      vec4 admin = mix(landAdminPaint(ms, vUV * uView), landAdminPaint(mb, vUV * uView), w);
+      col = col * (1.0 - admin.a * landMask) + admin.rgb * landMask;
+    }
   }
 
   // ---- own land: interior keeps its colours; "mine" reads from a ribbon of the player colour

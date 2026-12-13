@@ -34,9 +34,10 @@ export class SessionOrders {
   private landsRoute: readonly number[] = [];
   private administrativeMarks: Uint8Array | null = null;
   setLandsMarks(marks: Uint8Array | null): void {
-    if (marks && this.order !== null) this.set(null);
+    if (marks && !this.administrativeMarks && this.order !== null) this.set(null);
+    const hadMarks = this.administrativeMarks !== null;
     this.administrativeMarks = marks;
-    if (this.order === null) this.view.setSettleMarks(marks);
+    if (this.order === null && (marks || hadMarks)) this.view.setSettleMarks(marks);
   }
   setLandsRoute(ids: readonly number[]): void {
     if (ids.length === this.landsRoute.length && ids.every((id, i) => id === this.landsRoute[i])) return;
@@ -59,6 +60,7 @@ export class SessionOrders {
 
   set(order: Order | null): void {
     if (this.order === order) return;
+    if (this.order === null && order !== null && this.administrativeMarks) this.view.setSettleMarks(null);
     this.settleMode.clearTimer();
     if (this.order?.kind === 'recruit') this.view.setSettleMarks(null);
     this.order = order;
@@ -71,6 +73,7 @@ export class SessionOrders {
     this.hint.hidden = text === null;
     this.host.refresh();
     this.draw();
+    if (order === null && this.administrativeMarks) this.view.setSettleMarks(this.administrativeMarks);
     this.host.drawArmy();
   }
 
@@ -114,7 +117,6 @@ export class SessionOrders {
       this.tooltip.setOrderInfo(id, order ? (info?.blocker ?? t('army.musterProgress').replace('{n}', String(order.gathered)).replace('{total}', String(order.requested)))
         : site ? site.blocker ?? t('military.mapLimit').replace('{n}', String(site.max)) : null);
     }
-    if (this.order === null && this.administrativeMarks) this.view.setSettleMarks(this.administrativeMarks);
     if (this.order?.kind === 'army') this.showHint(hint ?? orderHintText(this.order) ?? '', true);
   }
 
