@@ -1,5 +1,6 @@
 import { formatInt, t, type RuKey } from '../i18n/ru';
 import { el } from './dom';
+import { slotGrowthText } from './constructionLimits';
 import type { BuildCandidate, BuildGain } from './constructionModel';
 
 const number = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 });
@@ -36,6 +37,7 @@ export function gainText(gain: BuildGain): string {
   return label + ': ' + gainAmount(gain.value, gain.kind === 'capacity');
 }
 export function candidateStatus(row: BuildCandidate): string {
+  if (row.error === 'badSlot') return t('construction.error.badSlot') + ' · ' + slotGrowthText(row.growth);
   if (row.error) return t(`construction.error.${row.error}`);
   if (row.blocker) return t(`construction.block.${row.blocker}`);
   return t(row.status === 'ready' ? 'construction.ready' : 'construction.waiting');

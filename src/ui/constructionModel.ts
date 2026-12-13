@@ -1,3 +1,4 @@
+import { crewGrowth, slotGrowth, type SlotGrowth } from './constructionLimits';
 import type { Army } from '../game/armies';
 import { buildWarCheck } from '../game/armyPath';
 import { BUILDINGS, buildingDef, type BuildingId } from '../game/buildings';
@@ -101,6 +102,7 @@ export interface BuildCandidate {
   id: number; name: string; population: number; slot: number; free: number; total: number;
   built: number; reserved: number; error: ConstructionError | null; blocker: WorkBlock | null;
   status: BuildStatus; gain: BuildGain; timing: Timing | null;
+  growth: SlotGrowth; buildingLimit: number;
 }
 export function constructionModel(state: BuildState, building: BuildingId) {
   const { eco, world } = state;
@@ -126,6 +128,7 @@ export function constructionModel(state: BuildState, building: BuildingId) {
       free: p.slots.filter(s => s === null).length, total: p.slots.length,
       built: p.slots.filter(s => s?.building === building && s.monthsLeft === 0).length,
       reserved: p.slots.filter(s => s?.building === building && s.monthsLeft > 0).length,
+      growth: slotGrowth(world.provinces[p.id]!.cellCount, p), buildingLimit: def.maxPerProvince,
       error, blocker, status, gain: building === 'granary' ? (nationalGranaryGain ??= gainOf(state, p, building)) : gainOf(state, p, building), timing };
   });
   const queue = orders.map((o, index) => {
@@ -133,7 +136,7 @@ export function constructionModel(state: BuildState, building: BuildingId) {
     return { ...o, index, name: provinceName(eco.seed, o.province), active: active.has(o.id),
       blocker: p ? workBlock(p, contested) : null, timing: times.get(o.id) ?? null, refund: constructionRefund(eco, o.id) };
   });
-  return { rows, queue, price, crews: constructionCrews(eco, contested), active: active.size,
+  return { rows, queue, price, crews: constructionCrews(eco, contested), active: active.size, crewGrowth: crewGrowth(eco, contested),
     catalog: BUILDINGS.map(d => ({ id: d.id, days: d.months * 30, price: constructionPrice(eco, d.id) })) };
 }
 

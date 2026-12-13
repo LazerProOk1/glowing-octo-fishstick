@@ -20,6 +20,8 @@ export type ConstructionEconomy = Economy & { constructionQueue?: BuildOrder[] }
 export type ConstructionError = BuildError | 'queueFull';
 export const MAX_BUILD_ORDERS = 50;
 export const MIN_BUILD_POP = 15;
+export const BUILD_CREW_POP = 120;
+export const MAX_BUILD_CREWS = 4;
 
 export function constructionPrice(eco: Economy, building: BuildingId): { wood: number; stone: number } {
   const def = buildingDef(building);
@@ -74,17 +76,17 @@ export function queueBuilding(
   };
 }
 
-function eligible(p: ProvinceEco, contested: ReadonlySet<number>): boolean {
+export function constructionEligible(p: ProvinceEco, contested: ReadonlySet<number>): boolean {
   return p.pop >= MIN_BUILD_POP && (p.control ?? 100) >= 70 && !contested.has(p.id);
 }
 
 export function constructionCrews(eco: Economy, contested: ReadonlySet<number> = new Set()): number {
   let population = 0;
   for (const p of eco.provinces) {
-    if (eligible(p, contested)) population += p.pop;
-    if (population >= 480) return 4;
+    if (constructionEligible(p, contested)) population += p.pop;
+    if (population >= MAX_BUILD_CREWS * BUILD_CREW_POP) return MAX_BUILD_CREWS;
   }
-  return Math.max(1, Math.floor(population / 120));
+  return Math.max(1, Math.floor(population / BUILD_CREW_POP));
 }
 
 function matchingSlot(eco: Economy, order: BuildOrder): boolean {
@@ -99,7 +101,7 @@ export function activeBuildOrders(eco: ConstructionEconomy, contested: ReadonlyS
   for (const order of eco.constructionQueue ?? []) {
     if (result.length >= crews) break;
     const p = eco.provinces.find(p => p.id === order.province);
-    if (!p || busy.has(p.id) || !eligible(p, contested) || !matchingSlot(eco, order)) continue;
+    if (!p || busy.has(p.id) || !constructionEligible(p, contested) || !matchingSlot(eco, order)) continue;
     busy.add(p.id);
     result.push(order);
   }
@@ -121,7 +123,7 @@ export function stepConstruction(
     const province = eco.provinces.find(p => p.id === order.province);
     const slot = province?.slots[order.slot];
     if (!province || slot?.building !== order.building || slot.monthsLeft <= 0) continue;
-    if (busy.size >= crews || busy.has(province.id) || !eligible(province, contested)) { queue.push(order); continue; }
+    if (busy.size >= crews || busy.has(province.id) || !constructionEligible(province, contested)) { queue.push(order); continue; }
     busy.add(province.id);
     const doneDays = order.doneDays + 1;
     const remaining = order.totalDays - doneDays;

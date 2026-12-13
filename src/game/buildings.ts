@@ -56,9 +56,11 @@ export function buildingDef(id: BuildingId): BuildingDef {
   return buildingById[id];
 }
 
+export const SLOT_POP_FIRST = 60;
+export const SLOT_POP_SECOND = 150;
 export function slotCount(cellCount: number, pop = 0): number {
   const base = Math.min(4, 1 + Math.floor(cellCount / 150));
-  const bonus = pop >= 150 ? 2 : pop >= 60 ? 1 : 0;
+  const bonus = pop >= SLOT_POP_SECOND ? 2 : pop >= SLOT_POP_FIRST ? 1 : 0;
   return Math.min(6, base + bonus);
 }
 

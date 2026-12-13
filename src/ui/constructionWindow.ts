@@ -4,6 +4,7 @@ import { t } from '../i18n/ru';
 import { button, candidateStatus, fill, gainAmount, gainText, line, priceText, syncNodes } from './constructionElements';
 import { BUILD_CATEGORIES, constructionMarks, constructionModel, sortBuildCandidates, type BuildCandidate, type BuildSort, type BuildState } from './constructionModel';
 import { ConstructionQueue } from './constructionQueue';
+import { crewGrowthText, crewRulesText, slotRulesText } from './constructionLimits';
 import { el } from './dom';
 import { icon } from './icons';
 import type { BuildCommand, BuildHost } from './sessionBuild';
@@ -89,8 +90,11 @@ export class ConstructionWindow {
       this.marksKey = marksKey;
       this.host.marks(constructionMarks(state.world.provinces.length, model.rows, this.selected));
     }
-    this.summary.replaceChildren(line(t('construction.crews'), model.active + ' / ' + model.crews),
-      line(t('construction.orders'), model.queue.length + ' / ' + MAX_BUILD_ORDERS),
+    const crews = line(t('construction.crews'), model.active + ' / ' + model.crews);
+    crews.title = crewRulesText() + '\n' + t('construction.crewsSeparate') + '\n' + t('construction.techLimits');
+    this.summary.replaceChildren(crews, line(t('construction.orders'), model.queue.length + ' / ' + MAX_BUILD_ORDERS),
+      el('p', 'construction__note', crewGrowthText(model.crewGrowth) + ' ' + crewRulesText()),
+      el('p', 'construction__note', t('construction.crewsSeparate') + ' ' + slotRulesText()),
       el('p', 'construction__note', t('construction.mapPick')), el('p', 'construction__note', t('construction.legend')));
     for (const entry of model.catalog) {
       const c = this.catalogue.get(entry.id)!;
@@ -165,6 +169,12 @@ export class ConstructionWindow {
     this.details.replaceChildren(el('h4', '', t(`building.${this.building}`) + ' · ' + row.name),
       el('p', 'construction__note', fill('construction.copies', { built: row.built, reserved: row.reserved })),
       el('p', '', gainText(row.gain)), el('p', 'construction__note', candidateStatus(row)));
+    if (row.error === 'badSlot') {
+      this.details.append(el('p', 'construction__note', fill('construction.slotsBase', { n: row.growth.base })));
+      if (row.growth.nextPopulation === null && !row.growth.pending) this.details.append(el('p', 'construction__note', t('construction.slotsNewLand')));
+      if (row.growth.reserved) this.details.append(el('p', 'construction__note', t('construction.slotsReserved')));
+    }
+    if (row.error === 'maxReached') this.details.append(el('p', 'construction__note', fill('construction.copiesLimit', { n: row.buildingLimit })));
     if (row.gain.materialStorage !== undefined) this.details.append(line(t('construction.gain.materialStorage'), gainAmount(row.gain.materialStorage)));
     if (row.gain.spoilageSaved !== undefined) this.details.append(line(t('construction.gain.spoilage'), gainAmount(row.gain.spoilageSaved)));
     if (row.gain.annualFood !== undefined) this.details.append(line(t('construction.gain.annualFood'), gainAmount(row.gain.annualFood)),

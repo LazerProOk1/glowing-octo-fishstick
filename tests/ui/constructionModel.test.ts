@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { queueBuilding, moveConstruction, stepConstruction } from '../../src/game/construction';
+import { constructionCrews, queueBuilding, moveConstruction, stepConstruction } from '../../src/game/construction';
 import { newEconomy } from '../../src/game/economy';
 import { newResearch } from '../../src/game/tech/state';
 import { MARK_BUILD_READY, MARK_BUILD_WAIT, MARK_BUILD_BLOCKED, MARK_BUILD_SELECTED } from '../../src/render/provinceState';
 import { BUILD_CATEGORIES, constructionMarks, constructionModel, sortBuildCandidates, type BuildState } from '../../src/ui/constructionModel';
 import { line } from '../game/saveFixtures';
 import { applyBuildCommand } from '../../src/ui/sessionBuild';
+import { candidateStatus } from '../../src/ui/constructionElements';
+import { crewGrowth, crewGrowthText, slotGrowth, slotGrowthText } from '../../src/ui/constructionLimits';
+import { expandSlots } from '../../src/game/buildings';
 
 function setup(): BuildState {
   const world = line(4);
@@ -73,6 +76,45 @@ describe('construction window model', () => {
     expect(cancelled.provinces[1]?.slots[0]).toBeNull();
     expect(cancelled.wood - reordered.wood).toBe(3920);
     expect(applyBuildCommand({ ...state, eco: cancelled }, { kind: 'cancel', id: 2 })).toBeTypeOf('string');
+  });
+
+  it('explains the existing crew thresholds and excludes low control, tiny settlements and enemy presence', () => {
+    const state = setup();
+    const [a, b] = state.eco.provinces;
+    const eco = { ...state.eco, provinces: [{ ...a!, pop: 90 }, { ...b!, pop: 70 }] };
+    expect(constructionModel({ ...state, eco }, 'farm').crewGrowth).toEqual({ population: 160, target: 240, missing: 80 });
+    expect(crewGrowthText(crewGrowth(eco, new Set()))).toBe('Следующая бригада: 160 из 240 жителей (ещё 80).');
+    for (const [pop, crews, target] of [[239, 1, 240], [240, 2, 360], [359, 2, 360], [360, 3, 480], [479, 3, 480], [480, 4, null]] as const) {
+      const current = { ...eco, provinces: [{ ...a!, pop }] };
+      expect(constructionCrews(current)).toBe(crews);
+      expect(crewGrowth(current, new Set())).toEqual({ population: pop, target, missing: target === null ? 0 : target - pop });
+    }
+    const blocked = { ...eco, provinces: [{ ...a!, pop: 300, control: 69 }, { ...b!, pop: 240 }] };
+    expect(crewGrowth(blocked, new Set())).toEqual({ population: 240, target: 360, missing: 120 });
+    expect(crewGrowth(blocked, new Set([b!.id]))).toEqual({ population: 0, target: 240, missing: 240 });
+    expect(crewGrowth({ ...eco, provinces: [{ ...a!, pop: 14 }, { ...b!, pop: 239 }] }, new Set())).toEqual({ population: 239, target: 240, missing: 1 });
+    expect(crewGrowthText(crewGrowth({ ...eco, provinces: [{ ...a!, pop: 480 }] }, new Set()))).toBe('Все 4 бригады доступны.');
+  });
+
+  it('explains full slots at each town tier, monthly expansion and permanent slots after population loss', () => {
+    const state = setup();
+    const p = state.eco.provinces[0]!;
+    const cells = state.world.provinces[p.id]!.cellCount;
+    const full = { ...p, pop: 59, slots: Array.from({ length: 3 }, () => ({ building: 'farm' as const, monthsLeft: 0 })) };
+    const eco = { ...state.eco, provinces: [full, ...state.eco.provinces.slice(1)] };
+    const candidate = constructionModel({ ...state, eco }, 'granary').rows.find(r => r.id === p.id)!;
+    expect(candidate.error).toBe('badSlot');
+    expect(candidate.growth).toEqual({ base: 3, max: 5, pending: 0, nextPopulation: 60, reserved: false });
+    expect(candidateStatus(candidate)).toBe('Нет свободного места · Ещё место при 60 жителях.');
+    expect(slotGrowthText(slotGrowth(cells, { ...full, pop: 60 }))).toBe('Новое место откроется при следующем месячном обновлении.');
+    const expanded = expandSlots(full.slots, cells, 60);
+    expect(expanded).toHaveLength(4);
+    expect(slotGrowth(cells, { pop: 60, slots: expanded }).nextPopulation).toBe(150);
+    expect(slotGrowth(cells, { pop: 20, slots: expanded }).nextPopulation).toBe(150);
+    const largest = expandSlots(expanded, cells, 150);
+    expect(largest).toHaveLength(5);
+    expect(slotGrowthText(slotGrowth(cells, { pop: 20, slots: largest }))).toBe('Предел мест на этой земле: 5.');
+    expect(slotGrowth(cells, { pop: 59, slots: [{ building: 'granary', monthsLeft: 1 }] }).reserved).toBe(true);
   });
 
   it('uses research prices and shows temporary control and population blockers', () => {
