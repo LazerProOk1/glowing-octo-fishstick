@@ -1,9 +1,10 @@
 import {
   armyViews, buildAllyCheck, buildOwnSets, buildWarCheck, disbandArmy, disbandError, marchArmy, marchError,
-  ownersFromState, pathDays, reconcileArmies, recruitArmy, recruitError, setArmyTask, stepArmies,
+  pathDays, reconcileArmies, recruitArmy, recruitError, setArmyTask, stepArmies,
   stepArmyAttrition, stepReturningWarriors, type Army, type ArmyState, type ArmyTask, type ArmyView, type DisbandError,
   type MarchError, type RecruitError, type RecruitSize,
 } from '../game/armies';
+import { provinceOwnership } from '../game/owners';
 import { stepBattles, type Battle } from '../game/battles';
 import { pushEvents, type Economy } from '../game/economy';
 import { stepOccupation } from '../game/occupation';
@@ -76,15 +77,36 @@ export function stepArmyDay(input: ArmyStepInput): ArmyStepResult {
   const { world, tick, newMonth } = input;
   let { eco, armies, battles, tribes } = input;
   const war = buildWarCheck(tribes);
-  const unsafe = (owner: number, id: number) => armies.some(a => a.province === id && combatReady(a) && war(owner, a.owner));
+  // Owners of combat-ready armies per province, built once on first use (armies do not change before the last call).
+  let readyOwners: Map<number, number[]> | undefined;
+  const unsafe = (owner: number, id: number): boolean => {
+    if (!readyOwners) {
+      readyOwners = new Map();
+      for (const a of armies) {
+        if (!combatReady(a)) continue;
+        const list = readyOwners.get(a.province);
+        if (list) list.push(a.owner);
+        else readyOwners.set(a.province, [a.owner]);
+      }
+    }
+    return readyOwners.get(id)?.some(o => war(owner, o)) ?? false;
+  };
   eco = stepReturningWarriors(eco, tick, world, id => unsafe(1, id));
-  if (tribes.some(t => t.eco.returningWarriors?.length)) tribes = tribes.map(t => t.eco.returningWarriors?.length ? { ...t, eco: stepReturningWarriors(t.eco, tick, world, id => unsafe(t.id, id)) } : t);
+  if (tribes.some(t => t.eco.returningWarriors?.length)) {
+    tribes = tribes.map(t => {
+      if (!t.eco.returningWarriors?.length) return t;
+      const next = stepReturningWarriors(t.eco, tick, world, id => unsafe(t.id, id));
+      return next === t.eco ? t : { ...t, eco: next };
+    });
+  }
   if (armies.length === 0 && battles.length === 0) {
     return input.stats ? { eco, tribes, armies, battles, stats: input.stats } : { eco, tribes, armies, battles };
   }
-  const owners = ownersFromState(eco, tribes, world.provinces.length);
+  const ownership = provinceOwnership(eco, tribes, world.provinces.length);
+  const owners = ownership.owners.slice();
   const ownSets = buildOwnSets(eco, tribes);
-  const warCheck = buildWarCheck(tribes);
+  // Returning warriors change only economies, so the war check built above still holds.
+  const warCheck = war;
   const allyCheck = buildAllyCheck(tribes);
 
   ({ armies, battles } = reconcileArmies(armies, battles, world, owners, ownSets, warCheck, allyCheck));
@@ -93,7 +115,17 @@ export function stepArmyDay(input: ArmyStepInput): ArmyStepResult {
   armies = moved.armies;
   const threats = militiaThreats(armies);
   ({ eco, armies } = raiseMilitia(eco, 1, armies, warCheck, tick, threats));
+  // With exclusive ownership only the holders of threatened provinces can raise militia; the others are unchanged.
+  let mayRaise: Set<number> | null = null;
+  if (ownership.exclusive) {
+    mayRaise = new Set();
+    for (const [id, enemies] of threats) {
+      const holder = owners[id] ?? 0;
+      if (enemies.some(enemy => warCheck(holder, enemy))) mayRaise.add(holder);
+    }
+  }
   tribes = tribes.map(t => {
+    if (mayRaise && !mayRaise.has(t.id)) return t;
     const raised = raiseMilitia(t.eco, t.id, armies, warCheck, tick, threats);
     armies = raised.armies;
     return raised.eco === t.eco ? t : { ...t, eco: raised.eco };

@@ -36,22 +36,35 @@ function isAtWar(tribe: Tribe): boolean {
   return tribe.relation === 'war' || (tribe.wars?.length ?? 0) > 0;
 }
 
+interface ReadyEntry { owner: number; warriors: number; power: number }
+
 function localEnemyStrength(
   army: Army,
-  armies: readonly Army[],
+  readyAt: ReadonlyMap<number, readonly ReadyEntry[]>,
   world: World,
   warCheck: (a: number, b: number) => boolean,
 ): { friendly: number; enemy: number } {
   const nearby = new Set<number>([army.province, ...(world.provinces[army.province]?.neighbors ?? [])]);
   let friendly = 0;
   let enemy = 0;
-  for (const other of armies) {
-    if (!nearby.has(other.province) || !combatReady(other)) continue;
-    if (other.owner === army.owner) friendly += combatPower(other);
-    else if (warCheck(army.owner, other.owner)) enemy += combatPower(other);
+  for (const id of nearby) {
+    for (const other of readyAt.get(id) ?? []) {
+      if (other.owner === army.owner) friendly += other.power;
+      else if (warCheck(army.owner, other.owner)) enemy += other.power;
+    }
   }
   return { friendly, enemy };
 }
+
+/** Value of `make` computed once per owner (for facts fixed during one pass). */
+function perOwner<T>(memo: Map<number, T>, owner: number, make: () => T): T {
+  let value = memo.get(owner);
+  if (value === undefined) memo.set(owner, value = make());
+  return value;
+}
+
+/** Provinces with enemies of `owner` within the search radius (they depend only on owner and start). */
+interface EnemySite { id: number; steps: number; totalEnemy: number }
 
 function findWeakestEnemyWithin(
   army: Army,
@@ -62,23 +75,34 @@ function findWeakestEnemyWithin(
   allyCheck: (a: number, b: number) => boolean,
   ownSet: ReadonlySet<number>,
   canAttackProvince: (id: number) => boolean,
+  siteMemo: Map<number, EnemySite[]>,
 ): number | null {
-  let best: { province: number; warriors: number; steps: number; inOwn: boolean } | null = null;
-  const enter = (id: number) => canEnterWith(army.owner, id, world, owners, warCheck, allyCheck);
-  landStepsWithin(world, army.province, ENEMY_ARMY_SEARCH_STEPS, enter, (id, steps) => {
-    const list = enemyByProvince.get(id);
-    if (!list) return;
-    let totalEnemy = 0;
-    let hasWarEnemy = false;
-    for (const entry of list) {
-      if (warCheck(army.owner, entry.owner)) {
-        totalEnemy += entry.warriors;
-        hasWarEnemy = true;
+  const key = army.owner * 65536 + army.province;
+  let sites = siteMemo.get(key);
+  if (!sites) {
+    const found: EnemySite[] = [];
+    const enter = (id: number) => canEnterWith(army.owner, id, world, owners, warCheck, allyCheck);
+    landStepsWithin(world, army.province, ENEMY_ARMY_SEARCH_STEPS, enter, (id, steps) => {
+      const list = enemyByProvince.get(id);
+      if (!list) return;
+      let totalEnemy = 0;
+      let hasWarEnemy = false;
+      for (const entry of list) {
+        if (warCheck(army.owner, entry.owner)) {
+          totalEnemy += entry.warriors;
+          hasWarEnemy = true;
+        }
       }
-    }
+      if (hasWarEnemy) found.push({ id, steps, totalEnemy });
+    });
+    siteMemo.set(key, sites = found);
+  }
+  // The preference below is a strict total order, so the visiting order does not matter.
+  let best: { province: number; warriors: number; steps: number; inOwn: boolean } | null = null;
+  for (const { id, steps, totalEnemy } of sites) {
     const inOwn = ownSet.has(id);
     const maxEngage = inOwn ? army.warriors * 2 : Math.floor(army.warriors * 12 / 10);
-    if (!hasWarEnemy || totalEnemy >= maxEngage || (!inOwn && !canAttackProvince(id))) return;
+    if (totalEnemy >= maxEngage || (!inOwn && !canAttackProvince(id))) continue;
     if (
       !best
       || (inOwn && !best.inOwn)
@@ -89,8 +113,8 @@ function findWeakestEnemyWithin(
     ) {
       best = { province: id, warriors: totalEnemy, steps, inOwn };
     }
-  });
-  return best ? (best as { province: number }).province : null;
+  }
+  return best ? best.province : null;
 }
 
 /** Per-owner search state shared by all of one owner's armies within one `stepArmyAi` call. */
@@ -193,7 +217,8 @@ export function stepArmyAi(input: StepArmyAiInput): StepArmyAiResult {
   let armies = input.armies.map((army) => ({ ...army }));
   const tribes = input.tribes.map((tribe) => ({
     ...tribe,
-    eco: { ...tribe.eco, provinces: tribe.eco.provinces.map((p) => ({ ...p })) },
+    // Economies are replaced, never edited in place: keeping the province list keeps its cached id set.
+    eco: { ...tribe.eco },
   }));
 
   const owners = ownersFromState(eco, tribes, world.provinces.length);
@@ -219,11 +244,18 @@ export function stepArmyAi(input: StepArmyAiInput): StepArmyAiResult {
     const route = findTargetRoute(army, world, targets);
     return route ? applyTaskRoute(army, route, 'home', world) : null;
   };
+  // Army objects keep their province in this phase (demobilisation edits them in place), so index them once.
+  const armiesAt = new Map<number, Army[]>();
+  for (const a of armies) {
+    const list = armiesAt.get(a.province);
+    if (list) list.push(a);
+    else armiesAt.set(a.province, [a]);
+  }
   // Both owners reserve the same levy places and pay the same cost.
   for (const tribe of tribes) {
     const atWar = isAtWar(tribe);
     const own = ownSets.get(tribe.id)!;
-    const invaded = armies.some(a => combatReady(a) && warCheck(tribe.id, a.owner) && own.has(a.province));
+    const invaded = [...own].some(id => armiesAt.get(id)?.some(a => combatReady(a) && warCheck(tribe.id, a.owner)) === true);
     const threatened = !atWar && tribe.attitude <= -40 && armies.some(a => a.owner === 1 && combatReady(a)
       && (world.provinces[a.province]?.neighbors ?? []).some(id => own.has(id)));
     if (!atWar && !threatened) {
@@ -270,10 +302,11 @@ export function stepArmyAi(input: StepArmyAiInput): StepArmyAiResult {
   if (!tribes.some(isAtWar)) return { tribes, armies };
 
   // Build spatial lookup for Phase 2 targeting (3-step defended radius around armies).
-  const armyByProvince = new Map<number, { owner: number; warriors: number }[]>();
+  const armyByProvince = new Map<number, ReadyEntry[]>();
   const defendedByOwner = new Map<number, Set<number>>();
   const warringOwners = new Set<number>();
   const playerArmyWithin3 = new Set<number>();
+  const defendedFrom = new Set<number>();
   for (const tribe of tribes) {
     if (!isAtWar(tribe)) continue;
     warringOwners.add(tribe.id);
@@ -287,10 +320,13 @@ export function stepArmyAi(input: StepArmyAiInput): StepArmyAiResult {
   for (const army of armies) {
     if (!combatReady(army)) continue;
     const list = armyByProvince.get(army.province);
-    const entry = { owner: army.owner, warriors: Math.floor(combatPower(army) / 100) };
+    const power = combatPower(army);
+    const entry = { owner: army.owner, warriors: Math.floor(power / 100), power };
     if (list) list.push(entry);
     else armyByProvince.set(army.province, [entry]);
-    if (warringOwners.has(army.owner)) {
+    // Several armies of one owner in one province mark the same radius once.
+    if (warringOwners.has(army.owner) && !defendedFrom.has(army.owner * 65536 + army.province)) {
+      defendedFrom.add(army.owner * 65536 + army.province);
       let def = defendedByOwner.get(army.owner);
       if (!def) { def = new Set<number>(); defendedByOwner.set(army.owner, def); }
       landStepsWithin(
@@ -300,7 +336,8 @@ export function stepArmyAi(input: StepArmyAiInput): StepArmyAiResult {
       );
     }
     // Track provinces within 3 steps of player armies for undefended target logic.
-    if (army.owner === 1) {
+    if (army.owner === 1 && !defendedFrom.has(-1 - army.province)) {
+      defendedFrom.add(-1 - army.province);
       landStepsWithin(
         world, army.province, 3,
         (id) => world.provinces[id]?.isLand === true,
@@ -314,6 +351,11 @@ export function stepArmyAi(input: StepArmyAiInput): StepArmyAiResult {
   const targetsByOwner = new Map<number, OwnerTargets>();
   const capturePolicies = new Map<number, ReturnType<typeof conquestPolicy>>();
   let owned: number[] | null = null;
+  // Phase 2 changes only orders: owner, province, warriors and readiness of every army stay fixed.
+  const readyCounts = new Map<number, number>();
+  const ownThreats = new Map<number, boolean>();
+  const enemyArmies = new Map<number, boolean>();
+  const enemySites = new Map<number, EnemySite[]>();
   for (let i = 0; i < armies.length; i++) {
     const army = armies[i]!;
     if (army.owner < 2 || army.kind === 'militia' || army.battle !== null || (army.gatherDays ?? 0) > 0) continue;
@@ -322,7 +364,7 @@ export function stepArmyAi(input: StepArmyAiInput): StepArmyAiResult {
 
     const ownSet = ownSets.get(army.owner) ?? new Set<number>();
     const enter = (id: number) => canEnterWith(army.owner, id, world, owners, warCheck, allyCheck);
-    const { friendly, enemy } = localEnemyStrength(army, armies, world, warCheck);
+    const { friendly, enemy } = localEnemyStrength(army, armyByProvince, world, warCheck);
     if (enemy >= 2 * friendly && !ownSet.has(army.province)) {
       const returned = returnHome(army, ownSet);
       if (returned) {
@@ -350,9 +392,12 @@ export function stepArmyAi(input: StepArmyAiInput): StepArmyAiResult {
     const { allows, reserve } = policy;
     const reserveTarget = (id: number): boolean => !warCheck(army.owner, owners[id] ?? 0) || reserve(id);
     // Defend own land first; an active occupation above can finish opportunistically.
-    const enemyTarget = findWeakestEnemyWithin(army, armyByProvince, world, owners, warCheck, allyCheck, ownSet,
-      id => !warCheck(army.owner, owners[id] ?? 0) || allows(id));
-    const readyCount = armies.filter(a => a.owner === army.owner && a.kind !== 'militia' && a.battle === null && combatReady(a)).length;
+    const anyEnemy = perOwner(enemyArmies, army.owner,
+      () => [...armyByProvince.values()].some(list => list.some(e => warCheck(army.owner, e.owner))));
+    const enemyTarget = anyEnemy ? findWeakestEnemyWithin(army, armyByProvince, world, owners, warCheck, allyCheck, ownSet,
+      id => !warCheck(army.owner, owners[id] ?? 0) || allows(id), enemySites) : null;
+    const readyCount = perOwner(readyCounts, army.owner,
+      () => armies.filter(a => a.owner === army.owner && a.kind !== 'militia' && a.battle === null && combatReady(a)).length);
     if (readyCount >= 2 && ownSet.has(army.province) && !defendingAssigned.has(army.owner)
       && (enemyTarget === null || !ownSet.has(enemyTarget))) {
       defendingAssigned.add(army.owner);
@@ -369,7 +414,8 @@ export function stepArmyAi(input: StepArmyAiInput): StepArmyAiResult {
       }
     }
 
-    const hasOwnThreat = armies.some(other => combatReady(other) && warCheck(army.owner, other.owner) && ownSet.has(other.province));
+    const hasOwnThreat = perOwner(ownThreats, army.owner,
+      () => armies.some(other => combatReady(other) && warCheck(army.owner, other.owner) && ownSet.has(other.province)));
     if (hasOwnThreat && readyCount >= 2 && !defendingAssigned.has(army.owner)) {
       defendingAssigned.add(army.owner);
       armies[i] = { ...army, task: 'defend', target: null, path: [], daysLeft: 0 };

@@ -197,7 +197,7 @@ export interface StepBattlesResult {
 
 export function stepBattles(input: StepBattlesInput): StepBattlesResult {
   const { world, owners, ownSets, warCheck, arrivedFrom, tick, attritionProvinces, attritionOwners } = input;
-  let armies = input.armies.map((army) => ({ ...army }));
+  let armies = input.armies.slice(); // Every write below replaces the slot with a new object.
   const battles = input.battles.map((battle) => ({
     ...battle,
     attacker: { ...battle.attacker },
@@ -208,7 +208,7 @@ export function stepBattles(input: StepBattlesInput): StepBattlesResult {
   // Group armies by province.
   const byProvince = new Map<number, number[]>();
   for (let i = 0; i < armies.length; i++) {
-    if (!combatReady(armies[i]!)) { armies[i] = { ...armies[i]!, battle: null }; continue; }
+    if (!combatReady(armies[i]!)) { if (armies[i]!.battle !== null) armies[i] = { ...armies[i]!, battle: null }; continue; }
     const p = armies[i]!.province;
     const list = byProvince.get(p);
     if (list) list.push(i);
@@ -243,9 +243,10 @@ export function stepBattles(input: StepBattlesInput): StepBattlesResult {
       continue;
     }
 
-    // Collect distinct owners in province (sorted for determinism).
+    // Collect distinct owners in province (sorted for determinism); a single owner cannot fight.
+    const firstOwner = armies[indices[0]!]!.owner;
+    if (indices.every(idx => armies[idx]!.owner === firstOwner)) continue;
     const ownerList = [...new Set(indices.map((idx) => armies[idx]!.owner))].sort((a, b) => a - b);
-    if (ownerList.length < 2) continue;
 
     let pair: [number, number] | null = null;
     for (let i = 0; i < ownerList.length && !pair; i++) {
