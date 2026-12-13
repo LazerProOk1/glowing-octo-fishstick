@@ -1,6 +1,7 @@
 import { createRng, type Rng } from '../sim/rng';
 import type { World } from '../sim/world/types';
 import type { Army } from './armies';
+import { canStartExpansionWar } from './aiRecovery';
 import type { DiplomacyState } from './diplomacy';
 import { foodCap, pushEvents, type Economy } from './economy';
 import { beginWar, PEACE_MIN_MONTHS, relationOf, type PeaceKind, type RelationEvent } from './relations';
@@ -119,7 +120,7 @@ function formAlliances(tribes: Map<number, Tribe>, powers: ReadonlyMap<number, n
 
 function declareTribeWars(
   tribes: Map<number, Tribe>, before: ReadonlyMap<number, Tribe>, borders: readonly Border[], powers: ReadonlyMap<number, number>,
-  rng: Rng, month: number, tick: number, events: RelationEvent[],
+  rng: Rng, month: number, tick: number, events: RelationEvent[], canExpand: (tribe: Tribe) => boolean,
 ): void {
   for (const { a, b } of borders) {
     if (a === PLAYER) continue;
@@ -135,6 +136,7 @@ function declareTribeWars(
     // Seeded rivals are more likely to fight, but other borders can still flare up.
     const hostility = rng.fork(`rivalry:${key}`).int(0, 100);
     if (rng.fork(`war:${month}:${key}`).int(0, 100) >= 2 + Math.floor(hostility / 25)) continue;
+    if (!canExpand(strengthA >= strengthB ? first : second)) continue;
     const end = month + rng.fork(`length:${month}:${key}`).int(12, 37);
     tribes.set(a, { ...first, wars: [...(first.wars ?? []), b], warEnds: { ...first.warEnds, [b]: end } });
     tribes.set(b, { ...second, wars: [...(second.wars ?? []), a], warEnds: { ...second.warEnds, [a]: end } });
@@ -287,7 +289,8 @@ function offerChoice(
   return eco;
 }
 
-function warsAgainstPlayer(state: DiplomacyState, bordering: ReadonlySet<number>, powers: ReadonlyMap<number, number>): DiplomacyState {
+function warsAgainstPlayer(state: DiplomacyState, bordering: ReadonlySet<number>, powers: ReadonlyMap<number, number>,
+  canExpand: (tribe: Tribe) => boolean): DiplomacyState {
   let next = state;
   const player = powers.get(PLAYER)!;
   const declare = (id: number): void => { next = beginWar(next, id, 'tribe'); };
@@ -295,7 +298,7 @@ function warsAgainstPlayer(state: DiplomacyState, bordering: ReadonlySet<number>
     && !(next.eco.pending?.id === 'tributeDemand' && next.eco.pending.tribe === tribe.id);
   for (const tribe of next.tribes) {
     const power = powers.get(tribe.id)!;
-    if (canAttack(tribe) && bordering.has(tribe.id) && tribe.attitude <= -50 && power > 0 && power * 5 >= player * 6) {
+    if (canAttack(tribe) && bordering.has(tribe.id) && tribe.attitude <= -50 && power > 0 && power * 5 >= player * 6 && canExpand(tribe)) {
       declare(tribe.id);
     }
   }
@@ -324,12 +327,21 @@ export function stepRelations(state: DiplomacyState, world: World): { eco: Econo
   const powers = new Map([...economies].map(([id, eco]) => [id, Math.round(strength(eco, warriorsByOwner?.get(id) ?? 0) * 100)]));
   const borders = bordersOf(economies, world);
   const rng = createRng(`${seed}#relations`);
+  // Evaluate only likely aggressors, once per owner in this monthly relation step.
+  const expansion = new Map<number, boolean>();
+  const canExpand = (tribe: Tribe): boolean => {
+    const known = expansion.get(tribe.id);
+    if (known !== undefined) return known;
+    const allowed = canStartExpansionWar(tribe.eco, world);
+    expansion.set(tribe.id, allowed);
+    return allowed;
+  };
   formAlliances(tribes, powers, tick, events);
-  declareTribeWars(tribes, before, borders, powers, rng, month, tick, events);
+  declareTribeWars(tribes, before, borders, powers, rng, month, tick, events, canExpand);
   const player = offerChoice(state.eco, tribes, powers, tick);
   const afterDeclarations = warsAgainstPlayer(
     { eco: player, tribes: [...tribes.values()], tick },
-    new Set(borders.filter(({ a }) => a === PLAYER).map(({ b }) => b)), powers,
+    new Set(borders.filter(({ a }) => a === PLAYER).map(({ b }) => b)), powers, canExpand,
   );
   economies.set(PLAYER, afterDeclarations.eco);
   for (const tribe of afterDeclarations.tribes) tribes.set(tribe.id, tribe);

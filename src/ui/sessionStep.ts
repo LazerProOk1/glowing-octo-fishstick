@@ -94,7 +94,7 @@ export function stepDay(
     vis = seen;
   }
   if (tribes.length > 0) {
-    tribes = stepTribes(tribes, world, eco, vis, settlers, tick, armies);
+    tribes = stepTribes(tribes, world, eco, vis, settlers, tick, armies, battles);
     if (newMonth) tribes = stepAttitude(tribes, world, eco, ownersArray({ eco, tribes, vis }));
   }
   if (newMonth && state.tribes !== undefined) {
