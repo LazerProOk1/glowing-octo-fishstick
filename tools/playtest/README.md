@@ -67,3 +67,22 @@ From [`src/ui/hotkeys.ts`](../../src/ui/hotkeys.ts) and its menu registry [`src/
 | `Minus` / `NumpadSubtract` | Decrease time speed |
 
 Most game shortcuts are ignored when a text field is focused. `Escape`, `F3`, and `F4` still work there.
+
+## Linux or macOS: reproducible production checks
+
+These optional checks need **Python 3 with Playwright** and its Chromium (or `--browser /path/to/chromium`). They do not change the npm lockfile. Build with `npm ci && npm run build` first. The scripts serve `dist/` on an ephemeral loopback port and use temporary browser profiles; no existing save or browser is opened.
+
+```sh
+python3 tools/playtest/measure.py --out tools/playtest/out/metrics --seconds 12
+python3 tools/playtest/world_switch.py
+```
+
+`measure.py` checks the same paused opening at 1280×720, 1600×900 and 1920×1080 with a fresh profile for each. An optional `--capture` saves opening frames; `--viewports 3840x2160` requests 4K. It records time to a usable start screen and active HUD, first-frame sample count, median/p95 rAF intervals, JS heap and actual WebGL backend, and verifies all five speeds, Space, M, F3 and typing a seed without firing game actions. The pause delay measures the handler-to-DOM update, not input-to-photon time. `--software` selects SwiftShader on systems without a GPU; its timings must not be extrapolated to a hardware GPU. Use identical seed, world size, DPR, profile, viewport, build mode and CPU load for comparisons. Frame times measured immediately after generation include warm-up stalls.
+
+`world_switch.py` uses a real in-game seed change and visits the original map again. Its between-month date and speed must survive the round trip, even without a tab close or reload.
+
+`python3 tools/playtest/soak.py --out tools/playtest/out/long-run.jsonl` starts at ×30, measures 605 real seconds after reaching the in-game HUD, then opens two more worlds in the same tab. It records frame-window median/p95, JS heap, visible dates and exceptions and refuses to overwrite an existing report. Without hardware acceleration add `--software --dpr 0.5` and keep those limitations with the results. This is a technical soak with automated choices, not a balance or enjoyment assessment.
+
+On an atlas-enabled production build, add `--atlas-keys --decision-keys --viewports 1280x720` to `measure.py` to check that focused controls do not steal the global pause key and Enter still commits a deliberate choice. The second check waits for a genuine event on the specified seed at ×30 (up to 4 minutes); use the default `qa-soak` for the recorded early event.
+
+A separate memory experiment can use `soak.py --seconds 3 --switches 4 --gc-diagnostic --out …`. It compares JS heap directly before and after explicit full GC at each usable map. Do not mix these artificial pauses into normal frame benchmarks; this does not measure renderer-process, external backing store or GPU memory.

@@ -62,8 +62,8 @@ void main() {
   vec2 p = uCam.xy + (vScreen - 0.5 * uView) / uCam.z;
   vec3 rgb = c.rgb / c.a;
   float seen = fogSeen(p).x; // rivers run on land
-  // Under fog the river is also half transparent: guessed, not a dark line over the grey land.
-  float a = c.a * mix(0.5, 1.0, seen);
+  // Keep the remembered course in explored land, but never trace a real river through unknown land.
+  float a = c.a * smoothstep(0.0, FOG_EXPLORED, seen);
   finalColor = vec4(fogMix(rgb, seen) * a, a);
 }
 `;
@@ -167,6 +167,9 @@ export class FogLayer {
     if (!st) return;
     if (vis.length !== st.count) throw new Error(`visibility length ${vis.length} != ${st.count} provinces`);
     this.fade?.setTarget(vis);
+    if (!this.hasVisibility || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      this.fade?.settle((id, level) => st.setFog(id, level));
+    }
     this.hasVisibility = true;
     this.apply();
   }

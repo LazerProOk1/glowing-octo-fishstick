@@ -104,6 +104,24 @@ function mount() {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('ScoutPanel', () => {
+  it('turns the empty list into a real route without hiring or repeating it after a hire', () => {
+    const { root, parent } = mount();
+    const open = vi.fn();
+    const eco = newEconomy(world, [0]);
+    const panel = new ScoutPanel(parent, vi.fn(), vi.fn(), open);
+    const origin = root.children[0]!.children.at(-1)!;
+    expect(origin.hidden).toBe(true);
+    panel.updateOrigin(eco);
+    expect(origin.hidden).toBe(false);
+    expect(origin.textContent).toContain(provinceName(eco.seed, 0));
+    origin.click?.();
+    expect(open).toHaveBeenCalledWith(0);
+    panel.update(world, { list: [scout], nextId: 2 }, null);
+    expect(origin.hidden).toBe(true);
+    panel.clear();
+    expect(origin.hidden).toBe(true);
+  });
+
   it('updates status and controls in place, keeping focus and dispatching the scout ID', () => {
     const { root, parent } = mount();
     const leadScout = vi.fn();

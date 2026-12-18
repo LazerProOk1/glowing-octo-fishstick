@@ -1,0 +1,68 @@
+[
+  {
+    "menuReadyMs": 7340,
+    "hudReadyMs": 8841,
+    "day": "1 марта",
+    "seed": "qa-soak",
+    "dpr": 1,
+    "size": "small",
+    "viewport": [
+      1280,
+      720
+    ],
+    "browser": "158.0.8127.0",
+    "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+    "jsHeapBytes": 36445024,
+    "frameCount": 12,
+    "rafMedianMs": 83.35,
+    "rafP95Ms": 2516.6,
+    "errors": [],
+    "pauseHandlerToDOMms": 2.3,
+    "fiveSpeeds": true,
+    "mapModeAndTextFocus": true
+  },
+  {
+    "menuReadyMs": 7250,
+    "hudReadyMs": 9143,
+    "day": "1 марта",
+    "seed": "qa-soak",
+    "dpr": 1,
+    "size": "small",
+    "viewport": [
+      1600,
+      900
+    ],
+    "browser": "158.0.8127.0",
+    "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+    "jsHeapBytes": 44423092,
+    "frameCount": 7,
+    "rafMedianMs": 33.4,
+    "rafP95Ms": 4816.5,
+    "errors": [],
+    "pauseHandlerToDOMms": 2.5,
+    "fiveSpeeds": true,
+    "mapModeAndTextFocus": true
+  },
+  {
+    "menuReadyMs": 7336,
+    "hudReadyMs": 8803,
+    "day": "1 марта",
+    "seed": "qa-soak",
+    "dpr": 1,
+    "size": "small",
+    "viewport": [
+      1920,
+      1080
+    ],
+    "browser": "158.0.8127.0",
+    "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+    "jsHeapBytes": 45925232,
+    "frameCount": 6,
+    "rafMedianMs": 783.35,
+    "rafP95Ms": 2583.1,
+    "errors": [],
+    "pauseHandlerToDOMms": 2.5,
+    "fiveSpeeds": true,
+    "mapModeAndTextFocus": true
+  }
+]

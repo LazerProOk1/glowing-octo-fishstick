@@ -4,10 +4,11 @@ import type { Tribe } from '../../src/game/tribes';
 import { TopBar, topBarState, warPillsModel } from '../../src/ui/topBar';
 
 it('keeps the full date visible at all speeds and shows pause next to its button', () => {
-  const nodes: { className: string; textContent: string; hidden: boolean }[] = [];
+  const nodes: { className: string; textContent: string; hidden: boolean; attrs: Map<string, string> }[] = [];
   vi.stubGlobal('document', { createElement: () => {
     const node = {
-      className: '', textContent: '', hidden: false, append() {}, setAttribute() {}, addEventListener() {},
+      className: '', textContent: '', hidden: false, attrs: new Map<string, string>(), append() {},
+      setAttribute(key: string, value: string) { this.attrs.set(key, value); }, addEventListener() {},
       querySelectorAll: () => [], replaceChildren() {}, classList: { add() {}, toggle() {} }, style: { setProperty() {} },
     };
     nodes.push(node);
@@ -20,6 +21,11 @@ it('keeps the full date visible at all speeds and shows pause next to its button
     for (const [speed] of SPEEDS.entries()) {
       for (const clock of [paused, togglePause(paused)]) {
         bar.update({ ...clock, speed });
+        const speeds = nodes.filter(({ attrs }) => attrs.get('aria-label')?.includes(' — ×'));
+        expect(speeds).toHaveLength(SPEEDS.length);
+        expect(speeds.map(({ attrs }) => attrs.get('aria-pressed'))).toEqual(
+          SPEEDS.map((_, index) => String(index === speed)),
+        );
         expect(find('daymonth').textContent).toBe('1 января');
         expect(find('year').textContent).toBe('2999 г. до н. э.');
         expect(find('pause-label')).toMatchObject({ textContent: 'Пауза', hidden: !clock.paused });

@@ -44,6 +44,23 @@ describe('victoryPathView', () => {
     expect(view.rivalsValue).toBe('нет соседей');
   });
 
+  it.each([
+    { rivals: 0, subdued: 0, value: 'нет соседей' },
+    { rivals: 1, subdued: 0, value: '0 из 1' },
+    { rivals: 1, subdued: 1, value: '1 из 1' },
+  ])('explains why conquest cannot win against $rivals original rivals ($subdued subdued)', ({ rivals, subdued, value }) => {
+    const view = victoryPathView(progress({ rivalsOnLandmass: rivals, rivalsSubdued: subdued }));
+    expect(view.rivalsValue).toBe(value);
+    expect(view.rivalsHint).toBe('Победа через покорение недоступна на этом материке: для неё нужно не меньше 2 исходных соперников.');
+  });
+
+  it.each([2, 5])('shows how to win through conquest when there are %i original rivals', (rivals) => {
+    const view = victoryPathView(progress({ rivalsOnLandmass: rivals, rivalsSubdued: 1 }));
+    expect(view.rivalsValue).toBe(`1 из ${rivals}`);
+    expect(view.rivalsHint).toContain('Или покорите все племена');
+    expect(view.rivalsHint).toContain('получайте дань 24 месяца');
+  });
+
   it('keeps progress below full at 49.9 % even with the required province count', () => {
     expect(victoryPathView(progress({ landShare: 499, ownLand: 15 })).ratio).toBeLessThan(1);
   });
@@ -63,7 +80,6 @@ describe('yearsText', () => {
 describe('chronicleSummary', () => {
   it('picks the major events oldest first, with the biggest battle by losses', () => {
     const events: GameEvent[] = [
-      { kind: 'settled', tick: 5, province: 1 },
       { kind: 'metTribe', tick: 10, tribe: 3 },
       { kind: 'metTribe', tick: 20, tribe: 4 },
       battle(400, 5, 5, 1),
@@ -78,6 +94,20 @@ describe('chronicleSummary', () => {
     expect(lines[1]).toContain('Первая война');
     expect(lines[2]).toContain(`у «${provinceName('s', 7)}»: пало 70 воинов, мы отступили`);
     expect(lines[3]).toContain(`«${provinceName('s', 9)}»; всего взято 2`);
+  });
+
+  it('remembers settlement, shortage, era and treaty in a peaceful chronicle', () => {
+    const lines = chronicleSummary([
+      { kind: 'settled', tick: 20, province: 1 },
+      { kind: 'famine', tick: 350, deaths: 7 },
+      { kind: 'eraAdvanced', tick: 450, era: 'bronze', technology: 'S08' },
+      { kind: 'tributeStarts', tick: 500, tribe: 2, payer: 'player', food: 3100, until: 36 },
+    ], 's');
+    expect(lines).toHaveLength(4);
+    expect(lines[0]).toContain(provinceName('s', 1));
+    expect(lines[1]).toContain('7');
+    expect(lines[2]).toContain('Бронзовый век');
+    expect(lines[3]).toContain('Мы обязались платить дань');
   });
 
   it('keeps at most five lines and says so when nothing happened', () => {
@@ -103,5 +133,38 @@ describe('resultsModel', () => {
     const defeat = resultsModel({ kind: 'defeat', reason: 'noLand' }, { eco, tribes: [], stats, progress: progress(), tick: 0 });
     expect(defeat.victory).toBe(false);
     expect(defeat.reason).toBe('Племя потеряло последнюю землю.');
+    expect(defeat.victoryText).toBeNull();
+    expect(defeat.replayIdea).toContain('сдержать расширение');
+    expect(model.replayIdea).toContain('половину заселённой земли');
+    expect(model.victoryText).toContain('2 из 5');
   });
+
+  it('connects each of the other endings to a different replay decision', () => {
+    const eco = { events: [], seed: 's', provinces: [], fallenTribes: [] } as unknown as Economy;
+    const ctx = { eco, tribes: [], stats: newStats({ provinces: [] }, 0), progress: progress(), tick: 0 };
+    const land = resultsModel({ kind: 'victory', reason: 'land' }, ctx);
+    expect(land.replayIdea).toContain('дань');
+    expect(land.victoryText).toContain('13');
+    const scattered = resultsModel({ kind: 'defeat', reason: 'scattered' }, ctx);
+    expect(scattered.replayIdea).toContain('прогноз еды');
+    expect(scattered.victoryText).toBeNull();
+  });
+});
+
+it('only suggests tribute on the same map when the subjugation victory is available', () => {
+  const eco = { events: [], seed: 's', provinces: [], fallenTribes: [] } as unknown as Economy;
+  const model = resultsModel({ kind: 'victory', reason: 'land' }, {
+    eco, tribes: [], stats: newStats({provinces: []}, 0), progress: progress({rivalsOnLandmass: 1}), tick: 0,
+  });
+  expect(model.replayIdea).toContain('другой карте');
+});
+
+it('remembers the win without inviting the player to continue on zero land', () => {
+  const eco = { events: [], seed: 's', provinces: [], fallenTribes: [] } as unknown as Economy;
+  const ctx = { eco, tribes: [], stats: newStats({provinces: []}, 0), progress: progress({ownLand: 0,
+    totalLand: 0, landmassCore: null, landShare: 0, rivalsOnLandmass: 0, rivalsSubdued: 0}), tick: 0 };
+  const result = resultsModel({kind: 'victory', reason: 'subdued'}, ctx);
+  expect(result).toMatchObject({ victory: true, canContinue: false, victoryText: null });
+  expect(result.reason).toContain('по-прежнему выиграна');
+  expect(resultsModel({kind: 'victory', reason: 'subdued'}, { ...ctx, progress: progress() }).canContinue).toBe(true);
 });

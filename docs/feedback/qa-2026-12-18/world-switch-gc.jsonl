@@ -1,0 +1,7 @@
+{"seed": "qa-soak", "dpr": 0.5, "browser": "158.0.8127.0", "startSeconds": 3.08, "heapBytes": 34364932, "afterGcHeapBytes": 19378156}
+{"elapsed": 3.01, "n": 12, "median": 199.89999999999986, "p95": 733.3999999999996, "heapBytes": 20053524, "text": "Живой атлас\n31 марта\nКаменный век\n3000–2951 гг. до н. э.\n×30\n160\n600 / 1 460\n−31\n50 / 620\n+19\n0 / 620\n±0\n10 / 80\n+2,4/мес.\nГде построить амбар\n0 / 1\nЧетыре поселения\n3 / 4\nПервая находка\n1 / 1\n3\nСвободные направления: Хозяйство, Общество, Военное дело.\nВыбрать следующее\nЗакрыть"}
+{"world": "qa-soak-1", "changeSeconds": 6.66, "heapBytes": 33536352, "afterGcHeapBytes": 19326284}
+{"world": "qa-soak-2", "changeSeconds": 6.48, "heapBytes": 19972420, "afterGcHeapBytes": 19722416}
+{"world": "qa-soak-3", "changeSeconds": 5.84, "heapBytes": 70550624, "afterGcHeapBytes": 24685088}
+{"world": "qa-soak-4", "changeSeconds": 6.1, "heapBytes": 54325204, "afterGcHeapBytes": 21495952}
+{"done": true, "errors": []}

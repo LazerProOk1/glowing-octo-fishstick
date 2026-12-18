@@ -1,5 +1,17 @@
 /** Strings of stage 1.8: food outlook, goals tracker, feast, unrest, finds digest, build reasons. */
 export const ruMidgame = {
+  'treaty.offerTitle': 'Цена мира',
+  'treaty.activeTitle': 'Исполнение договора',
+  'treaty.pay': 'Мы платим соседу: {food} ед. еды в месяц. Срок: ещё {months} мес.',
+  'treaty.receive': 'Сосед платит нам: до {food} ед. еды в месяц. Срок: ещё {months} мес.',
+  'treaty.compare': 'Зимний минимум без нового договора: {before}; с договором: {after}.',
+  'treaty.winter': 'Зимний минимум наших запасов: {stock}.',
+  'treaty.minimum': '{food} в {month}',
+  'treaty.emptyEarly': 'запас иссякнет до зимы',
+  'treaty.assumptions': 'При нынешнем хозяйстве и войске, без новых приказов и набегов. Наши выплаты учтены; поступления от соседей не гарантированы.',
+  'treaty.payProgress': 'Наши выплаты не приближают победу подчинением.',
+  'treaty.progress': 'Получено платежей: {n} из {goal}. Для победы считаются исходные соперники на нашем материке.',
+  'treaty.branch': 'Это отделившееся племя: еду оно платит, но для победы подчинением не требуется.',
   'outlook.none': 'Запасов нет',
   'outlook.empty': 'Кончится в {month}',
   'outlook.lasts': 'До урожая хватит · меньше всего в {month}: {n}',
@@ -29,6 +41,7 @@ export const ruMidgame = {
 
   'tracker.label': 'Цели племени',
   'tracker.hint': 'Открыть летопись',
+  'goal.granaryQueued': 'В очереди',
 
   'feast.title': 'Пир',
   'feast.button': 'Устроить пир',

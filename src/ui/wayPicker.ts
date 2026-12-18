@@ -3,7 +3,8 @@ import type { Way } from '../content/biomes/types';
 import { t } from '../i18n/ru';
 import { el } from './dom';
 import { icon } from './icons';
-import type { StripCell, WayCard, WaySection } from './wayModel';
+import { wayWinterLine, type StripCell, type WayCard, type WaySection } from './wayModel';
+import type { FoodOutlook } from '../game/foodOutlook';
 
 function strip(cells: readonly StripCell[], mini = false): HTMLElement {
   const box = el('div', mini ? 'way-strip way-strip--mini' : 'way-strip');
@@ -83,12 +84,16 @@ export class WayPicker {
     const list = el('div', 'way-list');
     list.setAttribute('role', 'group');
     list.setAttribute('aria-label', t('way.title'));
-    for (const card of section.choices) list.append(this.option(card));
+    const winter = section.winter?.();
+    for (const card of section.choices) list.append(this.option(card, winter?.options.get(card.way)));
+    if (winter) list.append(el('p', 'province-panel__secondary', [
+      t('outlook.conditional'), t(winter.outgoing ? 'outlook.payments' : 'outlook.noPayments'),
+    ].join(' ')));
     list.append(el('p', 'province-panel__secondary way-list__footer', t('way.switchCost')));
     return list;
   }
 
-  private option(card: WayCard): HTMLButtonElement {
+  private option(card: WayCard, winter?: FoodOutlook): HTMLButtonElement {
     const button = el('button', card.current ? 'way-option way-option--now' : 'way-option');
     button.type = 'button';
     button.dataset.focus = card.way;
@@ -100,6 +105,7 @@ export class WayPicker {
       title, el('span', 'way-option__blurb', card.blurb), strip(card.strip, true),
       el('span', 'way-option__year ui-num', card.year),
     );
+    if (winter) button.append(el('span', 'way-option__blurb', wayWinterLine(winter)));
     button.addEventListener('click', () => {
       this.open = false;
       if (!card.current) this.onPick(card.way);

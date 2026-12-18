@@ -121,6 +121,11 @@ export class ConstructionWindow {
     return true;
   }
   selectBuilding(id: BuildingId): void { this.building = id; this.showSites(); this.update(); }
+  /** Put keyboard users at the guided site, not on a vanished opening-strip button. */
+  focusGuide(): void {
+    const target = !this.queuePane.hidden ? this.queueTab : this.selected === null ? this.sitesTab : this.nodes.get(this.selected);
+    (target ?? this.sitesTab).focus({ preventScroll: true });
+  }
   showSites(): void { this.sitesPane.hidden = false; this.queuePane.hidden = true; this.sitesTab.setAttribute('aria-pressed', 'true'); this.queueTab.setAttribute('aria-pressed', 'false'); }
   showQueue(): void { this.sitesPane.hidden = true; this.queuePane.hidden = false; this.sitesTab.setAttribute('aria-pressed', 'false'); this.queueTab.setAttribute('aria-pressed', 'true'); }
   mapInfo(id: number | null): string | null {

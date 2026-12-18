@@ -9,6 +9,7 @@ import type { World } from '../sim/world/types';
 import type { BattleEndedEvent } from './armyControl';
 import type { GranaryGuide } from './buildMenu';
 import { EventFeed } from './eventFeed';
+import { SpringOpening } from './springOpening';
 import { GoalTracker } from './goalTracker';
 import { ResourceBar } from './resourceBar';
 import { ThreatAlerts } from './threatAlerts';
@@ -43,6 +44,7 @@ export class Hud {
   private readonly resources: ResourceBar;
   private stockTribes: readonly Tribe[] = [];
   private readonly tracker: GoalTracker;
+  readonly spring: SpringOpening;
   private readonly feed: EventFeed;
   readonly threats: ThreatAlerts;
   private readonly idle = new Set<number>();
@@ -55,6 +57,7 @@ export class Hud {
   ) {
     this.resources = new ResourceBar(parent);
     this.tracker = new GoalTracker(parent, onGoals, onGranary);
+    this.spring = new SpringOpening(this.tracker.element);
     this.feed = new EventFeed(parent, onBattle);
     this.threats = new ThreatAlerts(parent, [this.resources.element, this.tracker.element], onThreat);
   }
@@ -68,6 +71,7 @@ export class Hud {
     this.resources.setVisible(on);
     this.tracker.setVisible(on);
     this.threats.setVisible(on);
+    if (!on) this.spring.hide();
   }
 
   update(

@@ -3,6 +3,15 @@ import { EXPLORED, UNKNOWN, VISIBLE } from '../../src/game/visibility';
 import { FogFade } from '../../src/render/fogFade';
 
 describe('FogFade', () => {
+  it('can mount a paused or reduced-motion map with no pending reveal frames', () => {
+    const f = new FogFade(3);
+    const levels = new Uint8Array(3);
+    f.setTarget(new Uint8Array([0, 1, 2]));
+    f.settle((id, level) => { levels[id] = level; });
+    expect([...levels]).toEqual([0, 150, 255]);
+    expect(f.busy).toBe(false);
+  });
+
   it('moves at a constant rate and stops at each of the three visibility levels', () => {
     const f = new FogFade(3, 1000);
     const lv = [0, 0, 0];

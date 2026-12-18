@@ -202,7 +202,7 @@ export function provincePanelModel(
       },
       cards: monthlyCards(eco, world, id),
       slots: owned.slots.length,
-      way: waySection(world, id, owned.way, owned.retrain ?? 0, tick),
+      way: waySection(world, id, owned.way, owned.retrain ?? 0, tick, { eco, armies, tribes }),
     },
   };
 }

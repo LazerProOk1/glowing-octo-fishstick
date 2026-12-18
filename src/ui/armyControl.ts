@@ -7,7 +7,7 @@ import { battleReasonLines } from './battleReasons';
 import type { HistoryState } from '../game/history';
 import { eventDate } from './historyModel';
 import { foodProjection, type Economy, type FallenTribe } from '../game/economy';
-import { foodOutlook } from '../game/foodOutlook';
+import { foodOutlook, playerFoodPayments } from '../game/foodOutlook';
 import type { GameEvent } from '../game/events';
 import { provinceName } from '../game/names';
 import { armyStepDays, pathTravelDays } from '../game/armyPath';
@@ -214,7 +214,8 @@ export function recruitPanelModel(eco: Economy, armies: readonly Army[], provinc
   const woodWhole = Math.floor(eco.wood / 100);
   const warriors = armyWarriorsByOwner(armies).get(1) ?? 0;
   const baseline = projectMusters(eco, warriors);
-  const baseFood = world ? foodProjection(baseline.eco, world, tick, 1, baseline.warriors)[0] : undefined;
+  const payments = world ? playerFoodPayments(tribes, eco.monthsRun) : undefined;
+  const baseFood = world ? foodProjection(baseline.eco, world, tick, 1, baseline.warriors, payments)[0] : undefined;
 
   const chips: RecruitChipModel[] = RECRUIT_SIZES.map((size) => {
     const error = recruitError({ eco, armies, tribes }, province, size);
@@ -225,8 +226,8 @@ export function recruitPanelModel(eco: Economy, armies: readonly Army[], provinc
     let forecast = null;
     if (recruited && typeof recruited !== 'string' && world && baseFood !== undefined) {
       const projected = projectMusters(recruited.eco, warriors);
-      const afterFood = foodProjection(projected.eco, world, tick, 1, projected.warriors)[0] ?? baseFood;
-      const outlook = foodOutlook(projected.eco, world, tick, projected.warriors);
+      const afterFood = foodProjection(projected.eco, world, tick, 1, projected.warriors, payments)[0] ?? baseFood;
+      const outlook = foodOutlook(projected.eco, world, tick, projected.warriors, payments);
       const shortage = recruited.eco.food <= 0 ? t('outlook.none') : outlook.emptyMonth === null ? t('army.recruitSafe') : outlookLine(outlook);
       forecast = fillText(t('army.recruitForecast'), { delta: signedAmount(afterFood - baseFood), forecast: shortage });
     }
@@ -247,7 +248,7 @@ export function recruitPanelModel(eco: Economy, armies: readonly Army[], provinc
         title: t('army.recruitLabel').replace('{n}', String(size)),
         value: t('army.recruitCost').replace('{pop}', String(size)).replace('{wood}', String(woodNeed)),
         rows,
-        ...(reason ? { note: reason } : forecast ? { note: `${forecast}\n${t('outlook.conditional')}` } : {}),
+        ...(reason ? { note: reason } : forecast ? { note: [forecast, t('outlook.conditional'), ...(payments ? [t('outlook.payments')] : [])].join('\n') } : {}),
       },
     };
   });

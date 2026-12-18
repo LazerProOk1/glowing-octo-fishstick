@@ -6,6 +6,7 @@ import {
   type PeaceKind, type RelationError,
 } from '../game/relations';
 import { musterByOwner, strengthHundredths } from '../game/strength';
+import { tributePressure } from '../game/relationsPolicy';
 import type { Relation, Tribe } from '../game/tribes';
 import { formatInt, t } from '../i18n/ru';
 import type { World } from '../sim/world/types';
@@ -169,7 +170,8 @@ export function tribeWindowModel(
       label: t('act.peaceWhite'),
       chips: [],
       disabled: pwErr !== null,
-      reason: peaceBlocker(pwErr, 'white', peaceDate),
+      reason: pwErr === 'refused' && tributePressure(tribe, ownTotalH, otherTotalH)
+        ? t('relErr.whiteTributePressure') : peaceBlocker(pwErr, 'white', peaceDate),
       note: null,
     },
     peaceTribute: {
@@ -177,7 +179,9 @@ export function tribeWindowModel(
       chips: [],
       disabled: ptErr !== null,
       reason: peaceBlocker(ptErr, 'tribute', peaceDate),
-      note: ptPayer === null ? null : t(ptPayer === 'tribe' ? 'act.peaceTributeTribe' : 'act.peaceTributePlayer'),
+      note: ptPayer === null ? null : ptPayer === 'player' && tribe.refusedTributeFood !== undefined
+        ? t('act.peaceTributeFloor').replace('{food}', formatRelationFood(tribe.refusedTributeFood))
+        : t(ptPayer === 'tribe' ? 'act.peaceTributeTribe' : 'act.peaceTributePlayer'),
     },
   };
 }

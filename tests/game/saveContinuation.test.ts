@@ -16,7 +16,8 @@ import type { Tribe } from '../../src/game/tribes';
 import { startVisibility } from '../../src/game/visibility';
 import { initialSessionHistory, stampSessionEvents, stepSessionHistory } from '../../src/ui/sessionHistory';
 import { restoreSessionState, type RestoredSession } from '../../src/ui/sessionRestore';
-import { stepDays } from '../../src/ui/sessionStep';
+import { endedVictoryContinuation } from '../../src/ui/outcomeModel';
+import { stepDays, stepSessionClock } from '../../src/ui/sessionStep';
 import { line } from './saveFixtures';
 
 const world = line(24);
@@ -166,4 +167,44 @@ describe('v11–v14 migration without replaying costs or departures', () => {
       expect(load(restored)).toEqual(restored);
     });
   }
+});
+
+describe('terminal defeat saves', () => {
+  it('restores a completed campaign with no land, but rejects a live campaign with no land', () => {
+    const start = initial();
+    const eco = { ...start.day.eco, provinces: [], constructionQueue: [] };
+    delete eco.capitalId;
+    const state: RestoredSession = {
+      ...start, day: { ...start.day, eco, outcome: { kind: 'defeat', reason: 'noLand' } },
+    };
+    const saved = must(parseGame(serializeGame(snapshot(state))));
+    expect(restoreSessionState(saved, world)?.day.outcome).toEqual({ kind: 'defeat', reason: 'noLand' });
+    expect(restoreSessionState({ ...saved, outcome: null }, world)).toBeNull();
+    expect(restoreSessionState({ ...saved, eco: start.day.eco }, world)).toBeNull();
+  });
+});
+
+describe('landless continuation of a previously won campaign', () => {
+  const prior = { kind: 'victory' as const, reason: 'land' as const, tick: 0 };
+  const lostSave = () => {
+    const start = initial();
+    const eco = { ...start.day.eco, provinces: [], constructionQueue: [], events: [prior] };
+    delete eco.capitalId;
+    return { ...start, day: { ...start.day, eco, outcome: { kind: 'victory' as const, reason: 'land' as const } } };
+  };
+  it('restores a pre-fix won save without fabricating a second outcome or losing the original event', () => {
+    const restored = load(lostSave());
+    expect(restored.day.outcome).toEqual({ kind: 'victory', reason: 'land' });
+    expect(restored.day.eco.events).toContainEqual(prior);
+    expect(restored.day.eco.events.some(e => e.kind === 'defeat')).toBe(false);
+    expect(load(restored).day.eco.events).toEqual(restored.day.eco.events);
+  });
+  it('can stop on the exact landless day at maximum speed without re-awarding victory', () => {
+    const old = lostSave();
+    const result = stepSessionClock(old.day, world, { ...old.clock, paused: false, speed: 4 }, 250,
+      day => endedVictoryContinuation(day.outcome, day.eco.provinces.length));
+    expect(result.clock).toMatchObject({ tick: 1, paused: true, carryMs: 0 });
+    expect(result.day.eco.events.filter(e => e.kind === 'victory')).toEqual([prior]);
+    expect(result.day.eco.events.some(e => e.kind === 'defeat')).toBe(false);
+  });
 });

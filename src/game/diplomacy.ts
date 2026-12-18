@@ -1,7 +1,7 @@
 import type { World } from '../sim/world/types';
 import type { Army } from './armies';
 import { dateOfTick, START_YEAR } from './calendar';
-import { choiceDef, isNeighbourChoiceId, type PendingChoice } from './choices';
+import { civilianChoiceReady, choiceDef, isNeighbourChoiceId, type PendingChoice } from './choices';
 import { authorityCap, foodCap, materialCap, pushEvents, type Economy } from './economy';
 import type { GameEvent } from './events';
 import { applyNeighbourChoice } from './neighbourEvents';
@@ -116,7 +116,7 @@ export function checkContacts(
   if (events.length === 0) return { eco, tribes: tribes as Tribe[], vis: nextVis };
 
   let pending = eco.pending;
-  if (pending === null && queue.length > 0) {
+  if (pending === null && queue.length > 0 && civilianChoiceReady(eco)) {
     const nextId = queue.shift()!;
     pending = { id: 'firstContact', province: null, tick, tribe: nextId };
   }
@@ -160,7 +160,7 @@ export function revealTribeRumours(
 
 export function nextQueuedContact(eco: Economy, tick: number): Economy {
   const queue = eco.pendingContacts ?? [];
-  if (eco.pending !== null || queue.length === 0) return eco;
+  if (eco.pending !== null || queue.length === 0 || !civilianChoiceReady(eco)) return eco;
   const [tribe, ...rest] = queue;
   return {
     ...eco,

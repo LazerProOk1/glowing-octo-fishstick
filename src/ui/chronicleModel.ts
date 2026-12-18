@@ -47,12 +47,17 @@ export function goalViews(
 ): GoalView[] {
   return activeGoals(eco, world, owners, settlers).map((id) => {
     const { value, target } = goalProgress(eco, world, id);
+    // The reward still requires a completed granary. The visible bar follows paid daily work.
+    const order = id === 'granary' && value === 0 ? (eco.constructionQueue ?? []).filter(o => o.building === 'granary')
+      .sort((a, b) => b.doneDays * a.totalDays - a.doneDays * b.totalDays || a.id - b.id)[0] : undefined;
+    const ratio = order ? order.doneDays / order.totalDays : target > 0 ? value / target : 0;
+    const progress = order ? order.doneDays === 0 ? t('goal.granaryQueued') : Math.floor(ratio * 100) + '%'
+      : t('goals.progress').replace('{value}', String(value)).replace('{target}', String(target));
     return {
       id,
       title: t(`goal.${id}`),
       text: t(`goalText.${id}`),
-      progress: t('goals.progress').replace('{value}', String(value)).replace('{target}', String(target)),
-      ratio: target > 0 ? value / target : 0,
+      progress, ratio,
       reward: t('chronicle.reward').replace('{n}', String(goalReward(id))),
     };
   });

@@ -9,6 +9,7 @@ import { el } from './dom';
 import { hideRichTooltip } from './richTooltip';
 import { actionButton, renderAttitudeMeter, renderTribeActions, renderTribeTitle } from './tribeActions';
 import { tribeWindowModel, type RelationActionModel, type TribeWindowHandlers } from './tribeWindowModel';
+import { peaceLedger, peaceLedgerLines } from './peaceLedger';
 import './tribeWindow.css';
 
 function renderRelationAction(
@@ -32,7 +33,7 @@ export class TribeWindow {
   private readonly root = el('div', 'tribe-window');
   private readonly card = el('section', 'tribe-window__card ui-panel');
   private tribeId: number | null = null;
-  private last: { eco: Economy; tribes: readonly Tribe[]; world?: World; armies?: readonly Army[] } | null = null;
+  private last: { eco: Economy; tribes: readonly Tribe[]; world?: World; armies?: readonly Army[]; tick: number } | null = null;
 
   constructor(parent: HTMLElement, private readonly handlers: TribeWindowHandlers) {
     this.root.hidden = true;
@@ -51,16 +52,16 @@ export class TribeWindow {
     return this.tribeId;
   }
 
-  open(tribeId: number, eco: Economy, tribes: readonly Tribe[], world?: World, armies?: readonly Army[]): void {
+  open(tribeId: number, eco: Economy, tribes: readonly Tribe[], world?: World, armies?: readonly Army[], tick = 0): void {
     const fresh = this.tribeId !== tribeId;
     this.tribeId = tribeId;
-    this.last = { eco, tribes, world, armies };
+    this.last = { eco, tribes, world, armies, tick };
     this.render();
     if (fresh && !this.root.hidden) this.card.focus({ preventScroll: true });
   }
 
-  update(eco: Economy, tribes: readonly Tribe[], world?: World, armies?: readonly Army[]): void {
-    this.last = { eco, tribes, world, armies };
+  update(eco: Economy, tribes: readonly Tribe[], world?: World, armies?: readonly Army[], tick = 0): void {
+    this.last = { eco, tribes, world, armies, tick };
     if (this.tribeId !== null) this.render();
   }
 
@@ -157,7 +158,15 @@ export class TribeWindow {
       renderRelationAction(model.pact, `${tribe.id}:pact`, () => this.handlers.onPact(tribe.id)),
       renderRelationAction(model.tribute, `${tribe.id}:tribute`, () => this.handlers.onTribute(tribe.id)),
     );
+    const ledger = last.world ? peaceLedger(last.eco, tribe, last.tribes, last.world, last.tick, last.armies) : null;
+    const terms = ledger ? el('section', 'tribe-window__ledger') : null;
+    if (terms && ledger) {
+      terms.append(el('h3', 'ui-label', t(ledger.offer ? 'treaty.offerTitle' : 'treaty.activeTitle')));
+      for (const line of peaceLedgerLines(ledger)) terms.append(el('p', undefined, line));
+    }
+
     if (model.relation === 'war') {
+      if (terms) relActions.append(terms);
       relActions.append(
         renderRelationAction(model.peaceWhite, `${tribe.id}:peace-white`, () => this.handlers.onPeace(tribe.id, 'white')),
         renderRelationAction(model.peaceTribute, `${tribe.id}:peace-tribute`, () => this.handlers.onPeace(tribe.id, 'tribute')),
@@ -178,6 +187,7 @@ export class TribeWindow {
       diplomacyTitle,
       renderTribeActions(model.card, this.handlers),
       relationsTitle,
+      ...(terms && model.relation !== 'war' ? [terms] : []),
       ...(model.negotiationStrengthText ? [el('p', 'tribe-window__note ui-num', model.negotiationStrengthText)] : []),
       relActions,
     );

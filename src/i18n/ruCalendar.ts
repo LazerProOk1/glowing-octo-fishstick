@@ -11,6 +11,9 @@ export const calendarRu = {
   restart: 'Начать заново',
   restartWarning: 'Текущая партия будет заменена только после подтверждения.',
   cancel: 'Отмена',
+  recoveredCopy: 'Прежняя партия не открылась. Копия сохранена в этом браузере. Перед новой игрой можно скачать исходный файл.',
+  recoveryNoSpace: 'Прежняя партия не открылась. Копию сохранить не удалось. Исходный файл остаётся на месте; новая игра на этой карте будет без автосохранения.',
+  downloadOriginal: 'Скачать прежнее сохранение',
 } as const;
 
 export const campaignRu: Record<CampaignProfile, { name: string; normal: string; fast: string; lateNormal: string; lateFast: string }> = {

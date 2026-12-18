@@ -42,6 +42,14 @@ describe('unaffordableReason', () => {
 });
 
 describe('choiceModel', () => {
+  it('focuses an affordable answer instead of a disabled first-contact gift', () => {
+    const state = eco({ food: 0, pending: { id: 'firstContact', province: null, tick: 10, tribe: 2 } });
+    const model = choiceModel(state, state.pending!, world, 10);
+    expect(model.options[0]).toMatchObject({ enabled: false, reason: 'Не хватает еды: нужно 40, есть 0' });
+    expect(model.options[1]).toMatchObject({ enabled: true, reason: null });
+    expect(model).toMatchObject({ focusIndex: 1 });
+  });
+
   it('builds the title, text and options with affordability', () => {
     const state = eco({ pending: { id: 'wolves', province: 0, tick: 5 } });
     const model = choiceModel(state, state.pending!, world, 0);

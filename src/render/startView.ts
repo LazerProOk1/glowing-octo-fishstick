@@ -1,8 +1,11 @@
 import type { World } from '../sim/world/types';
 
+// The whole group and its immediate land neighbours, not just the owned towns.
+const START_SPAN = 0.46;
+
 /**
- * View for the start: centre and zoom so that the start group and its land neighbours fill roughly the middle
- * third of the screen. Extent per province: its centre ± the radius of a disc of the same area.
+ * View for the start: centre and zoom so that the start group and its land neighbours fill roughly the central
+ * 46% of the limiting screen axis. Extent per province: its centre ± the radius of a disc of the same area.
  */
 export function startView(
   world: World,
@@ -31,6 +34,6 @@ export function startView(
     y1 = Math.max(y1, p.center.y + r);
   }
   if (x1 <= x0) return { cell: { x: world.w / 2, y: world.h / 2 }, zoom: 1 };
-  const zoom = Math.min(viewW / 3 / (x1 - x0), viewH / 3 / (y1 - y0));
+  const zoom = Math.min(viewW * START_SPAN / (x1 - x0), viewH * START_SPAN / (y1 - y0));
   return { cell: { x: (x0 + x1) / 2, y: (y0 + y1) / 2 }, zoom };
 }

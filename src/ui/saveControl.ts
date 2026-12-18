@@ -20,7 +20,10 @@ export function saveVisibility(save: GameSave, world: World): Uint8Array | null 
   if (vis === null || vis.length !== count) return null;
   const ok = (id: number | null): boolean => id === null || (id >= 0 && id < count);
   const { eco, scouts, settlers, armies, battles } = save;
-  if (eco.provinces.length === 0 || !eco.provinces.every(({ id }) => ok(id) && id !== null)) return null;
+  const lostLastLand = save.outcome?.kind === 'defeat' && save.outcome.reason === 'noLand';
+  const empty = eco.provinces.length === 0;
+  if ((empty && !lostLastLand && save.outcome?.kind !== 'victory') || (!empty && lostLastLand)) return null;
+  if (!eco.provinces.every(({ id }) => ok(id) && id !== null)) return null;
   if (!eco.knownFinds.every(ok)) return null;
   if (eco.pending && !ok(eco.pending.province)) return null;
   const route = (ids: readonly number[]): boolean => ids.every(ok);

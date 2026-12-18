@@ -5,16 +5,16 @@ import type { Camera } from './camera';
 
 const FONT = 'Ysabeau Office';
 const FONT_SIZE = 12;
-/** Ink #2a261f at ~70 %: the fill is opaque (the inner half of the halo stays hidden), the Text alpha fades it. */
-const INK_ALPHA = 0.7;
-/** Halo #e8dfc8: 0.85 × INK_ALPHA ≈ 60 % on screen. */
+/** Own names are stable, high-contrast ink; surrounding names remain visually subordinate. */
+const OWN_INK_ALPHA = 0.96;
+const OTHER_INK_ALPHA = 0.73;
 const style = (own: boolean): TextStyle => new TextStyle({
   fontFamily: [FONT, 'Segoe UI', 'Arial', 'sans-serif'],
   fontSize: FONT_SIZE,
   fontWeight: own ? '700' : '600',
   letterSpacing: FONT_SIZE * 0.12,
   fill: '#2a261f',
-  stroke: { color: '#e8dfc8', alpha: 0.85, width: 4, join: 'round' },
+  stroke: { color: '#f1ead6', alpha: own ? 0.92 : 0.82, width: own ? 3 : 2.5, join: 'round' },
 });
 /** Screen px from the province centre to the label top: below the town icon's foot. */
 export const OFFSET_PX = 8;
@@ -271,7 +271,7 @@ export class LabelLayer {
       label.text.scale.set(1 / cam.zoom);
       label.text.position.set(a.x, a.y);
       label.text.pivot.set(0, -offset);
-      label.text.alpha = INK_ALPHA * alpha;
+      label.text.alpha = (own ? OWN_INK_ALPHA : OTHER_INK_ALPHA) * alpha;
       shown.add(id);
     };
     for (const id of byAreaDesc(world, this.own)) consider(id, true);

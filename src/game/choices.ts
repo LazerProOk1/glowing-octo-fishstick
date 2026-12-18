@@ -74,6 +74,8 @@ interface ChoiceDef {
 }
 
 const MIN_GAP_MONTHS = 8;
+/** Contacts and neighbour decisions share this quiet period; war diplomacy remains independent. */
+export const CIVILIAN_CHOICE_GAP = 6;
 const ROLL_ODDS = 10;
 /** The same event never comes back sooner than ten years after it was decided. */
 export const REPEAT_MONTHS = 120;
@@ -221,9 +223,14 @@ export function canAfford(eco: Economy, province: number | null, effect: ChoiceE
   return owned !== undefined && owned.pop + pop >= 1;
 }
 
-/** `monthsRun` of the latest choice of any kind. */
+/** `monthsRun` of the latest civilian choice (ordinary, contact or neighbour). */
 export function lastChoice(eco: Economy): number {
   return Math.max(START_CHOICE_MONTH, ...Object.values(eco.lastChoiceMonth));
+}
+
+/** Allow the first contact immediately, but never stack civilian choices after a decision. */
+export function civilianChoiceReady(eco: Economy): boolean {
+  return Object.values(eco.lastChoiceMonth).every(month => eco.monthsRun - month >= CIVILIAN_CHOICE_GAP);
 }
 
 function recent(eco: Economy, id: ChoiceId): boolean {
@@ -246,7 +253,7 @@ export function eligibleChoices(eco: Economy, ctx: ChoiceContext): PendingChoice
 
 /** Monthly roll, after the economy step: one chance in ten, at least eight months apart. */
 export function rollChoice(eco: Economy, ctx: ChoiceContext): Economy {
-  if (eco.pending !== null || eco.monthsRun - lastChoice(eco) < MIN_GAP_MONTHS) return eco;
+  if (eco.pending !== null || (eco.pendingContacts?.length ?? 0) > 0 || eco.monthsRun - lastChoice(eco) < MIN_GAP_MONTHS) return eco;
   const rng = createRng(`${eco.seed}#c#${eco.monthsRun}`);
   if (rng.int(0, ROLL_ODDS) !== 0) return eco;
   const eligible = eligibleChoices(eco, ctx);
@@ -326,9 +333,7 @@ export function resolveChoice(
       ...(id === 'firstContact' && tribe !== undefined ? { tribe } : {}) };
   }
   const next = applyEffect(eco, pending.province, effect);
-  const lastChoiceMonth = id === 'firstContact' || isNeighbourChoiceId(id)
-    ? eco.lastChoiceMonth
-    : { ...eco.lastChoiceMonth, [id]: eco.monthsRun };
+  const lastChoiceMonth = { ...eco.lastChoiceMonth, [id]: eco.monthsRun };
   return {
     ...next,
     pending: null,

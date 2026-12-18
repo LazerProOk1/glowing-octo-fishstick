@@ -16,12 +16,14 @@ const world = {
 } as unknown as World;
 
 describe('startView', () => {
-  it('centres on the province group and fills the middle third', () => {
+  it('centres the group and keeps its nearest land within a readable frame', () => {
     const v = startView(world, [0], 900, 600);
     const r = Math.sqrt(100 / Math.PI);
     expect(v.cell.x).toBeCloseTo(120);
     expect(v.cell.y).toBeCloseTo(100);
-    expect(v.zoom).toBeCloseTo(900 / 3 / (40 + 2 * r)); // width is the limiting axis
+    const occupiedWidth = v.zoom * (40 + 2 * r) / 900;
+    expect(occupiedWidth).toBeGreaterThanOrEqual(0.44);
+    expect(occupiedWidth).toBeLessThanOrEqual(0.48);
   });
 
   it('frames every member of a multi-province group and their neighbours', () => {
@@ -40,7 +42,9 @@ describe('startView', () => {
     const r = Math.sqrt(100 / Math.PI);
     const v = startView(w, [0], 900, 600); // the group alone
     expect(v.cell.x).toBeCloseTo(100);
-    expect(v.zoom).toBeCloseTo(600 / 3 / (2 * r)); // height is the limiting axis
+    const occupiedHeight = v.zoom * (2 * r) / 600;
+    expect(occupiedHeight).toBeGreaterThanOrEqual(0.44);
+    expect(occupiedHeight).toBeLessThanOrEqual(0.48);
   });
 
   it('falls back to the map centre for an unknown province', () => {

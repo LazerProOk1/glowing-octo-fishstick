@@ -1,0 +1,53 @@
+/* A cartographer's mark: independent of the action rail and safe to ignore while playing.
+   Hide under the game's overlays, never on top of a province card or decision. */
+.atlas-style {
+  position: absolute;
+  bottom: 10px;
+  left: 10px;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  box-sizing: border-box;
+  min-height: 28px;
+  padding: 3px 9px;
+  border: 1px solid var(--line-btn);
+  border-radius: var(--radius-sm);
+  background: var(--panel-solid);
+  color: var(--text-dim);
+  font: 600 var(--fs-s)/1.2 var(--font-ui);
+  cursor: pointer;
+}
+.atlas-style:hover { color: var(--text); }
+.atlas-style:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.atlas-style__mark { width: 7px; height: 7px; border: 1px solid currentColor; transform: rotate(45deg); }
+.atlas-style[aria-pressed="true"] { color: var(--text); }
+.atlas-style[aria-pressed="true"] .atlas-style__mark { background: var(--accent); }
+
+/* The paper and panel materials change only when actual player research changes era.
+   Glyphs, semantics, font metrics and the placement of the controls stay constant. */
+:root[data-atlas-style="ink"] {
+  --panel-solid: #302d27;
+  --panel: rgba(43, 40, 35, .97);
+  --text: #f0e9d8;
+  --text-dim: #cbc1ae;
+  --text-faint: #b7ad99;
+  --accent: #d7b87f;
+  --frame: none;
+  --shadow: 0 3px 9px #17140f44;
+  --atlas-fibre: 32deg;
+}
+:root[data-atlas-style="ink"][data-atlas-era="bronze"] {
+  --panel-solid: #29332f; --panel: rgba(39, 49, 44, .97);
+  --accent: #bdc9a8; --atlas-fibre: 67deg;
+}
+:root[data-atlas-style="ink"][data-atlas-era="iron"] {
+  --panel-solid: #2c3336; --panel: rgba(41, 47, 51, .97);
+  --accent: #d1bd9d; --atlas-fibre: 110deg;
+}
+:root[data-atlas-style="ink"] :is(.topbar, .side-panel__heading) {
+  background-image: repeating-linear-gradient(var(--atlas-fibre), transparent 0 6px, #d6cbad08 6px 7px);
+}
+@media (max-height: 620px) {
+  .atlas-style { left: 60px; bottom: 6px; min-height: 24px; }
+}

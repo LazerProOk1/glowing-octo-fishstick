@@ -1,0 +1,4389 @@
+commit 449e10ae53e93a53c185327c6337adcc8630fabb fix(ui): учесть дань в месячном балансе еды
+
+M	src/i18n/ruMidgame.ts
+M	src/ui/breakdownModel.ts
+M	src/ui/resourceBar.ts
+M	tests/game/foodParity.test.ts
+M	tests/ui/resourceBar.test.ts
+M	tests/ui/threatAlerts.test.ts
+commit bb482671573ee707a841fee33b1ee6ec70936311 test(sim): сравнить развитие игрока и соседей при общей стратегии
+
+A	tests/game/foodParity.test.ts
+M	tests/ui/threatAlerts.test.ts
+M	tests/ui/wayModel.test.ts
+commit 7285f9a4129ba561b61fe1c92c403c92ba146f80 feat(ui): прогноз зимнего минимума с учётом дани
+
+M	src/game/economy.ts
+M	src/game/foodOutlook.ts
+M	src/i18n/ruMidgame.ts
+M	src/ui/hud.ts
+M	src/ui/resourceBar.ts
+M	src/ui/threatAlerts.ts
+M	src/ui/wayModel.ts
+commit 7c4b00aa190f86908b87b750a57957faf2623875 fix(sim): одинаковая проверка продовольствия на старте
+
+M	src/game/ai.ts
+M	src/game/start.ts
+A	src/game/startFood.ts
+M	src/game/tribes.ts
+commit 4f68cbe8524a1c648d65c3c7ad93450c3e8e2f47 fix: отложенные знакомства не блокируют срочные предложения
+
+M	src/game/raids.ts
+commit b900c16c50f46c46e2725b5f465eb73ff679b73f test: мирное предложение не ждёт отложенного знакомства
+
+M	tests/game/raids.test.ts
+commit 1b2894cc295058d6698a37bc1a4ee6c00340dc54 fix(ui): фокус на доступном ответе и ясные причины отказа
+
+M	src/i18n/ruRound2.ts
+M	src/ui/choiceModal.css
+M	src/ui/choiceModal.ts
+commit f6d2b410e4881a2ed18cf15f3f4e7a6fcfd9988b fix: общий интервал мирных решений в шесть месяцев
+
+M	src/game/choices.ts
+M	src/game/diplomacy.ts
+M	src/game/neighbourEvents.ts
+M	src/game/save.ts
+M	tests/game/diplomacy.test.ts
+M	tests/game/neighbourEvents.test.ts
+M	tests/game/saveValidation.test.ts
+commit 7d3c43c613421874adcf219c9fb21bd001792568 fix: цель амбара учитывает очередь и ежедневную стройку
+
+M	src/game/construction.ts
+M	src/game/goals.ts
+M	src/i18n/ruMidgame.ts
+M	src/ui/buildMenu.ts
+M	src/ui/chronicleModel.ts
+M	src/ui/goalTracker.ts
+commit 5f9fd20719fe843d110f6c7e8e3c82cb62f82737 test: регрессии целей и решений ветерана
+
+M	tests/game/diplomacy.test.ts
+M	tests/game/neighbourEvents.test.ts
+M	tests/ui/choiceModal.test.ts
+A	tests/ui/granaryGoal.test.ts
+commit 527058e7e56121af54aee39ec29ddf315148b311 test(sim): проверены условия мира и сохранение требования дани
+
+M	tests/game/tributeVictory.test.ts
+commit 9ddcd286c45b6e18938cc653e9eec36c578678e2 fix(sim): отказ от дани больше не даёт дешёвый мир
+
+M	docs/superpowers/2026-12-13-tribute-victory-ruling.md
+M	src/game/raids.ts
+M	src/game/relations.ts
+A	src/game/relationsPolicy.ts
+M	src/game/save.ts
+M	src/game/tribes.ts
+M	src/i18n/ruRelations.ts
+M	src/ui/tribeWindowModel.ts
+commit e097969320d4cf13a87ea75f88fb532775b6f348 fix(sim): отпавшие земли не приближают победу по дани
+
+A	docs/superpowers/2026-12-13-tribute-victory-ruling.md
+M	src/game/outcome.ts
+M	src/i18n/ruOutcome.ts
+commit ed8788fe20bf0338ebba537b67fde6dfd686ab28 test(sim): сценарии лазеек дани и победы
+
+A	tests/game/tributeVictory.test.ts
+commit 762edd6aacc2be493d863f7f14c6938f6231a65c docs(feedback): плейтест ветерана после 2.7
+
+A	docs/feedback/2026-12-13-playtest-veteran-2-7.md
+commit 4778402b44c9e019ac187bb2140d7c75b68327b7 docs: 2.7 почти готов, итоги плейтеста и правок
+
+M	docs/PLAN.md
+M	docs/PROGRESS.md
+commit b0756eebdcd8a162b6f2ee3d318995a3be7dc876 Merge remote-tracking branch 'origin/gpt/calendar-clarity' into stage-2-7
+
+M	src/i18n/ruCalendar.ts
+M	src/ui/campaignSetup.css
+M	src/ui/chronicleModel.ts
+M	src/ui/gameSession.ts
+M	src/ui/historyModel.ts
+M	src/ui/sessionView.ts
+M	tests/ui/historyChronicle.test.ts
+M	tests/ui/historyModel.test.ts
+commit 3f66ce12741a698e0c60bdc0c9c86b49cacba5e0 test(ui): проверить формулировку позднего календаря
+
+M	tests/ui/historyModel.test.ts
+commit fd08cd91a60ad03bad80af10d87db17859846603 style(ui): сохранить толщину рамки фокуса в один пиксель
+
+M	src/ui/campaignSetup.css
+commit 9c99c1a326bd1ddf049cf7d7dea01db7f2b988c8 fix(ui): не дублировать хозяйственный год в подсказке
+
+M	src/ui/historyModel.ts
+commit 9ffbeca391c06ece0ac3271d774f0ccd50a2f24d fix(i18n): убрать повтор номера года и склонять длительность
+
+M	src/i18n/ruCalendar.ts
+commit 789ea60e4a45fbb97889f4ac39c65923953f5ed2 test(ui): отдельные даты событий в журнале и летописи
+
+M	tests/ui/historyChronicle.test.ts
+commit 42953baaf7906d4970cf662542b1c2002b6eff05 test(ui): строгие границы точности и счёт хозяйственных лет
+
+M	tests/ui/historyModel.test.ts
+commit 227b52b81e76435953818e6b30cebc0c87a53ec9 style(ui): соблюсти лимит строк игровой сессии
+
+M	src/ui/gameSession.ts
+commit 0d2158adec311158c4ca4e8769e90698924df9f6 refactor(ui): сократить игровую сессию без изменения поведения
+
+M	src/ui/gameSession.ts
+commit fc515f6b4452bf09c5e0583efad723c59148329c refactor(ui): вынести обновление карты после дипломатии
+
+M	src/ui/sessionView.ts
+commit 8e4acc60acd7fae01cc79fce3461e44e1eaeae5f refactor(ui): использовать вынесенную подготовку карты
+
+M	src/ui/gameSession.ts
+commit 00567dfeb5bc98c4b967a88b1c7bafe485a42a36 refactor(ui): вынести подготовку карты из игровой сессии
+
+M	src/ui/sessionView.ts
+commit 11b97fd0182b20608e71cc47f0ffcd7fda1b9fbe style(ui): рамка фокуса выбора длины партии
+
+M	src/ui/campaignSetup.css
+commit 033a9b870ede649c7792d0962b0a7ca5b51fa74b fix(ui): единый формат дат журнала и летописи
+
+M	src/ui/chronicleModel.ts
+commit 0fafb569e33bf57f816523c46a2ef724f52837a9 fix(ui): адаптивная точность исторической даты и хозяйственный год
+
+M	src/ui/historyModel.ts
+commit 3d8e41e0dd0a0395ffa10207d67f1a45e921d85d feat(i18n): понятные подписи двух календарей
+
+M	src/i18n/ruCalendar.ts
+commit 6872d1b5fbf3dedb214e69e68362a8193a5fed13 fix(ui): подсказки при заполнении запасов
+
+M	src/i18n/ruBuild.ts
+M	src/ui/resourceBar.ts
+M	tests/ui/resourceBar.test.ts
+commit 86a9fa29e58a3c0d2b66a98ffd2df0868e8df006 fix(ui): подсказки роста мест и строительных бригад
+
+M	src/game/buildings.ts
+M	src/game/construction.ts
+M	src/i18n/ruBuild.ts
+M	src/ui/constructionElements.ts
+A	src/ui/constructionLimits.ts
+M	src/ui/constructionModel.ts
+M	src/ui/constructionWindow.ts
+M	tests/ui/constructionModel.test.ts
+commit f08f8ad7821be090a3dd28e386045534cd5810b8 fix(render): переменная шага не перекрывает функцию перевода
+
+M	src/render/armyLayer.ts
+commit bf7bf02657940cb32fd35d19c76f64ebe4ccf30f Merge remote-tracking branch 'origin/gpt/calendar-profiles' into stage-2-7
+
+A	src/i18n/ruCalendar.ts
+M	src/main.ts
+A	src/ui/campaignSetup.css
+A	src/ui/campaignSetup.ts
+M	src/ui/gameSession.ts
+M	src/ui/resultsScreen.ts
+M	src/ui/sessionHistory.ts
+A	src/ui/sessionStart.ts
+M	tests/game/historySave.test.ts
+M	tests/ui/historySession.test.ts
+commit dcc84e1397882f58dcf12d43ebcb25a94975f6c6 refactor(ui): оставить в сессии только запуск и восстановление
+
+M	src/ui/gameSession.ts
+commit 46bf58607044c85f795730b5e6135cb1c28c8734 refactor(ui): вынести создание новой партии из сессии
+
+A	src/ui/sessionStart.ts
+commit c36afcc38a5180b9ba6d1e222c9c90f1863825e9 test(sim): сохранение всех вариантов длины партии
+
+M	tests/game/historySave.test.ts
+commit 266aecc2a62f394dc04b5a4e6d198beb00c08ffe test(ui): ускорение истории от реальных исследований народов
+
+M	tests/ui/historySession.test.ts
+commit a6c94b835bc30bda2440c502efc738959b9e1722 fix(ui): сохранить экран итогов при отмене новой партии
+
+M	src/ui/resultsScreen.ts
+commit 1a0949283867a4c0162d9716cff0181327eaf610 fix(ui): не удалять сохранение до подтверждения перезапуска
+
+M	src/main.ts
+commit 6d76b7bbfc1545d75dac82458c910797264f7dc0 feat(ui): выбор календаря при старте и перезапуске
+
+M	src/ui/gameSession.ts
+commit 0d7b5a3b17eb16239792b18dcddfbbf420fbb478 feat(ui): передача параметров партии в календарь
+
+M	src/ui/sessionHistory.ts
+commit 913b6421171f4526eb6c913cd6aa237b80e3c935 feat(ui): выбор календаря новой партии
+
+A	src/ui/campaignSetup.css
+commit 5517c0215ca73b5ae97ad2bbe685ece27e11307b feat(ui): выбор календаря новой партии
+
+A	src/ui/campaignSetup.ts
+commit 8770f03dec3d7062d154fedcca245eb091bdc810 feat(ui): выбор календаря новой партии
+
+A	src/i18n/ruCalendar.ts
+commit b8e2aac96450516ee25bbeb32f9024fffc4f96c2 Merge remote-tracking branch 'origin/gpt/2-7-tech-ux' into stage-2-7
+
+A	src/game/tech/continuation.ts
+M	src/game/tech/focus.ts
+M	src/game/tech/save.ts
+M	src/game/tech/state.ts
+M	src/game/tech/world.ts
+M	src/i18n/techRu.ts
+M	src/ui/menuModel.ts
+M	src/ui/researchModel.ts
+A	src/ui/researchNotice.ts
+M	src/ui/researchPanel.css
+M	src/ui/researchPanel.ts
+M	src/ui/sidePanels.ts
+A	tests/game/tech/continuation.test.ts
+A	tests/ui/researchModel.test.ts
+commit d2ef93324ccd56d5ccfa4f8875ce7aecd2d81fd9 fix(ui): открывать подходящее направление из уведомления
+
+M	src/game/tech/focus.ts
+M	src/i18n/techRu.ts
+M	src/ui/researchModel.ts
+M	src/ui/researchNotice.ts
+M	src/ui/researchPanel.ts
+M	tests/ui/researchModel.test.ts
+commit eb9e34866b8887071a9f3e0626c67f57bcc7fd9f test(sim): покрыть автовыбор, честность и подсказки исследований
+
+M	src/game/tech/continuation.ts
+M	src/ui/researchPanel.ts
+A	tests/game/tech/continuation.test.ts
+A	tests/ui/researchModel.test.ts
+commit ee77508b0207458fe57ff8a94797252d80a8dc2d fix(sim): возобновлять ожидающее направление после открытия требований
+
+M	src/game/tech/continuation.ts
+M	src/game/tech/save.ts
+M	src/game/tech/state.ts
+M	src/i18n/techRu.ts
+M	src/ui/researchModel.ts
+M	src/ui/researchPanel.css
+M	src/ui/researchPanel.ts
+commit 9bd811d8643a5caaf07193573e5cec7a327a6f4f feat(ui): заметные подсказки и двухколоночное окно технологий
+
+M	src/ui/menuModel.ts
+A	src/ui/researchNotice.ts
+M	src/ui/researchPanel.css
+M	src/ui/researchPanel.ts
+M	src/ui/sidePanels.ts
+commit fb3e3889dafef38db969478bce46b3c4153c8228 feat(sim): автовыбор следующего исследования
+
+A	src/game/tech/continuation.ts
+M	src/game/tech/focus.ts
+M	src/game/tech/save.ts
+M	src/game/tech/state.ts
+M	src/game/tech/world.ts
+M	src/i18n/techRu.ts
+M	src/ui/researchModel.ts
+commit 1745ce5e35d5bbf20d1a43f80bfc2452d82cf014 Merge remote-tracking branch 'origin/gpt/2-7-playtest-fixes' into stage-2-7
+
+M	src/i18n/ruArmies.ts
+M	src/i18n/ruBuild.ts
+M	src/i18n/ruMidgame.ts
+M	src/render/armyLayer.ts
+M	src/render/scoutLayer.ts
+M	src/ui/constructionElements.ts
+M	src/ui/constructionModel.ts
+M	src/ui/constructionWindow.ts
+M	src/ui/gameSession.ts
+M	src/ui/hud.ts
+M	src/ui/relocationDialog.ts
+A	src/ui/relocationDialogModel.ts
+M	src/ui/resourceBar.ts
+M	src/ui/sessionOrders.ts
+A	tests/ui/playtestNumbers.test.ts
+M	tests/ui/sessionOrders.test.ts
+commit 1321a872576522cfa7f5cd333fc6a2fad9c341bc fix(ui): корректная разметка подсказки и проверка прибытия
+
+M	src/ui/relocationDialog.ts
+M	tests/ui/playtestNumbers.test.ts
+commit 04a297b7e685a506fbdbd45beea700eb82548cfa fix(render): синхронизация групп в пути и подписи отрядов
+
+M	src/i18n/ruArmies.ts
+M	src/render/armyLayer.ts
+M	src/render/scoutLayer.ts
+M	src/ui/gameSession.ts
+M	src/ui/sessionOrders.ts
+M	tests/ui/sessionOrders.test.ts
+commit dc90144e7ade589bbb6d42a217f00dcbeb31820c fix(ui): сезонные оценки пользы строительства без дробей
+
+M	src/i18n/ruBuild.ts
+M	src/ui/constructionElements.ts
+M	src/ui/constructionModel.ts
+M	src/ui/constructionWindow.ts
+M	tests/ui/playtestNumbers.test.ts
+commit 6ff0f92598ad8d3b68588c3dfc6f71a67752ff03 fix(ui): население в пути, предел власти и число переселенцев
+
+M	src/i18n/ruMidgame.ts
+M	src/ui/gameSession.ts
+M	src/ui/hud.ts
+M	src/ui/relocationDialog.ts
+M	src/ui/relocationDialogModel.ts
+M	src/ui/resourceBar.ts
+commit f94342f34066b067969413bd4dd7a927d3f083c0 test(ui): регрессии чисел и групп из плейтеста новичка
+
+M	src/ui/relocationDialog.ts
+A	src/ui/relocationDialogModel.ts
+A	tests/ui/playtestNumbers.test.ts
+M	tests/ui/sessionOrders.test.ts
+commit bf3867c78f41fca959b1e71a21e47f7945bcdba3 Merge remote-tracking branch 'origin/gpt/2-7-lands-polish' into stage-2-7
+
+M	src/i18n/ruLands.ts
+M	src/ui/landsModel.ts
+M	src/ui/landsWindow.css
+M	src/ui/landsWindow.ts
+M	src/ui/relocationDialog.ts
+M	tests/ui/landsModel.test.ts
+commit d24d508f0bb516c8972c8d71b64e35c724c92769 fix(ui): упрощены тексты и подсказки окна земель
+
+M	src/i18n/ruLands.ts
+M	src/ui/landsModel.ts
+M	src/ui/landsWindow.css
+M	src/ui/landsWindow.ts
+M	src/ui/relocationDialog.ts
+M	tests/ui/landsModel.test.ts
+commit 0e9294a6a96b6bdd0b8f8d641857198d1ac0cc27 docs(feedback): плейтест новичка после 2.7
+
+A	docs/feedback/2026-12-13-playtest-novice-2-7.md
+commit aacca0d65ad400804d2751241675ef07470c31e9 test(game): регрессии повреждённых сохранений управления
+
+A	tests/game/saveManagementValidation.test.ts
+commit 0ab72bb126eb91a3948c2e6575176f606c26ab05 test(game): непрерывная партия и миграции сохранений 11–14
+
+M	src/ui/gameSession.ts
+A	src/ui/sessionRestore.ts
+A	tests/game/saveContinuation.test.ts
+commit fecb6f1868464ccb4cc86ce888231b6c1f4c37f8 fix(game): проверка дублированных земель и переселенцев в сохранении
+
+M	src/game/recruitment.ts
+M	src/game/save.ts
+M	src/game/saveWorld.ts
+commit c7d7173ee98147d81e4f90f877885d7d2036ec09 refactor(game): вынести отчёты провинций и причины битв
+
+A	src/game/battleReasons.ts
+M	src/game/battles.ts
+M	src/game/economy.ts
+A	src/game/provinceReport.ts
+commit bced3f0db8c65d068fdef05d2ca7aa8a95166b7f Merge branch 'perf-ai-2' into stage-2-7
+
+M	src/game/ai.ts
+A	src/game/aiConstruction.ts
+A	src/game/aiRecovery.ts
+M	src/game/armyAi.ts
+M	src/game/armyPath.ts
+M	src/game/battles.ts
+A	src/game/bucketQueue.ts
+M	src/game/construction.ts
+M	src/game/economy.ts
+M	src/game/governance.ts
+M	src/game/militaryReturn.ts
+M	src/game/militia.ts
+M	src/game/occupation.ts
+M	src/game/outcome.ts
+M	src/game/owners.ts
+M	src/game/raids.ts
+M	src/game/recruitment.ts
+M	src/game/settlers.ts
+M	src/sim/rng.ts
+M	src/ui/armySession.ts
+M	src/ui/sessionStep.ts
+A	tests/game/aiRecovery.test.ts
+A	tests/game/bucketQueue.test.ts
+M	tests/sim/rng.test.ts
+commit 36d9b1751514ea05818a55ba0f02ba598c4eb95e perf: экономика и решения племён быстрее при том же результате
+
+M	src/game/ai.ts
+M	src/game/economy.ts
+M	src/game/governance.ts
+M	src/game/outcome.ts
+M	src/game/settlers.ts
+M	src/sim/rng.ts
+M	src/ui/sessionStep.ts
+M	tests/sim/rng.test.ts
+commit 7be59b89115945db2ca0777f0afc118c059268cc perf: армии и войны без лишних копий и повторных обходов
+
+M	src/game/armyAi.ts
+M	src/game/armyPath.ts
+M	src/game/battles.ts
+A	src/game/bucketQueue.ts
+M	src/game/militaryReturn.ts
+M	src/game/militia.ts
+M	src/game/occupation.ts
+M	src/game/owners.ts
+M	src/game/recruitment.ts
+M	src/ui/armySession.ts
+A	tests/game/bucketQueue.test.ts
+commit 7a7aa7b5b1444cd67bb49bc82a8d260ae654ab3b Merge remote-tracking branch 'origin/gpt/2-7-ai' into perf-ai-2
+
+M	src/game/ai.ts
+A	src/game/aiConstruction.ts
+A	src/game/aiRecovery.ts
+M	src/game/armyAi.ts
+M	src/game/construction.ts
+M	src/game/governance.ts
+M	src/game/raids.ts
+M	src/game/settlers.ts
+M	src/ui/sessionStep.ts
+A	tests/game/aiRecovery.test.ts
+commit 5e5b6354d15f4be9110735ebf983341b7205644b perf(sim): не создавать карты владения на промежуточных шагах
+
+M	src/game/ai.ts
+M	src/game/construction.ts
+M	src/game/settlers.ts
+M	tests/game/aiRecovery.test.ts
+commit 4f966c281955232674ecf5fafa983cdfe3433ec1 fix(sim): не бросать связанные деревни при временном перегрузе
+
+M	src/game/ai.ts
+M	src/game/aiConstruction.ts
+M	src/game/aiRecovery.ts
+M	tests/game/aiRecovery.test.ts
+commit a88e6bb8057c6d90d57f1ff012c97b79525e3508 perf(sim): мемоизировать возвращение армий домой
+
+M	src/game/armyAi.ts
+commit 7cc872e9b1309e3e4ecc0862e4c46b5a530e5b90 perf(sim): убрать лишние прогнозы и проходы стройки ИИ
+
+M	src/game/ai.ts
+M	src/game/aiConstruction.ts
+M	src/game/aiRecovery.ts
+M	src/game/construction.ts
+M	src/game/governance.ts
+commit 4cc11b0c49d11c46dd012ac8a2b2b7103fe04848 fix(sim): сохранить доступность стройки и местную оценку угроз
+
+M	src/game/ai.ts
+M	src/game/aiConstruction.ts
+M	src/game/aiRecovery.ts
+commit 5a510b45a6ffc55413375d7f323be653e41ebba6 fix(sim): учитывать совокупную нагрузку планируемых захватов
+
+M	src/game/ai.ts
+M	src/game/aiConstruction.ts
+M	src/game/aiRecovery.ts
+M	src/game/armyAi.ts
+M	tests/game/aiRecovery.test.ts
+commit 13f74636b40ed290080aaa38d9200b2393023f87 feat(sim): ограничить наступление ИИ управляемостью
+
+M	src/game/aiConstruction.ts
+M	src/game/aiRecovery.ts
+M	src/game/armyAi.ts
+M	src/game/raids.ts
+A	tests/game/aiRecovery.test.ts
+commit 2d807e9a61dd9b47f61ceaed1e66abbc8cac723d feat(sim): восстановление земель и приоритеты стройки ИИ
+
+M	src/game/ai.ts
+A	src/game/aiConstruction.ts
+A	src/game/aiRecovery.ts
+M	src/game/governance.ts
+M	src/ui/sessionStep.ts
+commit 1c321d820c377afad9c5850b8d9190172d50b7e6 docs: состояние 2.7, календаря и 3.1 после слияний
+
+M	docs/PLAN.md
+M	docs/PROGRESS.md
+commit 43053a9a5378f5de8a45d75c2cea50e5e1ae44ce fix(ui): уточнены карта стройки и навигация очереди
+
+M	src/i18n/ruBuild.ts
+M	src/render/provinceState.ts
+M	src/render/shaders/lands.ts
+M	src/ui/constructionElements.ts
+M	src/ui/constructionModel.ts
+M	src/ui/constructionWindow.css
+M	src/ui/constructionWindow.ts
+M	src/ui/gameSession.ts
+M	src/ui/sessionBuild.ts
+M	src/ui/sessionOrders.ts
+M	src/ui/sidePanels.ts
+M	tests/ui/constructionModel.test.ts
+commit 5db56b74dc8a15b371bae2600239c5a2eecf77dc feat(ui): стройка подключена к меню и карте
+
+M	src/i18n/ru.ts
+M	src/ui/constructionModel.ts
+M	src/ui/gameSession.ts
+M	src/ui/menuModel.ts
+M	src/ui/sidePanels.ts
+M	tests/ui/constructionModel.test.ts
+M	tests/ui/sideMenu.test.ts
+commit 819d91346041687ca1fc27ee0a193ed537451f04 feat(ui): окно строительства с управлением очередью
+
+A	src/ui/constructionElements.ts
+A	src/ui/constructionQueue.ts
+A	src/ui/constructionWindow.css
+A	src/ui/constructionWindow.ts
+A	src/ui/sessionBuild.ts
+commit b02839f3248f22a499a8e7727d2987a269f058d2 feat(ui): модель окна стройки и подсветка земель
+
+M	src/i18n/ru.ts
+A	src/i18n/ruBuild.ts
+M	src/render/provinceState.ts
+M	src/render/shaders/lands.ts
+A	src/ui/constructionModel.ts
+A	tests/ui/constructionModel.test.ts
+commit cdb141f4459660846fcd13b11dd0f8ed232b4c93 Merge branch 'merge-build' into stage-2-7
+
+M	src/game/abandonment.ts
+M	src/game/ai.ts
+M	src/game/buildings.ts
+A	src/game/construction.ts
+M	src/game/economy.ts
+M	src/game/occupation.ts
+M	src/game/save.ts
+A	src/game/saveConstruction.ts
+A	src/game/saveMigrations.ts
+M	src/game/saveWorld.ts
+M	src/game/territoryRelease.ts
+M	src/ui/buildMenu.ts
+M	src/ui/sessionStep.ts
+M	tests/game/abandonment.test.ts
+M	tests/game/ai.test.ts
+M	tests/game/buildings.test.ts
+A	tests/game/construction.test.ts
+A	tests/game/constructionSave.test.ts
+M	tests/game/events.test.ts
+M	tests/game/occupation.test.ts
+M	tests/game/save.test.ts
+M	tests/game/secession.test.ts
+M	tests/ui/buildMenu.test.ts
+commit a9c203f35327cbe85abf3991917e050deb611a89 Merge origin/gpt/2-7-build-sim into stage-2-7
+
+M	src/game/abandonment.ts
+M	src/game/ai.ts
+M	src/game/buildings.ts
+A	src/game/construction.ts
+M	src/game/economy.ts
+M	src/game/occupation.ts
+M	src/game/save.ts
+A	src/game/saveConstruction.ts
+A	src/game/saveMigrations.ts
+M	src/game/saveWorld.ts
+M	src/game/territoryRelease.ts
+M	src/ui/buildMenu.ts
+M	src/ui/sessionStep.ts
+M	tests/game/abandonment.test.ts
+M	tests/game/ai.test.ts
+M	tests/game/buildings.test.ts
+A	tests/game/construction.test.ts
+A	tests/game/constructionSave.test.ts
+M	tests/game/events.test.ts
+M	tests/game/occupation.test.ts
+M	tests/game/save.test.ts
+M	tests/game/secession.test.ts
+M	tests/ui/buildMenu.test.ts
+commit 5b90efe3d49636887048032530a3f39baa00804b fix(construction): исправлены проверки стройки и цены с технологиями
+
+M	src/ui/buildMenu.ts
+M	tests/game/construction.test.ts
+M	tests/game/constructionSave.test.ts
+M	tests/game/events.test.ts
+M	tests/ui/buildMenu.test.ts
+commit b57fc8097d38c4275e581e888e28ca4d5b172b8e feat(sim): сохранение и миграция очереди строительства
+
+M	src/game/save.ts
+A	src/game/saveConstruction.ts
+A	src/game/saveMigrations.ts
+A	tests/game/constructionSave.test.ts
+M	tests/game/save.test.ts
+commit db71c50502413aadc2295750c48af38d290fbd13 feat(sim): стройка переведена на ежедневную симуляцию
+
+M	src/game/ai.ts
+M	src/game/buildings.ts
+M	src/game/economy.ts
+M	src/game/occupation.ts
+M	src/game/secession.ts
+M	src/ui/sessionStep.ts
+M	tests/game/buildings.test.ts
+commit b0dbd67f8784f818adc32688f14058c4fb0d3557 feat(sim): добавлена очередь строительства
+
+A	src/game/construction.ts
+A	tests/game/construction.test.ts
+commit 3e5414d7a2aec0909d83771b68597b91b1cb850b fix(ui): убрать неиспользуемую переменную в командах земель
+
+M	src/ui/sessionLands.ts
+commit 541fb35a710be66f676a9918d25dcfd6b91b0ac6 Merge remote-tracking branch 'origin/gpt/2-7-lands-window' into stage-2-7
+
+M	src/i18n/ruLands.ts
+M	src/render/mapShader.ts
+M	src/render/provinceState.ts
+A	src/render/shaders/lands.ts
+M	src/ui/gameSession.ts
+A	src/ui/landsElements.ts
+A	src/ui/landsMap.ts
+A	src/ui/landsModel.ts
+A	src/ui/landsWindow.css
+A	src/ui/landsWindow.ts
+M	src/ui/menuModel.ts
+A	src/ui/relocationDialog.ts
+A	src/ui/sessionLands.ts
+M	src/ui/sessionOrders.ts
+M	src/ui/sessionUnits.ts
+M	src/ui/sideMenu.css
+M	src/ui/sidePanels.ts
+A	tests/ui/landsModel.test.ts
+M	tests/ui/sessionOrders.test.ts
+M	tests/ui/sideMenu.test.ts
+commit ab33d6b93a753a85247663ed5e2861efc7ba123a fix(ui): жизненный цикл карты земель и движение групп
+
+M	src/render/mapShader.ts
+M	src/ui/gameSession.ts
+M	src/ui/sessionOrders.ts
+M	src/ui/sessionUnits.ts
+M	tests/ui/sessionOrders.test.ts
+commit 02a96a5922188c05fe9886f852e50e676301946b feat(ui): карта управляемости и безопасный режим подтверждения
+
+M	src/i18n/ruLands.ts
+M	src/render/mapShader.ts
+M	src/render/provinceState.ts
+A	src/render/shaders/lands.ts
+M	src/ui/gameSession.ts
+A	src/ui/landsMap.ts
+M	src/ui/landsModel.ts
+M	src/ui/landsWindow.ts
+M	src/ui/relocationDialog.ts
+M	src/ui/sessionLands.ts
+M	src/ui/sessionOrders.ts
+M	src/ui/sidePanels.ts
+M	tests/ui/landsModel.test.ts
+commit 61ac7e7f35c87a6df9cfa8e0ee007c4634e579f6 test(ui): проверка штрафов и подтверждений земель
+
+M	src/ui/gameSession.ts
+M	src/ui/landsModel.ts
+M	src/ui/sessionLands.ts
+A	tests/ui/landsModel.test.ts
+commit 72b1a184d131b6f582a77271333e5503c74e39d1 feat(ui): подключение земель к меню, карте и игровой сессии
+
+M	src/ui/gameSession.ts
+M	src/ui/menuModel.ts
+A	src/ui/sessionLands.ts
+M	src/ui/sessionOrders.ts
+M	src/ui/sessionUnits.ts
+M	src/ui/sideMenu.css
+M	src/ui/sidePanels.ts
+M	tests/ui/sideMenu.test.ts
+commit 7632736f42a2fb9db784c926aff845807e73ef99 feat(ui): единое окно земель с подтверждением переселения
+
+A	src/ui/landsElements.ts
+M	src/ui/landsModel.ts
+A	src/ui/landsWindow.css
+A	src/ui/landsWindow.ts
+A	src/ui/relocationDialog.ts
+commit 0bdbe53abfaa10ecb11c1cf86db9f3ec637008fc feat(ui): модель управления землями и прогноз переселения
+
+M	src/i18n/ruLands.ts
+A	src/ui/landsModel.ts
+commit 947bc3b5b6eaff808b551844f3589076b8c2b339 Merge branch 'perf-ai' into stage-2-7
+
+M	src/game/ai.ts
+M	src/game/armyAi.ts
+M	src/game/armyPath.ts
+M	src/game/economy.ts
+M	src/game/governance.ts
+M	src/game/militia.ts
+M	src/game/occupation.ts
+M	src/game/tech/effects.ts
+M	src/game/tech/integration.ts
+M	src/ui/armySession.ts
+commit d466867fc3c416a3115c35bcf64fee9b503e4100 perf(game): запоминать обходной путь домой для застрявших войск
+
+M	src/game/armyPath.ts
+commit 3a6ba3f56273b9eec1ac81d19e213fa3b364f4f7 perf: меньше ежедневной работы ополчения, захвата и исследований
+
+M	src/game/governance.ts
+M	src/game/militia.ts
+M	src/game/occupation.ts
+M	src/game/tech/integration.ts
+M	src/ui/armySession.ts
+commit d07f42d5947c346b7401f73b38161ed9edec1741 perf(game): поиск целей войск ИИ без замыканий на каждом шаге
+
+M	src/game/armyAi.ts
+M	src/game/armyPath.ts
+commit c77447e1bee1f20873c6cddf2a6813242f30bad7 perf(game): кэш модификаторов исследований и быстрый расчёт содержания земель
+
+M	src/game/economy.ts
+M	src/game/governance.ts
+M	src/game/tech/effects.ts
+commit f42eeedab244b9e1c60a7199b13ba83cda569aad perf: меньше повторной работы ИИ войск и ополчения
+
+M	src/game/armyAi.ts
+M	src/game/militia.ts
+M	src/ui/armySession.ts
+commit 6526d1c5d2ca48294b98af17d2f8c85bb11e9af3 perf(game): ускорить оценку управляемости при выборе места для поселенцев
+
+M	src/game/ai.ts
+M	src/game/governance.ts
+commit c9773fb61b2e3efc5d12683219f81748e9929fe6 perf: ускорить поиск целей и путей войск ИИ
+
+M	src/game/armyAi.ts
+M	src/game/armyPath.ts
+commit 1dce8b0767daec4df56765f90841de6792628840 Merge remote-tracking branch 'origin/gpt/2-7-relocation' into stage-2-7
+
+A	src/game/abandonment.ts
+M	src/game/economy.ts
+M	src/game/events.ts
+M	src/game/manpower.ts
+M	src/game/outcome.ts
+M	src/game/raids.ts
+A	src/game/relocation.ts
+A	src/game/relocationRoute.ts
+A	src/game/relocationSave.ts
+A	src/game/relocationWorld.ts
+M	src/game/save.ts
+M	src/game/saveWorld.ts
+M	src/game/secession.ts
+A	src/game/territoryRelease.ts
+M	src/game/tribes.ts
+M	src/i18n/ru.ts
+A	src/i18n/ruLands.ts
+M	src/ui/chronicleModel.ts
+M	src/ui/eventFeed.ts
+A	src/ui/relocationEventModel.ts
+M	src/ui/resourceBar.ts
+M	src/ui/sessionStep.ts
+A	tests/game/abandonment.test.ts
+A	tests/game/relocation.test.ts
+A	tests/game/relocationSave.test.ts
+M	tests/ui/logModel.test.ts
+M	tests/ui/resourceBar.test.ts
+commit 7553b0ba2726206b9892b16937e8d6093965aa83 test: сохранность людей при отпадении и гибели владельца
+
+M	src/game/relocationWorld.ts
+M	tests/game/abandonment.test.ts
+M	tests/game/relocation.test.ts
+M	tests/game/relocationSave.test.ts
+commit 97dd07fa2936f0247f7ab095552d03821cfe05c0 fix: проверка реального захвата и безопасности маршрутов
+
+M	src/game/relocation.ts
+M	src/game/relocationWorld.ts
+M	src/ui/resourceBar.ts
+M	src/ui/sessionStep.ts
+M	tests/game/relocation.test.ts
+commit f32f5671d237ef1c8a11ff8b401ee8c153a95e71 test: приёмка переселения и забрасывания провинций
+
+M	src/game/abandonment.ts
+M	src/game/events.ts
+A	tests/game/abandonment.test.ts
+A	tests/game/relocation.test.ts
+A	tests/game/relocationSave.test.ts
+commit 53afedd20f9e110b3f3890ae6a548cd2a3cd798a fix: единые правила освобождения и точная строка содержания
+
+M	src/game/abandonment.ts
+M	src/game/manpower.ts
+M	src/game/outcome.ts
+M	src/game/raids.ts
+M	src/game/relocation.ts
+M	src/game/relocationWorld.ts
+M	src/game/save.ts
+M	src/game/territoryRelease.ts
+M	src/game/tribes.ts
+M	src/i18n/ruLands.ts
+M	src/ui/resourceBar.ts
+M	tests/ui/resourceBar.test.ts
+commit d879cb8fe8c7642b880c2c7a1d97a773cfdb7a7f feat: сохранение переселенцев и события летописи
+
+A	src/game/relocationSave.ts
+M	src/game/save.ts
+M	src/game/saveWorld.ts
+M	src/i18n/ru.ts
+M	src/i18n/ruLands.ts
+M	src/ui/chronicleModel.ts
+M	src/ui/eventFeed.ts
+A	src/ui/relocationEventModel.ts
+M	src/ui/resourceBar.ts
+M	tests/ui/logModel.test.ts
+commit 1b0f44b9e557a61f705ec75f2e60bd85852dd8a2 feat: заброшенные земли и интеграция переселения в тик
+
+A	src/game/abandonment.ts
+M	src/game/manpower.ts
+M	src/game/relocation.ts
+A	src/game/relocationWorld.ts
+M	src/game/secession.ts
+A	src/game/territoryRelease.ts
+M	src/ui/sessionStep.ts
+commit 60133442e458088dcde64cb51e91ed732d2d8dcf feat: заказы переселения и ежедневная дорога
+
+M	src/game/economy.ts
+M	src/game/events.ts
+A	src/game/relocation.ts
+A	src/game/relocationRoute.ts
+commit 2657f08959fb5ec748cc7990e8a0c8bdeeeac822 fix(ui): фактическое содержание земель в подсказке власти
+
+M	src/i18n/ru.ts
+A	src/i18n/ruLands.ts
+M	src/ui/resourceBar.ts
+M	tests/ui/resourceBar.test.ts
+commit 4bb84f62acbc3f2ad055bfe2a44b422a04b216b0 Merge remote-tracking branch 'origin/gpt/2-7-army-window-polish' into stage-2-7
+
+M	src/i18n/ruArmies.ts
+M	src/i18n/ruMuster.ts
+M	src/ui/militaryWindow.css
+M	src/ui/militaryWindow.ts
+M	src/ui/recruitmentModel.ts
+A	tests/ui/recruitmentModel.test.ts
+commit 0def54e923574982346fdfb4da8bb2085d636a74 fix(ui): сохранять подсказку силы при ходе времени
+
+M	src/ui/militaryWindow.ts
+M	tests/ui/recruitmentModel.test.ts
+commit 07d73f2524ca7d7901d931ce001e1656d679b570 fix(ui): единое компактное окно войска
+
+M	src/i18n/ruArmies.ts
+M	src/i18n/ruMuster.ts
+M	src/ui/militaryWindow.css
+M	src/ui/militaryWindow.ts
+M	src/ui/recruitmentModel.ts
+A	tests/ui/recruitmentModel.test.ts
+commit bd650982abf35eb5924fa81a2ac35ba0367963fe Merge origin/gpt/2-7-governance into stage-2-7
+
+M	src/game/ai.ts
+M	src/game/armies.ts
+M	src/game/breakdown.ts
+M	src/game/economy.ts
+M	src/game/events.ts
+M	src/game/finds.ts
+A	src/game/governance.ts
+M	src/game/neighbourEvents.ts
+M	src/game/occupation.ts
+M	src/game/outcome.ts
+M	src/game/populationGrowth.ts
+M	src/game/recruitment.ts
+M	src/game/save.ts
+A	src/game/saveWorld.ts
+M	src/game/secession.ts
+M	src/game/settlers.ts
+M	src/game/tribes.ts
+M	src/i18n/ru.ts
+M	src/ui/armyControl.ts
+M	src/ui/breakdownModel.ts
+M	src/ui/eventFeed.ts
+M	src/ui/provincePanel.ts
+M	src/ui/provincePanelModel.ts
+M	src/ui/sessionStep.ts
+M	src/ui/settlerControl.ts
+M	src/ui/threatAlerts.ts
+M	tests/game/ai.test.ts
+M	tests/game/breakdown.test.ts
+M	tests/game/century.test.ts
+M	tests/game/distantUpkeep.test.ts
+A	tests/game/governance.test.ts
+A	tests/game/governanceSave.test.ts
+M	tests/game/longGame.test.ts
+M	tests/game/midgame.test.ts
+M	tests/game/midgameBalance.test.ts
+M	tests/game/raids.test.ts
+M	tests/game/recruitment.test.ts
+M	tests/game/relationsBot.test.ts
+M	tests/game/saveRelations.test.ts
+M	tests/game/secession.test.ts
+M	tests/game/settlers.test.ts
+M	tests/ui/logModel.test.ts
+M	tests/ui/provincePanel.test.ts
+M	tests/ui/settlerControl.test.ts
+commit 58ac797cbb1166ccbc2378138196e9dd707eae2c refactor: правила набора без конфликта с новой военной системой
+
+M	src/game/armies.ts
+R053	src/game/recruitment.ts	src/game/armyRecruitRules.ts
+M	src/game/governance.ts
+M	tests/game/century.test.ts
+commit 0ed3963e6192bc3c055389a593455f6a0b0365e3 fix: набеги и развитие при ограниченной управляемости
+
+M	src/game/ai.ts
+M	src/game/raids.ts
+M	tests/game/ai.test.ts
+M	tests/game/century.test.ts
+M	tests/game/raids.test.ts
+M	tests/game/relationsBot.test.ts
+commit 2071737082c0e1457fa3db5ec94e0de81948fb40 fix: точные проверки власти и необязательные поля управления
+
+M	src/game/armies.ts
+M	src/game/economy.ts
+M	src/game/governance.ts
+A	src/game/recruitment.ts
+M	tests/game/breakdown.test.ts
+M	tests/game/midgame.test.ts
+M	tests/game/saveRelations.test.ts
+M	tests/ui/logModel.test.ts
+commit a457c20b2021061ee959081b72a3245dfc837ea5 fix: учёт переселенцев и управляемости в ботах
+
+M	src/game/ai.ts
+M	src/game/economy.ts
+M	src/game/governance.ts
+M	src/game/secession.ts
+M	src/ui/settlerControl.ts
+M	tests/game/century.test.ts
+M	tests/game/governance.test.ts
+M	tests/game/longGame.test.ts
+M	tests/game/midgameBalance.test.ts
+M	tests/ui/settlerControl.test.ts
+commit 99a6c03736a0b6d965d56a8cc040b03016b112f3 fix: согласование прогнозов и старых сохранений с управлением
+
+M	src/game/ai.ts
+M	src/game/governance.ts
+M	src/game/outcome.ts
+M	src/game/save.ts
+M	src/game/secession.ts
+M	src/ui/sessionStep.ts
+M	src/ui/settlerControl.ts
+M	tests/game/distantUpkeep.test.ts
+A	tests/game/governanceSave.test.ts
+M	tests/game/settlers.test.ts
+M	tests/ui/provincePanel.test.ts
+M	tests/ui/settlerControl.test.ts
+commit 37fed1ccde328c1770c1ce4c59741332afbebaaf feat(ui): контроль провинции и предупреждение о перегрузе
+
+M	src/game/breakdown.ts
+M	src/game/save.ts
+M	src/i18n/ru.ts
+M	src/ui/breakdownModel.ts
+M	src/ui/provincePanel.ts
+M	src/ui/provincePanelModel.ts
+M	src/ui/threatAlerts.ts
+M	tests/game/breakdown.test.ts
+M	tests/game/secession.test.ts
+commit 5ab338cf30b29e7039da97603e024f3992b2a625 feat: управление захваченными землями и отпадение
+
+M	src/game/ai.ts
+M	src/game/armies.ts
+M	src/game/armyAi.ts
+M	src/game/economy.ts
+M	src/game/events.ts
+M	src/game/neighbourEvents.ts
+M	src/game/occupation.ts
+M	src/game/save.ts
+M	src/game/secession.ts
+M	src/game/settlers.ts
+M	src/game/tribes.ts
+M	src/ui/armyControl.ts
+M	src/ui/eventFeed.ts
+M	src/ui/sessionStep.ts
+commit 75bfaaccca5fd0b09bbda7c63e8f202e35a77d61 feat: ёмкость управления и контроль земель
+
+M	src/game/economy.ts
+M	src/game/finds.ts
+A	src/game/governance.ts
+A	src/game/populationMonth.ts
+A	tests/game/governance.test.ts
+commit 3bf308d5ffc3b11537bbcc38d132ff502d254ba3 feat(ui): карта сбора и единая оценка боевой готовности
+
+M	src/game/strength.ts
+M	src/i18n/ruMuster.ts
+M	src/render/scoutLayer.ts
+M	src/ui/gameSession.ts
+M	src/ui/militaryWindow.css
+M	src/ui/militaryWindow.ts
+M	src/ui/neighboursModel.ts
+M	src/ui/recruitmentModel.ts
+M	src/ui/sessionUnits.ts
+M	src/ui/sessionView.ts
+M	src/ui/sidePanels.ts
+M	src/ui/threatAlerts.ts
+M	tests/game/warPolish.test.ts
+commit 86dbf96e1d0868e0297acf58e66cbe892d791de5 feat(ui): окно войска с выбором численности и прогнозом
+
+M	src/i18n/ruMuster.ts
+M	src/ui/armyControl.ts
+M	src/ui/armySession.ts
+M	src/ui/gameSession.ts
+A	src/ui/militaryWindow.css
+A	src/ui/militaryWindow.ts
+A	src/ui/recruitmentModel.ts
+M	src/ui/sessionOrders.ts
+M	src/ui/sessionUnits.ts
+M	src/ui/sessionView.ts
+M	src/ui/sidePanels.ts
+commit f089c63971dc3454c941bdc0fcb8ce1f752c4206 Merge origin/gpt/tech-integration into stage-2-7
+
+M	src/game/battles.ts
+M	src/game/breakdown.ts
+M	src/game/economy.ts
+M	src/game/events.ts
+M	src/game/save.ts
+M	src/game/secession.ts
+M	src/game/settlers.ts
+A	src/game/tech/economyEffects.ts
+A	src/game/tech/integration.ts
+A	src/game/tech/militaryEffects.ts
+A	src/game/tech/saveEvents.ts
+M	src/i18n/ru.ts
+M	src/i18n/techRu.ts
+M	src/ui/actionChips.ts
+M	src/ui/armySession.ts
+M	src/ui/breakdownModel.ts
+M	src/ui/chronicleModel.ts
+M	src/ui/eventFeed.ts
+M	src/ui/gameSession.ts
+M	src/ui/menuModel.ts
+A	src/ui/researchModel.ts
+A	src/ui/researchPanel.css
+A	src/ui/researchPanel.ts
+M	src/ui/sessionHistory.ts
+M	src/ui/sessionStep.ts
+M	src/ui/sessionView.ts
+M	src/ui/settlerControl.ts
+M	src/ui/sidePanels.ts
+M	src/ui/topBar.ts
+M	src/ui/topbar.css
+M	src/ui/tribeWindow.ts
+A	tests/game/techIntegration.test.ts
+M	tests/ui/logModel.test.ts
+M	tests/ui/sideMenu.test.ts
+commit 3757cefa14ed24fb9fdc45ca8f96d5e5ef8f37df fix(sim): проверять ссылки на эпохи соседей в сохранении
+
+M	src/game/save.ts
+commit 47a07f429d18820732c68f02be367a89dbc99306 style(ui): подписи зависимостей технологий
+
+M	src/ui/researchPanel.css
+commit 16271ddf799db48eeab591a74a8654d14e685894 feat(ui): зависимости на карточках технологий
+
+M	src/ui/researchPanel.ts
+commit e200c7c4397f019eaea24e71f4e8b645b983aaca feat(ui): сведения о технологиях соседнего народа
+
+M	src/ui/tribeWindow.ts
+commit 93f933ad9502f48c2fbe834d6ec6be561af63e98 test(sim): сохранение и реальные каналы обмена знаниями
+
+M	tests/game/techIntegration.test.ts
+commit a8e551e4d5df05ea02ae98473649aa8513e52ff2 test(sim): столетний темп развития бота
+
+M	tests/game/techIntegration.test.ts
+commit 821af2287496fc233f0278004eece08b4189899a fix(ui): ширина окна технологий
+
+M	src/ui/researchPanel.css
+commit fe42e3e5f39e8673ac1a90c0b36260d8f6ee0dd4 test(ui): учесть технологии в меню
+
+M	tests/ui/sideMenu.test.ts
+commit f270caa19511fa146f7ef5650f149ca1c6a56aa1 fix(sim): наблюдение технологий вне месячного шага
+
+M	src/ui/sessionStep.ts
+commit 513ad71d45e42681e34fedb8b19faf5f25a6ceb4 fix(sim): сведения при первой встрече и известная угроза для ии
+
+M	src/game/tech/integration.ts
+commit fceb280ef7913d1898ce0d0997ae468b2bc9b9b7 feat(sim): технологии игрока и соседей в боях
+
+M	src/ui/armySession.ts
+commit 09a5ec4095d1c951481b9c1c73203f16da91e0b9 feat(sim): сила технологий в расчёте боя
+
+M	src/game/battles.ts
+commit bbbc9e12a3236e918566a8e30053a638ec45d1d4 feat(sim): модификаторы боя и цены для параллельных веток
+
+A	src/game/tech/militaryEffects.ts
+commit 7b7058d00505e475e6e24dd7ba870d89a1b7cdde perf(sim): быстрый путь без открытых технологий
+
+M	src/game/tech/economyEffects.ts
+commit 959e9da398923b38f0bdc27e2c923136672d3ea2 fix(ui): точное отображение дробной цены поселенцев
+
+M	src/ui/actionChips.ts
+commit 5a703e9c333afa7753ba1aab8d95029b34232195 feat(ui): строка технологий в прогнозе ресурсов
+
+M	src/ui/breakdownModel.ts
+commit e5090efd13492d1da2d55bf9898d71a840c9e4a8 fix(sim): прогнозы хозяйства учитывают исследования
+
+M	src/game/breakdown.ts
+commit 52df8be297d6093123ac734d88f00a5a71621aba fix(ui): прогноз расходов на заселение с технологиями
+
+M	src/ui/settlerControl.ts
+commit 0579f011a15e3cff434760ec4b698ebc78f011db feat(ui): фактические цены поселенцев с технологиями
+
+M	src/ui/actionChips.ts
+commit 1ab1a3f5baddf8672e88589853f3486ae7fc6c53 feat(sim): скидки технологий на отправку поселенцев
+
+M	src/game/settlers.ts
+commit 94e1e473bec39498216bcc7e5e6b76c58138bab0 feat(ui): открытие исследований из верхней панели
+
+M	src/ui/gameSession.ts
+commit d0e8bc76900fe01c85e619008cc986b2c98533ab feat(ui): обновление эпохи игрока
+
+M	src/ui/sessionView.ts
+commit 7f89a6db7b857e08d378e9a83897d87621fcc79b feat(ui): эпоха рядом с исторической датой
+
+M	src/ui/topBar.ts
+commit 89316a6617ac71418ae80e8c48d542893c7e021a feat(ui): открытия и эпохи в летописи
+
+M	src/ui/chronicleModel.ts
+commit e18b8b4bbc1ad015e15105821d30b7da338a5c01 feat(ui): сообщения об открытиях и новых эпохах
+
+M	src/ui/eventFeed.ts
+commit 77bc77ecc395d23e045db3c775f8eff1dee22d4d feat(ui): сохранение команд исследований на паузе
+
+M	src/ui/gameSession.ts
+commit fb46db6594b9234297abc9747cd2402e21559ba1 feat(ui): подключение панели технологий к игровому меню
+
+M	src/ui/sidePanels.ts
+commit e718158a8f6a54a692e576e2ede028b12bafa2a2 feat(ui): технологии в левом меню и клавиша т
+
+M	src/ui/menuModel.ts
+commit 40b5d5863398bf0a8b0418bb5ad19ccb180b8c21 feat(i18n): пункт меню технологий
+
+M	src/i18n/ru.ts
+commit 1e4a78c7e48d2ee00f5c8c543472f7b662914b6d style(ui): оформление окна исследований
+
+A	src/ui/researchPanel.css
+commit 137249ecc201354e25da47b14e92aa086bae974e feat(ui): окно дерева технологий и сравнения народов
+
+A	src/ui/researchPanel.ts
+commit bc2c87dc61db5debf8eea2794747c9a276c66c1a feat(i18n): тексты окна технологий и летописи
+
+M	src/i18n/techRu.ts
+commit 319c1d0a66df6418a06228644dd64f7f017023ca feat(ui): перераспределение исследовательских усилий
+
+A	src/ui/researchModel.ts
+commit c190cbbe09081e5b335bc5f94be302eb371ced57 fix(sim): очистка сведений о выбывших народах
+
+M	src/ui/sessionStep.ts
+commit a3571dde84b28abba9da0f564adcb5f3ab7461a2 fix(sim): единая граница месяца при проверке исследований
+
+M	src/game/save.ts
+commit af0389670484e86b5b882bec2a3e96eab0976486 feat(ui): начальные исследования и восстановление старых партий
+
+M	src/ui/gameSession.ts
+commit 31e0eb5c86998e31dfe1170f61cdbfa7d2f13cfc feat(sim): сохранение исследований в версии тринадцать
+
+M	src/game/save.ts
+commit 1e73d1aab849f6250f75aa28583b4608cd5be6e5 feat(sim): эпохи народов в историческом календаре
+
+M	src/ui/sessionHistory.ts
+commit fa57ec5f063298b74e45c037ce2cacfa5b51a08f feat(sim): наследование знаний при отделении народа
+
+M	src/game/secession.ts
+commit 73aec9615692dacc392d3e3bfcb7adca8694a708 feat(sim): месячный проход технологий в партии
+
+M	src/ui/sessionStep.ts
+commit 219815f9aed601c9ae1b576c7433413f8ad1bfea feat(sim): события технологий и эпох
+
+M	src/game/events.ts
+commit d62fef55227a6cf90e0b98084881cfbd88642d54 feat(sim): влияние технологий на хозяйство
+
+M	src/game/economy.ts
+commit a9916461976ee95cfd4391ea043ba0e24e4dc861 feat(sim): хозяйственные модификаторы исследований
+
+A	src/game/tech/economyEffects.ts
+commit 6f4b744bcc4aaa637e003076fdab309006777e81 feat(sim): подключение исследований к реальному хозяйству
+
+A	src/game/tech/integration.ts
+commit 1decd48549a1d07fc5f64c084d6e88ba064281fb test(sim): проверки подключения исследований к хозяйству
+
+A	tests/game/techIntegration.test.ts
+commit 6eab46b2cdc4012179801750a4320c73e83f9896 Merge origin/gpt/2-7-army into stage-2-7
+
+M	src/game/armies.ts
+M	src/game/armyAi.ts
+M	src/game/armyMerge.ts
+A	src/game/armyOrigins.ts
+M	src/game/battles.ts
+M	src/game/breakdown.ts
+M	src/game/economy.ts
+M	src/game/events.ts
+A	src/game/manpower.ts
+A	src/game/militaryReturn.ts
+A	src/game/militia.ts
+M	src/game/occupation.ts
+A	src/game/populationGrowth.ts
+M	src/game/raids.ts
+A	src/game/recruitment.ts
+M	src/game/save.ts
+M	src/game/strength.ts
+M	src/i18n/ru.ts
+A	src/i18n/ruMuster.ts
+M	src/ui/armyControl.ts
+M	src/ui/armyPanel.ts
+M	src/ui/armySession.ts
+M	src/ui/chronicleModel.ts
+M	src/ui/eventFeed.ts
+M	src/ui/gameSession.ts
+M	src/ui/provincePanelModel.ts
+M	src/ui/sessionStep.ts
+M	src/ui/sessionUnits.ts
+M	tests/game/armies.test.ts
+M	tests/game/armyAi.test.ts
+A	tests/game/armySave.test.ts
+M	tests/game/economy.test.ts
+M	tests/game/managementBaseline.test.ts
+A	tests/game/militia.test.ts
+M	tests/game/occupation.test.ts
+M	tests/game/raids.test.ts
+A	tests/game/recruitment.test.ts
+M	tests/game/save.test.ts
+M	tests/game/warPolish.test.ts
+M	tests/ui/armyUi.test.ts
+M	tests/ui/logModel.test.ts
+M	tests/ui/threatAlerts.test.ts
+commit 8458f8b487d6add34f1cf633b59163b8ae78d7b1 fix(sim): наступающие отряды не блокируют собственные набеги
+
+M	src/game/raids.ts
+M	tests/game/raids.test.ts
+commit c15bfdacdefee1b2512feb46c9e8e163ca3d7c0b test(sim): проверить новые этапы призыва и оккупации
+
+M	tests/game/economy.test.ts
+M	tests/game/occupation.test.ts
+M	tests/ui/threatAlerts.test.ts
+commit 207f0e604ffbdda64f3bf74e71a616080a9735f1 test(sim): покрыть миграцию v11 и участие ополчения в бою
+
+M	src/game/armyAi.ts
+M	src/game/militia.ts
+M	src/game/occupation.ts
+M	src/game/recruitment.ts
+M	src/game/strength.ts
+M	src/ui/armySession.ts
+M	src/ui/chronicleModel.ts
+M	src/ui/sessionStep.ts
+A	tests/game/armySave.test.ts
+M	tests/game/militia.test.ts
+commit eb785a890242d6b612e83c68cdb2c30e3294541e fix(sim): учесть маршруты возврата и риск голода у ИИ
+
+M	src/game/armies.ts
+M	src/game/armyAi.ts
+M	src/game/armyOrigins.ts
+M	src/game/militaryReturn.ts
+M	src/game/occupation.ts
+M	src/game/recruitment.ts
+M	src/i18n/ru.ts
+M	src/ui/armyControl.ts
+M	src/ui/armyPanel.ts
+M	src/ui/gameSession.ts
+M	src/ui/sessionStep.ts
+M	tests/game/militia.test.ts
+commit d8e16f6a09b21890a6689b5542b512ba07b31fd0 fix(sim): согласовать призыв с летописью и сменой владельца
+
+M	src/game/battles.ts
+M	src/game/economy.ts
+M	src/game/events.ts
+M	src/game/occupation.ts
+A	src/game/populationGrowth.ts
+M	src/game/recruitment.ts
+M	src/game/save.ts
+A	src/game/saveEncoding.ts
+M	src/i18n/ru.ts
+M	src/ui/armyControl.ts
+M	src/ui/eventFeed.ts
+M	src/ui/provincePanelModel.ts
+M	src/ui/sessionStep.ts
+M	tests/ui/armyUi.test.ts
+commit d578d39eef221d4ec977136459e0911480de73b6 test(sim): обновить проверки призыва и сохранений
+
+M	src/game/breakdown.ts
+M	src/ui/sessionUnits.ts
+M	tests/game/armies.test.ts
+M	tests/game/armyAi.test.ts
+M	tests/game/save.test.ts
+M	tests/game/warPolish.test.ts
+commit 7cb0bebb6eefe7c2c720841570f1b747010611c9 feat(sim): местное ополчение и возвращение воинов
+
+M	src/game/armies.ts
+M	src/game/armyAi.ts
+M	src/game/armyMerge.ts
+A	src/game/armyOrigins.ts
+M	src/game/battles.ts
+A	src/game/militaryReturn.ts
+A	src/game/militia.ts
+M	src/game/occupation.ts
+M	src/game/raids.ts
+M	src/game/save.ts
+M	src/game/strength.ts
+M	src/i18n/ru.ts
+M	src/ui/armyControl.ts
+M	src/ui/armySession.ts
+M	src/ui/sessionStep.ts
+A	tests/game/militia.test.ts
+commit db21663995f0bfdf275d7144aecf52d0bca95c6c feat(sim): постепенный призыв и общий учёт воинов
+
+M	src/game/armies.ts
+M	src/game/armyAi.ts
+M	src/game/economy.ts
+A	src/game/manpower.ts
+M	src/game/occupation.ts
+A	src/game/recruitment.ts
+M	src/game/save.ts
+M	src/game/strength.ts
+M	src/ui/armyControl.ts
+M	src/ui/sessionStep.ts
+M	tests/game/managementBaseline.test.ts
+A	tests/game/recruitment.test.ts
+commit 91efcc91e87719d56dc932d13379664176345c7e docs(screenshots): макеты интерфейса по эпохам от ChatGPT
+
+A	docs/screenshots/ui-mockups-2026-12-14/1-stone-age-build-window.jpg
+A	docs/screenshots/ui-mockups-2026-12-14/2-eras-compact.jpg
+A	docs/screenshots/ui-mockups-2026-12-14/3-eras-with-art.jpg
+A	docs/screenshots/ui-mockups-2026-12-14/README.md
+commit 589277f604d38f4c657ca80192cf4068773ba0c3 Merge remote-tracking branches 'origin/gpt/repo-research' and 'origin/gpt/ui-research' into stage-2-7
+
+A	docs/research/2026-12-14-ui-style.md
+A	docs/research/2026-12-14-useful-repos.md
+commit a8a361100a611a1a3de70e343fe2770f87ab4d9a docs(research): исследование нового стиля интерфейса по эпохам
+
+A	docs/research/2026-12-14-ui-style.md
+commit efbe8d8267dad7d66e35ba71907c560b542c3f4a docs(research): изучить полезные репозитории и библиотеки для стратегии
+
+A	docs/research/2026-12-14-useful-repos.md
+commit a408a4aea3f77018745287ce0897fb7909944d27 fix(ui): дата в верхней панели без служебных подписей
+
+M	src/i18n/ru.ts
+M	tests/ui/historyModel.test.ts
+commit 600e5832637231d1adff5b6fb670db0b6636fdf3 Merge remote-tracking branch 'origin/gpt/calendar' into stage-2-7
+
+M	src/game/calendar.ts
+M	src/game/clock.ts
+A	src/game/history.ts
+A	src/game/historyPacing.ts
+M	src/game/save.ts
+A	src/game/saveBase64.ts
+A	src/game/saveHistory.ts
+M	src/i18n/ru.ts
+A	src/i18n/ruBreakdown.ts
+M	src/main.ts
+M	src/ui/armyControl.ts
+M	src/ui/battleModal.ts
+M	src/ui/chronicleModel.ts
+M	src/ui/chroniclePanel.ts
+M	src/ui/eventFeed.ts
+M	src/ui/gameSession.ts
+A	src/ui/historyModel.ts
+M	src/ui/hud.ts
+M	src/ui/journalPanel.ts
+M	src/ui/logModel.ts
+M	src/ui/outcomeModel.ts
+A	src/ui/sessionHistory.ts
+M	src/ui/sessionOutcome.ts
+M	src/ui/sessionStep.ts
+M	src/ui/sessionView.ts
+M	src/ui/sidePanels.css
+M	src/ui/sidePanels.ts
+M	src/ui/topBar.ts
+M	src/ui/topbar.css
+M	src/ui/tribeSession.ts
+A	tests/game/history.test.ts
+A	tests/game/historySave.test.ts
+M	tests/game/save.test.ts
+A	tests/game/saveFixtures.ts
+A	tests/game/saveValidation.test.ts
+A	tests/ui/historyChronicle.test.ts
+A	tests/ui/historyModel.test.ts
+A	tests/ui/historySession.test.ts
+M	tests/ui/tribeWindowModel.test.ts
+commit e0f2fa3fda6cc01cd432579e127650a8203d8474 fix(sim): проверка целостности исторических дат
+
+M	src/game/history.ts
+M	src/game/saveHistory.ts
+M	src/ui/sessionHistory.ts
+M	src/ui/sidePanels.ts
+M	tests/game/historySave.test.ts
+M	tests/ui/historySession.test.ts
+commit abaf18a4f0c843cc98f512c8fd186f95190ac4d9 fix(game): согласование хозяйственных сроков и исторических отметок
+
+M	src/game/calendar.ts
+M	src/game/history.ts
+M	src/game/historyPacing.ts
+M	src/i18n/ru.ts
+M	src/ui/sessionHistory.ts
+M	src/ui/sessionView.ts
+M	src/ui/topBar.ts
+M	src/ui/topbar.css
+M	src/ui/tribeSession.ts
+M	tests/game/history.test.ts
+A	tests/ui/historySession.test.ts
+M	tests/ui/tribeWindowModel.test.ts
+commit cba08b5972e5519af8f5fab55cd2e79519bb4331 feat(ui): исторические отметки и даты в летописи
+
+M	src/i18n/ru.ts
+M	src/main.ts
+M	src/ui/armyControl.ts
+M	src/ui/battleModal.ts
+M	src/ui/chronicleModel.ts
+M	src/ui/chroniclePanel.ts
+M	src/ui/eventFeed.ts
+M	src/ui/gameSession.ts
+M	src/ui/historyModel.ts
+M	src/ui/hud.ts
+M	src/ui/journalPanel.ts
+M	src/ui/logModel.ts
+M	src/ui/outcomeModel.ts
+M	src/ui/sessionOutcome.ts
+M	src/ui/sessionView.ts
+M	src/ui/sidePanels.css
+M	src/ui/sidePanels.ts
+A	tests/ui/historyChronicle.test.ts
+commit 4c1a9a71044e49d47c8d6da5a501a4796e916331 feat(ui): историческая дата и подсказка в верхней панели
+
+M	src/i18n/ru.ts
+A	src/i18n/ruBreakdown.ts
+A	src/ui/historyModel.ts
+M	src/ui/topBar.ts
+M	src/ui/topbar.css
+A	tests/ui/historyModel.test.ts
+commit 0166257515856d3949f3448c5329f01d4e712d1e feat(game): сохранение исторического календаря
+
+M	src/game/save.ts
+A	src/game/saveBase64.ts
+A	src/game/saveHistory.ts
+M	src/ui/gameSession.ts
+A	tests/game/historySave.test.ts
+M	tests/game/save.test.ts
+A	tests/game/saveFixtures.ts
+A	tests/game/saveValidation.test.ts
+commit add0b8593301465206f2712322013ee256afe456 feat(game): подключение истории к игровым тикам
+
+M	src/game/clock.ts
+M	src/ui/gameSession.ts
+A	src/ui/sessionHistory.ts
+M	src/ui/sessionStep.ts
+commit 121df31321552e83003b972c4f6d01dabb8385b5 feat(game): исторический календарь и сжатие
+
+A	src/game/history.ts
+A	src/game/historyPacing.ts
+A	tests/game/history.test.ts
+commit 07259d975d3252468cd37f5b028947bb9ae99417 test(sim): проверка одновременного развития народов
+
+A	tests/game/tech/world.test.ts
+commit f1812615cea3af068eec5be86e16522e750c9a09 fix(sim): проверка источников активных бонусов
+
+M	src/game/tech/save.ts
+commit e8eeeea094b5c2a22289e342a789e5c8c81e1e8a feat(sim): одновременный месячный проход исследований
+
+A	src/game/tech/world.ts
+commit 9327edb898a5b9fece6f724f39db37aafcb03126 feat(sim): отдельное обновление сведений о соседях
+
+M	src/game/tech/diffusion.ts
+commit aec3072722dc4d7fcc2e109f41f617c2d9bef30d test(sim): проверка выбора исследований и долгого развития
+
+A	tests/game/tech/ai.test.ts
+commit 5e07b932f1344a009d4add3875340386d28f6f12 test(sim): проверка бонусов, обмена знаниями и сохранений
+
+A	tests/game/tech/persistence.test.ts
+commit 2b41d5062a202d2ccb554379cc1adf1c20d65584 test(sim): проверка дерева и расчёта исследований
+
+A	tests/game/tech/core.test.ts
+commit 39a8b4d7cb0976cab44ad9b3b2c6d3652a05351e feat(i18n): русские названия и описания технологий
+
+A	src/i18n/techRu.ts
+commit 78a9b64d9b546390a5d1ac298b07e1defcf734ed feat(sim): сериализация и проверка исследований
+
+A	src/game/tech/save.ts
+commit 8462d20348b73a59b8f575d4e4e65fd5321da348 feat(sim): выбор исследований искусственным интеллектом
+
+A	src/game/tech/ai.ts
+commit b2378db9984658f03baacaa68a419d2f6720f2d1 feat(sim): чистые модификаторы технологий
+
+A	src/game/tech/effects.ts
+commit 15faf43640c4b914d9bcc5f377a862d97b5da42b feat(sim): распространение знаний между народами
+
+A	src/game/tech/diffusion.ts
+commit 648a96fc43eb38c1713c65b9ef9eca55fc9080f5 feat(sim): месячный расчёт исследований
+
+A	src/game/tech/speed.ts
+commit 70824dfd418629b19df5499bafa56f6e034b0379 feat(sim): временное ускорение исследований
+
+A	src/game/tech/focus.ts
+commit f08cd8df5204c2dba50a4ede25f3975cce7f128e feat(sim): состояние исследований и правила выбора
+
+A	src/game/tech/state.ts
+commit b8e6909efce49c9dddb9ec3cc8a603223b73534e feat(content): каталог технологий трёх эпох
+
+A	src/content/technologies.ts
+commit f2adf9ea6e87f5a104bbbc26a1658085d32c8c9e Merge remote-tracking branch 'origin/gpt/stage-2-7' into stage-2-7
+
+A	docs/superpowers/stage-2-7-baseline.md
+A	tests/game/managementBaseline.test.ts
+commit ad45dcc3a33b25c2eb6893013bbecaf69952e6fa test(game): зафиксирована основа управления племенем
+
+A	docs/superpowers/stage-2-7-baseline.md
+A	tests/game/managementBaseline.test.ts
+commit cac5de8eed95f7d59f9e4d7cdf41f9a869cd9947 docs(spec): стройка, войско и земли (2.7), календарь и эпохи (3.1)
+
+M	docs/PLAN.md
+A	docs/superpowers/specs/2026-12-13-calendar-pacing.md
+A	docs/superpowers/specs/2026-12-13-stage-2-7-build-army-lands.md
+A	docs/superpowers/specs/2026-12-13-stage-3-1-eras-tech.md
+commit 7cc5411a00eda05791e526445d76595d98f09e27 docs(feedback): ответы автора по вехе 3 и пожелания по стройке, войску и землям
+
+A	docs/feedback/2026-12-13-milestone-3-answers.md
+commit b951cdeab3f70a561be4ffaae1479d24d0494d7f docs(research): время и эпохи — что нравится игрокам, варианты сжатого календаря
+
+M	docs/feedback/2026-12-13-milestone-3-questions.md
+A	docs/research/2026-12-13-time-pacing.md
+commit 8e59a4610d3212ead092e9d03bfdbbfb15e6bc5f fix(ui): настройка тревог переехала в «Войско», плашка тревог только при угрозе
+
+M	src/ui/armyPanel.css
+M	src/ui/gameSession.ts
+M	src/ui/hud.ts
+M	src/ui/sidePanels.ts
+M	src/ui/threatAlerts.ts
+M	src/ui/topbar.css
+M	tools/playtest/README.md
+M	tools/playtest/act.mjs
+commit 6068c381576f9b014de3828b1b76eee34eee489d docs(feedback): вопрос про стартовый год и сжатый календарь
+
+M	docs/feedback/2026-12-13-milestone-3-questions.md
+commit f96a145b0cc41d4b873bdea134dd4966a83c98c2 fix(ui): пробел всегда ставит паузу, кнопки его больше не перехватывают
+
+M	src/ui/armyPanel.ts
+M	src/ui/battleModal.ts
+M	src/ui/eventFeed.ts
+M	src/ui/goalTracker.ts
+M	src/ui/journalPanel.ts
+M	src/ui/neighboursPanel.ts
+M	src/ui/provinceListPanel.ts
+M	src/ui/provincePanel.ts
+M	src/ui/scoutPanel.ts
+M	src/ui/sideMenu.ts
+M	src/ui/threatAlerts.ts
+M	src/ui/tribeActions.ts
+M	src/ui/tribeWindow.ts
+A	tests/ui/spaceKey.test.ts
+commit 2fe0c7a56057fbf72743cb81c6f327bd581b5afb docs: состояние после 2.6, план и аудит технического долга
+
+M	docs/PLAN.md
+M	docs/PROGRESS.md
+A	docs/superpowers/reviews/2026-12-13-tech-debt-audit.md
+commit a4da7f28e94c4658ed0afdbf6ca091977d33f1d9 fix: доделки по повторному ревью 2.6 — дань, цели, приказы, размер сессии
+
+A	docs/superpowers/reviews/2026-12-13-stage-2-6-rereview.md
+M	src/game/goals.ts
+M	src/game/relations.ts
+M	src/i18n/ruArmies.ts
+M	src/ui/choiceModal.ts
+M	src/ui/eventFeed.ts
+M	src/ui/gameSession.ts
+M	src/ui/hud.ts
+M	src/ui/provincePanel.ts
+A	src/ui/sessionOrders.ts
+M	src/ui/sessionUnits.ts
+M	src/ui/sessionView.ts
+M	src/ui/settlerControl.ts
+M	src/ui/sidePanels.ts
+M	src/ui/tribeWindowModel.ts
+M	tests/game/goals.test.ts
+M	tests/game/occupation.test.ts
+M	tests/game/relationSession.test.ts
+M	tests/game/relations.test.ts
+M	tests/ui/logModel.test.ts
+A	tests/ui/sessionOrders.test.ts
+M	tests/ui/settlerControl.test.ts
+commit 0bef4fbb05905cb6420c045d3989704a7d4f6fa2 docs(feedback): опросник автору по вехе 3 «Эпохи»
+
+A	docs/feedback/2026-12-13-milestone-3-questions.md
+commit a840e69ef2ce4780dd2da4d3bc745b6e2d1e254f fix: правки по ревью 2.6 (на перепроверке)
+
+M	src/game/choices.ts
+M	src/game/economy.ts
+M	src/game/goals.ts
+M	src/game/occupation.ts
+M	src/game/relations.ts
+M	src/ui/choiceModal.ts
+M	src/ui/chronicleModel.ts
+M	src/ui/chroniclePanel.ts
+M	src/ui/gameSession.ts
+M	src/ui/goalTracker.ts
+M	src/ui/hud.ts
+M	src/ui/provincePanel.ts
+M	src/ui/scoutPanel.ts
+M	src/ui/sessionStep.ts
+M	src/ui/sessionUnits.ts
+M	src/ui/sessionView.ts
+M	src/ui/settlerControl.ts
+M	src/ui/sidePanels.ts
+M	src/ui/threatAlerts.ts
+M	src/ui/tribeWindowModel.ts
+M	tests/game/choices.test.ts
+M	tests/game/goals.test.ts
+M	tests/game/occupation.test.ts
+M	tests/game/relations.test.ts
+M	tests/ui/scoutPanel.test.ts
+M	tests/ui/tribeWindowModel.test.ts
+commit 23b8ef52380a15664fdc1ca3fae7bd82eea2a0d7 docs(review): ревью правок 2.6 — 0 критичных, 6 важных, 5 мелких
+
+A	docs/superpowers/reviews/2026-12-13-stage-2-6-review.md
+commit 214ff0fcc0f04780bb2d4223fb84fed9d12be9b3 fix: T01 T02 T03 T04 T05 T06 T07 T08 T09 T10 —  (плейтест 2.6)
+
+M	src/game/armies.ts
+M	src/game/breakdown.ts
+M	src/game/choices.ts
+M	src/game/diplomacy.ts
+M	src/game/events.ts
+M	src/game/feast.ts
+M	src/game/foodOutlook.ts
+M	src/game/goals.ts
+M	src/game/occupation.ts
+M	src/game/relations.ts
+M	src/game/save.ts
+M	src/game/scouts.ts
+M	src/game/strength.ts
+M	src/i18n/ru.ts
+M	src/i18n/ruArmies.ts
+M	src/i18n/ruMidgame.ts
+M	src/i18n/ruNeighbours.ts
+M	src/i18n/ruNeighboursUi.ts
+M	src/i18n/ruOutcome.ts
+M	src/i18n/ruProvince.ts
+M	src/i18n/ruRelations.ts
+M	src/i18n/ruRound2.ts
+M	src/i18n/ruSettle.ts
+M	src/i18n/ruWarUi.ts
+M	src/render/armyLayer.ts
+M	src/ui/actionChips.ts
+M	src/ui/armyControl.ts
+M	src/ui/armyPanel.css
+M	src/ui/armyPanel.ts
+M	src/ui/buildMenu.ts
+M	src/ui/chronicleModel.ts
+M	src/ui/chroniclePanel.ts
+M	src/ui/eventFeed.ts
+M	src/ui/gameSession.ts
+M	src/ui/goalTracker.ts
+M	src/ui/hud.ts
+M	src/ui/neighboursModel.ts
+M	src/ui/neighboursPanel.css
+M	src/ui/neighboursPanel.ts
+M	src/ui/outcomeModel.ts
+M	src/ui/provincePanel.css
+M	src/ui/provincePanel.ts
+M	src/ui/provincePanelModel.ts
+M	src/ui/resourceBar.ts
+M	src/ui/scoutControl.ts
+M	src/ui/scoutPanel.ts
+M	src/ui/sessionStep.ts
+M	src/ui/sessionUnits.ts
+M	src/ui/sessionView.ts
+M	src/ui/settlerControl.ts
+M	src/ui/sidePanels.ts
+A	src/ui/threatAlerts.ts
+M	src/ui/topBar.ts
+M	src/ui/topbar.css
+M	src/ui/tribeActions.ts
+M	src/ui/tribeSession.ts
+M	src/ui/tribeWindow.ts
+M	src/ui/tribeWindowModel.ts
+M	src/ui/wayModel.ts
+M	tests/game/armies.test.ts
+M	tests/game/armyAi.test.ts
+M	tests/game/breakdown.test.ts
+M	tests/game/choices.test.ts
+M	tests/game/diplomacy.test.ts
+M	tests/game/economy.test.ts
+M	tests/game/feast.test.ts
+M	tests/game/finds.test.ts
+M	tests/game/goals.test.ts
+M	tests/game/occupation.test.ts
+M	tests/game/relationSession.test.ts
+M	tests/game/relations.test.ts
+M	tests/game/restoreNeighbourChoice.test.ts
+M	tests/game/save.test.ts
+M	tests/game/scouts.test.ts
+M	tests/game/settlers.test.ts
+M	tests/game/warPolish.test.ts
+M	tests/ui/actionChips.test.ts
+M	tests/ui/armyRender.test.ts
+M	tests/ui/armyUi.test.ts
+M	tests/ui/buildMenu.test.ts
+M	tests/ui/chronicleModel.test.ts
+M	tests/ui/eventFeed.test.ts
+M	tests/ui/logModel.test.ts
+M	tests/ui/midgameUi.test.ts
+M	tests/ui/neighboursModel.test.ts
+M	tests/ui/outcomeModel.test.ts
+M	tests/ui/provincePanel.test.ts
+M	tests/ui/resourceBar.test.ts
+M	tests/ui/scoutControl.test.ts
+M	tests/ui/scoutPanel.test.ts
+M	tests/ui/seasonFood.test.ts
+M	tests/ui/settlerControl.test.ts
+A	tests/ui/threatAlerts.test.ts
+M	tests/ui/topBar.test.ts
+M	tests/ui/tribeWindowModel.test.ts
+commit cad6f6e8dc104e59be92a3bfdfda51881c4a3ab9 docs(plan): 2.6 — правки по плейтесту и исследование эпох
+
+A	docs/research/2026-12-13-milestone-3-eras.md
+A	docs/superpowers/plans/2026-12-13-stage-2-6-playtest-fixes.md
+commit ba0a5fad332c64596e92f2a2cca2c35424896bbf docs(feedback): плейтест агентов — новичок 6/10 и ветеран 7/10
+
+A	docs/feedback/2026-12-12-playtest-novice.md
+A	docs/feedback/2026-12-12-playtest-veteran.md
+commit 4e389acef38ee4a6179dddf15b34d7997fa1903e chore(tools): линтер не смотрит в папку вывода плейтеста
+
+M	eslint.config.js
+commit 0f51af86924c5b2173a13ecfa440624a6d7398cc docs: SPEC, PLAN, PROGRESS и архив выполненных планов и отчётов
+
+M	CLAUDE.md
+M	README.md
+A	docs/PLAN.md
+A	docs/PROGRESS.md
+A	docs/SPEC.md
+R100	docs/superpowers/plans/2026-11-16-stage-1-map.md	docs/archive/plans/2026-11-16-stage-1-map.md
+R100	docs/superpowers/plans/2026-11-18-stage-1-5-feedback.md	docs/archive/plans/2026-11-18-stage-1-5-feedback.md
+R100	docs/superpowers/plans/2026-11-20-stage-1-1-time-fog.md	docs/archive/plans/2026-11-20-stage-1-1-time-fog.md
+R100	docs/superpowers/plans/2026-12-07-stage-1-2-settlement.md	docs/archive/plans/2026-12-07-stage-1-2-settlement.md
+R100	docs/superpowers/plans/2026-12-07-stage-1-3-buildings.md	docs/archive/plans/2026-12-07-stage-1-3-buildings.md
+R100	docs/superpowers/plans/2026-12-07-stage-1-4-scouting.md	docs/archive/plans/2026-12-07-stage-1-4-scouting.md
+R100	docs/superpowers/plans/2026-12-07-stage-1-5-expansion.md	docs/archive/plans/2026-12-07-stage-1-5-expansion.md
+R100	docs/superpowers/plans/2026-12-07-stage-1-6a-living-economy.md	docs/archive/plans/2026-12-07-stage-1-6a-living-economy.md
+R100	docs/superpowers/plans/2026-12-07-stage-1-6b-finds-goals-events.md	docs/archive/plans/2026-12-07-stage-1-6b-finds-goals-events.md
+R100	docs/superpowers/plans/2026-12-07-stage-1-7-interface.md	docs/archive/plans/2026-12-07-stage-1-7-interface.md
+R100	docs/superpowers/plans/2026-12-07-stage-1-8-midgame.md	docs/archive/plans/2026-12-07-stage-1-8-midgame.md
+R100	docs/superpowers/plans/2026-12-07-stage-2-1-neighbours.md	docs/archive/plans/2026-12-07-stage-2-1-neighbours.md
+R100	docs/superpowers/plans/2026-12-08-stage-2-1b-living-neighbours.md	docs/archive/plans/2026-12-08-stage-2-1b-living-neighbours.md
+R100	docs/superpowers/plans/2026-12-08-stage-2-2-relations.md	docs/archive/plans/2026-12-08-stage-2-2-relations.md
+R100	docs/superpowers/plans/2026-12-08-stage-2-3-armies-battles.md	docs/archive/plans/2026-12-08-stage-2-3-armies-battles.md
+R100	docs/superpowers/plans/2026-12-08-stage-2-5-victory.md	docs/archive/plans/2026-12-08-stage-2-5-victory.md
+R100	docs/superpowers/plans/2026-12-08-stage-2-5b-war-balance.md	docs/archive/plans/2026-12-08-stage-2-5b-war-balance.md
+R100	docs/reports/arena-translate-review.md	docs/archive/reports/arena-translate-review.md
+R100	docs/reports/deepseek-review.md	docs/archive/reports/deepseek-review.md
+R100	docs/reports/docs-audit.md	docs/archive/reports/docs-audit.md
+R100	docs/reports/project-status.md	docs/archive/reports/project-status.md
+R100	docs/tasks/next-session-1-1-fixes.md	docs/archive/tasks/next-session-1-1-fixes.md
+M	docs/superpowers/stage-1-decisions.md
+commit 68db1dfe2a608aff469312364b44953050458b2c feat(tools): стенд для плейтеста агентами в headless Chrome
+
+M	.gitignore
+A	tools/playtest/README.md
+A	tools/playtest/act.mjs
+A	tools/playtest/launch.sh
+A	tools/playtest/stop.sh
+commit a01e30a3bff299e9a4ae536e5df92af4556da61a fix(war): честная дань, понятная сила, причины боя, состояния и слияние отрядов
+
+M	src/game/armies.ts
+M	src/game/armyAi.ts
+A	src/game/armyMerge.ts
+M	src/game/events.ts
+M	src/game/occupation.ts
+M	src/game/relations.ts
+M	src/game/save.ts
+M	src/game/strength.ts
+M	src/i18n/ruArmies.ts
+M	src/i18n/ruRelations.ts
+M	src/i18n/ruWarUi.ts
+M	src/ui/armyControl.ts
+M	src/ui/armyPanel.ts
+M	src/ui/armySession.ts
+A	src/ui/battleReasons.ts
+M	src/ui/eventFeed.ts
+M	src/ui/gameSession.ts
+M	src/ui/neighboursModel.ts
+M	src/ui/neighboursPanel.ts
+M	src/ui/sessionUnits.ts
+M	src/ui/sidePanels.ts
+M	src/ui/tribeSession.ts
+M	src/ui/tribeWindow.ts
+M	src/ui/tribeWindowModel.ts
+M	tests/game/armies.test.ts
+M	tests/game/battles.test.ts
+M	tests/game/relationSession.test.ts
+M	tests/game/relations.test.ts
+A	tests/game/warPolish.test.ts
+M	tests/ui/armyUi.test.ts
+M	tests/ui/tribeWindowModel.test.ts
+commit 076c13fe6aaa7fdc6796e3dfe8c2cd93fa20de44 docs(feedback): плейтест раунд 5 — война после баланса
+
+M	docs/feedback/2026-12-07-agent-playtest.md
+commit 434f1bf47ea3d1ffb2318eacbc9531cc3551e2c3 fix(ui): тосты по дате и одно окно для нескольких предложений мира
+
+M	src/game/choices.ts
+M	src/game/raids.ts
+M	src/game/relations.ts
+M	src/game/save.ts
+M	src/i18n/ruRelations.ts
+M	src/ui/choiceModal.ts
+M	src/ui/eventFeed.ts
+M	tests/game/raids.test.ts
+M	tests/game/relationSession.test.ts
+M	tests/ui/eventFeed.test.ts
+commit da4c23af6423396d5e818049399749ea5699fad7 balance(war): ИИ воюет всерьёз, дань ощутимая, отряды собираются, понятные отчёты о битвах
+
+M	docs/superpowers/plans/2026-12-08-stage-2-5b-war-balance.md
+M	src/game/ai.ts
+M	src/game/armies.ts
+M	src/game/armyAi.ts
+M	src/game/armyPath.ts
+M	src/game/battles.ts
+M	src/game/diplomacy.ts
+M	src/game/economy.ts
+M	src/game/events.ts
+M	src/game/names.ts
+M	src/game/occupation.ts
+M	src/game/outcome.ts
+M	src/game/raids.ts
+M	src/game/relations.ts
+M	src/game/save.ts
+M	src/game/tribes.ts
+M	src/i18n/ru.ts
+M	src/i18n/ruArmies.ts
+M	src/i18n/ruRelations.ts
+A	src/i18n/ruWarUi.ts
+M	src/render/MapView.ts
+M	src/render/labelLayer.ts
+M	src/render/mapViewUnits.ts
+M	src/render/tribeColours.ts
+M	src/ui/armyControl.ts
+M	src/ui/armyPanel.css
+M	src/ui/armyPanel.ts
+M	src/ui/armySession.ts
+A	src/ui/battleAuto.ts
+M	src/ui/battleModal.css
+M	src/ui/battleModal.ts
+M	src/ui/breakdownModel.ts
+M	src/ui/chronicleModel.ts
+M	src/ui/eventFeed.ts
+M	src/ui/gameSession.ts
+M	src/ui/neighboursModel.ts
+M	src/ui/neighboursPanel.ts
+M	src/ui/outcomeModel.ts
+M	src/ui/provincePanel.ts
+M	src/ui/resultsScreen.css
+M	src/ui/resultsScreen.ts
+M	src/ui/sessionStep.ts
+M	src/ui/sessionView.ts
+M	src/ui/sidePanels.ts
+M	src/ui/tooltip.ts
+M	src/ui/tribeSession.ts
+M	src/ui/tribeWindow.ts
+M	src/ui/tribeWindowModel.ts
+M	tests/game/armies.test.ts
+M	tests/game/armyAi.test.ts
+M	tests/game/battles.test.ts
+M	tests/game/occupation.test.ts
+M	tests/game/outcome.test.ts
+M	tests/game/relationSession.test.ts
+M	tests/game/relations.test.ts
+M	tests/game/relationsBot.test.ts
+M	tests/game/tribes.test.ts
+M	tests/render/labelLayer.test.ts
+M	tests/render/tribeColours.test.ts
+M	tests/ui/armyUi.test.ts
+M	tests/ui/eventFeed.test.ts
+M	tests/ui/neighboursModel.test.ts
+M	tests/ui/outcomeModel.test.ts
+commit c3340761b388f1ff46f460b04b1b862db1f499c5 docs(plan): 2.5b — баланс войны и читаемость
+
+A	docs/superpowers/plans/2026-12-08-stage-2-5b-war-balance.md
+commit 9b8fe2c72108535431a5246d73b66e79c33aa951 docs: состояние после вехи 2
+
+M	CLAUDE.md
+commit a83f4296d89fbb4b9abccabc29f42ef59fb09735 feat: путь к победе в «Летописи» и экран итогов партии
+
+A	docs/screenshots/stage-2-1/results-victory.png
+M	src/game/outcome.ts
+M	src/i18n/ruOutcome.ts
+M	src/ui/chroniclePanel.ts
+M	src/ui/gameSession.ts
+A	src/ui/outcomeModel.ts
+A	src/ui/resultsScreen.css
+A	src/ui/resultsScreen.ts
+M	src/ui/scoutControl.ts
+A	src/ui/sessionOutcome.ts
+M	src/ui/sidePanels.css
+M	tests/game/outcome.test.ts
+A	tests/ui/outcomeModel.test.ts
+commit a60a5961ead89a9e79fdefcd9fdedf5fc5a91d42 feat(game): победа, поражение и статистика партии
+
+M	src/game/armyAi.ts
+M	src/game/events.ts
+M	src/game/occupation.ts
+A	src/game/outcome.ts
+M	src/game/raids.ts
+M	src/game/save.ts
+A	src/game/stats.ts
+M	src/i18n/ru.ts
+A	src/i18n/ruOutcome.ts
+M	src/ui/armySession.ts
+M	src/ui/eventFeed.ts
+M	src/ui/sessionStep.ts
+M	src/ui/tribeSession.ts
+M	tests/game/armyAi.test.ts
+A	tests/game/longGame.test.ts
+A	tests/game/outcome.test.ts
+M	tests/game/relationsBot.test.ts
+M	tests/game/save.test.ts
+commit 354a11beea01315e919f735f8b58773d8ecd9aeb docs(plan): план 2.5 — победа, поражение, итоги
+
+A	docs/superpowers/plans/2026-12-08-stage-2-5-victory.md
+commit ed4000e1b799e45d04ad9e1118d4172143dea895 feat: войско на карте и панель «Войско» — набор, поход по клику, разбор битвы
+
+A	assets/icons/sword.svg
+A	assets/icons/warrior.svg
+A	docs/screenshots/stage-2-1/army-panel.png
+M	src/i18n/ruArmies.ts
+M	src/render/MapView.ts
+A	src/render/armyLayer.ts
+A	src/render/debugArmies.ts
+A	src/render/mapViewUnits.ts
+A	src/ui/armyControl.ts
+A	src/ui/armyPanel.css
+A	src/ui/armyPanel.ts
+A	src/ui/armyRender.ts
+M	src/ui/armySession.ts
+A	src/ui/battleModal.css
+A	src/ui/battleModal.ts
+M	src/ui/chronicleModel.ts
+M	src/ui/chroniclePanel.ts
+M	src/ui/eventFeed.css
+M	src/ui/eventFeed.ts
+M	src/ui/gameSession.ts
+M	src/ui/hud.ts
+M	src/ui/icons.ts
+M	src/ui/journalPanel.ts
+M	src/ui/logModel.ts
+M	src/ui/menuModel.ts
+M	src/ui/provincePanel.css
+M	src/ui/provincePanel.ts
+M	src/ui/provincePanelModel.ts
+M	src/ui/sessionUnits.ts
+A	src/ui/sessionView.ts
+M	src/ui/sidePanels.css
+M	src/ui/sidePanels.ts
+A	tests/render/armyLayer.test.ts
+A	tests/ui/armyRender.test.ts
+A	tests/ui/armyUi.test.ts
+M	tests/ui/icons.test.ts
+M	tests/ui/sideMenu.test.ts
+commit d4fee84778526e124264181b92a795ea3aa0f0f5 feat(game): армии — набор, походы, битвы с местностью и реками, захват провинций
+
+M	src/game/ai.ts
+A	src/game/armies.ts
+A	src/game/armyAi.ts
+A	src/game/armyPath.ts
+A	src/game/battles.ts
+M	src/game/diplomacy.ts
+M	src/game/economy.ts
+M	src/game/events.ts
+A	src/game/occupation.ts
+M	src/game/raids.ts
+M	src/game/relations.ts
+M	src/game/save.ts
+M	src/game/strength.ts
+M	src/game/tribes.ts
+M	src/i18n/ru.ts
+A	src/i18n/ruArmies.ts
+A	src/ui/armySession.ts
+M	src/ui/eventFeed.ts
+M	src/ui/gameSession.ts
+M	src/ui/logModel.ts
+M	src/ui/saveControl.ts
+M	src/ui/sessionStep.ts
+M	src/ui/tribeSession.ts
+A	tests/game/armies.test.ts
+A	tests/game/armyAi.test.ts
+A	tests/game/battles.test.ts
+A	tests/game/occupation.test.ts
+M	tests/game/relations.test.ts
+M	tests/game/relationsBot.test.ts
+M	tests/game/save.test.ts
+M	tests/game/saveRelations.test.ts
+commit ba41a0a9a8fa9fd40f29241d9199b8287e6b5f64 feat(ui): окно племени, война и мир в панели «Соседи», плашка войны вверху
+
+A	docs/superpowers/plans/2026-12-08-stage-2-3-armies-battles.md
+M	src/i18n/ruRelations.ts
+M	src/ui/actionChips.ts
+M	src/ui/gameSession.ts
+M	src/ui/journalPanel.ts
+M	src/ui/neighboursModel.ts
+M	src/ui/neighboursPanel.css
+M	src/ui/neighboursPanel.ts
+M	src/ui/provincePanel.ts
+M	src/ui/sidePanels.ts
+M	src/ui/topBar.ts
+M	src/ui/topbar.css
+M	src/ui/tribeActions.ts
+M	src/ui/tribeRender.ts
+M	src/ui/tribeSession.ts
+A	src/ui/tribeWindow.css
+A	src/ui/tribeWindow.ts
+A	src/ui/tribeWindowModel.ts
+M	tests/ui/actionChips.test.ts
+M	tests/ui/eventFeed.test.ts
+M	tests/ui/journalPanel.test.ts
+M	tests/ui/neighboursModel.test.ts
+M	tests/ui/topBar.test.ts
+M	tests/ui/tribeRender.test.ts
+A	tests/ui/tribeWindowModel.test.ts
+commit b7e0dcb63348f687673c1845f58241b0cc958a11 feat(game): отношения — сила, война набегами, мир, дань, договор, союзы племён
+
+M	src/game/choices.ts
+M	src/game/diplomacy.ts
+M	src/game/events.ts
+A	src/game/raids.ts
+A	src/game/relations.ts
+M	src/game/save.ts
+A	src/game/strength.ts
+M	src/game/tribes.ts
+M	src/i18n/ru.ts
+A	src/i18n/ruRelations.ts
+M	src/render/MapView.ts
+M	src/render/debugTribes.ts
+M	src/render/fogLayer.ts
+M	src/render/mapShaderSetup.ts
+M	src/render/shaders/owners.ts
+M	src/ui/choiceModal.ts
+M	src/ui/eventFeed.ts
+M	src/ui/gameSession.ts
+M	src/ui/logModel.ts
+M	src/ui/sessionStep.ts
+M	src/ui/tribeSession.ts
+M	tests/game/diplomacy.test.ts
+A	tests/game/raids.test.ts
+A	tests/game/relationSession.test.ts
+A	tests/game/relations.test.ts
+A	tests/game/relationsBot.test.ts
+M	tests/game/restoreNeighbourChoice.test.ts
+M	tests/game/save.test.ts
+A	tests/game/saveRelations.test.ts
+commit 83573bd3179e4d4c064196eb7ee7fa675ec4262d docs(plan): план 2.2 — отношения, война набегами, договоры, дань
+
+A	docs/superpowers/plans/2026-12-08-stage-2-2-relations.md
+commit 3c67356f6d8feb60743067fe1cfa539c85e4f012 feat: живые соседи — ближе, с обидой, событиями и поселениями на карте
+
+A	docs/screenshots/stage-2-1/tribes-2-1b.png
+M	src/game/ai.ts
+M	src/game/breakdown.ts
+M	src/game/choices.ts
+M	src/game/diplomacy.ts
+A	src/game/distantUpkeep.ts
+M	src/game/economy.ts
+M	src/game/events.ts
+A	src/game/neighbourEvents.ts
+M	src/game/save.ts
+M	src/game/secession.ts
+M	src/game/tribes.ts
+M	src/i18n/ru.ts
+M	src/i18n/ruNeighbours.ts
+A	src/i18n/ruNeighboursUi.ts
+M	src/render/MapView.ts
+M	src/render/cameraFlight.ts
+M	src/render/debugTribes.ts
+M	src/render/labelLayer.ts
+M	src/render/shaders/owners.ts
+M	src/render/tribeColours.ts
+A	src/render/tribeTownLayer.ts
+M	src/ui/choiceModal.css
+M	src/ui/choiceModal.ts
+M	src/ui/eventFeed.ts
+M	src/ui/gameSession.ts
+M	src/ui/goalTracker.css
+M	src/ui/goalTracker.ts
+M	src/ui/hotkeys.ts
+M	src/ui/journalPanel.ts
+M	src/ui/neighboursModel.ts
+M	src/ui/neighboursPanel.css
+M	src/ui/neighboursPanel.ts
+M	src/ui/provincePanelModel.ts
+M	src/ui/resourceBar.ts
+M	src/ui/resources.css
+M	src/ui/sessionStep.ts
+M	src/ui/sidePanels.ts
+M	src/ui/topbar.css
+M	src/ui/tribeActions.ts
+M	src/ui/tribeRender.ts
+M	src/ui/tribeSession.ts
+M	tests/game/ai.test.ts
+M	tests/game/breakdown.test.ts
+M	tests/game/diplomacy.test.ts
+A	tests/game/distantUpkeep.test.ts
+M	tests/game/midgame.test.ts
+A	tests/game/neighbourEvents.test.ts
+A	tests/game/neighbourSession.test.ts
+A	tests/game/restoreNeighbourChoice.test.ts
+M	tests/game/save.test.ts
+M	tests/game/tribes.test.ts
+M	tests/render/cameraFlight.test.ts
+M	tests/render/labelLayer.test.ts
+M	tests/render/tribeColours.test.ts
+A	tests/render/tribeTownLayer.test.ts
+M	tests/ui/hotkeys.test.ts
+A	tests/ui/journalPanel.test.ts
+M	tests/ui/midgameUi.test.ts
+M	tests/ui/neighboursModel.test.ts
+M	tests/ui/provincePanel.test.ts
+M	tests/ui/resourceBar.test.ts
+commit 965a4eb79de8dadef70692cd03e3fd7e20ec6a81 docs(plan): план 2.1b — живые соседи
+
+A	docs/superpowers/plans/2026-12-08-stage-2-1b-living-neighbours.md
+commit d83bbff93140f0e9b349d54b368bd752109b050f docs(feedback): плейтест раунд 4 — соседи 2.1
+
+M	docs/feedback/2026-12-07-agent-playtest.md
+commit 5a07d88f8dbb9afe6b699087b75c33b62698e99d fix(ui): пробел ставит паузу, даже если до этого нажали кнопку
+
+M	src/ui/hotkeys.ts
+M	tests/ui/hotkeys.test.ts
+commit 92f931a3051023fed7fe3039a54fe7aa99ecb894 feat(ui): панель «Соседи», подсказки и карточка чужой провинции, племена на карте
+
+A	assets/icons/users-three.svg
+A	docs/screenshots/stage-2-1/neighbours-panel.png
+A	docs/screenshots/stage-2-1/tribe-on-map.png
+A	docs/screenshots/stage-2-1/tribes-debug.png
+M	src/i18n/ruNeighbours.ts
+M	src/ui/actionChips.ts
+M	src/ui/eventFeed.ts
+M	src/ui/gameSession.ts
+M	src/ui/hud.ts
+M	src/ui/icons.ts
+M	src/ui/journalPanel.ts
+M	src/ui/logModel.ts
+M	src/ui/menuModel.ts
+A	src/ui/neighboursModel.ts
+A	src/ui/neighboursPanel.css
+A	src/ui/neighboursPanel.ts
+M	src/ui/provincePanel.ts
+M	src/ui/provincePanelModel.ts
+M	src/ui/sessionStep.ts
+A	src/ui/sessionUnits.ts
+M	src/ui/settlerControl.ts
+M	src/ui/sidePanels.ts
+M	src/ui/tooltip.ts
+A	src/ui/tribeActions.ts
+A	src/ui/tribeRender.ts
+M	src/ui/tribeSession.ts
+M	tests/ui/icons.test.ts
+A	tests/ui/neighboursModel.test.ts
+M	tests/ui/provincePanel.test.ts
+M	tests/ui/settlerControl.test.ts
+M	tests/ui/sideMenu.test.ts
+M	tests/ui/tooltip.test.ts
+A	tests/ui/tribeRender.test.ts
+commit 5d413e173b4a4eff3288a74f98e3e00844e3624b feat(game): встреча с соседями, отношение, дары, обмен и откол деревень
+
+M	src/game/choices.ts
+A	src/game/diplomacy.ts
+M	src/game/economy.ts
+M	src/game/events.ts
+M	src/game/save.ts
+A	src/game/secession.ts
+M	src/game/tribes.ts
+M	src/i18n/ru.ts
+A	src/i18n/ruNeighbours.ts
+M	src/ui/choiceModal.ts
+M	src/ui/eventFeed.ts
+M	src/ui/gameSession.ts
+M	src/ui/logModel.ts
+M	src/ui/sessionStep.ts
+M	src/ui/tribeSession.ts
+A	tests/game/diplomacy.test.ts
+M	tests/game/midgameBalance.test.ts
+M	tests/game/save.test.ts
+A	tests/game/secession.test.ts
+M	tests/ui/choiceModal.test.ts
+M	tests/ui/eventFeed.test.ts
+M	tests/ui/logModel.test.ts
+commit c906bf2777b0345bce001467d8a5b87470216da8 feat(game): соседние племена — появление, рост, владения; цвета и названия на карте
+
+A	src/game/ai.ts
+M	src/game/economy.ts
+A	src/game/owners.ts
+M	src/game/save.ts
+M	src/game/settlers.ts
+A	src/game/tribes.ts
+M	src/render/MapView.ts
+A	src/render/debugTribes.ts
+M	src/render/fogLayer.ts
+M	src/render/labelLayer.ts
+M	src/render/mapShader.ts
+M	src/render/mapShaderSetup.ts
+M	src/render/provinceState.ts
+A	src/render/shaders/owners.ts
+A	src/render/tribeColours.ts
+A	src/render/tribeLabelGeom.ts
+A	src/render/tribeLabelLayer.ts
+M	src/ui/gameSession.ts
+M	src/ui/sessionStep.ts
+A	src/ui/tribeSession.ts
+A	tests/game/ai.test.ts
+M	tests/game/century.test.ts
+A	tests/game/owners.test.ts
+M	tests/game/save.test.ts
+M	tests/game/settlers.test.ts
+A	tests/game/tribes.test.ts
+M	tests/render/provinceState.test.ts
+A	tests/render/tribeColours.test.ts
+A	tests/render/tribeLabelGeom.test.ts
+commit 0cb712cca765aa61e89fa51ec47de681081e2a28 docs(plan): план этапа 2.1 — соседи
+
+A	docs/superpowers/plans/2026-12-07-stage-2-1-neighbours.md
+commit 5592f0158485e058aa33d2c4ff79e3673b9d0bc1 feat(ui): власть с пределом, итог роста и тип поселения на карточке, сортировка провинций
+
+M	src/i18n/ruRound2.ts
+M	src/i18n/ruSettle.ts
+M	src/ui/gameSession.ts
+M	src/ui/provinceListPanel.ts
+M	src/ui/provincePanel.css
+M	src/ui/provincePanel.ts
+M	src/ui/provincePanelModel.ts
+M	src/ui/resourceBar.ts
+M	src/ui/resources.css
+M	src/ui/richTooltip.ts
+M	src/ui/settlerControl.ts
+M	src/ui/sidePanels.ts
+M	src/ui/tooltip.ts
+M	tests/ui/midgameUi.test.ts
+M	tests/ui/provincePanel.test.ts
+M	tests/ui/resourceBar.test.ts
+M	tests/ui/richTooltip.test.ts
+M	tests/ui/settlerControl.test.ts
+M	tests/ui/tooltip.test.ts
+commit 6042931eb046c46f03375904e26223ff8095f681 balance(game): предел власти растёт с землями, дрова зимой, святилища с убыванием, группы переселенцев из каждой провинции
+
+M	src/game/breakdown.ts
+M	src/game/buildings.ts
+M	src/game/choices.ts
+M	src/game/economy.ts
+M	src/game/feast.ts
+M	src/game/goals.ts
+M	src/game/save.ts
+M	src/game/settlers.ts
+M	src/i18n/ru.ts
+M	src/ui/actionChips.ts
+M	src/ui/breakdownModel.ts
+M	src/ui/gameSession.ts
+M	src/ui/saveControl.ts
+M	src/ui/sessionStep.ts
+M	src/ui/settlerControl.ts
+M	tests/game/breakdown.test.ts
+M	tests/game/buildings.test.ts
+M	tests/game/century.test.ts
+M	tests/game/choices.test.ts
+M	tests/game/economy.test.ts
+M	tests/game/events.test.ts
+M	tests/game/feast.test.ts
+M	tests/game/goals.test.ts
+M	tests/game/midgame.test.ts
+M	tests/game/midgameBalance.test.ts
+M	tests/game/save.test.ts
+M	tests/game/settlers.test.ts
+M	tests/ui/actionChips.test.ts
+M	tests/ui/buildMenu.test.ts
+M	tests/ui/chronicleModel.test.ts
+M	tests/ui/provincePanel.test.ts
+M	tests/ui/settlerControl.test.ts
+commit 3f1949a0b46c1e56891d945c938a3bd99f65ef5e docs(feedback): плейтест раунд 3 после этапа 1.8
+
+M	docs/feedback/2026-12-07-agent-playtest.md
+commit 0b4ead9fa61206885c3119583b0753602fdcd73a docs: состояние после этапа 1.8
+
+M	CLAUDE.md
+commit 29e21d1712b8ad7c5e452e302aca224d5ed8cba2 balance(game): рост, власть и смута перенастроены по повторному плейтесту
+
+M	src/game/breakdown.ts
+M	src/game/buildings.ts
+M	src/game/economy.ts
+M	src/game/feast.ts
+M	src/i18n/ruMidgame.ts
+M	src/ui/breakdownModel.ts
+M	tests/game/breakdown.test.ts
+M	tests/game/buildings.test.ts
+M	tests/game/century.test.ts
+M	tests/game/economy.test.ts
+M	tests/game/feast.test.ts
+M	tests/game/midgame.test.ts
+A	tests/game/midgameBalance.test.ts
+M	tests/ui/resourceBar.test.ts
+commit f3a779b74aac2d7c8e608aae263c3f685b8ef8e6 fix(ui): причины в событиях, карточка ничейной земли, спокойная камера, подписи своих провинций
+
+M	src/i18n/ru.ts
+A	src/i18n/ruRound2.ts
+M	src/render/MapView.ts
+M	src/render/cameraFlight.ts
+M	src/render/labelLayer.ts
+M	src/render/mapInput.ts
+M	src/ui/choiceModal.css
+M	src/ui/choiceModal.ts
+M	src/ui/gameSession.ts
+M	src/ui/hud.ts
+M	src/ui/provincePanel.css
+M	src/ui/provincePanel.ts
+M	src/ui/provincePanelModel.ts
+M	src/ui/richTooltip.ts
+M	src/ui/settlerControl.ts
+M	src/ui/tooltip.ts
+M	tests/render/cameraFlight.test.ts
+M	tests/ui/buildMenu.test.ts
+M	tests/ui/choiceModal.test.ts
+M	tests/ui/midgameUi.test.ts
+M	tests/ui/provincePanel.test.ts
+M	tests/ui/resourceBar.test.ts
+M	tests/ui/richTooltip.test.ts
+commit c2c4394a81382bbf2b01739238a95902beb93bd2 feat(ui): одна правда по еде, цели на виду, пир, подсветка переселения
+
+M	src/game/economy.ts
+M	src/game/feast.ts
+A	src/game/foodOutlook.ts
+M	src/game/start.ts
+M	src/i18n/ru.ts
+A	src/i18n/ruMidgame.ts
+A	src/i18n/ruSettle.ts
+M	src/render/MapView.ts
+M	src/render/fogLayer.ts
+M	src/render/mapShader.ts
+M	src/render/provinceState.ts
+M	src/render/shaders/fog.ts
+M	src/ui/actionChips.ts
+M	src/ui/buildMenu.ts
+M	src/ui/chronicleModel.ts
+M	src/ui/chroniclePanel.ts
+M	src/ui/eventFeed.ts
+A	src/ui/findDigest.ts
+M	src/ui/gameSession.ts
+A	src/ui/goalTracker.css
+A	src/ui/goalTracker.ts
+A	src/ui/hud.ts
+M	src/ui/logModel.ts
+M	src/ui/provincePanel.css
+M	src/ui/provincePanelModel.ts
+M	src/ui/resourceBar.ts
+M	src/ui/resources.css
+A	src/ui/sessionStep.ts
+M	src/ui/settlerControl.ts
+M	src/ui/sideMenu.ts
+M	src/ui/sidePanels.ts
+M	src/ui/tooltip.ts
+M	src/ui/topbar.css
+M	src/ui/wayModel.ts
+M	tests/game/start.test.ts
+M	tests/ui/buildMenu.test.ts
+M	tests/ui/eventFeed.test.ts
+A	tests/ui/midgameUi.test.ts
+M	tests/ui/provincePanel.test.ts
+M	tests/ui/resourceBar.test.ts
+M	tests/ui/seasonFood.test.ts
+M	tests/ui/wayModel.test.ts
+commit 0ecc41b479a23a749dbc60d2a28b1560da133a6b feat(game): середина игры — смута, рост от сытости, переселение внутри, святилище, пир
+
+A	assets/icons/journal.svg
+M	src/game/breakdown.ts
+M	src/game/buildings.ts
+M	src/game/choices.ts
+M	src/game/economy.ts
+M	src/game/events.ts
+A	src/game/feast.ts
+A	src/game/migration.ts
+M	src/game/save.ts
+M	src/game/settlers.ts
+M	src/i18n/ru.ts
+M	src/main.ts
+M	src/render/MapView.ts
+A	src/render/labelLayer.ts
+M	src/render/palette.ts
+M	src/render/shaders/fog.ts
+M	src/ui/actionChips.css
+M	src/ui/actionChips.ts
+M	src/ui/breakdownModel.ts
+M	src/ui/choiceModal.css
+M	src/ui/choiceModal.ts
+M	src/ui/eventFeed.css
+M	src/ui/eventFeed.ts
+M	src/ui/icons.ts
+M	src/ui/menuModel.ts
+M	src/ui/provincePanel.css
+M	src/ui/provincePanel.ts
+M	src/ui/provincePanelModel.ts
+M	src/ui/resources.css
+M	src/ui/richTooltip.css
+M	src/ui/scoutPanel.css
+M	src/ui/sideMenu.css
+M	src/ui/sidePanels.css
+M	src/ui/styles.css
+M	src/ui/topbar.css
+M	src/ui/wayPicker.css
+M	tests/game/breakdown.test.ts
+M	tests/game/buildings.test.ts
+M	tests/game/century.test.ts
+M	tests/game/choices.test.ts
+M	tests/game/economy.test.ts
+A	tests/game/feast.test.ts
+A	tests/game/midgame.test.ts
+M	tests/game/save.test.ts
+M	tests/game/settlers.test.ts
+A	tests/render/labelLayer.test.ts
+M	tests/ui/icons.test.ts
+commit b2feb3c5d57a0058bb0fd5a7a52f2b45dabba304 docs(plan): план этапа 1.8 — середина игры
+
+A	docs/superpowers/plans/2026-12-07-stage-1-8-midgame.md
+commit a2d8eaef86b900cdad722d9c6e09ab510398d86b docs(feedback): итоги плейтеста агентами после 1.7
+
+A	docs/feedback/2026-12-07-agent-playtest.md
+commit b440e9985ee5c7764fcb77a7277986d39707e63e feat(ui): новая карточка провинции — понятный промысел, цена плашками
+
+A	docs/screenshots/stage-1-7/province-card.png
+A	docs/screenshots/stage-1-7/side-panels.png
+M	src/game/economy.ts
+M	src/i18n/ru.ts
+A	src/i18n/ruProvince.ts
+A	src/ui/actionBlock.ts
+A	src/ui/actionChips.css
+A	src/ui/actionChips.ts
+M	src/ui/buildMenu.ts
+M	src/ui/eventFeed.css
+M	src/ui/provincePanel.css
+M	src/ui/provincePanel.ts
+A	src/ui/provincePanelModel.ts
+M	src/ui/resources.css
+M	src/ui/richTooltip.css
+M	src/ui/topbar.css
+M	src/ui/wayModel.ts
+A	src/ui/wayPicker.css
+A	src/ui/wayPicker.ts
+A	tests/ui/actionChips.test.ts
+M	tests/ui/buildMenu.test.ts
+M	tests/ui/provincePanel.test.ts
+M	tests/ui/scoutPanel.test.ts
+M	tests/ui/wayModel.test.ts
+commit 1986553a8b937a1c15837dae531f6285681467bc feat(ui): левое меню — провинции, разведчики, летопись, журнал
+
+M	src/i18n/ru.ts
+M	src/main.ts
+A	src/ui/chronicleModel.ts
+A	src/ui/chroniclePanel.ts
+M	src/ui/eventFeed.ts
+M	src/ui/gameSession.ts
+D	src/ui/goalsCard.css
+D	src/ui/goalsCard.ts
+M	src/ui/hotkeys.ts
+A	src/ui/journalPanel.ts
+A	src/ui/logModel.ts
+A	src/ui/menuModel.ts
+A	src/ui/provinceListPanel.ts
+M	src/ui/provincePanel.css
+M	src/ui/resourceBar.ts
+M	src/ui/resources.css
+M	src/ui/scoutControl.ts
+M	src/ui/scoutPanel.css
+M	src/ui/scoutPanel.ts
+A	src/ui/sideMenu.css
+A	src/ui/sideMenu.ts
+A	src/ui/sidePanels.css
+A	src/ui/sidePanels.ts
+A	tests/ui/chronicleModel.test.ts
+D	tests/ui/goalsCard.test.ts
+A	tests/ui/logModel.test.ts
+M	tests/ui/scoutPanel.test.ts
+M	tests/ui/seasonFood.test.ts
+A	tests/ui/sideMenu.test.ts
+commit a83e09572867d829e3fff871a662f7547c83fdb3 feat(ui): шрифт Ysabeau Office, подсказки с разбивкой, живые события
+
+M	CLAUDE.md
+M	assets/CREDITS.md
+R096	assets/fonts/OFL.txt	assets/fonts/OFL-Ysabeau.txt
+D	assets/fonts/PT_Sans-Web-Bold.ttf
+D	assets/fonts/PT_Sans-Web-Regular.ttf
+D	assets/fonts/PT_Serif-Web-Bold.ttf
+D	assets/fonts/PT_Serif-Web-Regular.ttf
+A	assets/fonts/YsabeauOffice-Variable.ttf
+A	docs/screenshots/stage-1-7/fonts-compare.png
+A	src/game/breakdown.ts
+M	src/game/choices.ts
+M	src/game/economy.ts
+M	src/game/save.ts
+M	src/game/ways.ts
+M	src/i18n/ru.ts
+A	src/ui/breakdownModel.ts
+M	src/ui/choiceModal.css
+M	src/ui/choiceModal.ts
+M	src/ui/eventFeed.css
+M	src/ui/eventFeed.ts
+M	src/ui/gameSession.ts
+M	src/ui/provincePanel.ts
+M	src/ui/resourceBar.ts
+A	src/ui/richTooltip.css
+A	src/ui/richTooltip.ts
+M	src/ui/styles.css
+A	tests/game/breakdown.test.ts
+M	tests/game/century.test.ts
+M	tests/game/choices.test.ts
+M	tests/game/economy.test.ts
+M	tests/game/finds.test.ts
+M	tests/game/goals.test.ts
+M	tests/game/save.test.ts
+M	tests/render/assets.test.ts
+M	tests/ui/choiceModal.test.ts
+M	tests/ui/eventFeed.test.ts
+M	tests/ui/provincePanel.test.ts
+M	tests/ui/resourceBar.test.ts
+A	tests/ui/richTooltip.test.ts
+M	tests/ui/seasonFood.test.ts
+M	tests/ui/wayModel.test.ts
+commit 3ad5c969a345efd6262bb84e195815987ba7fe61 style(ui): интерфейс в языке карты — тушь, пергамент, PT Serif
+
+M	assets/CREDITS.md
+A	assets/fonts/PT_Serif-Web-Bold.ttf
+A	assets/fonts/PT_Serif-Web-Regular.ttf
+A	docs/superpowers/plans/2026-12-07-stage-1-7-interface.md
+M	src/ui/choiceModal.css
+M	src/ui/eventFeed.css
+M	src/ui/goalsCard.css
+M	src/ui/provincePanel.css
+M	src/ui/resources.css
+M	src/ui/scoutPanel.css
+M	src/ui/styles.css
+M	src/ui/topbar.css
+commit eb000f0498089b3bec2b533d8543eb39de3dc523 feat: сохранение игры, старт не на островке, находки реже
+
+A	docs/screenshots/stage-1-6/five-seeds.png
+A	docs/screenshots/stage-1-6/resumed.png
+M	src/game/finds.ts
+A	src/game/save.ts
+M	src/game/start.ts
+M	src/i18n/ru.ts
+M	src/main.ts
+M	src/ui/gameSession.ts
+M	src/ui/notice.ts
+A	src/ui/saveControl.ts
+A	src/ui/saveStore.ts
+M	src/ui/styles.css
+M	tests/game/finds.test.ts
+A	tests/game/save.test.ts
+commit 8becd3bd3e0329536dae6517cf3fbe690b8f2e33 feat(ui): находки на карте, «Летопись» и окно выбора
+
+M	CLAUDE.md
+A	docs/screenshots/stage-1-6b/1-find-goals-choice.png
+A	docs/screenshots/stage-1-6b/2-strangers.png
+M	src/game/choices.ts
+M	src/i18n/ru.ts
+M	src/render/MapView.ts
+M	src/render/assets.ts
+A	src/render/findLayer.ts
+M	src/render/scoutLayer.ts
+M	src/ui/barLayout.ts
+A	src/ui/choiceModal.css
+A	src/ui/choiceModal.ts
+M	src/ui/eventFeed.ts
+A	src/ui/findModel.ts
+M	src/ui/gameSession.ts
+A	src/ui/goalsCard.css
+A	src/ui/goalsCard.ts
+M	src/ui/provincePanel.css
+M	src/ui/provincePanel.ts
+M	src/ui/tooltip.ts
+A	tests/ui/choiceModal.test.ts
+M	tests/ui/eventFeed.test.ts
+A	tests/ui/findModel.test.ts
+A	tests/ui/goalsCard.test.ts
+M	tests/ui/provincePanel.test.ts
+commit 262b965bb59fca28641e94edbafd06b3e85b197d feat(game): находки, летопись целей и события с выбором
+
+M	assets/CREDITS.md
+A	assets/icons/choice.svg
+A	assets/icons/find-amber.svg
+A	assets/icons/find-copper.svg
+A	assets/icons/find-flint.svg
+A	assets/icons/find-obsidian.svg
+A	assets/icons/find-salt.svg
+A	assets/icons/goals.svg
+A	src/game/choices.ts
+M	src/game/economy.ts
+M	src/game/events.ts
+A	src/game/finds.ts
+A	src/game/goals.ts
+M	src/i18n/ru.ts
+M	src/ui/eventFeed.ts
+M	src/ui/icons.ts
+M	tests/game/century.test.ts
+A	tests/game/choices.test.ts
+M	tests/game/economy.test.ts
+A	tests/game/finds.test.ts
+A	tests/game/goals.test.ts
+M	tests/ui/icons.test.ts
+M	tests/ui/resourceBar.test.ts
+M	tests/ui/seasonFood.test.ts
+M	tests/ui/wayModel.test.ts
+commit 939865a192e344926bf12edfa498e96ebd3f7128 docs(plan): план 1.6b «Находки, цели, выборы»
+
+A	docs/superpowers/plans/2026-12-07-stage-1-6b-finds-goals-events.md
+commit 18f59e62c46bf7b96125cc9cfbd7a431cd54ebb3 feat(ui): выбор промысла, график сезонов и прогноз еды
+
+M	CLAUDE.md
+A	docs/screenshots/stage-1-6a/1-way-panel.png
+A	docs/screenshots/stage-1-6a/2-explored-calm.png
+M	src/i18n/ru.ts
+M	src/ui/gameSession.ts
+M	src/ui/provincePanel.css
+M	src/ui/provincePanel.ts
+M	src/ui/resourceBar.ts
+M	src/ui/resources.css
+A	src/ui/wayModel.ts
+M	tests/ui/provincePanel.test.ts
+M	tests/ui/seasonFood.test.ts
+A	tests/ui/wayModel.test.ts
+commit 78c01ffafd41ef62c19c56084b78f91be991cf74 feat(game): живая экономика — меньше людей, промыслы по сезонам, порча
+
+M	assets/CREDITS.md
+A	assets/icons/way-fields.svg
+A	assets/icons/way-fish.svg
+A	assets/icons/way-forage.svg
+A	assets/icons/way-herds.svg
+M	src/content/biomes/types.ts
+M	src/content/packs/base/biomes.ts
+M	src/content/packs/base/fantasyBiomes.ts
+M	src/content/registry.ts
+M	src/game/economy.ts
+M	src/game/scouts.ts
+M	src/game/seasons.ts
+M	src/game/settlers.ts
+M	src/game/visibility.ts
+A	src/game/ways.ts
+M	src/i18n/ru.ts
+M	src/render/fogLayer.ts
+M	src/render/mapShader.ts
+M	src/render/shaders/fog.ts
+M	src/ui/icons.ts
+M	src/ui/resourceBar.ts
+M	src/ui/tooltip.ts
+M	tests/content/registry.test.ts
+M	tests/game/buildings.test.ts
+A	tests/game/century.test.ts
+M	tests/game/economy.test.ts
+M	tests/game/events.test.ts
+M	tests/game/scouts.test.ts
+M	tests/game/seasons.test.ts
+M	tests/game/settlers.test.ts
+M	tests/game/start.test.ts
+M	tests/ui/icons.test.ts
+M	tests/ui/provincePanel.test.ts
+M	tests/ui/resourceBar.test.ts
+M	tests/ui/scoutPanel.test.ts
+M	tests/ui/seasonFood.test.ts
+commit bbfa9393ee63a4918d864d64c43cedb0a1110644 docs(plan): план 1.6a «Живая экономика»
+
+A	docs/superpowers/plans/2026-12-07-stage-1-6a-living-economy.md
+commit 795f36ef8be53b1f1a5d536719321bfbf2270904 feat(ui): переселенцы на карте, власть вождя и список провинций
+
+M	CLAUDE.md
+A	docs/screenshots/stage-1-5/1-choose-land.png
+A	docs/screenshots/stage-1-5/2-settlers-walking.png
+A	docs/screenshots/stage-1-5/3-new-village.png
+A	docs/screenshots/stage-1-5/4-province-list.png
+M	src/i18n/ru.ts
+M	src/render/MapView.ts
+M	src/render/scoutLayer.ts
+M	src/ui/gameSession.ts
+M	src/ui/provincePanel.css
+M	src/ui/provincePanel.ts
+M	src/ui/resourceBar.ts
+M	src/ui/resources.css
+M	src/ui/scoutControl.ts
+A	src/ui/settlerControl.ts
+M	src/ui/tooltip.ts
+M	tests/ui/resourceBar.test.ts
+M	tests/ui/scoutPanel.test.ts
+M	tests/ui/seasonFood.test.ts
+A	tests/ui/settlerControl.test.ts
+commit b8000bc5563359beef289fca79386613d82a88d9 feat(game): власть вождя и переселенцы
+
+M	assets/CREDITS.md
+A	assets/icons/authority.svg
+A	assets/icons/settlers.svg
+M	src/game/economy.ts
+M	src/game/events.ts
+A	src/game/settlers.ts
+M	src/i18n/ru.ts
+M	src/ui/eventFeed.ts
+M	src/ui/icons.ts
+M	tests/game/economy.test.ts
+A	tests/game/settlers.test.ts
+M	tests/ui/icons.test.ts
+M	tests/ui/resourceBar.test.ts
+M	tests/ui/seasonFood.test.ts
+commit b95c5e0b61a5528da79c37f22c6c5f4cc6f02e51 docs: план 1.5 и сводка мозгового штурма
+
+A	docs/feedback/2026-12-07-brainstorm-summary.md
+A	docs/superpowers/plans/2026-12-07-stage-1-5-expansion.md
+commit f999953387ffdaaca66aea1b4e2835259311382e feat(ui): разведчики на карте, панель разведки и приглушённый туман
+
+M	assets/icons/scout.svg
+A	docs/screenshots/stage-1-4/1-lead-preview.png
+A	docs/screenshots/stage-1-4/2-arrived.png
+A	docs/screenshots/stage-1-4/3-auto-explored.png
+M	src/i18n/ru.ts
+M	src/render/MapView.ts
+M	src/render/assets.ts
+M	src/render/fogFade.ts
+M	src/render/mapInput.ts
+A	src/render/scoutLayer.ts
+M	src/ui/eventFeed.ts
+M	src/ui/gameSession.ts
+M	src/ui/provincePanel.css
+M	src/ui/provincePanel.ts
+A	src/ui/scoutControl.ts
+A	src/ui/scoutPanel.css
+A	src/ui/scoutPanel.ts
+M	tests/render/fogFade.test.ts
+A	tests/ui/scoutControl.test.ts
+A	tests/ui/scoutPanel.test.ts
+commit 344c850a36be67ab2bb43ab8a00855483951d451 feat(game): логика разведчиков и три состояния тумана
+
+M	assets/CREDITS.md
+A	assets/icons/explore.svg
+A	assets/icons/scout.svg
+M	src/content/biomes/types.ts
+M	src/content/packs/base/biomes.ts
+M	src/content/packs/base/fantasyBiomes.ts
+M	src/content/registry.ts
+M	src/game/economy.ts
+M	src/game/events.ts
+A	src/game/scouts.ts
+M	src/game/visibility.ts
+M	src/i18n/ru.ts
+M	src/ui/eventFeed.ts
+M	src/ui/icons.ts
+M	tests/game/buildings.test.ts
+M	tests/game/economy.test.ts
+M	tests/game/events.test.ts
+A	tests/game/scouts.test.ts
+M	tests/ui/icons.test.ts
+M	tests/ui/provincePanel.test.ts
+commit e9a340eb007ed8736c20ace55f08f31826557d66 docs(plan): план этапа 1.4 «Разведка»
+
+A	docs/superpowers/plans/2026-12-07-stage-1-4-scouting.md
+commit 41530ba9d65857848cadb6044255d19f0439921c refactor(render): ввод мыши вынесен из MapView в MapInput
+
+M	src/render/MapView.ts
+A	src/render/mapInput.ts
+commit 6ed02abf0299262ed6dbfa9a4d2d5c170a36f9c2 fix(ui): полоса времени уходит вниз, только когда тесно
+
+A	src/ui/barLayout.ts
+M	src/ui/gameSession.ts
+M	src/ui/resourceBar.ts
+M	src/ui/resources.css
+M	src/ui/topBar.ts
+M	src/ui/topbar.css
+A	tests/ui/barLayout.test.ts
+commit 7a952a523ac8dd5737145bea82b8d3e5cf0cdfe3 docs: состояние после 1.2 и 1.3
+
+M	CLAUDE.md
+commit a6eb977f1de88111539a65b2be6d067d847beb28 feat(ui): иконки Phosphor в панелях, меню и ленте событий
+
+M	src/ui/buildMenu.ts
+M	src/ui/eventFeed.css
+M	src/ui/eventFeed.ts
+A	src/ui/icons.css
+A	src/ui/icons.ts
+M	src/ui/provincePanel.css
+M	src/ui/provincePanel.ts
+M	src/ui/resourceBar.ts
+M	src/ui/resources.css
+M	src/ui/topBar.ts
+M	src/ui/topbar.css
+M	tests/ui/buildMenu.test.ts
+M	tests/ui/eventFeed.test.ts
+A	tests/ui/icons.test.ts
+M	tests/ui/seasonFood.test.ts
+M	tests/ui/topBar.test.ts
+commit e150af022c768b1c17085c24b7877b7f3fb55eb8 assets: иконки Phosphor (duotone, MIT) вместо game-icons
+
+M	assets/CREDITS.md
+M	assets/icons/autumn.svg
+M	assets/icons/built.svg
+M	assets/icons/disease.svg
+M	assets/icons/famine.svg
+M	assets/icons/farm.svg
+M	assets/icons/food.svg
+M	assets/icons/granary.svg
+M	assets/icons/hourglass.svg
+M	assets/icons/housing.svg
+M	assets/icons/population.svg
+M	assets/icons/quarry.svg
+M	assets/icons/sawmill.svg
+M	assets/icons/spring.svg
+M	assets/icons/stone.svg
+M	assets/icons/summer.svg
+M	assets/icons/town.svg
+M	assets/icons/winter.svg
+M	assets/icons/wood.svg
+commit 618ef81dcd9356c5a59d1e864fd63dfad5c19c19 assets: иконки интерфейса из game-icons.net (CC BY 3.0)
+
+M	assets/CREDITS.md
+A	assets/icons/autumn.svg
+A	assets/icons/built.svg
+A	assets/icons/disease.svg
+A	assets/icons/famine.svg
+A	assets/icons/farm.svg
+A	assets/icons/food.svg
+A	assets/icons/granary.svg
+A	assets/icons/hourglass.svg
+A	assets/icons/housing.svg
+A	assets/icons/population.svg
+A	assets/icons/quarry.svg
+A	assets/icons/sawmill.svg
+A	assets/icons/spring.svg
+A	assets/icons/stone.svg
+A	assets/icons/summer.svg
+A	assets/icons/town.svg
+A	assets/icons/winter.svg
+A	assets/icons/wood.svg
+commit 5d91006945535fe36219b96f96ad695a5aee77a5 feat(ui): меню построек, лента событий, склад дерева и камня
+
+M	src/game/economy.ts
+M	src/i18n/ru.ts
+A	src/ui/buildMenu.ts
+A	src/ui/eventFeed.css
+A	src/ui/eventFeed.ts
+M	src/ui/gameSession.ts
+M	src/ui/provincePanel.css
+M	src/ui/provincePanel.ts
+M	src/ui/resourceBar.ts
+A	tests/ui/buildMenu.test.ts
+A	tests/ui/eventFeed.test.ts
+M	tests/ui/resourceBar.test.ts
+A	tests/ui/seasonFood.test.ts
+commit d7203b056aab8d343cc08459a99d90b9511e752c feat(game): сезоны, постройки, болезни и события
+
+M	src/game/README.md
+A	src/game/buildings.ts
+M	src/game/calendar.ts
+M	src/game/economy.ts
+A	src/game/events.ts
+A	src/game/seasons.ts
+A	tests/game/buildings.test.ts
+M	tests/game/economy.test.ts
+A	tests/game/events.test.ts
+A	tests/game/seasons.test.ts
+M	tests/ui/provincePanel.test.ts
+M	tests/ui/resourceBar.test.ts
+commit 345e03e9bbbd6922d3cf169c45de25785ba3874c feat(render): зима на карте — снег на севере и в горах, холодный оттенок
+
+M	src/game/calendar.ts
+M	src/render/MapView.ts
+M	src/render/mapShader.ts
+M	src/render/mapShaderSetup.ts
+M	src/ui/gameSession.ts
+M	tests/game/calendar.test.ts
+commit 229ac5744189ac730b3f3ca59c440a457a4488e0 docs: план подэтапа 1.3 — постройки, сезоны, угрозы
+
+A	docs/superpowers/plans/2026-12-07-stage-1-3-buildings.md
+commit c1d0cccb1b1a0818b641719461c346d75e316409 feat(render): значки поселений на карте и полоса цвета страны у границы
+
+A	assets/sprites/town-1.svg
+A	assets/sprites/town-2.svg
+A	assets/sprites/town-3.svg
+M	src/render/MapView.ts
+M	src/render/assets.ts
+M	src/render/mapShader.ts
+A	src/render/mapShaderSetup.ts
+M	src/render/shaders/fog.ts
+A	src/render/townLayer.ts
+M	src/ui/gameSession.ts
+M	src/ui/tooltip.ts
+A	tests/render/townLayer.test.ts
+commit 400ec3263238dfcd295ca01e601e1106375ffb01 feat(ui): полоса ресурсов, панель провинции по клику, названия провинций
+
+A	src/game/names.ts
+M	src/i18n/ru.ts
+M	src/main.ts
+M	src/render/MapView.ts
+M	src/ui/gameSession.ts
+M	src/ui/hotkeys.ts
+A	src/ui/provincePanel.css
+A	src/ui/provincePanel.ts
+A	src/ui/resourceBar.ts
+A	src/ui/resources.css
+M	src/ui/styles.css
+A	tests/game/names.test.ts
+A	tests/ui/provincePanel.test.ts
+A	tests/ui/resourceBar.test.ts
+commit 28fe38d3853cf526e2a7a93263dbbb77e59e1703 feat(game): экономика поселения — люди, еда, дерево, камень
+
+A	docs/superpowers/plans/2026-12-07-stage-1-2-settlement.md
+M	src/content/biomes/types.ts
+M	src/content/packs/base/biomes.ts
+M	src/content/packs/base/fantasyBiomes.ts
+M	src/content/registry.ts
+M	src/game/README.md
+A	src/game/economy.ts
+A	tests/game/economy.test.ts
+commit df497d56bb0554624081f414f7342f797add6e25 docs: подэтап 1.1 влит в main, дальше 1.2
+
+M	CLAUDE.md
+commit 0385e451ba2fc0745e1f65c9ff53af2924003c22 style(ui): новая панель времени — дата в две строки, прогресс года, шкала скорости
+
+M	src/game/calendar.ts
+M	src/i18n/ru.ts
+M	src/ui/topBar.ts
+M	src/ui/topbar.css
+M	tests/ui/topBar.test.ts
+commit bb551cdee7ee7034232cb43512bd500601b76a25 fix(render): карта всегда заполняет экран, без тёмной полосы у края
+
+M	src/render/camera.ts
+M	tests/render/camera.test.ts
+commit 863b59d3581d4ba3e9dd480181a4b1bf0ec2ca98 perf(worker): рельеф запекается параллельно генерации
+
+M	src/render/bakeWorld.ts
+M	src/worker/genWorker.ts
+M	src/worker/protocol.ts
+M	src/worker/surfaceWorker.ts
+commit 9a748cd620882ca7879b7f8f6c56fc4bacf0ae1f perf(sim): быстрее разметка областей и реки, мир тот же
+
+M	src/sim/geom/label.ts
+M	src/sim/world/minHeap.ts
+M	src/sim/world/rivers.ts
+commit a9f85505527e1fa1190b09ad8a5c3d96b47f0e5c fix(ui): без облёта камеры на старте
+
+M	docs/superpowers/specs/2026-11-16-settlement-strategy-design.md
+M	src/ui/gameSession.ts
+commit b9aba1d136671b7f17d9ef87902a5d6e82719f20 perf(render): туман без тормозов — поле видимости в маленькой текстуре
+
+M	src/main.ts
+M	src/render/MapView.ts
+M	src/render/fogLayer.ts
+M	src/render/mapShader.ts
+M	src/render/shaders/fog.ts
+A	tests/render/fogField.test.ts
+commit 86e77e7c176bec08dadc69c6ec4e1a238e5a13a0 Revert "feat(render): своя земля с лёгким оттенком цвета игрока"
+
+M	src/render/mapShader.ts
+commit fd1bbc214de6d56edcbf2a624608ace9fba2a420 Revert "style(render): своя земля — яркие цвета и мягкая полоса у границы"
+
+M	src/render/mapShader.ts
+commit a1fbe3225a70d69c8dc95582425dedbfcbb8442e style(render): своя земля — яркие цвета и мягкая полоса у границы
+
+M	src/render/mapShader.ts
+commit e64099235f4c67eabb81917248ef12d280adb168 feat(render): своя земля с лёгким оттенком цвета игрока
+
+M	src/render/mapShader.ts
+commit d4d4fb31b216953dbd66918e3e7ee47aab4fdefd fix(game): старт с запасом суши и кадр только по суше
+
+M	src/game/start.ts
+M	src/render/startView.ts
+M	tests/game/start.test.ts
+M	tests/render/startView.test.ts
+commit 17f80e6df8ce494c26f30fe366713a59d8212a06 fix(game): тесты выбора стартовой группы и чистка
+
+M	docs/architecture.md
+M	src/game/start.ts
+M	src/ui/gameSession.ts
+M	tests/game/start.test.ts
+M	tests/render/startView.test.ts
+commit dbf567f23c875fafbb1a423441876f504a24e915 fix(render): старые текстуры мира уничтожаются после переключения фильтра рек
+
+M	src/render/MapView.ts
+commit 4b56e1196b39a5c2c071320383839b54cc84f642 feat(game): старт с группой из трёх соседних провинций
+
+M	src/game/start.ts
+M	src/game/visibility.ts
+M	src/render/MapView.ts
+M	src/render/startView.ts
+M	src/ui/gameSession.ts
+M	tests/game/start.test.ts
+M	tests/game/visibility.test.ts
+M	tests/render/startView.test.ts
+commit f5d1eeb647eef6d07d105550da3c4a01c85508d2 docs: старт с 2–3 провинций и промпт следующей сессии
+
+M	CLAUDE.md
+M	docs/superpowers/specs/2026-11-16-settlement-strategy-design.md
+A	docs/tasks/next-session-1-1-fixes.md
+commit 3aaf6f6aba51f864ae9ae813d7d9e7c63e9e3705 docs: отчёт автору по подэтапу 1.1
+
+A	docs/screenshots/stage-1-1/REPORT.md
+commit d5ae1af066abfb093b34db067a9c5b9e4e23ce44 docs: итоги подэтапа 1.1, скриншоты и решения
+
+M	CLAUDE.md
+M	docs/architecture.md
+A	docs/screenshots/stage-1-1/README.md
+A	docs/screenshots/stage-1-1/nofog-vs-fog-1-fog.jpg
+A	docs/screenshots/stage-1-1/nofog-vs-fog-1-nofog.jpg
+A	docs/screenshots/stage-1-1/nofog-vs-fog-worldbox-fog.jpg
+A	docs/screenshots/stage-1-1/nofog-vs-fog-worldbox-nofog.jpg
+D	docs/screenshots/stage-1-1/tooltip-fog.jpg
+D	docs/screenshots/stage-1-1/topbar-new.jpg
+D	docs/screenshots/stage-1-1/topbar-paused.jpg
+D	docs/screenshots/stage-1-1/topbar-running.jpg
+A	docs/screenshots/stage-1-1/ui-debug.jpg
+A	docs/screenshots/stage-1-1/ui-loading.jpg
+A	docs/screenshots/stage-1-1/ui-paused.jpg
+A	docs/screenshots/stage-1-1/ui-running.jpg
+A	docs/screenshots/stage-1-1/ui-start.jpg
+A	docs/screenshots/stage-1-1/ui-tooltip-fog.jpg
+A	docs/superpowers/stage-1-1-decisions.md
+M	src/game/README.md
+commit 2636826067be91d77729ef20de4b349da974c7f6 fix(ui): столбики скорости снова тонкие
+
+M	src/ui/topbar.css
+commit c544a5238c5ace9065234e03e0b0bb580470dce3 style(ui): крупнее зона клика у скоростей, стили по файлам
+
+M	src/main.ts
+M	src/ui/styles.css
+A	src/ui/topbar.css
+commit ddea937fec791e09c8bd164b204ac814002df48d style(ui): единый современный стиль интерфейса
+
+M	src/ui/errorScreen.ts
+M	src/ui/styles.css
+commit 58ec9cc517eff163b07e4e5ce52278ea77b4993f docs: снимок новой верхней полосы
+
+A	docs/screenshots/stage-1-1/topbar-new.jpg
+commit 66df6b95f94334b642b2ce99a992de0ce8863992 fix(render): туман видит соседние озёра и море до самого берега
+
+M	src/render/MapView.ts
+M	src/render/fogLayer.ts
+M	src/render/mapShader.ts
+M	src/render/shaders/fog.ts
+commit c73d3de85844dc694b7477942f89f106c023365e style(ui): верхняя плашка — тонкая полоса у края экрана
+
+M	src/ui/gameSession.ts
+M	src/ui/styles.css
+M	src/ui/topBar.ts
+commit 03aecf5ef1ac319b2c47df5c9b0ee660741b491c test: полёт камеры в своём файле, тесты на половине ядер
+
+M	src/i18n/ru.ts
+A	tests/render/cameraFlight.test.ts
+M	tests/render/fogFade.test.ts
+M	vite.config.ts
+commit c646316de8adfd6cbc709c403429225480a735c7 fix(ui): галочка тумана не глотает клавиши, подсказка по isVisible
+
+M	src/game/visibility.ts
+M	src/ui/hotkeys.ts
+M	src/ui/tooltip.ts
+M	tests/game/visibility.test.ts
+M	tests/ui/hotkeys.test.ts
+commit 193eb77fad0372553d24cc1f7e203d8c57e26c0e fix(render): подсветка под курсором не просвечивает сквозь туман
+
+M	docs/screenshots/stage-1-1/tooltip-fog.jpg
+M	docs/screenshots/stage-1-1/topbar-paused.jpg
+M	docs/screenshots/stage-1-1/topbar-running.jpg
+M	src/render/mapShader.ts
+commit f67627ed0ad5efb8e9537ecc62d7424b4017202b feat(ui): верхняя панель с датой, скорости и клавиши
+
+A	docs/screenshots/stage-1-1/tooltip-fog.jpg
+A	docs/screenshots/stage-1-1/topbar-paused.jpg
+A	docs/screenshots/stage-1-1/topbar-running.jpg
+M	src/i18n/ru.ts
+M	src/main.ts
+M	src/ui/debugPanel.ts
+A	src/ui/gameSession.ts
+M	src/ui/hotkeys.ts
+M	src/ui/styles.css
+M	src/ui/tooltip.ts
+A	src/ui/topBar.ts
+M	tests/ui/hotkeys.test.ts
+M	tests/ui/tooltip.test.ts
+A	tests/ui/topBar.test.ts
+commit 732a24a04c9c80b7bc0554bb4c57a302d392196d fix(render): новый мир отменяет облёт камеры
+
+M	src/render/MapView.ts
+M	src/render/camera.ts
+A	tests/render/startView.test.ts
+commit 981dc8942c963dde3718fb0ae8a139e844631370 feat(render): облёт камеры к старту и плавное проявление тумана
+
+A	docs/screenshots/stage-1-1/fly-end.jpg
+A	docs/screenshots/stage-1-1/fly-start.jpg
+M	src/render/MapView.ts
+A	src/render/cameraFlight.ts
+A	src/render/fogFade.ts
+M	src/render/fogLayer.ts
+A	src/render/startView.ts
+A	tests/render/fogFade.test.ts
+commit c570608ae4de9254b49f74544fdc0ad0e6776db0 fix(render): туман без светлых каёмок у берегов
+
+M	docs/screenshots/stage-1-1/after-seed-1-fog-edge-coast.jpg
+M	docs/screenshots/stage-1-1/after-seed-1-overview.jpg
+M	docs/screenshots/stage-1-1/after-seed-1-provinces-mode.jpg
+M	docs/screenshots/stage-1-1/after-seed-1-start-close.jpg
+M	docs/screenshots/stage-1-1/after-seed-1-start-mid.jpg
+M	docs/screenshots/stage-1-1/after-worldbox-overview.jpg
+M	docs/screenshots/stage-1-1/after-worldbox-provinces-mode.jpg
+M	docs/screenshots/stage-1-1/after-worldbox-start-close.jpg
+M	docs/screenshots/stage-1-1/after-worldbox-start-mid.jpg
+M	src/render/fogLayer.ts
+M	src/render/shaders/fog.ts
+commit 99c53ae9e52225c03b004c6cbed0dada018a9389 feat(render): туман войны и граница своей провинции
+
+A	docs/screenshots/stage-1-1/after-seed-1-fog-edge-coast.jpg
+A	docs/screenshots/stage-1-1/after-seed-1-overview.jpg
+A	docs/screenshots/stage-1-1/after-seed-1-provinces-mode.jpg
+A	docs/screenshots/stage-1-1/after-seed-1-start-close.jpg
+A	docs/screenshots/stage-1-1/after-seed-1-start-mid.jpg
+A	docs/screenshots/stage-1-1/after-worldbox-overview.jpg
+A	docs/screenshots/stage-1-1/after-worldbox-provinces-mode.jpg
+A	docs/screenshots/stage-1-1/after-worldbox-start-close.jpg
+A	docs/screenshots/stage-1-1/after-worldbox-start-mid.jpg
+A	docs/screenshots/stage-1-1/before-seed-1-overview.jpg
+A	docs/screenshots/stage-1-1/before-seed-1-start-close.jpg
+A	docs/screenshots/stage-1-1/before-seed-1-start-mid.jpg
+A	docs/screenshots/stage-1-1/before-worldbox-overview.jpg
+A	docs/screenshots/stage-1-1/before-worldbox-start-close.jpg
+A	docs/screenshots/stage-1-1/before-worldbox-start-mid.jpg
+M	src/render/MapView.ts
+A	src/render/fogLayer.ts
+A	src/render/gpuBench.ts
+M	src/render/mapShader.ts
+M	src/render/palette.ts
+A	src/render/provinceState.ts
+A	src/render/shaders/fog.ts
+M	src/render/shaders/softProvince.ts
+A	tests/render/provinceState.test.ts
+commit be369140cb6268687efb5850a65def2773b93dd2 test: тайм-аут тестов и честная проверка детерминизма старта
+
+M	tests/game/start.test.ts
+M	vite.config.ts
+commit 1957bce559ec81a02dd3f518fd8c836dca2c7e62 feat(game): стартовая провинция и видимость
+
+M	src/content/biomes/types.ts
+M	src/content/packs/base/biomes.ts
+M	src/content/packs/base/fantasyBiomes.ts
+A	src/game/start.ts
+A	src/game/visibility.ts
+M	src/i18n/ru.ts
+A	tests/game/start.test.ts
+A	tests/game/visibility.test.ts
+commit 0a6773227f342ff34da815945adaa03a9215aa12 feat(game): календарь и игровые часы
+
+A	src/game/calendar.ts
+A	src/game/clock.ts
+M	src/i18n/ru.ts
+A	tests/game/calendar.test.ts
+A	tests/game/clock.test.ts
+commit c9ca6d921da4b04332a62217531124752bf84c86 docs: договорённости и план подэтапа 1.1 (время, старт, туман)
+
+M	CLAUDE.md
+A	docs/superpowers/plans/2026-11-20-stage-1-1-time-fog.md
+M	docs/superpowers/specs/2026-11-16-settlement-strategy-design.md
+commit e4c81d52a9d778ec981d5be32f3764de20a2df8b docs: граф кода строится от корня проекта
+
+M	CLAUDE.md
+commit 1cc9b78d3030f2c9eb7afd7d73be87f4c2db8645 docs: правило сначала смотреть в граф кода
+
+M	CLAUDE.md
+commit 7b91e112d7f57921b81f1f319746f496b3e0e920 docs: ветка этапа 1 влита в main, граф кода собран
+
+M	.gitignore
+M	CLAUDE.md
+commit 882103b8deccdb513837692316364ef12081caae docs: дорожная карта по вехам и подэтапам
+
+M	CLAUDE.md
+M	docs/architecture.md
+M	docs/superpowers/specs/2026-11-16-settlement-strategy-design.md
+commit 3aa657f36d369f6918f2ff87fa398035fd2b1192 ci: новые версии шагов checkout и setup-node; правило про внешние модели
+
+M	.github/workflows/ci.yml
+M	CLAUDE.md
+commit b7edc26b9254345b9ccc1cd27468857479bbca76 ci: проверка линта, типов, тестов и сборки на github
+
+A	.github/workflows/ci.yml
+commit 6dc23439dcba2be3021e342b8f732bde3b519332 build: тесты отдают ход циклу событий после каждого теста
+
+A	tests/setup.ts
+M	vite.config.ts
+commit ff3ec77145a595944ffeb9c7a3d8754853b33734 docs: шаг 1 закрыт, решения перенесены в журнал этапа 1
+
+M	CLAUDE.md
+M	docs/superpowers/stage-1-decisions.md
+commit 1a610823b9ca8a322a674302fbb59dc89fbcca44 docs: отчёты отмечают исправленные находки
+
+M	docs/reports/arena-translate-review.md
+M	docs/reports/deepseek-review.md
+M	docs/reports/docs-audit.md
+M	docs/reports/project-status.md
+commit 2586e01b60c08875a31db9634ad58d2bb691d32f refactor(render): общий waterKind, один набор слотов атласа, без мёртвого кода
+
+M	src/content/biomes/types.ts
+M	src/content/registry.ts
+M	src/render/assets.ts
+M	src/render/bake.ts
+M	src/render/biomeColors.ts
+M	src/render/provinceData.ts
+M	src/render/textures.ts
+M	tests/render/assets.test.ts
+M	tests/render/bake.test.ts
+M	tests/render/biomeColors.test.ts
+M	tests/render/provinceData.test.ts
+commit 7d5edca14a2d640640c8e01e5a160f95405fe4ef fix(i18n): CodedError перенесён в content, один путь для кодов
+
+R061	src/sim/world/errors.ts	src/content/errors.ts
+M	src/content/registry.ts
+M	src/i18n/ru.ts
+M	src/render/bake.ts
+M	src/sim/world/biomes.ts
+M	src/sim/world/generateWorld.ts
+M	src/sim/world/lakes.ts
+M	src/sim/world/provinceCleanup.ts
+M	src/sim/world/shoreline.ts
+M	src/ui/errorScreen.ts
+M	tests/ui/errorScreen.test.ts
+commit 0aded21c535c6ac38aaee1e902c5ec3485ee920e test(render): убран тавтологичный тест формулы глубины
+
+M	tests/render/seaDepth.test.ts
+commit 532c1be81b5c3b2741354c5681affcc02e70b80d fix(i18n): сообщения об ошибках через коды и ru.ts
+
+M	src/content/registry.ts
+M	src/i18n/ru.ts
+M	src/render/MapView.ts
+M	src/render/bake.ts
+M	src/sim/world/biomes.ts
+M	src/sim/world/errors.ts
+M	src/sim/world/generateWorld.ts
+M	src/sim/world/lakes.ts
+M	src/sim/world/shoreline.ts
+M	src/ui/errorScreen.ts
+M	tests/i18n.test.ts
+M	tests/sim/world/generateWorld.test.ts
+M	tests/ui/errorScreen.test.ts
+commit 4d34a9d171639b9435bedc55621a19d1ef02fff5 test(render): полоса у берега без доступа к суше остаётся своей
+
+M	src/render/bakeWorld.ts
+M	tests/render/coast.test.ts
+commit 614ad99f19502f6c840847cf1d441bfcdff46cf5 docs: полные пути к скриншотам в README этапа 1.5
+
+M	docs/screenshots/stage-1-5/README.md
+commit 04c5246591e1b4f966e05007f3736fd713aba993 refactor(render): мягкие провинции шейдера вынесены в отдельный модуль
+
+M	src/render/mapShader.ts
+A	src/render/shaders/softProvince.ts
+M	tests/render/seaDepth.test.ts
+M	tests/render/seaWaves.test.ts
+commit 632b544a88ab36fbe85b7e5f5ada58cf5f5e16ea docs: полный путь к скриншоту в README этапа 1.5
+
+M	docs/screenshots/stage-1-5/README.md
+commit ca633e751ec11a4c94e3960dafaeb2f785b58f59 fix(worker): устаревшие ответы не роняют текущий запрос
+
+M	src/worker/genClient.ts
+M	src/worker/genWorker.ts
+M	tests/worker/genClient.test.ts
+commit 18d50cbf7cfa14e31583a05b03c62470294db1eb fix(ui): сид в адресе обрезается при сборке
+
+M	src/worldUrl.ts
+M	tests/worldUrl.test.ts
+commit 403d0f9b51531b8e132e80e1f9d620d695ac058e docs: перевод комментариев, тестов и документации
+
+M	CLAUDE.md
+D	LICENSE
+M	docs/architecture.md
+M	docs/modding/biomes.md
+A	docs/reports/arena-translate-review.md
+A	docs/reports/deepseek-review.md
+A	docs/reports/docs-audit.md
+A	docs/reports/project-status.md
+M	docs/screenshots/stage-1-5/README.md
+M	docs/superpowers/plans/2026-11-16-stage-1-map.md
+M	docs/superpowers/plans/2026-11-18-stage-1-5-feedback.md
+M	docs/superpowers/specs/2026-11-16-settlement-strategy-design.md
+M	docs/superpowers/stage-1-decisions.md
+A	docs/translation-glossary.md
+M	src/content/biomes/types.ts
+M	src/content/color.ts
+M	src/content/packs/base/biomes.ts
+M	src/content/packs/base/fantasyBiomes.ts
+M	src/content/packs/base/manifest.ts
+M	src/content/registry.ts
+M	src/content/terrainLevels.ts
+M	src/main.ts
+M	src/render/MapView.ts
+M	src/render/assets.ts
+M	src/render/bake.ts
+M	src/render/bakeWorld.ts
+M	src/render/biomeColors.ts
+M	src/render/camera.ts
+M	src/render/derived.ts
+M	src/render/frameBench.ts
+M	src/render/halfFloat.ts
+M	src/render/mapModes.ts
+M	src/render/mapShader.ts
+M	src/render/palette.ts
+M	src/render/provinceData.ts
+M	src/render/riverLayer.ts
+M	src/render/seaDepth.ts
+M	src/render/seaWaves.ts
+M	src/render/softProvince.ts
+M	src/render/textures.ts
+M	src/sim/geom/blur.ts
+M	src/sim/geom/label.ts
+M	src/sim/world/adjacency.ts
+M	src/sim/world/biomes.ts
+M	src/sim/world/climate.ts
+M	src/sim/world/errors.ts
+M	src/sim/world/generateWorld.ts
+M	src/sim/world/lakes.ts
+M	src/sim/world/params.ts
+M	src/sim/world/provinceRadii.ts
+M	src/sim/world/types.ts
+M	src/sim/world/worldHash.ts
+M	src/ui/debugPanel.ts
+M	src/ui/dom.ts
+M	src/ui/errorScreen.ts
+M	src/ui/hotkeys.ts
+M	src/ui/loading.ts
+M	src/ui/notice.ts
+M	src/ui/styles.css
+M	src/ui/tooltip.ts
+M	src/worker/genClient.ts
+M	src/worker/genWorker.ts
+M	src/worker/protocol.ts
+M	src/worker/surfaceWorker.ts
+M	src/worldUrl.ts
+M	tests/content/color.test.ts
+M	tests/content/fantasy.test.ts
+M	tests/content/registry.test.ts
+M	tests/i18n-content.test.ts
+M	tests/i18n.test.ts
+M	tests/lint-rules.test.ts
+M	tests/render/assets.test.ts
+M	tests/render/bake.test.ts
+M	tests/render/biomeColors.test.ts
+M	tests/render/camera.test.ts
+M	tests/render/coast.test.ts
+M	tests/render/derived.test.ts
+M	tests/render/frameBench.test.ts
+M	tests/render/halfFloat.test.ts
+M	tests/render/mapModes.test.ts
+M	tests/render/meander.test.ts
+M	tests/render/normals.test.ts
+M	tests/render/palette.test.ts
+M	tests/render/provinceData.test.ts
+M	tests/render/riverLayer.test.ts
+M	tests/render/seaDepth.test.ts
+M	tests/render/seaWaves.test.ts
+M	tests/sim/geom/blur.test.ts
+M	tests/sim/geom/edt.test.ts
+M	tests/sim/geom/label.test.ts
+M	tests/sim/rng.test.ts
+M	tests/sim/world/adjacency.test.ts
+M	tests/sim/world/biomes.test.ts
+M	tests/sim/world/fingerprint.test.ts
+M	tests/sim/world/generateWorld.test.ts
+M	tests/sim/world/lakes.test.ts
+M	tests/sim/world/provinceMetrics.ts
+M	tests/sim/world/provinces.medium.test.ts
+M	tests/sim/world/provinces.mediumExtra.test.ts
+M	tests/sim/world/provinces.seas.test.ts
+M	tests/sim/world/provinces.small.test.ts
+M	tests/sim/world/provincesSuite.ts
+M	tests/sim/world/size.test.ts
+M	tests/sim/world/worldHash.test.ts
+M	tests/smoke.test.ts
+M	tests/ui/errorScreen.test.ts
+M	tests/ui/hotkeys.test.ts
+M	tests/ui/tooltip.test.ts
+M	tests/worker/genClient.test.ts
+M	tests/worldUrl.test.ts
+commit bd4088d33504bee21d86dc78ff5e0dc157ed0b7e chore: подтянута stage-1-map
+
+M	CLAUDE.md
+commit 8b4d00e741a4e98648192485c31c607e9bfb1723 docs: какие документы на русском, а какие на английском
+
+M	CLAUDE.md
+commit 9a2d9ba4a6db644d24bce914e86a0638a96a5ed3 docs: в ревью указан автор перевода
+
+M	docs/reports/deepseek-review.md
+commit b55930485b252dbf4deaade7e7b48c7a888d7e76 docs: отчёты учитывают удаление MIT-лицензии
+
+M	docs/reports/arena-translate-review.md
+M	docs/reports/deepseek-review.md
+M	docs/reports/project-status.md
+commit d61750cc4096c9a071274d82cc13d8d4f83758bc chore: MIT-лицензия удалена
+
+D	LICENSE
+commit 2c40cbb3655058775ad976e2c10f81f7786ab909 docs: отчёты и план следующей сессии поправлены после ревью
+
+M	CLAUDE.md
+M	docs/modding/biomes.md
+M	docs/reports/arena-translate-review.md
+M	docs/reports/deepseek-review.md
+M	docs/reports/docs-audit.md
+M	docs/reports/project-status.md
+commit 78ffa2d091af97a9630b48f92fc96431f60632d5 test: лишний async убран из тестов genClient
+
+M	tests/worker/genClient.test.ts
+commit 7b793b644adf77a596a4c3d150b0d83c0ab78b65 docs: следующая сессия начинается с разбора отчётов
+
+M	CLAUDE.md
+commit dbe63d8a3de7d2a068024efe3db67fb0f79d529a docs: ревью PR #1 от deepseek
+
+A	docs/reports/deepseek-review.md
+commit ebfca7e185190f734893c36a838d56916b9c40a9 docs: отчёт о состоянии проекта
+
+A	docs/reports/project-status.md
+commit a5d8539637755757aa1021101b2497df81c1ea88 docs: вычитка документации и глоссарий перевода
+
+A	docs/reports/docs-audit.md
+A	docs/translation-glossary.md
+commit b1cdd5099bf1fdd11b918f9a48276a4d3879372f docs: подписи к скриншотам этапа 1.5 переведены на английский
+
+M	docs/screenshots/stage-1-5/README.md
+commit a8e106e32f0cf8a1571ba3cf9e26a170903ab631 docs: журнал решений этапа 1 переведён на английский
+
+M	docs/superpowers/stage-1-decisions.md
+commit 63f5d40282e1e1c40e6833de3cb23bdf5a675d04 docs: дизайн-документ переведён на английский
+
+M	docs/superpowers/plans/2026-11-18-stage-1-5-feedback.md
+M	docs/superpowers/specs/2026-11-16-settlement-strategy-design.md
+commit 8a2ba2262b21f9ec7e8181ab91a3f809a06744d6 docs: план этапа 1.5 переведён на английский
+
+M	docs/superpowers/plans/2026-11-18-stage-1-5-feedback.md
+commit e9c2d97b65deab98e20b4d1a722afbb3e043c30c docs: план этапа 1 переведён на английский
+
+M	docs/superpowers/plans/2026-11-16-stage-1-map.md
+commit 4fa799b45f04df59c90193d71e14e2c958e305f8 docs: гайд по биомам переведён на английский
+
+M	docs/modding/biomes.md
+commit 3d044aa351388e31eaea7744c6f0f85de016377d docs: архитектура переведена на английский
+
+M	docs/architecture.md
+commit db513d2c4dba8e165cf5c9b91f04fff43a931ef0 refactor: комментарии в коде переведены на английский
+
+A	docs/reports/arena-translate-review.md
+M	src/content/biomes/types.ts
+M	src/content/color.ts
+M	src/content/packs/base/biomes.ts
+M	src/content/packs/base/fantasyBiomes.ts
+M	src/content/packs/base/manifest.ts
+M	src/content/registry.ts
+M	src/content/terrainLevels.ts
+M	src/main.ts
+M	src/render/MapView.ts
+M	src/render/assets.ts
+M	src/render/bake.ts
+M	src/render/bakeWorld.ts
+M	src/render/biomeColors.ts
+M	src/render/camera.ts
+M	src/render/derived.ts
+M	src/render/frameBench.ts
+M	src/render/halfFloat.ts
+M	src/render/mapModes.ts
+M	src/render/mapShader.ts
+M	src/render/palette.ts
+M	src/render/provinceData.ts
+M	src/render/riverLayer.ts
+M	src/render/seaDepth.ts
+M	src/render/seaWaves.ts
+M	src/render/softProvince.ts
+M	src/render/textures.ts
+M	src/sim/geom/blur.ts
+M	src/sim/geom/label.ts
+M	src/sim/world/adjacency.ts
+M	src/sim/world/biomes.ts
+M	src/sim/world/climate.ts
+M	src/sim/world/errors.ts
+M	src/sim/world/generateWorld.ts
+M	src/sim/world/lakes.ts
+M	src/sim/world/params.ts
+M	src/sim/world/provinceRadii.ts
+M	src/sim/world/types.ts
+M	src/sim/world/worldHash.ts
+M	src/ui/debugPanel.ts
+M	src/ui/dom.ts
+M	src/ui/errorScreen.ts
+M	src/ui/hotkeys.ts
+M	src/ui/loading.ts
+M	src/ui/notice.ts
+M	src/ui/styles.css
+M	src/ui/tooltip.ts
+M	src/worker/genClient.ts
+M	src/worker/genWorker.ts
+M	src/worker/protocol.ts
+M	src/worker/surfaceWorker.ts
+M	src/worldUrl.ts
+M	tests/content/color.test.ts
+M	tests/content/fantasy.test.ts
+M	tests/content/registry.test.ts
+M	tests/i18n-content.test.ts
+M	tests/i18n.test.ts
+M	tests/lint-rules.test.ts
+M	tests/render/assets.test.ts
+M	tests/render/bake.test.ts
+M	tests/render/biomeColors.test.ts
+M	tests/render/camera.test.ts
+M	tests/render/coast.test.ts
+M	tests/render/derived.test.ts
+M	tests/render/frameBench.test.ts
+M	tests/render/halfFloat.test.ts
+M	tests/render/mapModes.test.ts
+M	tests/render/meander.test.ts
+M	tests/render/normals.test.ts
+M	tests/render/palette.test.ts
+M	tests/render/provinceData.test.ts
+M	tests/render/riverLayer.test.ts
+M	tests/render/seaDepth.test.ts
+M	tests/render/seaWaves.test.ts
+M	tests/sim/geom/blur.test.ts
+M	tests/sim/geom/edt.test.ts
+M	tests/sim/geom/label.test.ts
+M	tests/sim/rng.test.ts
+M	tests/sim/world/adjacency.test.ts
+M	tests/sim/world/biomes.test.ts
+M	tests/sim/world/fingerprint.test.ts
+M	tests/sim/world/generateWorld.test.ts
+M	tests/sim/world/lakes.test.ts
+M	tests/sim/world/provinceMetrics.ts
+M	tests/sim/world/provinces.medium.test.ts
+M	tests/sim/world/provinces.mediumExtra.test.ts
+M	tests/sim/world/provinces.seas.test.ts
+M	tests/sim/world/provinces.small.test.ts
+M	tests/sim/world/provincesSuite.ts
+M	tests/sim/world/size.test.ts
+M	tests/sim/world/worldHash.test.ts
+M	tests/smoke.test.ts
+M	tests/ui/errorScreen.test.ts
+M	tests/ui/hotkeys.test.ts
+M	tests/ui/tooltip.test.ts
+M	tests/worker/genClient.test.ts
+M	tests/worldUrl.test.ts
+commit e07d4541afd0dd64c25cdf7f9d3fdb651b9de225 docs: соавтор коммита — та модель, что его сделала; тело коммита на английском
+
+M	CLAUDE.md
+M	docs/commit-rules.md
+commit ba010419ac111f3e629f6b76ed6d1e2c3ba3345c docs: CLAUDE.md на английском и короче, чек-лист вида и правила коммитов вынесены
+
+M	CLAUDE.md
+A	docs/commit-rules.md
+A	docs/visual-checklist.md
+commit 79c6043c51b7694b4c906757fe01d4e9df394295 docs: порядок работы через агентов в CLAUDE.md
+
+M	CLAUDE.md
+commit ee5011640ba111f2048d1f62096315f0b25c2d1e docs: где мы сейчас и план следующей сессии в CLAUDE.md
+
+M	CLAUDE.md
+commit c66f880c8f2c7d92c454b923a1985c224c2784bd docs: скриншоты и решения этапа 1.5
+
+A	docs/screenshots/stage-1-5/README.md
+A	docs/screenshots/stage-1-5/beta-7-fantasy-mid.jpg
+A	docs/screenshots/stage-1-5/beta-7-fantasy-overview.jpg
+A	docs/screenshots/stage-1-5/seed-1-large-f3.jpg
+A	docs/screenshots/stage-1-5/seed-1-max-land-hover.jpg
+A	docs/screenshots/stage-1-5/seed-1-max-sea-hover.jpg
+A	docs/screenshots/stage-1-5/seed-1-mid.jpg
+A	docs/screenshots/stage-1-5/seed-1-overview.jpg
+A	docs/screenshots/stage-1-5/seed-1-provinces-mode.jpg
+A	docs/screenshots/stage-1-5/seed-1-small.jpg
+A	docs/screenshots/stage-1-5/worldbox-mid.jpg
+A	docs/screenshots/stage-1-5/worldbox-overview.jpg
+M	docs/superpowers/stage-1-decisions.md
+commit 6d865196abbbb71b6f63a6e76c6ce6f5055d3fa4 docs: время генерации по замерам, риски редактора и игровой логики
+
+M	CLAUDE.md
+M	docs/architecture.md
+commit e3f8d99ab9d07f5a6888a9d3797a5df1e7f115cd refactor: передача текстур рельефа и отпечаток без повторов
+
+M	src/worker/protocol.ts
+M	tests/sim/world/fingerprint.test.ts
+M	tests/worker/genClient.test.ts
+commit 8a3dd25128b7836fc8effb60a3e8faff93d034bf perf(render): шейдер не считает сушу на воде, озеро берёт из карты владельцев воды
+
+M	src/render/MapView.ts
+M	src/render/bake.ts
+M	src/render/bakeWorld.ts
+M	src/render/derived.ts
+M	src/render/mapShader.ts
+M	src/render/textures.ts
+M	tests/render/bake.test.ts
+M	tests/render/derived.test.ts
+M	tests/sim/world/fingerprint.test.ts
+commit a3f8acc3bedbb3e588268f5c499ae086079617bf test(sim): тесты провинций разнесены по четырём файлам
+
+A	tests/sim/world/provinces.medium.test.ts
+A	tests/sim/world/provinces.mediumExtra.test.ts
+A	tests/sim/world/provinces.seas.test.ts
+A	tests/sim/world/provinces.small.test.ts
+D	tests/sim/world/provinces.test.ts
+A	tests/sim/world/provincesSuite.ts
+commit 0c9c029f74ac3f5c4fc07d4542315e7b687359df fix(core): пустой packs= снова означает паки по умолчанию
+
+M	docs/modding/biomes.md
+A	src/sim/world/errors.ts
+M	src/sim/world/provinceCleanup.ts
+M	src/ui/errorScreen.ts
+M	src/worldUrl.ts
+M	tests/ui/errorScreen.test.ts
+M	tests/worldUrl.test.ts
+commit 7eb9849de930ea4fb2002c0b3e072d384753db5e fix(ui): честный замер кадра через readPixels
+
+M	src/render/MapView.ts
+commit f1148d97115cec7890b1d8505b6813a309786de1 chore: мелкие доработки ядра, воркера, адреса и тестов по итогам этапа 1
+
+M	eslint.config.js
+M	package-lock.json
+M	package.json
+M	src/sim/geom/blur.ts
+M	src/sim/rng.ts
+M	src/worker/genWorker.ts
+M	src/worldUrl.ts
+M	tests/lint-rules.test.ts
+M	tests/sim/geom/edt.test.ts
+M	tests/sim/rng.test.ts
+M	tests/sim/world/fingerprint.test.ts
+M	tests/sim/world/size.test.ts
+M	tests/sim/world/worldHash.test.ts
+M	tests/worldUrl.test.ts
+commit 3ba1245115b254c94d7e4b6b315add25595df948 chore(render): мелкие доработки отрисовки и интерфейса по итогам этапа 1
+
+M	src/i18n/ru.ts
+M	src/render/MapView.ts
+M	src/render/bakeWorld.ts
+M	src/render/mapShader.ts
+M	src/render/provinceData.ts
+M	src/render/seaDepth.ts
+M	src/render/seaWaves.ts
+M	src/sim/world/provinceCleanup.ts
+M	src/ui/debugPanel.ts
+M	src/ui/errorScreen.ts
+M	tests/render/coast.test.ts
+M	tests/render/provinceData.test.ts
+M	tests/render/seaDepth.test.ts
+M	tests/render/seaWaves.test.ts
+A	tests/ui/errorScreen.test.ts
+commit 2fcacac2db2e3cb518ce9c5d550d1f3399fdd78d fix: точнее правила детерминизма и риски этапа 2
+
+M	docs/architecture.md
+M	docs/superpowers/specs/2026-11-16-settlement-strategy-design.md
+M	eslint.config.js
+M	src/game/README.md
+M	src/sim/world/worldHash.ts
+M	tests/lint-rules.test.ts
+M	tests/sim/world/worldHash.test.ts
+commit a019b62c3f0caffcb17582410f014c14b51a0b84 feat: worldHash, правило целочисленной игровой логики, риски этапа 2
+
+M	docs/architecture.md
+M	docs/superpowers/specs/2026-11-16-settlement-strategy-design.md
+M	eslint.config.js
+A	src/game/README.md
+A	src/sim/world/worldHash.ts
+M	tests/lint-rules.test.ts
+A	tests/sim/world/worldHash.test.ts
+commit c8426d769033f60237c9abbc832ee0afb3546fa5 fix(render): мягче дымка у материков (сигма 20)
+
+M	src/render/mapShader.ts
+M	src/render/seaDepth.ts
+M	tests/sim/world/fingerprint.test.ts
+commit 9a8abd9a9c22723d504cd22f91e7ffa09f09119e feat(render): фактура волн и живее глубина моря
+
+M	src/render/mapShader.ts
+M	src/render/seaDepth.ts
+A	src/render/seaWaves.ts
+A	tests/render/seaWaves.test.ts
+M	tests/sim/world/fingerprint.test.ts
+commit bc7b6b728c7315adbcc13a173e44a5ab5a25ebf0 feat(ui): замер кадра в панели отладки
+
+M	src/i18n/ru.ts
+M	src/main.ts
+M	src/render/MapView.ts
+A	src/render/frameBench.ts
+M	src/ui/debugPanel.ts
+M	src/ui/styles.css
+A	tests/render/frameBench.test.ts
+commit 186ce038857fbd4dd9b5f0abb94f0e493b4d7a7c fix(render): реалистичная глубина моря без ореолов
+
+M	src/render/MapView.ts
+M	src/render/bakeWorld.ts
+M	src/render/mapShader.ts
+M	src/render/palette.ts
+M	src/render/seaDepth.ts
+M	src/render/textures.ts
+M	src/worker/protocol.ts
+M	tests/render/seaDepth.test.ts
+M	tests/sim/world/fingerprint.test.ts
+commit 689f901034727f2c79a4fe44932a5d07f782ae38 docs: чек-лист приёмки внешнего вида в CLAUDE.md
+
+M	CLAUDE.md
+commit f85ed0157d9c51c3792a3a0ccc508064ff628567 feat(render): реки с сужением, кромкой и устьями
+
+M	src/render/MapView.ts
+M	src/render/palette.ts
+M	src/render/riverLayer.ts
+M	tests/render/riverLayer.test.ts
+commit 40f6695e2aba9ef70c37e37e553f56fd848ef4c2 fix(render): спокойное море — отмель у берега и плавная глубина
+
+M	src/render/MapView.ts
+M	src/render/bakeWorld.ts
+M	src/render/mapShader.ts
+M	src/render/seaDepth.ts
+M	src/render/textures.ts
+M	src/worker/protocol.ts
+M	tests/render/seaDepth.test.ts
+M	tests/sim/world/fingerprint.test.ts
+M	tests/worker/genClient.test.ts
+commit 314068a3c28befea1e309787ac26f42283dca20c feat(render): глубина моря и изобаты
+
+M	src/render/mapShader.ts
+M	src/render/palette.ts
+A	src/render/seaDepth.ts
+A	tests/render/seaDepth.test.ts
+commit efde39d1454982361e5c16ea82df37ec0316bf2f perf(render): убрано неиспользуемое запекание границ
+
+M	src/render/bake.ts
+M	src/render/bakeWorld.ts
+M	src/render/mapShader.ts
+M	src/render/softProvince.ts
+M	src/worker/protocol.ts
+M	tests/render/bake.test.ts
+M	tests/render/coast.test.ts
+M	tests/sim/world/fingerprint.test.ts
+M	tests/worker/genClient.test.ts
+commit c2df6a0d3c15019d4fc9a4678f1341a009e422ea fix(sim): край джунглей не выстраивается по одной широте
+
+M	src/sim/world/biomes.ts
+M	tests/sim/world/biomes.test.ts
+M	tests/sim/world/fingerprint.test.ts
+commit 11bf235d3b40b5170f5b5f76d22b97a68e3b8276 test: дымовой предел времени генерации 20 с
+
+M	tests/sim/world/generateWorld.test.ts
+commit 1831df255b52c9ef06f8dd07a24731fc53fc2b70 fix(render): гладкая заливка и подсветка у берега и между провинциями
+
+M	src/render/MapView.ts
+M	src/render/bake.ts
+M	src/render/bakeWorld.ts
+M	src/render/halfFloat.ts
+M	src/render/mapShader.ts
+A	src/render/softProvince.ts
+M	src/render/textures.ts
+M	src/worker/protocol.ts
+M	tests/render/bake.test.ts
+M	tests/render/coast.test.ts
+M	tests/sim/world/fingerprint.test.ts
+M	tests/worker/genClient.test.ts
+commit 92d780b302d6dd4a43f920ea4580c06abb3693df test(sim): угловые стыки рек на сиде "1" перечислены поимённо
+
+M	tests/sim/world/adjacency.test.ts
+commit 28cb4ccdc5abdc809fa01cfef3fdf8dcba836315 test: таймауты медленных тестов генерации
+
+M	tests/sim/world/generateWorld.test.ts
+M	tests/sim/world/provinces.test.ts
+commit 44af3908b863831470d4c3b1e09b6e25609c5272 fix(sim): извилистая граница джунглей
+
+M	src/sim/world/biomes.ts
+M	src/sim/world/climate.ts
+M	src/sim/world/generateWorld.ts
+M	tests/sim/world/adjacency.test.ts
+M	tests/sim/world/biomes.test.ts
+M	tests/sim/world/fingerprint.test.ts
+commit bc360c7d07716e6119108fd0414597a7ef9a45e6 docs: задача 6b — гладкая заливка и подсветка у берега и между провинциями
+
+M	docs/superpowers/plans/2026-11-18-stage-1-5-feedback.md
+commit 239ecd2264ccd46629731c0eb434b23b0dcbfd84 docs: тип и область коммита на английском, остальное по-русски
+
+M	CLAUDE.md
+commit feb5ed3cb257722ccddeb06d0db55cec2e6e55ea docs: коммиты полностью по-русски, включая тип и область
+
+M	CLAUDE.md
+commit a5f678a37a2ad57232b11ad59048a8148519e255 docs: правила Conventional Commits в CLAUDE.md
+
+M	CLAUDE.md
+commit 5521e2a6bf6ece17aa4307a27980664724e38064 fix(sim): у берега морские провинции не крупнее прежнего
+
+A	src/sim/world/provinceRadii.ts
+M	src/sim/world/provinceSeeds.ts
+M	src/sim/world/provinces.ts
+M	tests/sim/world/fingerprint.test.ts
+M	tests/sim/world/provinceMetrics.ts
+M	tests/sim/world/provinces.test.ts
+commit 174b8506f78dbcfcb8e01a023e1a38df412a423f feat(sim): морские провинции крупнее в открытом море
+
+M	src/sim/world/provinceSeeds.ts
+M	src/sim/world/provinces.ts
+M	tests/sim/world/fingerprint.test.ts
+M	tests/sim/world/provinces.test.ts
+commit 967b1f17b4e6e2b9c686b5d2f94de46c3cee04ee fix(sim): coastal — только берег моря, новый признак lakeside; озёрный поиск в шейдере только у воды
+
+M	src/render/mapShader.ts
+M	src/sim/world/provinces.ts
+M	src/sim/world/types.ts
+M	tests/render/bake.test.ts
+M	tests/render/provinceData.test.ts
+M	tests/sim/world/lakes.test.ts
+M	tests/sim/world/provinces.test.ts
+M	tests/ui/tooltip.test.ts
+commit 9354515c5ed17cec025052147ee09767f275c496 feat(sim): озёра — отдельный тип воды, GEN_VERSION 3
+
+M	docs/architecture.md
+M	docs/modding/biomes.md
+M	src/content/biomes/types.ts
+M	src/content/packs/base/biomes.ts
+M	src/content/packs/base/manifest.ts
+M	src/content/registry.ts
+M	src/i18n/ru.ts
+M	src/render/mapShader.ts
+M	src/render/palette.ts
+M	src/render/textures.ts
+M	src/sim/world/biomes.ts
+M	src/sim/world/generateWorld.ts
+A	src/sim/world/lakes.ts
+M	src/sim/world/params.ts
+M	src/sim/world/provinces.ts
+M	src/sim/world/types.ts
+M	src/ui/tooltip.ts
+M	tests/content/registry.test.ts
+M	tests/render/bake.test.ts
+M	tests/render/provinceData.test.ts
+M	tests/sim/world/fingerprint.test.ts
+A	tests/sim/world/lakes.test.ts
+A	tests/ui/tooltip.test.ts
+commit 0656b2103f7821af1f292e9692a40b5a0cb81844 fix(render): гладкий берег обратно, у берега провинцию показывает ближайшая суша
+
+M	src/render/MapView.ts
+M	src/render/bake.ts
+M	src/render/bakeWorld.ts
+M	src/render/mapShader.ts
+M	src/render/normals.ts
+M	src/render/textures.ts
+M	src/worker/genWorker.ts
+M	src/worker/protocol.ts
+M	tests/render/coast.test.ts
+M	tests/sim/world/fingerprint.test.ts
+M	tests/worker/genClient.test.ts
+commit 018f748b5f1b8ee207bba0d32616a1f17cb21174 fix(render): берег по клеткам провинций — подсветка и заливка без лесенки
+
+M	src/render/MapView.ts
+M	src/render/bakeWorld.ts
+M	src/render/mapShader.ts
+M	src/render/normals.ts
+M	src/render/textures.ts
+M	src/worker/genWorker.ts
+M	src/worker/protocol.ts
+A	tests/render/coast.test.ts
+M	tests/sim/world/fingerprint.test.ts
+M	tests/worker/genClient.test.ts
+commit 430a1de5c33e951ff43553370cd1103a38dd42cd refactor: общие размытие, EDT, разметка областей и цвета без дублей
+
+A	src/content/color.ts
+M	src/content/registry.ts
+M	src/render/bake.ts
+M	src/render/bakeWorld.ts
+M	src/render/biomeColors.ts
+M	src/render/mapModes.ts
+M	src/render/normals.ts
+A	src/sim/geom/blur.ts
+R083	src/render/distanceField.ts	src/sim/geom/edt.ts
+A	src/sim/geom/label.ts
+M	src/sim/world/adjacency.ts
+M	src/sim/world/biomes.ts
+M	src/sim/world/climate.ts
+M	src/sim/world/provinceCleanup.ts
+M	src/sim/world/provinceNoise.ts
+M	src/sim/world/provinceSeeds.ts
+M	src/sim/world/provinceTerrain.ts
+M	src/sim/world/provinces.ts
+M	src/sim/world/shoreline.ts
+M	src/sim/world/types.ts
+A	tests/content/color.test.ts
+M	tests/content/fantasy.test.ts
+M	tests/content/registry.test.ts
+M	tests/render/mapModes.test.ts
+M	tests/render/normals.test.ts
+M	tests/render/palette.test.ts
+A	tests/sim/geom/blur.test.ts
+R098	tests/render/distanceField.test.ts	tests/sim/geom/edt.test.ts
+A	tests/sim/geom/label.test.ts
+M	tests/sim/world/adjacency.test.ts
+M	tests/sim/world/biomes.test.ts
+M	tests/sim/world/heightmap.test.ts
+M	tests/sim/world/provinceMetrics.ts
+M	tests/sim/world/provinces.test.ts
+M	tests/sim/world/rivers.test.ts
+M	tests/sim/world/shoreline.test.ts
+commit b687fe9266cb015221ae7711c9d4238529b1395f chore: .gitignore, CLAUDE.md для сессий и сжатия контекста
+
+A	.claude/launch.json
+M	.gitignore
+A	CLAUDE.md
+commit 56de96b4b267483e536c2980b59813f719fdb765 docs: отзыв автора по этапу 1 и план доработок 1.5
+
+A	docs/feedback/stage-1.md
+A	docs/superpowers/plans/2026-11-18-stage-1-5-feedback.md
+commit 7dc77885f71b66198b2382fb403edcbc3a25e369 docs: решения и отложенные мелочи этапа 1
+
+A	docs/superpowers/stage-1-decisions.md
+commit c0668abbcead6a9fb996741493ca71a61daa4777 docs: исправлены комментарий assignCorridor и заметки об аллокациях и детерминизме
+
+M	docs/architecture.md
+M	src/sim/world/provinceCleanup.ts
+commit e34b33ae261dfac51f09efe3f6e63e1b1de3d8a7 chore: eslint — запрет worker/i18n/main и crypto/self/setTimeout/fetch в src/sim
+
+M	eslint.config.js
+M	tests/lint-rules.test.ts
+commit 1eeaf80cc1fdd76af2edcd962288b772ddfe1ed7 fix: джунгли отличимы от леса и тайги; отпечаток: климат и фэнтези small
+
+M	src/content/packs/base/biomes.ts
+M	tests/sim/world/fingerprint.test.ts
+commit b373c3f5947567e491a6ea37eb1f280437264eed fix: таймаут вложенного воркера рельефа отсчитывается после generateWorld
+
+M	src/worker/genWorker.ts
+commit 3b154c5e04cd54a4df4132038753d04a9a800f89 fix: ошибка генерации по неверным опциям из адреса не зацикливает «Перезагрузить» и F3; заголовок страницы из ru.ts
+
+M	src/main.ts
+M	src/ui/errorScreen.ts
+commit cb8179f6ea99051a82d22c08ac1d175ada74984d fix: F3 работает при фокусе в поле сида (allowInInput)
+
+M	src/ui/hotkeys.ts
+M	tests/ui/hotkeys.test.ts
+commit 169df77fd2f7a2df1b3be8334072d807f86cbf01 docs: скриншоты этапа 1 (три сида, зумы, режим провинций, F3)
+
+A	docs/screenshots/stage-1/beta-7-fantasy-mid.jpg
+A	docs/screenshots/stage-1/beta-7-fantasy-overview.jpg
+A	docs/screenshots/stage-1/beta-7-fantasy-provinces-f3.jpg
+A	docs/screenshots/stage-1/seed-1-close.jpg
+A	docs/screenshots/stage-1/seed-1-max.jpg
+A	docs/screenshots/stage-1/seed-1-mid.jpg
+A	docs/screenshots/stage-1/seed-1-overview.jpg
+A	docs/screenshots/stage-1/seed-1-provinces-f3.jpg
+A	docs/screenshots/stage-1/worldbox-max.jpg
+A	docs/screenshots/stage-1/worldbox-mid.jpg
+A	docs/screenshots/stage-1/worldbox-overview.jpg
+commit e1b71cd0381e849f199e3f56dba6cf53923a4f0c chore: .gitattributes — LF для текста, бинарные файлы без преобразований
+
+A	.gitattributes
+commit 4bccad86bb9c403877d14916c85b7a788de7df36 feat: режимы карты, данные провинций, реестр клавиш
+
+M	README.md
+A	docs/architecture.md
+M	src/i18n/ru.ts
+M	src/main.ts
+M	src/render/MapView.ts
+A	src/render/mapModes.ts
+M	src/render/mapShader.ts
+A	src/render/provinceData.ts
+M	src/render/textures.ts
+M	src/ui/debugPanel.ts
+A	src/ui/hotkeys.ts
+A	src/ui/notice.ts
+M	src/ui/styles.css
+M	src/worker/genClient.ts
+M	src/worker/genWorker.ts
+M	src/worker/protocol.ts
+M	src/worker/surfaceWorker.ts
+A	tests/render/mapModes.test.ts
+A	tests/render/provinceData.test.ts
+A	tests/ui/hotkeys.test.ts
+M	tests/worker/genClient.test.ts
+commit badea59e7e8cc84b1ee9d7f0dc7f0ab94e725588 fix: доработки по ревью задачи 13A — проверка рёбер-рек, riverLength
+
+M	src/render/normals.ts
+M	src/sim/world/adjacency.ts
+M	src/sim/world/types.ts
+M	tests/sim/world/adjacency.test.ts
+M	tests/sim/world/fingerprint.test.ts
+commit 10d32d7b18f68866ab4a7fbafe9d0ce164e4eeef feat: параметры мира с версией, размер мира, граф соседства провинций
+
+M	docs/modding/biomes.md
+M	src/content/biomes/types.ts
+M	src/content/packs/base/biomes.ts
+M	src/content/packs/base/fantasyBiomes.ts
+M	src/content/packs/base/manifest.ts
+M	src/content/registry.ts
+A	src/content/terrainLevels.ts
+M	src/i18n/ru.ts
+M	src/main.ts
+M	src/render/MapView.ts
+M	src/render/bake.ts
+M	src/render/bakeWorld.ts
+M	src/render/biomeColors.ts
+M	src/render/camera.ts
+A	src/render/derived.ts
+M	src/render/mapShader.ts
+M	src/render/normals.ts
+A	src/sim/world/adjacency.ts
+M	src/sim/world/biomes.ts
+A	src/sim/world/bucketQueue.ts
+M	src/sim/world/climate.ts
+M	src/sim/world/generateWorld.ts
+M	src/sim/world/heightmap.ts
+A	src/sim/world/params.ts
+M	src/sim/world/provinceTerrain.ts
+M	src/sim/world/provinces.ts
+M	src/sim/world/rivers.ts
+M	src/sim/world/shoreline.ts
+M	src/sim/world/types.ts
+M	src/ui/debugPanel.ts
+M	src/ui/tooltip.ts
+M	src/worker/genClient.ts
+M	src/worker/genWorker.ts
+M	src/worker/protocol.ts
+M	src/worldUrl.ts
+M	tests/content/fantasy.test.ts
+M	tests/content/registry.test.ts
+D	tests/golden.test.ts
+A	tests/i18n-content.test.ts
+M	tests/render/bake.test.ts
+M	tests/render/camera.test.ts
+A	tests/render/derived.test.ts
+A	tests/sim/world/adjacency.test.ts
+M	tests/sim/world/biomes.test.ts
+A	tests/sim/world/fingerprint.test.ts
+M	tests/sim/world/generateWorld.test.ts
+M	tests/sim/world/heightmap.test.ts
+M	tests/sim/world/provinceMetrics.ts
+M	tests/sim/world/provinces.test.ts
+M	tests/sim/world/rivers.test.ts
+A	tests/sim/world/size.test.ts
+M	tests/worker/genClient.test.ts
+M	tests/worldUrl.test.ts
+commit 65769f5bba5db2fd725549b7aaea16fb6a48f558 fix: доработки по ревью задачи 12
+
+M	docs/modding/biomes.md
+M	src/content/registry.ts
+M	src/worldUrl.ts
+M	tests/content/fantasy.test.ts
+M	tests/content/registry.test.ts
+M	tests/sim/world/biomes.test.ts
+M	tests/worldUrl.test.ts
+commit 97d2d3ac40526bdf107bd06a80f6cceb5546e6b8 docs: задача 13 — версия мира, размер, соседство, режимы карты, редактор
+
+M	docs/superpowers/plans/2026-11-16-stage-1-map.md
+M	docs/superpowers/specs/2026-11-16-settlement-strategy-design.md
+commit 022368ee952c7fff92afc4c6cb4b0218f4dc6573 docs: моддинг биомов и паков
+
+M	README.md
+A	docs/modding/biomes.md
+commit 13ba623fb357562bab6795eda6cd53830aa6a8c6 feat: биомы как данные, фэнтези-биомы и паки
+
+A	src/content/biomes/types.ts
+A	src/content/packs/base/biomes.ts
+A	src/content/packs/base/fantasyBiomes.ts
+A	src/content/packs/base/manifest.ts
+A	src/content/registry.ts
+M	src/i18n/ru.ts
+M	src/main.ts
+M	src/render/MapView.ts
+M	src/render/assets.ts
+M	src/render/bakeWorld.ts
+M	src/render/biomeColors.ts
+M	src/render/mapShader.ts
+M	src/render/palette.ts
+M	src/render/textures.ts
+M	src/sim/world/biomes.ts
+M	src/sim/world/climate.ts
+M	src/sim/world/generateWorld.ts
+M	src/sim/world/provinceCleanup.ts
+M	src/sim/world/provinceNoise.ts
+M	src/sim/world/provinces.ts
+M	src/sim/world/shoreline.ts
+M	src/sim/world/types.ts
+M	src/ui/tooltip.ts
+M	src/worker/genClient.ts
+M	src/worker/genWorker.ts
+M	src/worker/protocol.ts
+M	src/worker/surfaceWorker.ts
+A	src/worldUrl.ts
+A	tests/content/fantasy.test.ts
+A	tests/content/registry.test.ts
+M	tests/i18n.test.ts
+M	tests/render/assets.test.ts
+M	tests/render/bake.test.ts
+M	tests/render/biomeColors.test.ts
+M	tests/render/palette.test.ts
+M	tests/sim/world/biomes.test.ts
+M	tests/sim/world/generateWorld.test.ts
+M	tests/sim/world/heightmap.test.ts
+M	tests/sim/world/provinceMetrics.ts
+M	tests/sim/world/provinces.test.ts
+M	tests/sim/world/shoreline.test.ts
+M	tests/worker/genClient.test.ts
+A	tests/worldUrl.test.ts
+commit dbbaf4e9df67b71b6633bd4f1095917d01dc6f49 fix: доработки по ревью задачи 11
+
+M	src/main.ts
+M	src/render/assets.ts
+M	src/render/bake.ts
+M	src/render/bakeWorld.ts
+M	src/ui/loading.ts
+M	src/ui/styles.css
+M	src/worker/genWorker.ts
+M	src/worker/protocol.ts
+A	tests/golden.test.ts
+M	tests/render/assets.test.ts
+M	tests/sim/world/generateWorld.test.ts
+commit f529e2039f2732fa76e8c08abd455da89cee30fb docs: задача 12 (биомы как данные, паки), новый стиль интерфейса
+
+M	docs/superpowers/plans/2026-11-16-stage-1-map.md
+M	docs/superpowers/specs/2026-11-16-settlement-strategy-design.md
+commit 6b971d15633906cb7325e24b12fb9316f16fec09 perf: ускорены генерация и запекание текстур, результат побитно тот же
+
+M	src/render/bake.ts
+M	src/render/biomeColors.ts
+M	src/render/distanceField.ts
+M	src/render/normals.ts
+M	src/sim/noise.ts
+M	src/sim/world/climate.ts
+M	src/sim/world/heightmap.ts
+M	src/sim/world/provinces.ts
+M	tests/render/distanceField.test.ts
+M	tests/render/normals.test.ts
+commit 474c612fd28278d40e970a5169a2717071c0da18 feat: генерация в воркере, подсказки и панель отладки
+
+M	index.html
+A	src/i18n/ru.ts
+M	src/main.ts
+M	src/render/MapView.ts
+A	src/render/bakeWorld.ts
+M	src/render/textures.ts
+M	src/sim/world/generateWorld.ts
+A	src/ui/debugPanel.ts
+A	src/ui/dom.ts
+A	src/ui/errorScreen.ts
+A	src/ui/loading.ts
+A	src/ui/styles.css
+A	src/ui/tooltip.ts
+A	src/worker/genClient.ts
+A	src/worker/genWorker.ts
+A	src/worker/protocol.ts
+A	src/worker/surfaceWorker.ts
+A	tests/i18n.test.ts
+M	tests/sim/world/generateWorld.test.ts
+A	tests/worker/genClient.test.ts
+commit ab7be3ba2b3001fb76823d3cfbc45c05e9f9572d feat(assets): шрифт интерфейса PT Sans вместо EB Garamond
+
+M	assets/CREDITS.md
+D	assets/fonts/EBGaramond-Italic-VariableFont_wght.ttf
+D	assets/fonts/EBGaramond-VariableFont_wght.ttf
+M	assets/fonts/OFL.txt
+A	assets/fonts/PT_Sans-Web-Bold.ttf
+A	assets/fonts/PT_Sans-Web-Regular.ttf
+M	src/render/assets.ts
+M	tests/render/assets.test.ts
+commit f11616324480f030114d23c0b8c95f6e55f238e0 fix(render): мягкие переходы биомов, спокойное мелководье
+
+M	src/render/MapView.ts
+A	src/render/biomeColors.ts
+M	src/render/mapShader.ts
+M	src/render/normals.ts
+M	src/render/textures.ts
+M	src/sim/world/provinces.ts
+A	tests/render/biomeColors.test.ts
+M	tests/render/normals.test.ts
+commit 583e0c3664608f41a95feab2f909b547ad600a90 fix(sim): плавные границы провинций без подгонки под тест
+
+M	src/sim/world/climate.ts
+M	src/sim/world/provinceCleanup.ts
+M	src/sim/world/provinceNoise.ts
+M	src/sim/world/provinceTerrain.ts
+M	src/sim/world/provinces.ts
+M	tests/sim/world/provinceMetrics.ts
+M	tests/sim/world/provinces.test.ts
+commit 5059461753811add99a015e38fc6f694ce571786 feat(sim): провинции по рекам, горам и биомам
+
+M	src/sim/world/climate.ts
+A	src/sim/world/provinceCleanup.ts
+A	src/sim/world/provinceNoise.ts
+M	src/sim/world/provinceSeeds.ts
+A	src/sim/world/provinceTerrain.ts
+M	src/sim/world/provinces.ts
+A	tests/sim/world/provinceMetrics.ts
+M	tests/sim/world/provinces.test.ts
+commit 790a948510409ec06df36874357f46a0ca098e0c fix(render): мягкий рельеф и извилистые реки
+
+M	src/render/MapView.ts
+M	src/render/mapShader.ts
+A	src/render/normals.ts
+M	src/render/riverLayer.ts
+M	src/render/textures.ts
+A	tests/render/meander.test.ts
+A	tests/render/normals.test.ts
+commit ccad52eb885b4ed473fa277257f35a968412d5f8 docs: провинции режутся по рекам, горам и биомам
+
+M	docs/superpowers/specs/2026-11-16-settlement-strategy-design.md
+commit ffa1c02d5b720de692199ef4d4b576f91f41154f feat(render): шейдерная карта в стиле HoI4
+
+M	src/main.ts
+A	src/render/MapView.ts
+A	src/render/halfFloat.ts
+A	src/render/mapShader.ts
+A	src/render/palette.ts
+A	src/render/riverLayer.ts
+A	src/render/textures.ts
+A	tests/render/halfFloat.test.ts
+A	tests/render/palette.test.ts
+A	tests/render/riverLayer.test.ts
+commit 251eff651c14eae2701531c0edba4062c440ab35 assets: спокойные текстуры снега и грязи
+
+M	assets/terrain/atlas.png
+M	tests/render/assets.test.ts
+M	tools/build-terrain-atlas.py
+commit fc09693278c72595fcf1ac5a803ba39254c73ca1 assets: текстуры рельефа и шрифт с лицензиями
+
+A	assets/CREDITS.md
+A	assets/fonts/EBGaramond-Italic-VariableFont_wght.ttf
+A	assets/fonts/EBGaramond-VariableFont_wght.ttf
+A	assets/fonts/OFL.txt
+A	assets/terrain/atlas.png
+A	src/render/assets.ts
+A	tests/render/assets.test.ts
+A	tools/build-terrain-atlas.py
+commit 13422e9a226059955415ef246b169985504a827a fix(render): плавное ограничение камеры
+
+M	src/render/camera.ts
+M	tests/render/camera.test.ts
+commit 2fdde928e0cb717e758dcc52e9ac3ec0326b0542 feat(render): камера с зумом под курсором
+
+A	src/render/camera.ts
+A	tests/render/camera.test.ts
+commit a40cb8f1d7928de51279bb9cac427a07bb5ce2bf fix: строгая проверка провинций при запекании
+
+M	src/render/bake.ts
+M	tests/render/bake.test.ts
+M	tests/render/distanceField.test.ts
+M	tests/sim/world/generateWorld.test.ts
+commit 1d764bb9f0c01bf847476cff365690965ad4a4e4 feat: сборка мира и данные текстур
+
+A	src/render/bake.ts
+A	src/render/distanceField.ts
+A	src/sim/world/generateWorld.ts
+M	src/sim/world/types.ts
+A	tests/render/bake.test.ts
+A	tests/render/distanceField.test.ts
+A	tests/sim/world/generateWorld.test.ts
+commit 925e3825001228ba4d3eacb18d84595de363e366 fix(sim): нормализация берегов, мелкие озёра и острова
+
+M	src/sim/world/provinceSeeds.ts
+M	src/sim/world/provinces.ts
+A	src/sim/world/shoreline.ts
+M	tests/sim/world/provinces.test.ts
+A	tests/sim/world/shoreline.test.ts
+commit 91c9f502aa2056a62b635eb1b931db0fac872ce3 feat(sim): провинции по рельефу
+
+A	src/sim/world/minHeap.ts
+A	src/sim/world/provinceSeeds.ts
+A	src/sim/world/provinces.ts
+M	src/sim/world/rivers.ts
+M	src/sim/world/types.ts
+A	tests/sim/world/provinces.test.ts
+commit 79ea161a492b42b78864fee260ff3bad97a6e123 fix(sim): длинные реки до моря
+
+M	src/sim/world/rivers.ts
+M	tests/sim/world/rivers.test.ts
+commit bfb4cb0923c149bc8b2ed700fc6068cb6c13d5eb feat(sim): реки по стоку
+
+A	src/sim/world/rivers.ts
+M	src/sim/world/types.ts
+A	tests/sim/world/rivers.test.ts
+commit 92cceee6261636404f140a1187969f9e43c897d2 fix(sim): кодировка теста и изгиб климатических поясов
+
+M	src/sim/world/climate.ts
+M	tests/sim/world/biomes.test.ts
+commit 49c294fce9df68bcb01b4ad1d2ef5d4b8e2220bc fix(sim): широтные климатические пояса
+
+M	src/sim/world/biomes.ts
+M	src/sim/world/climate.ts
+M	tests/sim/world/biomes.test.ts
+commit dffaab423483412422817d4a81a70c50145fa7a6 feat(sim): климат и биомы
+
+A	src/sim/world/biomes.ts
+A	src/sim/world/climate.ts
+M	src/sim/world/heightmap.ts
+M	src/sim/world/types.ts
+A	tests/sim/world/biomes.test.ts
+M	tests/sim/world/heightmap.test.ts
+commit be1798cd4b8ea23fc7a8dd1cffd54fca6edfa30c fix(sim): хребты и распределение высот
+
+M	src/sim/world/heightmap.ts
+M	tests/sim/world/heightmap.test.ts
+commit a111ea6d0028085366a8fa1002604bdca31df9f1 feat(sim): материки и карта высот
+
+A	src/sim/world/heightmap.ts
+A	src/sim/world/types.ts
+A	tests/sim/world/heightmap.test.ts
+commit 25f9ffe25db4cb696f06056f8947243a9c5009b2 feat(sim): детерминированный ГСЧ и simplex-шум
+
+A	src/sim/noise.ts
+A	src/sim/rng.ts
+A	tests/sim/noise.test.ts
+A	tests/sim/rng.test.ts
+commit 5f68e40512d3e3f25cd8e9e174577cc1fcce143d chore: каркас проекта (vite, ts strict, pixi, vitest, eslint)
+
+A	.gitignore
+M	README.md
+A	eslint.config.js
+A	index.html
+A	package-lock.json
+A	package.json
+A	src/main.ts
+A	tests/lint-rules.test.ts
+A	tests/smoke.test.ts
+A	tsconfig.json
+A	vite.config.ts
+commit 7a18fb84e00e6006a24a39e10581ecd5a3834947 docs: дизайн-документ и план этапа 1
+
+A	docs/superpowers/plans/2026-11-16-stage-1-map.md
+A	docs/superpowers/specs/2026-11-16-settlement-strategy-design.md
+commit 626d505a5e1a2702a544169ad58865cb6ab26506 Iteration 1.9: flat biome fills, HD bake, midpoint-quadratic borders and vector rivers, Lloyd-relaxed provinces
+
+A	docs/preview-continent-1337.png
+D	docs/preview-continent-4242.png
+M	docs/preview-provinces-1337.png
+M	docs/preview-provinces-4242.png
+M	docs/terrain-rendering.md
+M	src/rendering/MapRenderer.ts
+M	src/rendering/bakeMap.ts
+M	src/rendering/provinceBorders.ts
+A	src/rendering/riverPaths.ts
+M	src/simulation/provinces.ts
+commit 479bad64be1b4bf651b012c307739a2c86a1b34f Iteration 1.9: vector province borders with centripetal Catmull-Rom splines, coast clipping by marching squares
+
+M	docs/preview-continent-4242.png
+M	docs/preview-provinces-1337.png
+A	docs/preview-provinces-4242.png
+M	docs/terrain-rendering.md
+M	src/rendering/MapRenderer.ts
+M	src/rendering/provinceBorders.ts
+commit f19d67ded7ffaaada339f286128fe0a5f70caa4f Iteration 1.8: soft edge vignette, 720 land-only provinces with noise borders, thin grid borders, full-bleed canvas
+
+M	docs/preview-continent-4242.png
+M	docs/preview-provinces-1337.png
+M	docs/terrain-rendering.md
+M	src/App.tsx
+M	src/index.css
+M	src/rendering/MapRenderer.ts
+M	src/rendering/bakeMap.ts
+M	src/rendering/provinceBorders.ts
+M	src/simulation/mapGenerator.ts
+M	src/simulation/provinces.ts
+commit d5d737f0689031c0b3761149ecea09a49411ff33 docs: iteration 1.7 preview renders
+
+A	docs/preview-continent-4242.png
+A	docs/preview-provinces-1337.png
+commit 1571dcc8ea35e51724b1feacb172c7c86a327df8 Iteration 1.7: continental noise, dithered biome borders, rivers baked into relief, provinces
+
+M	docs/step-01-plan.md
+M	docs/terrain-rendering.md
+M	src/App.tsx
+M	src/components/MapCanvas.tsx
+A	src/components/ProvincePanel.tsx
+M	src/rendering/MapRenderer.ts
+M	src/rendering/bakeMap.ts
+M	src/rendering/palette.ts
+A	src/rendering/provinceBorders.ts
+D	src/rendering/riverLayer.ts
+M	src/simulation/mapGenerator.ts
+A	src/simulation/provinces.ts
+M	src/store/worldStore.ts
+M	src/types/world.ts
+commit f4fc287edf6e677b26684048ef7080572e0bc90d feat: classify terrain per pixel, draw rivers as vector layer, adopt full-screen linear style UI
+
+M	docs/terrain-rendering.md
+M	src/App.tsx
+M	src/components/TopBar.tsx
+M	src/components/ui/button.tsx
+M	src/components/ui/slider.tsx
+M	src/index.css
+M	src/rendering/MapRenderer.ts
+M	src/rendering/bakeMap.ts
+M	src/rendering/palette.ts
+A	src/rendering/riverLayer.ts
+M	src/simulation/hillshade.ts
+M	src/simulation/mapGenerator.ts
+M	src/types/world.ts
+commit 407e7a08d75d810b65d652e8e75db33c978d6e73 docs: hillshade math, new terrain types and render pipeline
+
+A	docs/terrain-rendering.md
+commit 44b07032ec05ac9bc6114f4e5e48d2594c0e8c6c feat: rewrite terrain with domain warping, ridged mountains, rivers and hillshaded hypsometric rendering
+
+A	src/lib/math.ts
+M	src/rendering/MapRenderer.ts
+A	src/rendering/bakeMap.ts
+M	src/rendering/palette.ts
+A	src/simulation/hillshade.ts
+A	src/simulation/hydrology.ts
+M	src/simulation/mapGenerator.ts
+M	src/simulation/noise.ts
+M	src/types/world.ts
+commit 018ed32466c05f67c5e92d3b1fded3eaf39a5c94 docs: record implemented decisions for step 1
+
+M	docs/step-01-plan.md
+commit 6fa882d85dd69c0b269e1b269f46eee64d819aac feat: warp coastline and tune biome distribution
+
+M	src/simulation/mapGenerator.ts
+commit e4ce4890f2b1ed621084dfc6dfa41ccbf2877e9f feat: add top bar with seed control and new world action
+
+M	src/App.tsx
+A	src/components/TopBar.tsx
+A	src/components/ui/button.tsx
+A	src/components/ui/slider.tsx
+M	tailwind.config.ts
+commit eca9898826ed86ad42f4d26cf64fc12cfdf51b3e feat: add canvas map renderer with pan and zoom plus world store
+
+A	src/components/MapCanvas.tsx
+A	src/rendering/MapRenderer.ts
+A	src/rendering/palette.ts
+A	src/store/worldStore.ts
+commit adc5fa2d2d0b12df4518577a61cc7ccf49bc28aa feat: add world types and seeded simplex noise map generator
+
+A	src/simulation/mapGenerator.ts
+A	src/simulation/noise.ts
+A	src/types/viewport.ts
+A	src/types/world.ts
+commit a4ecb6300b8d3b31f5f70781c4d02abfd38f9247 chore: init vite react typescript project with tailwind and shadcn config
+
+A	.gitignore
+A	components.json
+A	index.html
+A	package-lock.json
+A	package.json
+A	postcss.config.js
+A	src/App.tsx
+A	src/index.css
+A	src/lib/utils.ts
+A	src/main.tsx
+A	src/vite-env.d.ts
+A	tailwind.config.ts
+A	tsconfig.json
+A	vite.config.ts
+commit cabf602100e1d900e5046f60e8ea6e321b28f26b docs: step 1 plan with file structure and world types
+
+A	docs/step-01-plan.md
+commit 175f8ace3c37b0c4c195d481cf4c3d86dca806a6 Initial commit
+
+A	LICENSE
+A	README.md

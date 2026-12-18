@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { BASE_BIOMES } from '../../src/content/packs/base/biomes';
-import type { Army, ArmyState } from '../../src/game/armies';
+import { recruitArmy, type Army, type ArmyState } from '../../src/game/armies';
+import { monthBreakdown } from '../../src/game/breakdown';
+import type { Tribe } from '../../src/game/tribes';
 import { newEconomy, foodProjection } from '../../src/game/economy';
 import { projectMusters } from '../../src/game/recruitment';
 import { defaultParams } from '../../src/sim/world/params';
@@ -54,6 +56,45 @@ describe('military forecast text', () => {
     expect(preview.stock).toEqual(Array.from({ length: 12 }, (_, i) => path[i] === undefined ? null : Math.max(0, path[i]!)));
     expect(militaryForecastLine(preview, 0)).toBe(militaryForecastLine(forecast, 0));
     expect(preview.after).toBe(70);
+  });
+});
+
+function treaty(id: number, payer: 'player' | 'tribe', until: number, food: number): Tribe {
+  return { id, name: null, colour: id, kin: false, parent: null, settlers: [],
+    attitude: 0, lastGiftMonth: -99, met: true, eco: newEconomy(world, []), tribute: { payer, until, food } };
+}
+
+it('includes both signed outgoing schedules through their individual expiry months, never expected incoming food', () => {
+  const eco = { ...newEconomy(world, [0]), monthsRun: 12, food: 90000 };
+  const tribes = [treaty(2, 'player', 13, 4200), treaty(3, 'player', 15, 2500),
+    treaty(4, 'tribe', 24, 70000), treaty(5, 'player', 12, 40000)];
+  const state: ArmyState = { eco, world, tribes, armies: [] };
+  const tick = 365;
+  // The calendar is independent of treaty dates. Pay both in the first month, then just the
+  // longer agreement for its two remaining months. Never assume that our debtor can pay us.
+  const expectedPayments = [6700, 2500, 2500];
+  const order = recruitArmy(state, 0, 20);
+  if (typeof order === 'string') throw Error(order);
+  const projected = projectMusters(order.eco, 0);
+  const before = monthBreakdown(eco, world, tick).food.total;
+  const after = monthBreakdown(projected.eco, world, tick, projected.warriors).food.total;
+  const expected = (economy: ArmyState['eco'], warriors = 0) => {
+    const path = foodProjection(economy, world, tick, 12, warriors, expectedPayments);
+    expect(path).toHaveLength(12);
+    expect(path[11]).toBeGreaterThan(0);
+    return path;
+  };
+  expect(militaryFoodForecast(state, tick).stock).toEqual(expected(eco));
+  expect(recruitmentPreview(state, 0, 20, tick)).toMatchObject({
+    stock: expected(projected.eco, projected.warriors), food: after - 6700, foodDelta: after - before,
+  });
+});
+
+it('does not pay more signed tribute than available food in the one-month recruitment estimate', () => {
+  const eco = { ...newEconomy(world, [0]), monthsRun: 12, food: 50000 };
+  const state: ArmyState = { eco, world, tribes: [treaty(2, 'player', 13, 900000)], armies: [] };
+  expect(recruitmentPreview(state, 0, 20, 365)).toMatchObject({
+    food: -50000, foodDelta: 0, firstShortage: 1, minimum: 0, stock: [0, ...Array.from({ length: 11 }, () => null)],
   });
 });
 

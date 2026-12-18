@@ -70,3 +70,10 @@ License text: https://creativecommons.org/publicdomain/zero/1.0/
 ## Town sprites
 
 `sprites/town-1.svg`, `town-2.svg`, `town-3.svg` — drawn for this project (no third-party source).
+
+## Optional atlas treatment
+
+The contour calculation, registration marks and CSS material patterns were drawn procedurally
+for this project. The map reuses the already credited in-game terrain textures and the existing
+Ysabeau Office font. No external gallery screenshots are distributed with the game; research
+links identify the respective publishers and cartographers.

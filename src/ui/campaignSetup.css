@@ -8,6 +8,13 @@
   overflow: auto;
 }
 .campaign-setup::backdrop { background: rgba(15, 13, 10, .68); }
+/* A map-neutral, opaque sheet before the player's first known provinces exist. */
+.campaign-setup--unexplored::backdrop {
+  background-color: #26241f;
+  background-image: linear-gradient(90deg, #ffffff05 1px, transparent 1px),
+    linear-gradient(#ffffff05 1px, transparent 1px);
+  background-size: 48px 48px;
+}
 .campaign-setup__form, .campaign-setup__field {
   display: grid;
   gap: var(--sp-3);
@@ -30,4 +37,4 @@
 .campaign-setup__hint { color: var(--text-dim); font-size: var(--fs-s); }
 .campaign-setup__duration { border-top: 1px solid var(--line); padding-top: var(--sp-3); }
 .campaign-setup__warning { color: var(--warning); }
-.campaign-setup__actions { display: flex; justify-content: flex-end; gap: var(--sp-2); }
+.campaign-setup__actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--sp-2); }

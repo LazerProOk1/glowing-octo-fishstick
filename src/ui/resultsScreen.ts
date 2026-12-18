@@ -48,11 +48,11 @@ export class ResultsScreen {
     for (const line of model.summary) summary.append(el('li', 'results__line', line));
 
     const actions = el('div', 'results__actions');
-    const fresh = el('button', `ui-button${model.victory ? '' : ' ui-button--primary'}`, t('results.newGame'));
+    const fresh = el('button', `ui-button${model.canContinue ? '' : ' ui-button--primary'}`, t('results.newGame'));
     fresh.type = 'button';
     fresh.addEventListener('click', () => this.handlers.onNewGame());
     actions.append(fresh);
-    if (model.victory) {
+    if (model.canContinue) {
       const go = el('button', 'ui-button ui-button--primary', t('results.continue'));
       go.type = 'button';
       go.addEventListener('click', () => { this.close(); this.handlers.onContinue(); });
@@ -63,15 +63,14 @@ export class ResultsScreen {
       head,
       el('h3', 'results__subhead ui-label', t('results.statsTitle')), grid,
       el('h3', 'results__subhead ui-label', t('results.summaryTitle')), summary,
+      el('h3', 'results__subhead ui-label', t('results.replayTitle')),
+      el('p', 'results__reason', model.replayIdea),
       actions,
     ];
 
     if (model.victoryText) {
       const victoryBlock = el('div', 'results__victory');
       victoryBlock.append(el('p', 'results__victory-text ui-num', model.victoryText));
-      if (model.victoryNote) {
-        victoryBlock.append(el('p', 'results__victory-note', model.victoryNote));
-      }
       children.splice(1, 0, victoryBlock);
     }
 

@@ -78,7 +78,23 @@ describe('contact and firstContact choice', () => {
     expect(result.tribes[1]!.met).toBe(false);
   });
 
-  it('defers queued contact choices until next month while keeping one pending choice at a time', () => {
+  it('keeps new contacts visible but queues their decisions during the shared quiet period', () => {
+    const world = graphWorld([[1], [0, 2], [1]]);
+    const eco = { ...newEconomy(world, [0]), monthsRun: 10, lastChoiceMonth: { drought: 8 } };
+    const tribes = [makeTribe(world, 2, [1])];
+    const met = checkContacts(eco, tribes, new Uint8Array([VISIBLE, VISIBLE, UNKNOWN]), 300);
+    expect(met.tribes[0]?.met).toBe(true);
+    expect(met.eco.pending).toBeNull();
+    expect(met.eco.pendingContacts).toEqual([2]);
+    expect(nextQueuedContact({ ...met.eco, monthsRun: 13 }, 400).pending).toBeNull();
+    const ready = nextQueuedContact({ ...met.eco, monthsRun: 14 }, 430);
+    expect(ready.pending).toMatchObject({ id: 'firstContact', tribe: 2 });
+    const decided = resolveChoice(ready, world, 1, 430);
+    if (typeof decided === 'string') throw Error(decided);
+    expect(decided.lastChoiceMonth.firstContact).toBe(14);
+  });
+
+  it('defers queued contact choices for six months while keeping one pending choice at a time', () => {
     const world = graphWorld([[1], [0], [3], [2], []]);
     const base = { ...newEconomy(world, [0]), pending: { id: 'drought' as const, province: null, tick: 1 } };
     const tribes = [makeTribe(world, 2, [2]), makeTribe(world, 3, [3])];
@@ -98,16 +114,21 @@ describe('contact and firstContact choice', () => {
     expect(afterDrought.pending).toBeNull();
     expect(afterDrought.pendingContacts).toEqual([2, 3]);
 
-    // Next month pops tribe 2, then the month after pops tribe 3.
-    const month1 = nextQueuedContact(afterDrought, 31);
-    expect(month1.pending).toEqual({ id: 'firstContact', province: null, tick: 31, tribe: 2 });
-    expect(month1.pendingContacts).toEqual([3]);
-    // Still pending -> stays 3 in queue.
-    expect(nextQueuedContact(month1, 61)).toBe(month1);
-    const resolved2 = resolveChoice(month1, world, 1, 35) as Economy;
-    const month2 = nextQueuedContact(resolved2, 61);
-    expect(month2.pending).toEqual({ id: 'firstContact', province: null, tick: 61, tribe: 3 });
-    expect(month2.pendingContacts).toEqual([]);
+    // The queue is preserved for five full months. Each decision starts a new quiet period.
+    for (let month = 1; month < 6; month++) {
+      const waiting = { ...afterDrought, monthsRun: month };
+      expect(nextQueuedContact(waiting, month * 30)).toBe(waiting);
+    }
+    const month6 = nextQueuedContact({ ...afterDrought, monthsRun: 6 }, 184);
+    expect(month6.pending).toEqual({ id: 'firstContact', province: null, tick: 184, tribe: 2 });
+    expect(month6.pendingContacts).toEqual([3]);
+    expect(nextQueuedContact(month6, 215)).toBe(month6);
+    const resolved2 = resolveChoice(month6, world, 1, 185) as Economy;
+    const waiting = { ...resolved2, monthsRun: 11 };
+    expect(nextQueuedContact(waiting, 337)).toBe(waiting);
+    const month12 = nextQueuedContact({ ...resolved2, monthsRun: 12 }, 365);
+    expect(month12.pending).toEqual({ id: 'firstContact', province: null, tick: 365, tribe: 3 });
+    expect(month12.pendingContacts).toEqual([]);
   });
 
   it('flushes deferred firstContact on monthly stepDay instead of rolling a random choice', () => {
@@ -124,8 +145,12 @@ describe('contact and firstContact choice', () => {
       { eco: resolved, vis, scouts: newScouts(), settlers: [], tribes: contacted.tribes },
       world, MONTH_DAYS[0]!,
     );
-    expect(day31.eco.pending).toEqual({ id: 'firstContact', province: null, tick: 31, tribe: 2 });
-    expect(day31.eco.pendingContacts).toEqual([]);
+    expect(day31.eco.pending).toBeNull();
+    expect(day31.eco.pendingContacts).toEqual([2]);
+    const day184 = stepDay({ ...day31, eco: { ...day31.eco, monthsRun: 5 } }, world, 184);
+    expect(day184.eco.monthsRun).toBe(6);
+    expect(day184.eco.pending).toEqual({ id: 'firstContact', province: null, tick: 184, tribe: 2 });
+    expect(day184.eco.pendingContacts).toEqual([]);
   });
 
   it('resolves all three firstContact options and checks >= 5 provinces requirement', () => {
@@ -153,7 +178,7 @@ describe('contact and firstContact choice', () => {
     // Gifts: -40 food, +25 attitude
     const gifted = resolveChoice(smallEco, world, 0, 11) as Economy;
     expect(gifted.food).toBe(6_000);
-    expect(gifted.lastChoiceMonth).toEqual({});
+    expect(gifted.lastChoiceMonth).toEqual({ firstContact: 0 });
     expect(applyContactChoice(tribes, smallEco.pending!, 0)[0]!.attitude).toBe(25);
 
     // Wary: +2 authority, 0 attitude

@@ -68,6 +68,11 @@ export function keyLabel(code: string): string {
   return code.replace(/^(Key|Digit)/, '');
 }
 
+/** Required dialogs may suppress other shortcuts, but Space never accepts a focused choice. */
+export function isPauseKey(event: Pick<KeyboardEvent, 'code'>): boolean {
+  return event.code === 'Space';
+}
+
 /** Focus is in an input: keys must type text instead of switching the map. Checkboxes type nothing. */
 function isEditable(target: unknown): boolean {
   if (typeof target !== 'object' || target === null) return false;

@@ -2,10 +2,11 @@ import type { Economy, FallenTribe } from '../game/economy';
 import type { GameEvent } from '../game/events';
 import type { HistoryState } from '../game/history';
 import { provinceName } from '../game/names';
-import { DEFEAT_MIN_POP, MIN_OWN_LAND, type GameOutcome, type VictoryProgress } from '../game/outcome';
+import { DEFEAT_MIN_POP, MIN_OWN_LAND, VICTORY_MIN_RIVALS, type GameOutcome, type VictoryProgress } from '../game/outcome';
 import type { GameStats } from '../game/stats';
 import type { Tribe } from '../game/tribes';
 import { formatInt, t, type RuKey } from '../i18n/ru';
+import { techEraRu } from '../i18n/techRu';
 import { chronicleDate } from './chronicleModel';
 import { tribeNameById } from './tribeSession';
 
@@ -18,6 +19,7 @@ export interface VictoryPathView {
   landValue: string;
   provincesValue: string;
   rivalsValue: string;
+  rivalsHint: string;
   defeat: string;
 }
 
@@ -30,8 +32,9 @@ export interface ResultsModel {
   years: string;
   stats: ResultsStat[];
   summary: string[];
+  replayIdea: string;
+  canContinue: boolean;
   victoryText: string | null;
-  victoryNote: string | null;
 }
 
 export interface ResultsContext {
@@ -59,6 +62,9 @@ export function victoryPathView(progress: VictoryProgress): VictoryPathView {
     rivalsValue: rivalsOnLandmass === 0
       ? t('path.rivalsNone')
       : t('path.rivalsValue').replace('{done}', String(rivalsSubdued)).replace('{total}', String(rivalsOnLandmass)),
+    rivalsHint: rivalsOnLandmass >= VICTORY_MIN_RIVALS
+      ? t('path.winRivals')
+      : t('path.rivalsUnavailable').replace('{min}', String(VICTORY_MIN_RIVALS)),
     defeat: t('path.defeat').replace('{n}', String(DEFEAT_MIN_POP)),
   };
 }
@@ -84,8 +90,8 @@ function pair(a: number, b: number): string {
 interface SummaryItem { tick: number; text: string }
 
 /**
- * 3–5 dated lines from the journal's major events, oldest first: first contact, first war,
- * the biggest battle by losses, the first capture (with a count), destroyed tribes.
+ * Up to five dated lines from major events, oldest first. Include civilian milestones
+ * when the campaign was not dominated by war.
  * The journal keeps only recent events, so early ones may be gone.
  */
 export function chronicleSummary(
@@ -125,6 +131,21 @@ export function chronicleSummary(
       items.push({ tick: event.tick, text: t('results.summary.destroyed').replace('{tribe}', name(event.tribe)) });
     }
   }
+  const latest = [...events].reverse();
+  const era = latest.find((e) => e.kind === 'eraAdvanced');
+  const treaty = latest.find((e) => e.kind === 'tributeStarts');
+  const famine = latest.find((e) => e.kind === 'famine' && e.deaths > 0);
+  const settled = events.find((e) => e.kind === 'settled');
+  function add(event: { tick: number } | undefined, text: string): void {
+    if (event && items.length < MAX_SUMMARY) items.push({ tick: event.tick, text });
+  }
+  if (era?.kind === 'eraAdvanced') add(era, t('results.summary.era').replace('{era}', techEraRu[era.era]));
+  if (treaty?.kind === 'tributeStarts') {
+    add(treaty, t(treaty.payer === 'player' ? 'results.summary.treatyPay' : 'results.summary.treatyReceive')
+      .replace('{tribe}', name(treaty.tribe)));
+  }
+  if (famine?.kind === 'famine') add(famine, t('results.summary.famine').replace('{n}', formatInt(famine.deaths)));
+  if (settled?.kind === 'settled') add(settled, t('results.summary.settled').replace('{place}', provinceName(seed, settled.province)));
   const lines = items
     .sort((a, b) => a.tick - b.tick)
     .slice(0, MAX_SUMMARY)
@@ -132,22 +153,27 @@ export function chronicleSummary(
   return lines.length > 0 ? lines : [t('results.summary.empty')];
 }
 
+export const endedVictoryContinuation = (outcome: GameOutcome | null, homeCount: number): boolean =>
+  outcome?.kind === 'victory' && homeCount === 0;
+
 export function resultsModel(outcome: GameOutcome, ctx: ResultsContext): ResultsModel {
   const { eco, tribes, stats, progress, tick, history } = ctx;
   const victory = outcome.kind === 'victory';
   const ownLand = progress.ownLand ?? eco.provinces.length;
   const totalLand = progress.totalLand ?? 0;
   const percent = totalLand > 0 ? Math.round((ownLand / totalLand) * 100) : 0;
-  const victoryText = t('victory.provinces')
-    .replace('{own}', String(ownLand))
-    .replace('{total}', String(totalLand))
-    .replace('{percent}', String(percent));
-  const victoryNote = ownLand < MIN_OWN_LAND ? t('victory.minProvinces') : null;
+  const ended = endedVictoryContinuation(outcome, ownLand);
+  const victoryText = ended || outcome.kind !== 'victory' ? null : outcome.reason === 'subdued'
+    ? t('results.subduedValue').replace('{done}', formatInt(progress.rivalsSubdued))
+      .replace('{total}', formatInt(progress.rivalsOnLandmass))
+    : t('victory.provinces').replace('{own}', formatInt(ownLand)).replace('{total}', formatInt(totalLand))
+      .replace('{percent}', formatInt(percent));
 
   return {
     victory,
     title: t(victory ? 'results.victory' : 'results.defeat'),
-    reason: t(`results.reason.${outcome.reason}`),
+    reason: ended ? t('results.wonThenNoLand') : t(`results.reason.${outcome.reason}`),
+    canContinue: victory && !ended,
     years: history ? t('history.resultsDuration').replace('{duration}', yearsText(tick - stats.startTick)) : yearsText(tick - stats.startTick),
     stats: [
       { label: t('results.stat.peakPop'), value: formatInt(stats.peakPop) },
@@ -158,7 +184,8 @@ export function resultsModel(outcome: GameOutcome, ctx: ResultsContext): Results
       { label: t('results.stat.wars'), value: formatInt(stats.wars) },
     ],
     summary: chronicleSummary(eco.events, eco.seed, tribes, eco.fallenTribes, history),
+    replayIdea: outcome.reason === 'land' && progress.rivalsOnLandmass < VICTORY_MIN_RIVALS
+      ? t('results.replay.landNewMap') : t(`results.replay.${outcome.reason}`),
     victoryText,
-    victoryNote,
   };
 }

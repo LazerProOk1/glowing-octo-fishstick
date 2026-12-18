@@ -351,6 +351,28 @@ describe('province card recruitment', () => {
     expect(chip?.forecast).toContain(signedAmount(after - before));
     expect(chip?.card.note).toContain(t('outlook.conditional'));
   });
+
+  it('warns when the first two signed payments exhaust food after choosing a recruitment chip', () => {
+    const eco = { ...newEconomy(world, [0]), wood: 5000, monthsRun: 12 };
+    eco.provinces[0]!.pop = 160;
+    const tick = 365;
+    const first = foodProjection(eco, world, tick, 1)[0]!;
+    const order = recruitArmy({ eco, tribes: [], armies: [], world }, 0, 30);
+    if (typeof order === 'string') throw Error(order);
+    const after = foodProjection({ ...order.eco, provinces: order.eco.provinces.map(p => ({ ...p, pop: p.pop - 30 })) }, world, tick, 1, 30)[0]!;
+    expect(first).toBeGreaterThan(after);
+    const signed = after + 1;
+    const tribes: Tribe[] = [
+      { ...makeTribe(2, 1), tribute: { food: signed - 2500, payer: 'player', until: 13 } },
+      { ...makeTribe(3, 2), tribute: { food: 2500, payer: 'player', until: 15 } },
+      { ...makeTribe(4, 2), tribute: { food: 100000, payer: 'tribe', until: 15 } },
+    ];
+    const chip = recruitPanelModel(eco, [], 0, world, tick, tribes).chips.find(({ size }) => size === 30);
+    expect(chip?.forecast).toContain('Кончится в апреле');
+    expect(chip?.forecast).toContain(signedAmount(signed - first));
+    expect(chip?.card.note).toContain(t('outlook.payments'));
+  });
+
 });
 
 describe('battle report modal, journal, toasts & chronicle', () => {

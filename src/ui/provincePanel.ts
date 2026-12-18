@@ -243,6 +243,16 @@ export class ProvincePanel {
     hideDetachedRichTooltip();
   }
 
+  /** Bring both recruitment and its price into view without placing an order. */
+  focusHire(): void {
+    if (this.root.hidden || this.hire.root.hidden) return;
+    this.hire.root.scrollIntoView({ block: 'nearest' });
+    if (this.hire.button.disabled) {
+      this.hire.root.tabIndex = -1;
+      this.hire.root.focus({ preventScroll: true });
+    } else this.hire.button.focus({ preventScroll: true });
+  }
+
   /** Right edge (CSS px) of the card on screen, 0 when hidden: the map left of it is covered. */
   coverRight(): number {
     return this.root.hidden ? 0 : this.root.getBoundingClientRect().right;

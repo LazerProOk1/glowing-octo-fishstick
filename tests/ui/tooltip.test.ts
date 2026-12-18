@@ -23,13 +23,12 @@ describe('provinceInfo', () => {
 });
 
 describe('fogInfo', () => {
-  const biomes = resolveBiomes({});
-  it('unexplored land: title and terrain type only', () => {
-    expect(fogInfo(province({ biome: 'taiga', coastal: true }), biomes)).toEqual({ title: 'Неизведанная земля', info: 'Тайга' });
+  it('shows navigable ground without disclosing its biome or whether it is coastal', () => {
+    expect(fogInfo(province({ biome: 'taiga', coastal: true }))).toBe('Неизведанная земля');
   });
-  it('sea and lake are unexplored sea', () => {
-    expect(fogInfo(province({ isLand: false, water: 'sea', biome: 'ocean' }), biomes)).toEqual({ title: 'Неизведанное море', info: 'Океан' });
-    expect(fogInfo(province({ isLand: false, water: 'lake', biome: 'lake' }), biomes).title).toBe('Неизведанное море');
+  it('does not disclose the type of water before exploration', () => {
+    expect(fogInfo(province({ isLand: false, water: 'sea', biome: 'ocean' }))).toBe('Неизведанное море');
+    expect(fogInfo(province({ isLand: false, water: 'lake', biome: 'lake' }))).toBe('Неизведанное море');
   });
 });
 
@@ -152,10 +151,19 @@ describe('ProvinceTooltip hiding', () => {
     tooltip.setWorld(world);
     tooltip.setTribes([tribe]);
 
+    // Knowing a tribe does not reveal the locations it owns in uncharted territory.
+    tooltip.setVisibility(new Uint8Array([2, 0]));
+    tooltip.setProvince(1);
+    expect(root.children[0]?.textContent).toBe('Неизведанная земля');
+    expect(root.children[1]?.hidden).toBe(true);
+    expect(root.children[2]?.hidden).toBe(true);
+
+    tooltip.setVisibility(new Uint8Array([2, 1]));
     tooltip.setProvince(1);
     expect(root.children[0]?.textContent).toBe(provinceName(world.params.seed, 1));
     expect(root.children[1]?.hidden).toBe(false);
     expect(root.children[1]?.textContent).toBe('Велгоры · дружны');
+    expect(root.children[2]?.hidden).toBe(false);
 
     tooltip.setProvince(0);
     expect(root.children[1]?.hidden).toBe(true);

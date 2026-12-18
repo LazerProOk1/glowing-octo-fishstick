@@ -1,0 +1,42 @@
+{
+  "menuReadyMs": 3409,
+  "hudReadyMs": 4594,
+  "day": "1 марта",
+  "seed": "qa-soak",
+  "dpr": 0.5,
+  "size": "small",
+  "viewport": [
+    1280,
+    720
+  ],
+  "browser": "158.0.8127.0",
+  "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+  "jsHeapBytes": 22329388,
+  "frameCount": 13,
+  "rafMedianMs": 16.7,
+  "rafP95Ms": 2049.9,
+  "errors": [],
+  "pauseHandlerToDOMms": 9.8,
+  "fiveSpeeds": true,
+  "mapModeAndTextFocus": true,
+  "focusedAtlasKeys": {
+    "initial": {
+      "atlas": "false",
+      "pause": "false"
+    },
+    "afterSpace": {
+      "atlas": "false",
+      "pause": "true"
+    },
+    "afterEnter": {
+      "atlas": "true",
+      "pause": "true"
+    }
+  },
+  "focusedDecisionKeys": {
+    "event": "Спор за угодья",
+    "option": "Отдать угодья «Гота»",
+    "spaceKeptDecision": true,
+    "enterSelected": true
+  }
+}

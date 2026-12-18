@@ -1,5 +1,5 @@
 import { BUILDINGS, buildingDef, canBuild, type BuildError, type BuildingDef, type BuildingId } from '../game/buildings';
-import { constructionPrice } from '../game/construction';
+import { canQueueBuilding, constructionEligible, constructionPrice } from '../game/construction';
 import { report, type Economy, type ProvinceEco, type Slot } from '../game/economy';
 import { hasFlint } from '../game/finds';
 import { t } from '../i18n/ru';
@@ -71,8 +71,12 @@ export function granaryGuide(eco: Economy, world: World): GranaryGuide | null {
   if (eco.goalsDone.includes('granary')) return null;
   let working: GranaryGuide | null = null;
   let ready: GranaryGuide | null = null;
+  let queueable: GranaryGuide | null = null;
   let blocked: GranaryGuide | null = null;
-  for (const { id, slots } of eco.provinces) {
+  const uncontested = new Set<number>();
+  for (const province of eco.provinces) {
+    const { id, slots } = province;
+    if (!world.provinces[id]?.isLand) continue;
     const granary = slots.findIndex((slot) => slot?.building === 'granary');
     if (granary >= 0) {
       if (slots[granary]?.monthsLeft === 0) return null;
@@ -80,11 +84,14 @@ export function granaryGuide(eco: Economy, world: World): GranaryGuide | null {
     }
     const slot = slots.indexOf(null);
     if (slot < 0) continue;
-    const error = canBuild(eco, world, id, slot, 'granary');
-    if (error === null) ready ??= { province: id, slot, kind: 'choose' };
-    else if (error === 'noWood' || error === 'busy') blocked ??= { province: id, slot, kind: 'choose' };
+    const error = canQueueBuilding(eco, world, id, slot, 'granary');
+    const candidate: GranaryGuide = { province: id, slot, kind: 'choose' };
+    if (error === null) {
+      if (constructionEligible(province, uncontested) && !slots.some(s => s !== null && s.monthsLeft > 0)) ready ??= candidate;
+      else queueable ??= candidate;
+    } else if (error === 'noWood' || error === 'queueFull') blocked ??= candidate;
   }
-  return working ?? ready ?? blocked;
+  return working ?? ready ?? queueable ?? blocked;
 }
 
 export function buildingSlotModel(slot: Slot | null) {

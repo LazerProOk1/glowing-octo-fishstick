@@ -2,6 +2,7 @@ import type { World } from '../sim/world/types';
 import { buildingDef, type BuildingId, type BuildError } from './buildings';
 import { materialCap, pushEvents, type Economy, type ProvinceEco } from './economy';
 import type { GameEvent } from './events';
+import { checkGranaryGoal } from './goals';
 import { researchConstructionWoodCost } from './tech/militaryEffects';
 
 export interface BuildOrder {
@@ -135,7 +136,13 @@ export function stepConstruction(
     else if (player) events.push({ kind: 'built', tick, province: order.province, building: order.building });
   }
   if (busy.size === 0 && queue.length === eco.constructionQueue.length) return eco;
-  return pushEvents({ ...next, constructionQueue: queue }, events) as ConstructionEconomy;
+  next = { ...next, constructionQueue: queue };
+  if (events.some(e => e.kind === 'built' && e.building === 'granary')) {
+    const reached = checkGranaryGoal(next, tick);
+    next = reached.eco;
+    events.push(...reached.events);
+  }
+  return pushEvents(next, events) as ConstructionEconomy;
 }
 
 export interface BuildRefund { wood: number; stone: number; overflowWood: number; overflowStone: number }

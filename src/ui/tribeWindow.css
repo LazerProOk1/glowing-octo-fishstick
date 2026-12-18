@@ -164,3 +164,12 @@
     animation: none;
   }
 }
+
+.tribe-window__ledger {
+  border-inline-start: 2px solid var(--text-dim);
+  margin: var(--sp-2) 0;
+  padding-inline-start: var(--sp-2);
+}
+.tribe-window__ledger h3, .tribe-window__ledger p { margin: 0 0 var(--sp-1); }
+.tribe-window__ledger p { font-size: var(--fs-s); font-variant-numeric: tabular-nums; }
+.tribe-window__ledger p:last-child { color: var(--text-dim); }

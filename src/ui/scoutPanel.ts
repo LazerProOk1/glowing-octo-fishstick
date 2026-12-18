@@ -1,6 +1,8 @@
 import { provinceName } from '../game/names';
 import { daysLeft, type Scout, type Scouts } from '../game/scouts';
 import { t } from '../i18n/ru';
+import type { Economy } from '../game/economy';
+import { scoutOrigin } from './scoutOrigin';
 import type { World } from '../sim/world/types';
 import { el } from './dom';
 import { icon } from './icons';
@@ -35,15 +37,31 @@ export class ScoutPanel {
   private readonly hint = el('p', 'scout-panel__hint');
   private readonly empty = el('p', 'scout-panel__empty', t('scout.empty'));
 
+  private readonly hireSite: HTMLButtonElement | null;
+  private site: number | null = null;
+
   constructor(
     parent: HTMLElement,
     private readonly onLead: (id: number) => void,
     private readonly onAuto: (id: number) => void,
+    onHireSite?: (id: number) => void,
   ) {
     this.root.setAttribute('aria-label', t('scout.panel'));
     this.hint.hidden = true;
     this.root.append(this.hint, this.empty, el('p', 'scout-panel__howto', t('scout.howToHire')));
+    this.hireSite = onHireSite ? action('', () => { if (this.site !== null) onHireSite(this.site); }) : null;
+    if (this.hireSite) {
+      this.hireSite.hidden = true;
+      this.root.append(this.hireSite);
+    }
     parent.append(this.root);
+  }
+
+  updateOrigin(eco: Economy): void {
+    if (!this.hireSite) return;
+    this.site = scoutOrigin(eco);
+    if (this.site !== null) this.hireSite.textContent = t('scout.showOrigin').replace('{name}', provinceName(eco.seed, this.site));
+    this.hireSite.hidden = this.site === null || this.rows.size > 0;
   }
 
   update(world: World, scouts: Scouts, ordering: number | null): void {
@@ -69,6 +87,7 @@ export class ScoutPanel {
       if (this.hint.textContent !== hint) this.hint.textContent = hint;
     }
     this.empty.hidden = this.rows.size > 0;
+    if (this.hireSite) this.hireSite.hidden = this.site === null || this.rows.size > 0;
   }
 
   clear(): void {
@@ -76,6 +95,8 @@ export class ScoutPanel {
     this.rows.clear();
     this.hint.hidden = true;
     this.empty.hidden = false;
+    this.site = null;
+    if (this.hireSite) this.hireSite.hidden = true;
   }
 
   private createRow(id: number): ScoutRow {

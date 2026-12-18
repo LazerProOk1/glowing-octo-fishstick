@@ -28,9 +28,9 @@ export interface VictoryProgress {
   totalLand: number;
   /** First own province id on the player's landmass, or null when the player owns no land. */
   landmassCore: number | null;
-  /** Tribes (active and fallen) on the player's landmass. */
+  /** Original rivals (active and fallen) on the player's landmass; no later splinters. */
   rivalsOnLandmass: number;
-  /** Tribes on the player's landmass that are destroyed or paying tribute to the player. */
+  /** Original rivals destroyed or credited with the required tribute payments. */
   rivalsSubdued: number;
 }
 
@@ -102,6 +102,9 @@ export function victoryProgress(state: OutcomeState): VictoryProgress {
   const activeIds = new Set<number>();
   for (const tribe of tribes) {
     activeIds.add(tribe.id);
+    // Released/seceded tribes have a parent and no independent ethnonym. Marriage sets kin
+    // on original named tribes too, so kin alone must never remove an original rival.
+    if (tribe.parent != null || (tribe.kin && tribe.name === null)) continue;
     if (!tribe.eco.provinces.some(({ id }) => landmass.has(id))) continue;
     rivalsOnLandmass += 1;
     if (
@@ -115,7 +118,9 @@ export function victoryProgress(state: OutcomeState): VictoryProgress {
 
   let spawnedById: Map<number, Tribe> | null = null;
   for (const fallen of eco.fallenTribes ?? []) {
-    if (activeIds.has(fallen.id)) continue;
+    // Occupation preserves the null ethnonym of splinters in fallenTribes; this also
+    // works for old saves and avoids counting the same released land after conquest.
+    if (activeIds.has(fallen.id) || fallen.name === null) continue;
     let onLandmass = false;
     if (fallen.origin !== undefined) {
       onLandmass = landmass.has(fallen.origin);

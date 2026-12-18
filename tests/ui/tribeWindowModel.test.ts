@@ -2,13 +2,15 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { BiomeDef } from '../../src/content/biomes/types';
 import type { Army } from '../../src/game/armies';
 import { newEconomy, type Economy } from '../../src/game/economy';
-import { declareWar, peaceError } from '../../src/game/relations';
+import { declareWar, peaceError, offerPeace } from '../../src/game/relations';
 import { dateOfTick } from '../../src/game/calendar';
 import { MEMORY_REASONS, type Tribe } from '../../src/game/tribes';
 import { t } from '../../src/i18n/ru';
 import { defaultParams } from '../../src/sim/world/params';
 import type { Province, World } from '../../src/sim/world/types';
 import { TribeWindow } from '../../src/ui/tribeWindow';
+import { peaceLedger } from '../../src/ui/peaceLedger';
+import { foodOutlook, playerFoodPayments } from '../../src/game/foodOutlook';
 import { tribeWindowModel } from '../../src/ui/tribeWindowModel';
 
 const plains: BiomeDef = {
@@ -271,5 +273,33 @@ describe('TribeWindow', () => {
     expect(win.openTribeId).toBeNull();
     expect(root.hidden).toBe(true);
     expect(win.close()).toBe(false);
+  });
+});
+
+describe('price of peace ledger', () => {
+  it('quotes the action itself, preserves the refused floor and combines two schedules exactly once', () => {
+    const world = makeWorld(), eco = makeEco(world, [0], { monthsRun: 12, food: 65_000 });
+    const target = makeTribe(world, {relation:'war', warSince:0, refusedTributeFood:3_100,
+      eco:makeEco(world,[1,2],{provinces:makeEco(world,[1,2]).provinces.map(p=>({...p,pop:400}))})});
+    const old = makeTribe(world,{id:5,tribute:{payer:'player',food:300,until:15}});
+    const ctx = {eco,tribes:[target,old],world,tick:365};
+    const signed = offerPeace(ctx,2,'tribute');
+    if(typeof signed==='string') throw Error(signed);
+    const contract = signed.tribes[0]!.tribute!;
+    const quote = peaceLedger(eco, target, ctx.tribes, world, 365, []);
+    expect(quote?.offer).toEqual({payer:'player',food:contract.food,months:36,paid:0,branch:false});
+    expect(quote?.offer?.food).toBeGreaterThanOrEqual(3100);
+    expect(quote?.winter).toEqual(foodOutlook(eco,world,365,0,playerFoodPayments(signed.tribes,12)).winterMinimum);
+    expect(quote?.without).toEqual(foodOutlook(eco,world,365,0,playerFoodPayments(ctx.tribes,12)).winterMinimum);
+    expect(target.tribute).toBeUndefined();
+  });
+  it('reports the live remaining months, partial progress and no guaranteed income from a debtor', () => {
+    const world=makeWorld(), eco=makeEco(world,[0]);
+    const target=makeTribe(world,{tribute:{payer:'tribe',food:1300,until:14},tributeMonths:23});
+    const result=peaceLedger(eco,target,[target],world,365,[]);
+    expect(result?.active).toEqual({payer:'tribe',food:1300,months:2,paid:23,branch:false});
+    expect(result?.winter).toEqual(foodOutlook(eco,world,365).winterMinimum);
+    expect(peaceLedger(eco,{...target,parent:4},[target],world,365,[])?.active?.branch).toBe(true);
+    expect(peaceLedger(eco,{...target,tribute:undefined},[target],world,365,[])).toBeNull();
   });
 });

@@ -111,6 +111,8 @@ export const ruRelations = {
   'relErr.alreadyTribute': 'Дань уже выплачивается',
   'relErr.peaceTooSoon': 'Мир можно предложить с 1 {date} Срок обновляется в начале месяца.',
   'relErr.whiteRefused': 'Откажутся: пока не прошло 12 мес. и они не слабее нас',
+  'relErr.whiteTributePressure': 'Они сильнее и продолжают требовать дань. Сравняйте силы или примите мир с данью.',
+  'act.peaceTributeFloor': 'После отказа от дани требуют не меньше {food} еды в месяц на 36 мес.',
   'relErr.tributeRefused': 'Дань при мире возможна, когда одна из сторон заметно слабее',
 
   'topbar.warPill': 'Война: {tribe}',

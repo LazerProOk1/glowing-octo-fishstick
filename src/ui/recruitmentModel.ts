@@ -3,6 +3,7 @@ import { monthBreakdown } from '../game/breakdown';
 import { dateOfTick } from '../game/calendar';
 import { fillText } from '../game/choices';
 import { foodProjection } from '../game/economy';
+import { playerFoodPayments } from '../game/foodOutlook';
 import { localAvailable, manpower, MIN_RESIDENTS } from '../game/manpower';
 import { contested, projectMusters, type MusterOrder } from '../game/recruitment';
 import { combatReady } from '../game/militia';
@@ -78,7 +79,8 @@ export function musterStatus(state: ArmyState, order: MusterOrder) {
 export function militaryFoodForecast(state: ArmyState, tick: number) {
   const field = armyWarriorsByOwner(state.armies).get(1) ?? 0;
   const projected = projectMusters(state.eco, field);
-  const path = foodProjection(projected.eco, state.world, tick, 12, projected.warriors);
+  const payments = playerFoodPayments(state.tribes, state.eco.monthsRun);
+  const path = foodProjection(projected.eco, state.world, tick, 12, projected.warriors, payments);
   const stock = Array.from({ length: 12 }, (_, i) => path[i] === undefined ? null : Math.max(0, path[i]!));
   const empty = stock.findIndex(n => n === 0);
   return { stock, firstShortage: state.eco.food <= 0 ? 0 : empty < 0 ? null : empty + 1,
@@ -112,11 +114,15 @@ export function recruitmentPreview(state: ArmyState, province: number, size: num
   const projected = projectMusters(ordered.eco, field);
   const before = monthBreakdown(baseline.eco, state.world, tick, baseline.warriors);
   const after = monthBreakdown(projected.eco, state.world, tick, projected.warriors);
+  const due = playerFoodPayments(state.tribes, state.eco.monthsRun)?.[0] ?? 0;
+  // As in the resource bar, collect after production and storage, and never more than is in stock.
+  const netFood = (stock: number, change: number) => change - Math.min(Math.max(0, stock + change), due);
+  const food = netFood(projected.eco.food, after.food.total);
   const local = state.eco.provinces.find(p => p.id === province)!;
   return { ...militaryFoodForecast(ordered, tick), cost: state.eco.wood - ordered.eco.wood,
     before: militarySummary(state).civilians, after: projected.eco.provinces.reduce((n, p) => n + p.pop, 0),
-    food: after.food.total, wood: after.wood.total, stone: after.stone.total,
-    foodDelta: after.food.total - before.food.total, woodDelta: after.wood.total - before.wood.total,
+    food, wood: after.wood.total, stone: after.stone.total,
+    foodDelta: food - netFood(baseline.eco.food, before.food.total), woodDelta: after.wood.total - before.wood.total,
     stoneDelta: after.stone.total - before.stone.total,
     days: (musterDays(local.pop, size) ?? 0) + GATHER_DAYS };
 }

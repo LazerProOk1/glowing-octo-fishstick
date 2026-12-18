@@ -54,6 +54,8 @@ export function validHistory(v: unknown, tick: number): v is HistoryState {
 }
 
 export function parseHistory(version: number, raw: unknown, tick: number, tribes: readonly Tribe[] | null): HistoryState | null {
-  if (version < 12) return historyForSave(undefined, tick, tribes);
+  // Two shipped development branches used v12: calendar stored history, army did not.
+  // Never replace a present but invalid calendar, or synthesize one for a newer save.
+  if (version < 12 || (version === 12 && raw === undefined)) return historyForSave(undefined, tick, tribes);
   return validHistory(raw, tick) ? raw : null;
 }

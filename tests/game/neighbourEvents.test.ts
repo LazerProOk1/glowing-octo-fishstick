@@ -42,6 +42,19 @@ function decide(world: World, rolled: Economy, tribes: Tribe[], index: number) {
 }
 
 describe('neighbour choices', () => {
+  it('shares a six-month quiet period with ordinary and other neighbour decisions', () => {
+    const world = line();
+    const eco = { ...newEconomy(world, [0]), monthsRun: 26 };
+    const tribe = neighbour(world, 6, { attitude: 40 });
+    const rolled = firstRoll(world, eco, tribe);
+    const game = { ...eco, seed: rolled.seed };
+    expect(rollNeighbourChoice({ ...game, lastChoiceMonth: { drought: 21 } }, [tribe], world, 700).pending).toBeNull();
+    expect(rollNeighbourChoice({ ...game, lastChoiceMonth: { defectors: 21 } }, [tribe], world, 700).pending).toBeNull();
+    expect(rollNeighbourChoice({ ...game, lastChoiceMonth: { firstContact: 21 } }, [tribe], world, 700).pending).toBeNull();
+    expect(rollNeighbourChoice({ ...game, lastChoiceMonth: { drought: 20 } }, [tribe], world, 700).pending?.id).toBe('marriage');
+    expect(decide(world, rolled, [tribe], 1).eco.lastChoiceMonth.marriage).toBe(26);
+  });
+
   it('rolls deterministically within six land steps and leaves the shared slot and contact queue alone', () => {
     const world = line();
     const eco = { ...newEconomy(world, [0]), monthsRun: 20 };
@@ -73,7 +86,7 @@ describe('neighbour choices', () => {
     expect(refused.eco.food).toBe(short.food);
     expect(refused.tribes[0]).toMatchObject({ attitude: -10, grudge: 3 });
     expect(refused.eco.events).toEqual([{ kind: 'neighbourChoice', choice: 'famineRequest', option: 1, tribe: 2, tick: 702 }]);
-    expect(refused.eco.lastChoiceMonth).toBe(eco.lastChoiceMonth);
+    expect(refused.eco.lastChoiceMonth).toEqual({ ...eco.lastChoiceMonth, famineRequest: 22 });
     const game = { ...eco, seed: rolled.seed };
     const summer = { ...game, season: 'summer' as const };
     const fed = { ...tribe, eco: { ...tribe.eco, food: 18_000 } };

@@ -20,11 +20,9 @@ export function provinceInfo(p: Province, biomes: readonly BiomeDef[]): string {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
-/** Over fog only the guessable part: «Unexplored land/sea» and the terrain type. Lakes count as sea. */
-export function fogInfo(p: Province, biomes: readonly BiomeDef[]): { title: string; info: string } {
-  const def = biomes.find((b) => b.id === p.biome);
-  const name = def ? translate(def.nameKey) : p.biome;
-  return { title: t(p.isLand ? 'tip.unknownLand' : 'tip.unknownSea'), info: name.charAt(0).toUpperCase() + name.slice(1) };
+/** Keep only land versus water for planning a scouting route. */
+export function fogInfo(p: Pick<Province, 'isLand'>): string {
+  return t(p.isLand ? 'tip.unknownLand' : 'tip.unknownSea');
 }
 
 /** Small tooltip at the cursor: province id; biome, land/sea, coastal. */
@@ -119,17 +117,18 @@ export class ProvinceTooltip {
       return;
     }
     const biomes = this.world?.biomes ?? [];
-    const tribe = p.isLand && this.world
-      ? this.tribes.find((entry) => entry.met && entry.eco.provinces.some((prov) => prov.id === p.id))
-      : undefined;
-    if (this.vis && !isVisible(this.vis, p.id) && !tribe) {
-      const f = fogInfo(p, biomes);
-      this.titleEl.textContent = f.title;
+    if (this.vis && !isVisible(this.vis, p.id)) {
+      this.titleEl.textContent = fogInfo(p);
       this.tribeEl.textContent = '';
       this.tribeEl.hidden = true;
-      this.infoEl.textContent = f.info;
+      this.infoEl.textContent = '';
+      this.infoEl.hidden = true;
+      this.findEl.textContent = '';
       this.findEl.hidden = true;
     } else {
+      const tribe = p.isLand && this.world
+        ? this.tribes.find((entry) => entry.met && entry.eco.provinces.some((prov) => prov.id === p.id))
+        : undefined;
       // Land gets its generated name; water is just «Море» / «Озеро» (an id means nothing to a player).
       this.titleEl.textContent = p.isLand && this.world ? provinceName(this.world.params.seed, p.id) : t(p.water === 'lake' ? 'tip.lakeTitle' : 'tip.seaTitle');
       if (tribe && this.world) {
@@ -142,6 +141,7 @@ export class ProvinceTooltip {
         this.tribeEl.hidden = true;
       }
       this.infoEl.textContent = provinceInfo(p, biomes);
+      this.infoEl.hidden = false;
       const find = this.finds.get(p.id);
       this.findEl.textContent = find ?? '';
       this.findEl.hidden = find === undefined;

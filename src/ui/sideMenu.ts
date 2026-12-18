@@ -65,6 +65,8 @@ export class SideMenu {
     }
   }
 
+  focus(id: MenuId): void { this.buttons.get(id)?.button.focus({ preventScroll: true }); }
+
   setActive(active: MenuId | null): void {
     for (const [id, { button }] of this.buttons) {
       const on = id === active;

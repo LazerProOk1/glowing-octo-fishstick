@@ -46,7 +46,7 @@
   --hover: rgba(233, 222, 196, 0.06);
   --text: #ebe3cf;
   --text-dim: #b3a98f;
-  --text-faint: #8e8571;
+  --text-faint: #a19882;
   --accent: #c9a96a;
   --accent-text: #2a2213;
   --paper-pip: var(--accent);
@@ -232,7 +232,8 @@ body {
   position: fixed;
   left: 0;
   top: 0;
-  z-index: 20;
+  /* Map hover details never cover the date, orders or HUD controls. */
+  z-index: 8;
   pointer-events: none;
   padding: var(--sp-2) var(--sp-3);
   line-height: 1.3;

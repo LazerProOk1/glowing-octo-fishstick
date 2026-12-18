@@ -1,6 +1,7 @@
 import { DEFAULT_PROFILE, type CampaignProfile, type LateCalendar } from '../game/historyPacing';
 import { calendarRu as r, campaignRu } from '../i18n/ruCalendar';
 import { el } from './dom';
+import type { RejectedSave } from './saveStore';
 import './campaignSetup.css';
 
 const PROFILES = ['short', 'standard', 'epic'] as const;
@@ -18,6 +19,8 @@ export class CampaignSetup {
   private readonly late = el('input');
   private readonly duration = el('p', 'campaign-setup__duration');
   private readonly warning = el('p', 'campaign-setup__warning', r.restartWarning);
+  private readonly recovery = el('a', 'ui-button', r.downloadOriginal);
+  private recoveryUrl: string | null = null;
   private readonly submit = el('button', 'ui-button ui-button--primary', r.start);
   private readonly cancel = el('button', 'ui-button', r.cancel);
   private confirm: ((profile: CampaignProfile, late: LateCalendar) => void) | null = null;
@@ -40,7 +43,7 @@ export class CampaignSetup {
     this.submit.type = 'submit';
     this.cancel.type = 'button';
     const actions = el('div', 'campaign-setup__actions');
-    actions.append(this.cancel, this.submit);
+    actions.append(this.recovery, this.cancel, this.submit);
     form.append(title, profileLabel, lateLabel, el('p', 'campaign-setup__hint', r.lateHint),
       this.duration, el('p', 'campaign-setup__hint', r.durationHint), this.warning, actions);
     this.root.append(form);
@@ -68,11 +71,21 @@ export class CampaignSetup {
 
   get isOpen(): boolean { return this.root.open; }
 
-  open(confirm: (profile: CampaignProfile, late: LateCalendar) => void, restarting = false): void {
+  open(confirm: (profile: CampaignProfile, late: LateCalendar) => void, restarting = false, rejected: RejectedSave | null = null): void {
     this.confirm = confirm;
+    // Until a campaign is selected the renderer has a generated world but no visibility mask.
+    this.root.classList.toggle('campaign-setup--unexplored', !restarting);
     this.profile.value = DEFAULT_PROFILE;
     this.late.checked = false;
-    this.warning.hidden = !restarting;
+    this.releaseDownload();
+    this.recovery.hidden = rejected === null;
+    this.warning.hidden = !restarting && rejected === null;
+    this.warning.textContent = rejected ? (rejected.backedUp ? r.recoveredCopy : r.recoveryNoSpace) : r.restartWarning;
+    if (rejected) {
+      this.recoveryUrl = URL.createObjectURL(new Blob([rejected.text], { type: 'application/json' }));
+      this.recovery.href = this.recoveryUrl;
+      this.recovery.download = 'settlement-original-save.json';
+    }
     this.cancel.hidden = !restarting;
     this.submit.textContent = restarting ? r.restart : r.start;
     this.updateDuration();
@@ -82,7 +95,14 @@ export class CampaignSetup {
 
   clear(): void {
     this.confirm = null;
+    this.releaseDownload();
     if (this.root.open) this.root.close();
+  }
+
+  private releaseDownload(): void {
+    if (this.recoveryUrl !== null) URL.revokeObjectURL(this.recoveryUrl);
+    this.recoveryUrl = null;
+    this.recovery.removeAttribute('href');
   }
 
   private selectedProfile(): CampaignProfile {

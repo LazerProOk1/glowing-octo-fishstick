@@ -155,7 +155,8 @@ export class TopBar {
 
   updateEra(era: EraId): void {
     this.era.hidden = false;
-    this.era.textContent = techEraRu[era];
+    if (document.documentElement.dataset.atlasEra !== era) document.documentElement.dataset.atlasEra = era;
+    if (this.era.textContent !== techEraRu[era]) this.era.textContent = techEraRu[era];
   }
 
   updateWars(tribes: readonly Tribe[], month: number, seed: string): void {
@@ -219,7 +220,10 @@ export class TopBar {
     this.mult.textContent = `×${SPEEDS[s.speed]}`;
     this.root.classList.toggle('topbar--paused', s.paused);
     this.pauseBtn.setAttribute('aria-pressed', String(s.paused));
-    this.pips.forEach((b, i) => b.classList.toggle('topbar__pip--on', i <= s.speed));
+    this.pips.forEach((b, i) => {
+      b.classList.toggle('topbar__pip--on', i <= s.speed);
+      b.setAttribute('aria-pressed', String(i === s.speed));
+    });
   }
 
   private updateSeason(season: Season): void {

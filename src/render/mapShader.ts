@@ -4,6 +4,7 @@ import { HILL_LEVEL, MOUNTAIN_LEVEL, SEA_LEVEL } from '../content/terrainLevels'
 import { PROVINCE_FLAGS } from './provinceData';
 import { LAKE_SLOT, PALETTE_SIZE } from './textures';
 import { DEPTH_TONE_K, SEA_DEPTH_MAX, SEA_DEPTH_STEP, WATER_GRAIN } from './seaDepth';
+import { ATLAS_GLSL } from './shaders/atlas';
 import { WAVE_GLSL } from './seaWaves';
 import { FOG_GLSL, FOG_STATE_GLSL } from './shaders/fog';
 import { SOFT_GLSL } from './shaders/softProvince';
@@ -128,6 +129,7 @@ float vnoise(vec2 p) {
   return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
 }
 ${WAVE_GLSL}
+${ATLAS_GLSL}
 ivec2 cellAt(vec2 c) {
   return clamp(ivec2(floor(c)), ivec2(0), ivec2(uWorldSize) - 1);
 }
@@ -232,8 +234,26 @@ void main() {
   // Coastline from the lightly blurred height: the raw shore is near-binary (+-SHORE_DELTA),
   // whose bilinear isoline zigzags cell by cell on diagonal coasts.
   float hc = surf.b;
-  float coastPx = hc / max(length(vec2(dFdx(hc), dFdy(hc))), 1e-7);
+  vec2 hcDerivative = vec2(dFdx(hc), dFdy(hc));
+  float coastPx = hc / max(length(hcDerivative), 1e-7);
   float landMask = clamp(coastPx + 0.5, 0.0, 1.0);
+
+  // The derivatives above must be evaluated before a non-uniform return. Neither uncovered
+  // paper nor off-map background depends on real province borders, drainage, biome or relief.
+  vec2 edge = min(p, uWorldSize - p);
+  float inside = clamp(min(edge.x, edge.y) * pxPerCell + 0.5, 0.0, 1.0);
+  if (inside <= 0.0) { finalColor = vec4(VOID_COLOR, 1.0); return; }
+  float seen = 1.0;
+  if (uFogOn > 0.5) {
+    vec2 sides = fogSeen(p);
+    seen = mix(sides.y, sides.x, landMask);
+  }
+  float paperLod = clamp(atlasLod(PAPER_SPAN, pxPerCell), 0.0, MAX_LOD);
+  float paper = atlasSample(PAPER_SLOT, p, PAPER_SPAN, paperLod) - 0.5;
+  if (uAtlasInk > 0.5 && seen <= 0.0) {
+    finalColor = vec4(mix(VOID_COLOR, blankAtlas(p, zoom, paper), inside), 1.0);
+    return;
+  }
 
   // ---- provinces: land shows the land owner map, water the sea owner map, so each side reaches
   // the smooth coastline with a province of its own medium. Both sides only in the ~1 px
@@ -314,6 +334,12 @@ void main() {
   land *= mix(1.0, shade, 0.8);
   land *= 1.0 + (shade - 1.0) * vec3(0.06, 0.0, -0.06);
 
+  if (uAtlasInk > 0.5 && uFill == 0.0) {
+    float ink = etchedContour(hc, abs(hcDerivative.x) + abs(hcDerivative.y)) * smoothstep(0.05, 0.20, h)
+      * smoothstep(1.3, 3.2, zoom);
+    land = land * vec3(1.055, 1.025, 0.945) * (1.0 - 0.21 * ink);
+  }
+
   // ---- sea: tone by the real seafloor depth, smoothed at large scale only (sigma 20 cells on a
   // 4x coarser grid, land left out; smoothSeaDepth): wide light water only over really shallow
   // floor (continental shelves), dark even mid-ocean, no halo around islands. Half of the tone
@@ -357,11 +383,6 @@ void main() {
 
   // ---- fog of war over everything drawn so far (every map mode); grain and hover stay on top.
   // Each side of the coastline has its own field (one fetch gives both), mixed by the coast mask.
-  float seen = 1.0;
-  if (uFogOn > 0.5) {
-    vec2 sides = fogSeen(p);
-    seen = mix(sides.y, sides.x, landMask);
-  }
   col = fogMix(col, seen);
 
   // ---- settler mode (B of the province state, 0.5 dimmed, 1 valid target): valid targets get a
@@ -414,14 +435,15 @@ void main() {
   col = mix(col, vec3(1.0), 0.13 * hovered);
 
   // ---- paper grain over land and, at 35% strength, over water (calm, even sea)
-  float paperLod = clamp(atlasLod(PAPER_SPAN, pxPerCell), 0.0, MAX_LOD);
-  float paper = atlasSample(PAPER_SLOT, p, PAPER_SPAN, paperLod) - 0.5;
   float mottle = vnoise(p / 70.0) + 0.5 * vnoise(p / 23.0) - 0.75;
   col *= 1.0 + mix(WATER_GRAIN, 1.0, landMask) * (paper * SLOT_GAIN[int(PAPER_SLOT)] + 0.035 * mottle);
 
+  if (uAtlasInk > 0.5 && seen < FOG_EXPLORED) {
+    float surveyed = smoothstep(0.0, FOG_EXPLORED, seen);
+    col = mix(blankAtlas(p, zoom, paper), col, surveyed);
+  }
+
   // ---- outside the map
-  vec2 edge = min(p, uWorldSize - p);
-  float inside = clamp(min(edge.x, edge.y) * pxPerCell + 0.5, 0.0, 1.0);
   finalColor = vec4(mix(VOID_COLOR, col, inside), 1.0);
 }
 `;

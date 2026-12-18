@@ -1,0 +1,25 @@
+/* Replace, rather than stack on top of, the goals strip on the first pause. */
+.goal-tracker--spring > :not(.spring-opening),
+.spring-opening[hidden] { display: none; }
+.spring-opening { display: flex; align-items: stretch; flex-wrap: wrap; gap: var(--sp-2); }
+.spring-opening__head, .spring-opening__route > span:last-child {
+  display: flex; align-items: flex-start; flex-direction: column; justify-content: center;
+}
+.spring-opening__head { margin-inline-end: var(--sp-1); max-width: 20em; }
+.spring-opening strong { font-size: var(--fs-m); font-weight: 650; line-height: 1.2; }
+.spring-opening__head span, .spring-opening small { color: var(--text-dim); font-size: var(--fs-s); }
+.spring-opening__route, .spring-opening__close {
+  color: var(--text); font: inherit; background: transparent; cursor: pointer;
+  border: 1px solid var(--line); border-radius: var(--radius-btn);
+}
+.spring-opening__route { display: flex; gap: var(--sp-2); align-items: center; padding: 3px var(--sp-2); text-align: left; }
+.spring-opening__route:hover, .spring-opening__close:hover { background: var(--hover); border-color: var(--line-btn); }
+.spring-opening__icon { color: var(--accent); }
+.spring-opening__close { align-self: flex-start; min-width: 24px; min-height: 24px; border-color: transparent; }
+.spring-opening button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+@media (max-width: 720px) {
+  .spring-opening { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: var(--sp-1); }
+  .spring-opening__head { grid-column: 1 / 3; }
+  .spring-opening__close { grid-column: 3; grid-row: 1; }
+  .spring-opening__route { grid-row: 2; }
+}

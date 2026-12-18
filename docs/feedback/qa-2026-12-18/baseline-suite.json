@@ -1,0 +1,653 @@
+{
+  "code": "762edd6aacc2be493d863f7f14c6938f6231a65c",
+  "method": "Distinct successful files across original commands plus sequential recovery shards; not one uninterrupted run.",
+  "fullyGreenFiles": 161,
+  "passed": 1453,
+  "skipped": 15,
+  "files": {
+    "tests/content/color.test.ts": {
+      "passed": 3,
+      "skipped": 0
+    },
+    "tests/content/fantasy.test.ts": {
+      "passed": 7,
+      "skipped": 0
+    },
+    "tests/content/registry.test.ts": {
+      "passed": 25,
+      "skipped": 0
+    },
+    "tests/game/abandonment.test.ts": {
+      "passed": 6,
+      "skipped": 0
+    },
+    "tests/game/ai.test.ts": {
+      "passed": 10,
+      "skipped": 0
+    },
+    "tests/game/aiRecovery.test.ts": {
+      "passed": 10,
+      "skipped": 0
+    },
+    "tests/game/armies.test.ts": {
+      "passed": 7,
+      "skipped": 0
+    },
+    "tests/game/armyAi.test.ts": {
+      "passed": 5,
+      "skipped": 0
+    },
+    "tests/game/armySave.test.ts": {
+      "passed": 1,
+      "skipped": 0
+    },
+    "tests/game/battles.test.ts": {
+      "passed": 2,
+      "skipped": 0
+    },
+    "tests/game/breakdown.test.ts": {
+      "passed": 27,
+      "skipped": 0
+    },
+    "tests/game/bucketQueue.test.ts": {
+      "passed": 2,
+      "skipped": 0
+    },
+    "tests/game/buildings.test.ts": {
+      "passed": 25,
+      "skipped": 0
+    },
+    "tests/game/calendar.test.ts": {
+      "passed": 6,
+      "skipped": 0
+    },
+    "tests/game/century.test.ts": {
+      "passed": 3,
+      "skipped": 0
+    },
+    "tests/game/choices.test.ts": {
+      "passed": 22,
+      "skipped": 0
+    },
+    "tests/game/clock.test.ts": {
+      "passed": 9,
+      "skipped": 0
+    },
+    "tests/game/construction.test.ts": {
+      "passed": 5,
+      "skipped": 0
+    },
+    "tests/game/constructionSave.test.ts": {
+      "passed": 3,
+      "skipped": 0
+    },
+    "tests/game/diplomacy.test.ts": {
+      "passed": 14,
+      "skipped": 0
+    },
+    "tests/game/distantUpkeep.test.ts": {
+      "passed": 2,
+      "skipped": 0
+    },
+    "tests/game/economy.test.ts": {
+      "passed": 56,
+      "skipped": 0
+    },
+    "tests/game/events.test.ts": {
+      "passed": 7,
+      "skipped": 0
+    },
+    "tests/game/feast.test.ts": {
+      "passed": 9,
+      "skipped": 0
+    },
+    "tests/game/finds.test.ts": {
+      "passed": 12,
+      "skipped": 0
+    },
+    "tests/game/goals.test.ts": {
+      "passed": 27,
+      "skipped": 0
+    },
+    "tests/game/governance.test.ts": {
+      "passed": 6,
+      "skipped": 0
+    },
+    "tests/game/governanceSave.test.ts": {
+      "passed": 2,
+      "skipped": 0
+    },
+    "tests/game/history.test.ts": {
+      "passed": 9,
+      "skipped": 0
+    },
+    "tests/game/historySave.test.ts": {
+      "passed": 10,
+      "skipped": 0
+    },
+    "tests/game/longGame.test.ts": {
+      "passed": 3,
+      "skipped": 0
+    },
+    "tests/game/managementBaseline.test.ts": {
+      "passed": 2,
+      "skipped": 0
+    },
+    "tests/game/midgame.test.ts": {
+      "passed": 21,
+      "skipped": 0
+    },
+    "tests/game/midgameBalance.test.ts": {
+      "passed": 2,
+      "skipped": 0
+    },
+    "tests/game/militia.test.ts": {
+      "passed": 5,
+      "skipped": 0
+    },
+    "tests/game/names.test.ts": {
+      "passed": 4,
+      "skipped": 0
+    },
+    "tests/game/neighbourEvents.test.ts": {
+      "passed": 6,
+      "skipped": 0
+    },
+    "tests/game/neighbourSession.test.ts": {
+      "passed": 6,
+      "skipped": 0
+    },
+    "tests/game/occupation.test.ts": {
+      "passed": 7,
+      "skipped": 0
+    },
+    "tests/game/outcome.test.ts": {
+      "passed": 7,
+      "skipped": 0
+    },
+    "tests/game/owners.test.ts": {
+      "passed": 2,
+      "skipped": 0
+    },
+    "tests/game/raids.test.ts": {
+      "passed": 13,
+      "skipped": 0
+    },
+    "tests/game/recruitment.test.ts": {
+      "passed": 3,
+      "skipped": 0
+    },
+    "tests/game/relationSession.test.ts": {
+      "passed": 11,
+      "skipped": 0
+    },
+    "tests/game/relations.test.ts": {
+      "passed": 14,
+      "skipped": 0
+    },
+    "tests/game/relationsBot.test.ts": {
+      "passed": 2,
+      "skipped": 0
+    },
+    "tests/game/relocation.test.ts": {
+      "passed": 9,
+      "skipped": 0
+    },
+    "tests/game/relocationSave.test.ts": {
+      "passed": 4,
+      "skipped": 0
+    },
+    "tests/game/restoreNeighbourChoice.test.ts": {
+      "passed": 22,
+      "skipped": 0
+    },
+    "tests/game/save.test.ts": {
+      "passed": 16,
+      "skipped": 0
+    },
+    "tests/game/saveContinuation.test.ts": {
+      "passed": 5,
+      "skipped": 0
+    },
+    "tests/game/saveManagementValidation.test.ts": {
+      "passed": 7,
+      "skipped": 0
+    },
+    "tests/game/saveRelations.test.ts": {
+      "passed": 29,
+      "skipped": 0
+    },
+    "tests/game/saveValidation.test.ts": {
+      "passed": 33,
+      "skipped": 0
+    },
+    "tests/game/scouts.test.ts": {
+      "passed": 14,
+      "skipped": 0
+    },
+    "tests/game/seasons.test.ts": {
+      "passed": 14,
+      "skipped": 0
+    },
+    "tests/game/secession.test.ts": {
+      "passed": 6,
+      "skipped": 0
+    },
+    "tests/game/settlers.test.ts": {
+      "passed": 10,
+      "skipped": 0
+    },
+    "tests/game/start.test.ts": {
+      "passed": 20,
+      "skipped": 0
+    },
+    "tests/game/tech/ai.test.ts": {
+      "passed": 5,
+      "skipped": 0
+    },
+    "tests/game/tech/continuation.test.ts": {
+      "passed": 5,
+      "skipped": 0
+    },
+    "tests/game/tech/core.test.ts": {
+      "passed": 9,
+      "skipped": 0
+    },
+    "tests/game/tech/persistence.test.ts": {
+      "passed": 8,
+      "skipped": 0
+    },
+    "tests/game/tech/world.test.ts": {
+      "passed": 2,
+      "skipped": 0
+    },
+    "tests/game/techIntegration.test.ts": {
+      "passed": 5,
+      "skipped": 0
+    },
+    "tests/game/tribes.test.ts": {
+      "passed": 7,
+      "skipped": 0
+    },
+    "tests/game/visibility.test.ts": {
+      "passed": 2,
+      "skipped": 0
+    },
+    "tests/game/warPolish.test.ts": {
+      "passed": 7,
+      "skipped": 0
+    },
+    "tests/i18n-content.test.ts": {
+      "passed": 3,
+      "skipped": 0
+    },
+    "tests/i18n.test.ts": {
+      "passed": 5,
+      "skipped": 0
+    },
+    "tests/lint-rules.test.ts": {
+      "passed": 14,
+      "skipped": 0
+    },
+    "tests/render/armyLayer.test.ts": {
+      "passed": 5,
+      "skipped": 0
+    },
+    "tests/render/assets.test.ts": {
+      "passed": 10,
+      "skipped": 0
+    },
+    "tests/render/bake.test.ts": {
+      "passed": 4,
+      "skipped": 0
+    },
+    "tests/render/biomeColors.test.ts": {
+      "passed": 6,
+      "skipped": 0
+    },
+    "tests/render/camera.test.ts": {
+      "passed": 16,
+      "skipped": 0
+    },
+    "tests/render/cameraFlight.test.ts": {
+      "passed": 7,
+      "skipped": 0
+    },
+    "tests/render/coast.test.ts": {
+      "passed": 9,
+      "skipped": 0
+    },
+    "tests/render/derived.test.ts": {
+      "passed": 3,
+      "skipped": 0
+    },
+    "tests/render/fogFade.test.ts": {
+      "passed": 3,
+      "skipped": 0
+    },
+    "tests/render/fogField.test.ts": {
+      "passed": 1,
+      "skipped": 0
+    },
+    "tests/render/frameBench.test.ts": {
+      "passed": 3,
+      "skipped": 0
+    },
+    "tests/render/halfFloat.test.ts": {
+      "passed": 3,
+      "skipped": 0
+    },
+    "tests/render/labelLayer.test.ts": {
+      "passed": 9,
+      "skipped": 0
+    },
+    "tests/render/mapModes.test.ts": {
+      "passed": 7,
+      "skipped": 0
+    },
+    "tests/render/meander.test.ts": {
+      "passed": 4,
+      "skipped": 0
+    },
+    "tests/render/normals.test.ts": {
+      "passed": 6,
+      "skipped": 0
+    },
+    "tests/render/palette.test.ts": {
+      "passed": 33,
+      "skipped": 0
+    },
+    "tests/render/provinceData.test.ts": {
+      "passed": 6,
+      "skipped": 0
+    },
+    "tests/render/provinceState.test.ts": {
+      "passed": 5,
+      "skipped": 0
+    },
+    "tests/render/riverLayer.test.ts": {
+      "passed": 8,
+      "skipped": 0
+    },
+    "tests/render/seaDepth.test.ts": {
+      "passed": 8,
+      "skipped": 0
+    },
+    "tests/render/seaWaves.test.ts": {
+      "passed": 5,
+      "skipped": 0
+    },
+    "tests/render/startView.test.ts": {
+      "passed": 4,
+      "skipped": 0
+    },
+    "tests/render/townLayer.test.ts": {
+      "passed": 10,
+      "skipped": 0
+    },
+    "tests/render/tribeColours.test.ts": {
+      "passed": 4,
+      "skipped": 0
+    },
+    "tests/render/tribeLabelGeom.test.ts": {
+      "passed": 5,
+      "skipped": 0
+    },
+    "tests/render/tribeTownLayer.test.ts": {
+      "passed": 4,
+      "skipped": 0
+    },
+    "tests/sim/geom/blur.test.ts": {
+      "passed": 3,
+      "skipped": 0
+    },
+    "tests/sim/geom/edt.test.ts": {
+      "passed": 6,
+      "skipped": 0
+    },
+    "tests/sim/geom/label.test.ts": {
+      "passed": 3,
+      "skipped": 0
+    },
+    "tests/sim/noise.test.ts": {
+      "passed": 3,
+      "skipped": 0
+    },
+    "tests/sim/rng.test.ts": {
+      "passed": 7,
+      "skipped": 0
+    },
+    "tests/sim/world/adjacency.test.ts": {
+      "passed": 14,
+      "skipped": 0
+    },
+    "tests/sim/world/biomes.test.ts": {
+      "passed": 29,
+      "skipped": 0
+    },
+    "tests/sim/world/fingerprint.test.ts": {
+      "passed": 6,
+      "skipped": 0
+    },
+    "tests/sim/world/generateWorld.test.ts": {
+      "passed": 10,
+      "skipped": 0
+    },
+    "tests/sim/world/heightmap.test.ts": {
+      "passed": 25,
+      "skipped": 0
+    },
+    "tests/sim/world/lakes.test.ts": {
+      "passed": 7,
+      "skipped": 0
+    },
+    "tests/sim/world/provinces.medium.test.ts": {
+      "passed": 30,
+      "skipped": 2
+    },
+    "tests/sim/world/provinces.mediumExtra.test.ts": {
+      "passed": 42,
+      "skipped": 6
+    },
+    "tests/sim/world/provinces.seas.test.ts": {
+      "passed": 20,
+      "skipped": 0
+    },
+    "tests/sim/world/provinces.small.test.ts": {
+      "passed": 26,
+      "skipped": 6
+    },
+    "tests/sim/world/rivers.test.ts": {
+      "passed": 14,
+      "skipped": 0
+    },
+    "tests/sim/world/shoreline.test.ts": {
+      "passed": 5,
+      "skipped": 0
+    },
+    "tests/sim/world/size.test.ts": {
+      "passed": 3,
+      "skipped": 1
+    },
+    "tests/sim/world/worldHash.test.ts": {
+      "passed": 4,
+      "skipped": 0
+    },
+    "tests/smoke.test.ts": {
+      "passed": 1,
+      "skipped": 0
+    },
+    "tests/ui/actionChips.test.ts": {
+      "passed": 7,
+      "skipped": 0
+    },
+    "tests/ui/armyRender.test.ts": {
+      "passed": 5,
+      "skipped": 0
+    },
+    "tests/ui/armyUi.test.ts": {
+      "passed": 14,
+      "skipped": 0
+    },
+    "tests/ui/barLayout.test.ts": {
+      "passed": 2,
+      "skipped": 0
+    },
+    "tests/ui/buildMenu.test.ts": {
+      "passed": 11,
+      "skipped": 0
+    },
+    "tests/ui/choiceModal.test.ts": {
+      "passed": 6,
+      "skipped": 0
+    },
+    "tests/ui/chronicleModel.test.ts": {
+      "passed": 5,
+      "skipped": 0
+    },
+    "tests/ui/constructionModel.test.ts": {
+      "passed": 6,
+      "skipped": 0
+    },
+    "tests/ui/errorScreen.test.ts": {
+      "passed": 4,
+      "skipped": 0
+    },
+    "tests/ui/eventFeed.test.ts": {
+      "passed": 11,
+      "skipped": 0
+    },
+    "tests/ui/findModel.test.ts": {
+      "passed": 3,
+      "skipped": 0
+    },
+    "tests/ui/historyChronicle.test.ts": {
+      "passed": 4,
+      "skipped": 0
+    },
+    "tests/ui/historyModel.test.ts": {
+      "passed": 5,
+      "skipped": 0
+    },
+    "tests/ui/historySession.test.ts": {
+      "passed": 3,
+      "skipped": 0
+    },
+    "tests/ui/hotkeys.test.ts": {
+      "passed": 10,
+      "skipped": 0
+    },
+    "tests/ui/icons.test.ts": {
+      "passed": 2,
+      "skipped": 0
+    },
+    "tests/ui/journalPanel.test.ts": {
+      "passed": 2,
+      "skipped": 0
+    },
+    "tests/ui/landsModel.test.ts": {
+      "passed": 5,
+      "skipped": 0
+    },
+    "tests/ui/logModel.test.ts": {
+      "passed": 5,
+      "skipped": 0
+    },
+    "tests/ui/midgameUi.test.ts": {
+      "passed": 9,
+      "skipped": 0
+    },
+    "tests/ui/neighboursModel.test.ts": {
+      "passed": 10,
+      "skipped": 0
+    },
+    "tests/ui/outcomeModel.test.ts": {
+      "passed": 8,
+      "skipped": 0
+    },
+    "tests/ui/playtestNumbers.test.ts": {
+      "passed": 5,
+      "skipped": 0
+    },
+    "tests/ui/provincePanel.test.ts": {
+      "passed": 19,
+      "skipped": 0
+    },
+    "tests/ui/recruitmentModel.test.ts": {
+      "passed": 6,
+      "skipped": 0
+    },
+    "tests/ui/researchModel.test.ts": {
+      "passed": 4,
+      "skipped": 0
+    },
+    "tests/ui/resourceBar.test.ts": {
+      "passed": 13,
+      "skipped": 0
+    },
+    "tests/ui/richTooltip.test.ts": {
+      "passed": 12,
+      "skipped": 0
+    },
+    "tests/ui/scoutControl.test.ts": {
+      "passed": 9,
+      "skipped": 0
+    },
+    "tests/ui/scoutPanel.test.ts": {
+      "passed": 13,
+      "skipped": 0
+    },
+    "tests/ui/seasonFood.test.ts": {
+      "passed": 1,
+      "skipped": 0
+    },
+    "tests/ui/sessionOrders.test.ts": {
+      "passed": 6,
+      "skipped": 0
+    },
+    "tests/ui/settlerControl.test.ts": {
+      "passed": 10,
+      "skipped": 0
+    },
+    "tests/ui/sideMenu.test.ts": {
+      "passed": 5,
+      "skipped": 0
+    },
+    "tests/ui/spaceKey.test.ts": {
+      "passed": 1,
+      "skipped": 0
+    },
+    "tests/ui/threatAlerts.test.ts": {
+      "passed": 3,
+      "skipped": 0
+    },
+    "tests/ui/tooltip.test.ts": {
+      "passed": 6,
+      "skipped": 0
+    },
+    "tests/ui/topBar.test.ts": {
+      "passed": 5,
+      "skipped": 0
+    },
+    "tests/ui/tribeRender.test.ts": {
+      "passed": 4,
+      "skipped": 0
+    },
+    "tests/ui/tribeWindowModel.test.ts": {
+      "passed": 8,
+      "skipped": 0
+    },
+    "tests/ui/wayModel.test.ts": {
+      "passed": 9,
+      "skipped": 0
+    },
+    "tests/worker/genClient.test.ts": {
+      "passed": 11,
+      "skipped": 0
+    },
+    "tests/worldUrl.test.ts": {
+      "passed": 19,
+      "skipped": 0
+    }
+  }
+}

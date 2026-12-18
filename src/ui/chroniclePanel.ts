@@ -39,7 +39,7 @@ function victoryPath(eco: Economy, world: World, tribes?: readonly Tribe[]): HTM
     row(t('path.provinces'), view.provincesValue), progressBar(t('path.landProgress'), view.ratio),
     row(t('path.rivals'), view.rivalsValue),
     el('p', 'chronicle__text', t('path.winLand')),
-    el('p', 'chronicle__text', t('path.winRivals')),
+    el('p', 'chronicle__text', view.rivalsHint),
     el('p', 'chronicle__text chronicle__path-defeat', view.defeat),
   );
   return root;

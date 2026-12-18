@@ -33,6 +33,7 @@ import './sidePanels.css';
 
 export interface SidePanelHandlers {
   onProvince(id: number): void;
+  onHireSite?(id: number): void;
   lands?: Omit<LandsHandlers, 'close' | 'showMap'>;
   construction?: BuildHost;
   onLead(id: number): void;
@@ -110,19 +111,19 @@ export class SidePanels {
     }
     this.chronicle = new ChroniclePanel(handlers.onFeast);
     this.journal = new JournalPanel(handlers.onBattle);
-    this.research = new ResearchPanel((state) => handlers.onResearch?.(state), () => this.close());
+    this.research = new ResearchPanel((state) => handlers.onResearch?.(state), () => this.close(true));
     this.section('technologies').append(this.research.element);
     this.researchNotice = new ResearchNotice(parent, () => { this.show('technologies'); this.research.chooseNext(); });
     this.lands = new LandsWindow(this.section('lands'), { state: () => handlers.lands?.state() ?? null,
       command: action => handlers.lands?.command(action) ?? null, route: ids => handlers.lands?.route(ids),
-      close: () => this.close(), showMap: handlers.onProvince, marks: marks => handlers.lands?.marks(marks), pause: () => handlers.lands?.pause?.() });
+      close: () => this.close(true), showMap: handlers.onProvince, marks: marks => handlers.lands?.marks(marks), pause: () => handlers.lands?.pause?.() });
     this.construction = new ConstructionWindow(this.section('construction'), {
       state: () => handlers.construction?.state() ?? null, command: action => handlers.construction?.command(action) ?? null,
       marks: marks => handlers.construction?.marks(marks), hover: id => handlers.construction?.hover(id), locate: id => handlers.construction?.locate(id),
       updateInfo: () => handlers.construction?.updateInfo?.(),
-    }, () => this.close());
+    }, () => this.close(true));
     this.list = new ProvinceListPanel((id) => this.handlers.onProvince(id));
-    this.scouts = new ScoutPanel(this.section('scouts'), handlers.onLead, handlers.onAuto);
+    this.scouts = new ScoutPanel(this.section('scouts'), handlers.onLead, handlers.onAuto, handlers.onHireSite);
     const armyHandlers: ArmyPanelHandlers = {
       onDefend: (id) => handlers.onArmyDefend?.(id),
       onMarch: (id) => handlers.onArmyMarch?.(id),
@@ -133,7 +134,7 @@ export class SidePanels {
     };
     this.armiesPanel = new MilitaryWindow(this.section('armies'), { ...armyHandlers,
       onRecruit: (p, n, confirmed) => handlers.onArmyRecruit?.(p, n, confirmed),
-      onCancel: (id) => handlers.onArmyCancel?.(id), onMapPick: () => handlers.onMusterMap?.(true), onClose: () => this.close(),
+      onCancel: (id) => handlers.onArmyCancel?.(id), onMapPick: () => handlers.onMusterMap?.(true), onClose: () => this.close(true),
     }, handlers.armySettings);
     this.neighbours = new NeighboursPanel({
       onGift: handlers.onGift,
@@ -189,15 +190,17 @@ export class SidePanels {
   }
 
   /** Closes the open panel; false when none was open. */
-  close(): boolean {
+  close(returnFocus = false): boolean {
     if (this.opened === null) return false;
-    const military = this.opened === 'armies';
+    const closed = this.opened;
+    const military = closed === 'armies';
     if (this.opened === 'lands') this.lands.hide();
     if (this.opened === 'construction') this.construction.hide();
     this.opened = null;
     if (military) this.handlers.onMusterMap?.(false);
     this.root.hidden = true;
     this.menu.setActive(null);
+    if (returnFocus) this.menu.focus(closed);
     this.refreshBadges();
     hideRichTooltip();
     return true;
@@ -216,6 +219,7 @@ export class SidePanels {
     if (armies !== undefined) this.armyList = armies;
     this.history = history;
     this.data = { eco, world, settlers, owners };
+    this.scouts.updateOrigin(eco);
     if (tribes !== undefined) {
       this.tribes = tribes;
       if (this.seenTribes === undefined) {
@@ -274,7 +278,7 @@ export class SidePanels {
 
   coverRight(): number { return this.root.getBoundingClientRect().right; }
   selectBuildProvince(id: number): boolean { return this.opened === 'construction' && this.construction.selectProvince(id); }
-  showGranary(id: number, working = false): void { this.show('construction'); this.construction.selectBuilding('granary'); this.selectBuildProvince(id); if (working) this.construction.showQueue(); }
+  showGranary(id: number, working = false): void { this.show('construction'); this.construction.selectBuilding('granary'); this.selectBuildProvince(id); if (working) this.construction.showQueue(); this.construction.focusGuide(); }
   buildMapInfo(id: number | null): string | null { return this.opened === 'construction' ? this.construction.mapInfo(id) : null; }
   closeBuildConfirm(): boolean { return this.opened === 'construction' && this.construction.closeConfirm(); }
   closeLandsDialog(): boolean { return this.opened === 'lands' && this.lands.closeDialog(); }

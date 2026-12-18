@@ -4,7 +4,7 @@ import { victoryProgress, type GameOutcome } from '../game/outcome';
 import { newStats, type GameStats } from '../game/stats';
 import type { Tribe } from '../game/tribes';
 import type { World } from '../sim/world/types';
-import { resultsModel } from './outcomeModel';
+import { endedVictoryContinuation, resultsModel } from './outcomeModel';
 import { ResultsScreen } from './resultsScreen';
 
 export interface OutcomeContext {
@@ -46,11 +46,18 @@ export class SessionOutcome {
     return this.screen.isOpen;
   }
 
-  /** A fresh game (no saved state) or a restored one; a restored decided outcome is not shown again. */
+  /** Reset the page before mounting a fresh or restored map. */
   begin(eco: Economy, tick: number, saved?: { stats?: GameStats; outcome?: GameOutcome | null }): void {
     this.stats = saved?.stats ?? newStats(eco, tick);
     this.outcome = saved?.outcome ?? null;
     this.screen.close();
+  }
+
+  /** Only a playable victory can resume. Do not recalculate or revoke an earned result. */
+  showFinishedCampaign(): void {
+    const homeCount = this.handlers.context()?.eco.provinces.length;
+    if (this.outcome && (this.outcome.kind === 'defeat'
+      || (homeCount !== undefined && endedVictoryContinuation(this.outcome, homeCount)))) this.show(this.outcome);
   }
 
   /** Takes the stepped state; opens the page when the outcome has just been decided. */

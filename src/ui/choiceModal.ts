@@ -7,6 +7,7 @@ import type { World } from '../sim/world/types';
 import { t, type RuKey } from '../i18n/ru';
 import { el } from './dom';
 import { icon } from './icons';
+import { isPauseKey } from './hotkeys';
 import { formatRelationFood, performChoice, tribeNameById } from './tribeSession';
 import './choiceModal.css';
 
@@ -33,6 +34,13 @@ export interface ChoiceModel {
   flavour: string;
   text: string;
   options: ChoiceOption[];
+  /** First enabled option, or -1 if a stale decision has no valid answer. */
+  focusIndex: number;
+}
+type ChoiceContent = Omit<ChoiceModel, 'focusIndex'>;
+
+function withFocus(content: ChoiceContent): ChoiceModel {
+  return { ...content, focusIndex: content.options.findIndex(option => option.enabled) };
 }
 
 type Amount = 'pop' | 'food' | 'foodPercent' | 'wood' | 'stone' | 'authority' | 'attitude';
@@ -87,7 +95,7 @@ function relationChoiceModel(
   eco: Economy, pending: PendingChoice, id: RelationChoiceId,
   world: World, tick: number, tribes: readonly Tribe[] | undefined, vars: Record<string, string>,
   armies?: readonly Army[],
-): ChoiceModel {
+): ChoiceContent {
   const demand = id === 'tributeDemand';
   const accepted = tribes && performChoice({ ...eco, pending }, [...tribes], world, tick, 0, undefined, armies);
   const tribute = accepted?.tribes.find(({ id: otherId }) => otherId === pending.tribe)?.tribute;
@@ -146,10 +154,10 @@ export function choiceModel(
   const tribeText = tribe !== undefined ? tribeNameById(tribes, tribe, eco.seed) : undefined;
   const vars = { ...choiceVars(eco, pending, world, tick, tribeText, armyWarriors), season: t(`season.${eco.season}`) };
   if (id === 'peaceOffer' || id === 'tributeDemand') {
-    return relationChoiceModel(eco, pending, id, world, tick, tribes, { tribe: t('choice.unknownNeighbour'), ...vars }, armies);
+    return withFocus(relationChoiceModel(eco, pending, id, world, tick, tribes, { tribe: t('choice.unknownNeighbour'), ...vars }, armies));
   }
   if (pending.people !== undefined) Object.assign(vars, { people: String(pending.people) });
-  return {
+  return withFocus({
     title: t(`choice.${id}`),
     flavour: fillText(t(province === null ? 'choice.flavourTribe' : 'choice.flavour'), vars),
     text: fillText(t(`choice.${id}.text`), vars),
@@ -163,12 +171,11 @@ export function choiceModel(
         reason,
       };
     }),
-  };
+  });
 }
 
-/**
- * Required choice: a centred chronicle page with one row per option. Nothing is preselected: the
- * page itself takes focus, so Enter cannot pick an option by accident. Esc and clicks outside do nothing.
+/** Required choice: focus an available answer, never activate it automatically.
+ * Keep keyboard navigation inside the dialog. Space remains the global pause key, never a choice.
  */
 export class ChoiceModal {
   private readonly root = el('div', 'choice-modal');
@@ -181,6 +188,19 @@ export class ChoiceModal {
     this.card.setAttribute('aria-modal', 'true');
     this.card.setAttribute('aria-label', t('choice.modal'));
     this.card.tabIndex = -1;
+    this.card.addEventListener('keydown', event => {
+      if (isPauseKey(event)) return;
+      event.stopPropagation();
+      if (event.repeat && event.key === 'Enter') event.preventDefault();
+      if (event.key !== 'Tab') return;
+      const available = Array.from(this.card.querySelectorAll<HTMLButtonElement>('button:not(:disabled)'));
+      const index = available.findIndex(button => button === document.activeElement);
+      if (available.length === 0 || index === -1 || (event.shiftKey ? index === 0 : index === available.length - 1)) {
+        event.preventDefault();
+        (available[event.shiftKey ? available.length - 1 : 0] ?? this.card).focus();
+      }
+    });
+    this.card.addEventListener('keyup', event => { if (!isPauseKey(event)) event.stopPropagation(); });
     this.root.append(this.card);
     parent.append(this.root);
   }
@@ -199,7 +219,8 @@ export class ChoiceModal {
       return;
     }
     const model = choiceModel(eco, pending, world, tick, tribes, armyWarriors, armies);
-    const fresh = this.shown?.id !== pending.id || this.shown.tick !== pending.tick;
+    const fresh = this.shown?.id !== pending.id || this.shown.tick !== pending.tick || this.shown.tribe !== pending.tribe;
+    const previousPick = fresh ? undefined : this.card.querySelector<HTMLButtonElement>('button:focus')?.dataset.pick;
     this.shown = pending;
     this.root.hidden = false;
     const head = el('h2', 'choice-modal__title ui-title');
@@ -208,6 +229,8 @@ export class ChoiceModal {
       const button = el('button', 'ui-button choice-modal__option');
       button.type = 'button';
       button.disabled = !option.enabled;
+      button.dataset.pick = String(option.pick ?? index);
+      if (option.reason) button.title = option.reason;
       const effects = el('span', 'choice-modal__effect');
       option.effects.forEach(({ text, tone }, i) => {
         if (i > 0) effects.append(el('span', 'choice-modal__sep', ' · '));
@@ -224,8 +247,9 @@ export class ChoiceModal {
     options.append(...buttons);
     this.card.replaceChildren(
       el('p', 'choice-modal__flavour ui-label', model.flavour), head, el('p', 'choice-modal__text', model.text),
-      options,
+      el('p', 'choice-modal__hint', t('choice.selectAvailable')), options,
     );
-    if (fresh) this.card.focus({ preventScroll: true });
+    const retained = buttons.find(button => !button.disabled && button.dataset.pick === previousPick);
+    (retained ?? buttons[model.focusIndex] ?? this.card).focus();
   }
 }

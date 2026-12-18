@@ -195,6 +195,14 @@ export class MapView {
     this.sync();
   }
 
+  /** Player-local map treatment; does not change mode, camera, visibility or orders. */
+  setAtlasInk(on: boolean): void {
+    const value = on ? 1 : 0;
+    if (this.uniforms.uniforms.uAtlasInk === value) return;
+    this.uniforms.uniforms.uAtlasInk = value;
+    this.uniforms.update();
+  }
+
   /** Winter look strength 0..1 (snow and a cool cast on land). */
   setWinter(v: number): void {
     if (this.uniforms.uniforms.uWinter === v) return;

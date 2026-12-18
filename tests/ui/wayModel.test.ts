@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { Economy } from '../../src/game/economy';
-import { foodProjection } from '../../src/game/economy';
+import { foodProjection, setWay } from '../../src/game/economy';
 import { foodOutlook } from '../../src/game/foodOutlook';
-import { foodForecastModel, foodRecoveryHints, outlookLine, seasonStrip, waySection, yearlyPercent } from '../../src/ui/wayModel';
+import { foodForecastModel, foodRecoveryHints, outlookLine, seasonStrip, waySection, wayWinterLine, yearlyPercent } from '../../src/ui/wayModel';
 import { defaultParams } from '../../src/sim/world/params';
 import type { World } from '../../src/sim/world/types';
 
@@ -106,5 +106,50 @@ describe('foodOutlook', () => {
     expect(outlook.emptyMonth).toBe(empty < 0 ? null : (3 + empty) % 12 + 1);
     expect(outlook.lowest).toBe(Math.max(0, Math.min(...path)));
     expect(foodOutlook(eco(0), world, 0).emptyMonth).toBe(3);
+  });
+});
+
+describe('optional winter comparison for a province', () => {
+  const terrain = { ...world, biomes: [{ ...world.biomes[0]!, economy: {
+    capacity: 100, food: 130, wood: 80, stone: 0, ways: ['fields', 'herds'],
+  } }] } as World;
+  const debt = (payer: 'player' | 'tribe', until: number) => ({
+    tribute: { payer, food: 500, until },
+  } as import('../../src/game/tribes').Tribe);
+  const troop = [{ owner: 1, warriors: 7 }, { owner: 2, warriors: 500 }];
+  it('previews real switching and each outgoing installment without signing or applying anything', () => {
+    const start = eco(100_000);
+    const tribes = [debt('player', 3), debt('player', 6), debt('tribe', 7)];
+    const section = waySection(terrain, 0, 'fields', 0, 0, { eco: start, armies: troop, tribes })!;
+    const projected = section.winter?.();
+    expect(projected?.outgoing).toBe(true);
+    for (const { way } of section.choices) {
+      const other = way === 'fields' ? start : setWay(start, terrain, 0, way);
+      if (typeof other === 'string') throw Error(other);
+      const expected = foodOutlook(other, terrain, 0, 7, [1000,1000,1000,500,500,500]);
+      expect(projected?.options.get(way)).toEqual(expected);
+    }
+    const minimum = (way: 'fields' | 'herds') => projected?.options.get(way)?.winterMinimum?.stock;
+    expect(Number.isFinite(minimum('fields'))).toBe(true);
+    expect(minimum('fields')).not.toBe(minimum('herds'));
+    expect(start.provinces[0]?.way).toBe('fields');
+    expect(start.provinces[0]?.retrain).toBeUndefined();
+    expect(waySection(terrain, 0, 'fields', 0, 2, {eco:start, armies:troop, tribes})?.winter?.()).toBe(projected);
+    expect(waySection(terrain, 0, 'fields', 0, 32, {eco:start, armies:troop, tribes})?.winter?.()).not.toBe(projected);
+  });
+  it('does not present a store that is already empty as a future loss', () => {
+    const line = wayWinterLine(foodOutlook(eco(0), terrain, 0));
+    expect(line).toContain('Запасов нет');
+    expect(line).not.toContain('Кончится в');
+  });
+  it('honours free switch-back, and never counts promised incoming food', () => {
+    const initial = eco(30_000);
+    const trained = setWay(initial, terrain, 0, 'herds');
+    if (typeof trained === 'string') throw Error(trained);
+    const section = waySection(terrain,0,'herds',6,200,{eco:trained,armies:[],tribes:[debt('tribe',9)]})!;
+    const comparison = section.winter?.();
+    expect(comparison?.outgoing).toBe(false);
+    expect(comparison?.options.get('fields')).toEqual(foodOutlook(initial,terrain,200));
+    expect(comparison?.options.get('herds')).toEqual(foodOutlook(trained,terrain,200));
   });
 });

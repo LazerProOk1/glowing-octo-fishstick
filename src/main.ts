@@ -4,6 +4,7 @@ import { Application, RendererType, type WebGLRenderer } from 'pixi.js';
 import { eventDate } from './ui/historyModel';
 import { t, translate } from './i18n/ru';
 import { nextMapMode } from './render/mapModes';
+import { mountAtlasStyle } from './ui/atlasStyle';
 import { MapView } from './render/MapView';
 import { DebugPanel } from './ui/debugPanel';
 import { errorDetail, showError } from './ui/errorScreen';
@@ -134,6 +135,7 @@ async function start(root: HTMLElement): Promise<void> {
   followDevicePixelRatio(app);
 
   const view = new MapView(app);
+  mountAtlasStyle(root, (on) => view.setAtlasInk(on));
   const tooltip = new ProvinceTooltip(root);
   view.onHover((id) => tooltip.setProvince(id));
   let clearError: (() => void) | null = null;

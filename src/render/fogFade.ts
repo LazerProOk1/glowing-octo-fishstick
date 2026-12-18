@@ -53,6 +53,11 @@ export class FogFade {
     return changed;
   }
 
+  /** Use existing knowledge immediately on load; never animate it as a new discovery. */
+  settle(write: (id: number, level: number) => void): void {
+    this.step(this.durationMs, write);
+  }
+
   /** Whether an animation is in progress. */
   get busy(): boolean {
     return this.active.length > 0;
